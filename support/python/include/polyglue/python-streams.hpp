@@ -29,12 +29,12 @@ class Streams {
         }
 
         abi::Token subscription{};
-        auto status = polyglue_stream_subscribe(source, &subscription);
-        const auto released = polyglue_stream_release(source);
+        auto status = polyglue_stream_subscribe(source, &subscription, nullptr);
+        const auto released = polyglue_stream_release(source, nullptr);
 
         if (status == Status::Ok && released != Status::Ok) {
-            polyglue_stream_cancel(subscription);
-            polyglue_stream_release(subscription);
+            polyglue_stream_cancel(subscription, nullptr);
+            polyglue_stream_release(subscription, nullptr);
             subscription = abi::Token{};
             status = released;
         }
@@ -57,7 +57,7 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_request(subscription, count));
+        return PyLong_FromUnsignedLong(polyglue_stream_request(subscription, count, nullptr));
     }
 
     // Calls the signal once when the subscription has an event. The notification keeps the signal alive and may fire on any thread, before the watch returns too.
@@ -72,7 +72,7 @@ class Streams {
 
         Py_INCREF(signal);
         abi::Notification notification{signal, Streams::notify, Streams::forget};
-        const auto status = polyglue_stream_watch(subscription, &notification);
+        const auto status = polyglue_stream_watch(subscription, &notification, nullptr);
 
         if (status != Status::Ok) {
             Py_DECREF(signal);
@@ -88,7 +88,7 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_cancel(subscription));
+        return PyLong_FromUnsignedLong(polyglue_stream_cancel(subscription, nullptr));
     }
 
     static PyObject* release(PyObject*, PyObject* argument) noexcept {
@@ -98,18 +98,18 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_release(ticket));
+        return PyLong_FromUnsignedLong(polyglue_stream_release(ticket, nullptr));
     }
 
     // Creates a stream for a Python producer in the process runtime and returns its producer and source tickets.
     static PyObject* create(PyObject*, PyObject*) noexcept {
         abi::Token context{};
-        auto status = polyglue_runtime_context(&context);
+        auto status = polyglue_runtime_context(&context, nullptr);
         abi::Token producer{};
         abi::Token source{};
 
         if (status == Status::Ok) {
-            status = polyglue_stream_create(context, abi::streamDefaultCapacity, &producer, &source);
+            status = polyglue_stream_create(context, abi::streamDefaultCapacity, &producer, &source, nullptr);
         }
 
         auto producerWords = Words::token(producer);
@@ -117,9 +117,9 @@ class Streams {
 
         if (!producerWords || !sourceWords) {
             if (status == Status::Ok) {
-                polyglue_stream_end(producer, Status::Cancelled);
-                polyglue_stream_release(producer);
-                polyglue_stream_release(source);
+                polyglue_stream_end(producer, Status::Cancelled, nullptr);
+                polyglue_stream_release(producer, nullptr);
+                polyglue_stream_release(source, nullptr);
             }
 
             return nullptr;
@@ -140,7 +140,7 @@ class Streams {
 
         Py_INCREF(signal);
         abi::Notification notification{signal, Streams::notify, Streams::forget};
-        const auto status = polyglue_stream_producer_watch(producer, &notification);
+        const auto status = polyglue_stream_producer_watch(producer, &notification, nullptr);
 
         if (status != Status::Ok) {
             Py_DECREF(signal);
@@ -158,7 +158,7 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_end(producer, static_cast<Status>(status)));
+        return PyLong_FromUnsignedLong(polyglue_stream_end(producer, static_cast<Status>(status), nullptr));
     }
 
     // Ends a stream whose Python producer failed with the text of its exception as the message. Without memory for the message the stream still ends with the status.
@@ -184,10 +184,10 @@ class Streams {
         polyglue_error_details_publish(&details, static_cast<Status>(status), polyglue_error_text(""), polyglue_error_text("provider"), view);
 
         if (details == nullptr) {
-            return PyLong_FromUnsignedLong(polyglue_stream_end(producer, static_cast<Status>(status)));
+            return PyLong_FromUnsignedLong(polyglue_stream_end(producer, static_cast<Status>(status), nullptr));
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_fail(producer, details));
+        return PyLong_FromUnsignedLong(polyglue_stream_fail(producer, details, nullptr));
     }
 
    private:

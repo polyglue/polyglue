@@ -12,7 +12,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueData_nativeAlloc
     }
 
     polyglue::abi::Token owner{};
-    const auto status = polyglue_data_allocate(runtime, static_cast<std::uint64_t>(size), &owner);
+    const auto status = polyglue_data_allocate(runtime, static_cast<std::uint64_t>(size), &owner, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -54,7 +54,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueData_nativeSize(
     }
 
     std::uint64_t size = 0;
-    const auto status = polyglue_data_size(token, &size);
+    const auto status = polyglue_data_size(token, &size, nullptr);
 
     if (status == polyglue::Status::Ok) {
         const auto word = static_cast<jlong>(size);
@@ -72,7 +72,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueData_nativeSlice
     }
 
     polyglue::abi::Token slice{};
-    const auto status = polyglue_data_slice(token, static_cast<std::uint64_t>(offset), static_cast<std::uint64_t>(length), &slice);
+    const auto status = polyglue_data_slice(token, static_cast<std::uint64_t>(offset), static_cast<std::uint64_t>(length), &slice, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -110,7 +110,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueData_nativeRetai
     }
 
     polyglue::abi::Token retained{};
-    const auto status = polyglue_data_retain(token, &retained);
+    const auto status = polyglue_data_retain(token, &retained, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -126,5 +126,5 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueData_nativeRelea
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue_data_release(token));
+    return polyglue::jni::Values::statusWord(polyglue_data_release(token, nullptr));
 }

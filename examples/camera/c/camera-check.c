@@ -96,7 +96,7 @@ static polyglue_status POLYGLUE_CALL read_frame(void* cookie, polyglue_bytes_vie
 
 static Frame frame_of(polyglue_token data) {
     Frame frame = {{0}, 0};
-    CHECK(polyglue_data_read(data, read_frame, &frame) == POLYGLUE_OK);
+    CHECK(polyglue_data_read(data, read_frame, &frame, NULL) == POLYGLUE_OK);
     return frame;
 }
 
@@ -124,10 +124,10 @@ static void check_fixture(polyglue_token processor, polyglue_token context, cons
     CHECK(frame.size == fixture->size && memcmp(frame.data, expected, fixture->size) == 0);
     CHECK(after.count == before.count + 1 && after.bytes == before.bytes + fixture->size);
     CHECK(memcmp(fixture->pixels, original, fixture->size) == 0);
-    CHECK(polyglue_data_release(processed) == POLYGLUE_OK);
+    CHECK(polyglue_data_release(processed, NULL) == POLYGLUE_OK);
 
     polyglue_token source = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_data_copy(context, input, &source) == POLYGLUE_OK);
+    CHECK(polyglue_data_copy(context, input, &source, NULL) == POLYGLUE_OK);
     const camera_camera_frame captured = {fixture->layout, 1764547200123456, source};
     camera_camera_frame_owned gray = {0};
     before = copies_now();
@@ -138,7 +138,7 @@ static void check_fixture(polyglue_token processor, polyglue_token context, cons
     CHECK(gray.capturedAt == captured.capturedAt && memcmp(&gray.layout, &captured.layout, sizeof(gray.layout)) == 0);
     CHECK(after.count == before.count + 1 && after.bytes == before.bytes + fixture->size);
     camera_camera_frame_owned_clear(&gray);
-    CHECK(polyglue_data_release(source) == POLYGLUE_OK);
+    CHECK(polyglue_data_release(source, NULL) == POLYGLUE_OK);
     printf("%s matches the reference with 0, 1 and 1 copies\n", fixture->name);
 }
 
@@ -176,7 +176,7 @@ static void check_invalid(polyglue_token processor) {
 int main(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token processor = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
+    CHECK(polyglue_runtime_context(&context, NULL) == POLYGLUE_OK);
     CHECK(camera_image_processor_create(&processor, NULL) == POLYGLUE_OK);
 
     check_known_pixels(processor);
@@ -194,7 +194,7 @@ int main(void) {
     }
 
     check_invalid(processor);
-    CHECK(polyglue_provider_release(processor) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(processor, NULL) == POLYGLUE_OK);
     puts("C camera fixture checks passed");
     return 0;
 }

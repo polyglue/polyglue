@@ -75,9 +75,9 @@ static void verify_selection(polyglue_token owner, lookup_work* work) {
     CHECK(result.value.limit.initialized == 1 && result.value.limit.present == 1 && result.value.limit.value == 0);
     CHECK(result.value.label.initialized == 1 && result.value.label.present == 1);
     polyglue_bytes_view expected = {0};
-    CHECK(polyglue_value_read(result.value.label.value, POLYGLUE_VALUE_UTF8, compare_bytes, &expected) == POLYGLUE_OK);
+    CHECK(polyglue_value_read(result.value.label.value, POLYGLUE_VALUE_UTF8, compare_bytes, &expected, NULL) == POLYGLUE_OK);
     CHECK(result.value.attachment.initialized == 1 && result.value.attachment.present == 1);
-    CHECK(polyglue_value_read(result.value.attachment.value, POLYGLUE_VALUE_BYTES, compare_bytes, &expected) == POLYGLUE_OK);
+    CHECK(polyglue_value_read(result.value.attachment.value, POLYGLUE_VALUE_BYTES, compare_bytes, &expected, NULL) == POLYGLUE_OK);
     CHECK(preferences_preferences_select(owner, search, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
     preferences_optional_selection_owned_clear(&result);
     CHECK(result.initialized == 0);
@@ -112,25 +112,25 @@ static void verify_lookup(polyglue_token context, polyglue_token owner, lookup_w
     text[0] = 0xff;
     CHECK(work->query.present == 1 && work->query.value.data[0] == original[0]);
     CHECK(preferences_preferences_lookup_complete(work->completion, work->query) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_end(work->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(work->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(work->completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(work->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(work->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(work->completion, NULL) == POLYGLUE_OK);
     CHECK(preferences_preferences_lookup_take(operation, &result, NULL) == POLYGLUE_OK);
     CHECK(result.initialized == 1 && result.present == 1);
-    CHECK(polyglue_value_read(result.value, POLYGLUE_VALUE_UTF8, compare_bytes, &expected) == POLYGLUE_OK);
+    CHECK(polyglue_value_read(result.value, POLYGLUE_VALUE_UTF8, compare_bytes, &expected, NULL) == POLYGLUE_OK);
     preferences_optional_string_owned_clear(&result);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     CHECK(preferences_preferences_lookup(context, owner, preferences_optional_string_none(), &operation) == POLYGLUE_OK);
-    CHECK(polyglue_async_cancel(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_cancel(operation, NULL) == POLYGLUE_OK);
     CHECK(preferences_preferences_lookup_take(operation, &result, NULL) == POLYGLUE_CANCELLED);
     CHECK(result.initialized == 0);
     CHECK(preferences_preferences_lookup_complete(work->completion, work->query) == POLYGLUE_CANCELLED);
-    CHECK(polyglue_async_execution_end(work->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(work->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(work->completion) == POLYGLUE_OK);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(work->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(work->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(work->completion, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 }
 
 int main(void) {
@@ -138,7 +138,7 @@ int main(void) {
     lookup_work work = {0};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(preferences_preferences_bind(context, &table, &work, destroy, &owner) == POLYGLUE_OK);
     verify_selection(owner, &work);
     verify_lookup(context, owner, &work);
@@ -146,7 +146,7 @@ int main(void) {
     CHECK(preferences_preferences_probe(owner, preferences_optional_int32_none(), &result, NULL) == POLYGLUE_OK);
     CHECK(result.initialized == 1 && result.tag == 0 && result.payload.success.initialized == 1 && result.payload.success.present == 0);
     preferences_result_14_optional_int32_optional_string_owned_clear(&result);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
 }

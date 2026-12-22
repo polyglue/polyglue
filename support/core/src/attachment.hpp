@@ -15,7 +15,7 @@
 namespace polyglue {
 
 struct Attachment {
-    Attachment(std::shared_ptr<Context> ownerContext, std::shared_ptr<ExecutorBinding> ownerExecutor, bool admitsAnyThread) noexcept : context(std::move(ownerContext)), owner(std::move(ownerExecutor)), anyThread(admitsAnyThread) {}
+    Attachment(std::shared_ptr<Context> ownerContext, std::shared_ptr<ExecutorBinding> ownerExecutor, bool admitsAnyThread) : context(std::move(ownerContext)), owner(std::move(ownerExecutor)), anyThread(admitsAnyThread) {}
 
     bool drained() const noexcept {
         return liveProviders.load(std::memory_order_acquire) == 0 && executions.load(std::memory_order_acquire) == 0;

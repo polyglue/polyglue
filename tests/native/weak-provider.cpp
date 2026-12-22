@@ -25,7 +25,7 @@ class WeakProviderTest {
         static const abi::ContractId contract = {{52}};
         const abi::ProviderDescriptor descriptor = {{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, &destructions, WeakProviderTest::destroy};
         abi::Token owner{};
-        require(polyglue_provider_create(context, &descriptor, &owner) == Status::Ok);
+        require(polyglue_provider_create(context, &descriptor, &owner, nullptr) == Status::Ok);
         return owner;
     }
 
@@ -37,16 +37,16 @@ class WeakProviderTest {
         abi::Token upgraded{};
         std::uint32_t present = 7;
 
-        require(polyglue_provider_weaken(owner, &weak) == Status::Ok);
-        require(polyglue_weak_upgrade(weak, &upgraded, &present) == Status::Ok && present == 1);
+        require(polyglue_provider_weaken(owner, &weak, nullptr) == Status::Ok);
+        require(polyglue_weak_upgrade(weak, &upgraded, &present, nullptr) == Status::Ok && present == 1);
         abi::Token copy{};
-        require(polyglue_weak_retain(weak, &copy) == Status::Ok && polyglue_weak_release(copy) == Status::Ok);
-        require(polyglue_provider_release(owner) == Status::Ok && destructions == 0);
-        require(polyglue_provider_release(upgraded) == Status::Ok && destructions == 1);
-        require(polyglue_weak_upgrade(weak, &upgraded, &present) == Status::Ok && present == 0);
-        require(polyglue_weak_release(weak) == Status::Ok);
-        require(polyglue_weak_release(weak) == Status::StaleHandle);
-        require(polyglue_weak_upgrade(weak, &upgraded, &present) == Status::StaleHandle);
+        require(polyglue_weak_retain(weak, &copy, nullptr) == Status::Ok && polyglue_weak_release(copy, nullptr) == Status::Ok);
+        require(polyglue_provider_release(owner, nullptr) == Status::Ok && destructions == 0);
+        require(polyglue_provider_release(upgraded, nullptr) == Status::Ok && destructions == 1);
+        require(polyglue_weak_upgrade(weak, &upgraded, &present, nullptr) == Status::Ok && present == 0);
+        require(polyglue_weak_release(weak, nullptr) == Status::Ok);
+        require(polyglue_weak_release(weak, nullptr) == Status::StaleHandle);
+        require(polyglue_weak_upgrade(weak, &upgraded, &present, nullptr) == Status::StaleHandle);
     }
 
     // A token of another kind or origin is an error, never absence.
@@ -57,18 +57,18 @@ class WeakProviderTest {
         abi::Token other{};
         std::uint32_t present = 0;
 
-        require(polyglue_provider_weaken(owner, &weak) == Status::Ok);
-        require(polyglue_weak_upgrade(owner, &other, &present) == Status::WrongHandleKind);
-        require(polyglue_provider_weaken(weak, &other) == Status::WrongHandleKind);
-        require(polyglue_provider_release(weak) == Status::WrongHandleKind);
-        require(polyglue_weak_release(owner) == Status::WrongHandleKind);
+        require(polyglue_provider_weaken(owner, &weak, nullptr) == Status::Ok);
+        require(polyglue_weak_upgrade(owner, &other, &present, nullptr) == Status::WrongHandleKind);
+        require(polyglue_provider_weaken(weak, &other, nullptr) == Status::WrongHandleKind);
+        require(polyglue_provider_release(weak, nullptr) == Status::WrongHandleKind);
+        require(polyglue_weak_release(owner, nullptr) == Status::WrongHandleKind);
 
         auto forged = weak;
         forged.origin[0] ^= 1;
-        require(polyglue_weak_upgrade(forged, &other, &present) == Status::InvalidOrigin);
-        require(polyglue_weak_upgrade(weak, nullptr, &present) == Status::InvalidArgument);
-        require(polyglue_weak_release(weak) == Status::Ok);
-        require(polyglue_provider_release(owner) == Status::Ok && destructions == 1);
+        require(polyglue_weak_upgrade(forged, &other, &present, nullptr) == Status::InvalidOrigin);
+        require(polyglue_weak_upgrade(weak, nullptr, &present, nullptr) == Status::InvalidArgument);
+        require(polyglue_weak_release(weak, nullptr) == Status::Ok);
+        require(polyglue_provider_release(owner, nullptr) == Status::Ok && destructions == 1);
     }
 
     // Upgrades racing with the last release either keep the provider alive or see it gone, and never reach a destroyed provider.
@@ -77,7 +77,7 @@ class WeakProviderTest {
             std::atomic<int> destructions{0};
             const auto owner = create(context, destructions);
             abi::Token weak{};
-            require(polyglue_provider_weaken(owner, &weak) == Status::Ok);
+            require(polyglue_provider_weaken(owner, &weak, nullptr) == Status::Ok);
             std::atomic<bool> start{false};
             std::vector<std::jthread> workers;
 
@@ -90,21 +90,21 @@ class WeakProviderTest {
                     for (int attempt = 0; attempt < 200; ++attempt) {
                         abi::Token upgraded{};
                         std::uint32_t present = 0;
-                        require(polyglue_weak_upgrade(weak, &upgraded, &present) == Status::Ok);
+                        require(polyglue_weak_upgrade(weak, &upgraded, &present, nullptr) == Status::Ok);
 
                         if (present == 1) {
                             require(destructions == 0);
-                            require(polyglue_provider_release(upgraded) == Status::Ok);
+                            require(polyglue_provider_release(upgraded, nullptr) == Status::Ok);
                         }
                     }
                 });
             }
 
             start = true;
-            require(polyglue_provider_release(owner) == Status::Ok);
+            require(polyglue_provider_release(owner, nullptr) == Status::Ok);
             workers.clear();
             require(destructions == 1);
-            require(polyglue_weak_release(weak) == Status::Ok);
+            require(polyglue_weak_release(weak, nullptr) == Status::Ok);
         }
     }
 };
@@ -115,11 +115,11 @@ int main() {
     using polyglue::test::WeakProviderTest;
 
     polyglue::abi::Token context{};
-    WeakProviderTest::require(polyglue_context_open(nullptr, &context) == polyglue::Status::Ok);
+    WeakProviderTest::require(polyglue_context_open(nullptr, &context, nullptr) == polyglue::Status::Ok);
     WeakProviderTest::verifyUpgradeAndExpiry(context);
     WeakProviderTest::verifyRejections(context);
     WeakProviderTest::verifyRace(context);
-    WeakProviderTest::require(polyglue_context_close(context) == polyglue::Status::Ok);
-    WeakProviderTest::require(polyglue_context_release(context) == polyglue::Status::Ok);
+    WeakProviderTest::require(polyglue_context_close(context, nullptr) == polyglue::Status::Ok);
+    WeakProviderTest::require(polyglue_context_release(context, nullptr) == polyglue::Status::Ok);
     return 0;
 }

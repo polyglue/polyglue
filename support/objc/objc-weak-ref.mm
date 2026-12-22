@@ -37,7 +37,7 @@
 
     polyglue::abi::Token weak{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_provider_weaken(owner, &weak), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_provider_weaken(owner, &weak, nullptr), error)) {
         return nil;
     }
 
@@ -67,7 +67,7 @@
     polyglue::abi::Token owner{};
     uint32_t present = 0;
 
-    if (!polyglue::ObjcBridge::check(polyglue_weak_upgrade(storedToken, &owner, &present), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_weak_upgrade(storedToken, &owner, &present, nullptr), error)) {
         return nil;
     }
 
@@ -80,7 +80,7 @@
 
 - (void)dealloc {
     if (!polyglue_provider_is_empty(storedToken)) {
-        (void)polyglue_weak_release(storedToken);
+        (void)polyglue_weak_release(storedToken, nullptr);
     }
 }
 
@@ -95,7 +95,7 @@ PolyGlueObjcWeakRef *ObjcWeak::retain(abi::Token weak, ObjcWeakOpen open) {
 
     abi::Token retained{};
 
-    if (polyglue_weak_retain(weak, &retained) != Status::Ok) {
+    if (polyglue_weak_retain(weak, &retained, nullptr) != Status::Ok) {
         return nil;
     }
 

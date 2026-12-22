@@ -11,6 +11,6 @@ polyglue_status POLYGLUE_CALL {{ interface.c_name }}_create_swift(polyglue_error
 __attribute__((constructor)) static void {{ plan.prefix }}_declare_swift_implementations(void) {
 {% for interface in interfaces %}
     static const uint8_t {{ (interface.c_name ~ "_implementation") | camel }}[] = "{{ interface.implementation }}";
-    polyglue_service_declare_function({{ interface.c_name }}_service_key(), POLYGLUE_SERVICE_LANGUAGE_SWIFT, (polyglue_bytes_view){ {{- (interface.c_name ~ "_implementation") | camel }}, sizeof({{ (interface.c_name ~ "_implementation") | camel }}) - 1}, {{ interface.c_name }}_create_swift);
+    polyglue_service_declare_function({{ interface.c_name }}_service_key(), POLYGLUE_SERVICE_LANGUAGE_SWIFT, (polyglue_bytes_view){ {{- (interface.c_name ~ "_implementation") | camel }}, sizeof({{ (interface.c_name ~ "_implementation") | camel }}) - 1}, {{ interface.c_name }}_create_swift, NULL);
 {% endfor %}
 }

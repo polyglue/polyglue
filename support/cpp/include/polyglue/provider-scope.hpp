@@ -16,7 +16,7 @@ class ProviderScope {
 
     ~ProviderScope() {
         for (const auto owner : owners) {
-            if (polyglue_provider_release(owner) != Status::Ok) {
+            if (polyglue_provider_release(owner, nullptr) != Status::Ok) {
                 std::terminate();
             }
         }
@@ -31,7 +31,7 @@ class ProviderScope {
         try {
             owners.push_back(owner);
         } catch (...) {
-            (void)polyglue_provider_release(owner);
+            (void)polyglue_provider_release(owner, nullptr);
             throw;
         }
 

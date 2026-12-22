@@ -45,7 +45,7 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in glue
     auditor = (tmp_path / "csharp/AuditorDispatcher.cs").read_text(encoding="utf-8")
     assert "global::PolyGlue.PolyGlueData.Borrow(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Retain(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Transfer(value, output, 0);" in auditor
-    assert "const polyglue::detail::DataLoan loan1(arg1);" in glue and "const auto released = polyglue_data_release(value);" in glue
+    assert "const polyglue::detail::DataLoan loan1(arg1);" in glue and "const auto released = polyglue_data_release(value, nullptr);" in glue
     assert "AccountantBinding.Lend(accountant, polyglueCall, polyglueCall.Input, 0);" in binding and "PolyGlueException.Check(polyglueStatus, polyglueDetails);" in binding
     assert "Task<Amount> SettleAsync(int delay, global::System.Threading.CancellationToken cancellationToken = default)" in bank
     assert "public global::System.Threading.Tasks.Task CloseAsync(" in bank
@@ -104,9 +104,9 @@ def test_csharp_glue_releases_the_references_an_implementation_returns_inside_li
     glue = (tmp_path / "out/demo-csharp.cpp").read_text(encoding="utf-8")
 
     assert "WordBridge::releaseDemoRack(value);" in glue
-    assert "polyglue_provider_release(value.shelves.items[index0]);" in glue
+    assert "polyglue_provider_release(value.shelves.items[index0], nullptr);" in glue
     assert "if (value.present != 0) {" in glue
-    assert "polyglue_provider_release(value.payload.success.items[index0]);" in glue
+    assert "polyglue_provider_release(value.payload.success.items[index0], nullptr);" in glue
 
 
 def test_csharp_enums_and_flags_check_every_value(tmp_path):

@@ -52,10 +52,10 @@ class AsyncCall {
     static abi::Status watch(AsyncCall* call, abi::Token operation) noexcept {
         call->storedOperation = operation;
         abi::Notification notification{call, AsyncCall::notify, AsyncCall::destroy};
-        const auto status = polyglue_async_watch(operation, &notification);
+        const auto status = polyglue_async_watch(operation, &notification, nullptr);
 
         if (status != Status::Ok) {
-            polyglue_async_operation_release(operation);
+            polyglue_async_operation_release(operation, nullptr);
         }
 
         return status;
@@ -95,7 +95,7 @@ class AsyncCall {
 
         if (!Interpreter::running()) {
             if (call->storedNotified.load(std::memory_order_acquire)) {
-                polyglue_async_operation_release(call->storedOperation);
+                polyglue_async_operation_release(call->storedOperation, nullptr);
             }
 
             delete call;
@@ -114,7 +114,7 @@ class AsyncCall {
 
         abi::ErrorDetails* details = nullptr;
         const auto status = storedDeliver(*this, storedOperation, &details);
-        const auto released = polyglue_async_operation_release(storedOperation);
+        const auto released = polyglue_async_operation_release(storedOperation, nullptr);
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
         auto message = Ref::borrow(Py_None);
 

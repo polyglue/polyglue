@@ -88,5 +88,5 @@ extern "C" polyglue_status verify_value_store_service(void) {
 }
 
 extern "C" polyglue_status get_value_store_service(polyglue_token* owner) {
-    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_service_get(messages_store_service_key(), owner);
+    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_service_get(messages_store_service_key(), owner, nullptr);
 }

@@ -100,7 +100,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 // Stores a reference C# already holds, which the slot retains.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_put_{{ interface.c_name }}(const polyglue_token* owner) {
-    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_set({{ interface.c_name }}_service_key(), *owner);
+    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_set({{ interface.c_name }}_service_key(), *owner, nullptr);
 }
 
 {% endif %}
@@ -114,7 +114,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 {% if interface.ancestors %}
 // Reports whether a reference C# received as a base interface also advertises {{ interface.cpp_name }}, so C# makes it the most derived type.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_supports_{{ interface.c_name }}(const polyglue_token* owner) {
-    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_provider_supports(*owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_provider_supports(*owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), nullptr);
 }
 
 {% endif %}
@@ -125,19 +125,19 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     *owner = {};
-    return polyglue_service_get({{ interface.c_name }}_service_key(), owner);
+    return polyglue_service_get({{ interface.c_name }}_service_key(), owner, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_clear_{{ interface.c_name }}() {
-    return polyglue_service_clear({{ interface.c_name }}_service_key());
+    return polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_contains_{{ interface.c_name }}(std::uint8_t* present) {
-    return present == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_contains({{ interface.c_name }}_service_key(), present);
+    return present == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_contains({{ interface.c_name }}_service_key(), present, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_notify_{{ interface.c_name }}() {
-    return polyglue_service_notify({{ interface.c_name }}_service_key());
+    return polyglue_service_notify({{ interface.c_name }}_service_key(), nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_observe_{{ interface.c_name }}(std::intptr_t key, polyglue_token* observation) {
@@ -160,7 +160,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 {{ decode_arguments(operation, profile, packed_lists=packed) }}
 {% if receiver %}
     ::polyglue::abi::Token context{};
-    const auto runtime = polyglue_runtime_context(&context);
+    const auto runtime = polyglue_runtime_context(&context, nullptr);
 
     if (runtime != ::polyglue::Status::Ok) {
         return runtime;

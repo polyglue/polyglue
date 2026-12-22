@@ -63,13 +63,13 @@ int main(void) {
     static const directory_directory_table table = {{POLYGLUE_ABI_VERSION, sizeof(directory_directory_table)}, users, labels, pair, report};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(directory_directory_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     directory_page_user_owned page = {{NULL, 0}, 0, 0};
     CHECK(directory_directory_users(owner, 3, &page, NULL) == POLYGLUE_OK);
     CHECK(page.page == 3 && page.total == 2 && page.items.count == 2 && page.items.items[1].id == 2);
-    CHECK(polyglue_value_read(page.items.items[0].name, POLYGLUE_VALUE_UTF8, compare, (void*)ana) == POLYGLUE_OK);
+    CHECK(polyglue_value_read(page.items.items[0].name, POLYGLUE_VALUE_UTF8, compare, (void*)ana, NULL) == POLYGLUE_OK);
     directory_page_user_owned_clear(&page);
 
     const directory_pair_user_status input = {{7, {(const uint8_t*)bob, 3}}, DIRECTORY_STATUS_BLOCKED};
@@ -84,8 +84,8 @@ int main(void) {
     directory_page_string_owned strings = {POLYGLUE_TOKEN_INIT, 0, 0};
     CHECK(directory_directory_labels(owner, &strings, NULL) == POLYGLUE_PROVIDER_FAILED);
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK && polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C generics passed");
     return 0;
 }

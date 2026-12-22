@@ -40,7 +40,7 @@ static void POLYGLUE_CALL destroy_provider(void* cookie) {
 static polyglue_status create(polyglue_token context, const polyglue_provider_view* views, uint32_t count, const derived_table* table, int* destroyed, polyglue_token* owner) {
     const polyglue_contract_id contract = {{2}};
     const polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table->header, destroyed, destroy_provider, count, views};
-    return polyglue_provider_create(context, &descriptor, owner);
+    return polyglue_provider_create(context, &descriptor, owner, NULL);
 }
 
 /* A derived provider is entered through its own table or an advertised base view, and only an advertised view passes the support check. */
@@ -53,7 +53,7 @@ int main(void) {
     const polyglue_contract_id base = {{1}};
     const polyglue_contract_id derived = {{2}};
     const polyglue_contract_id unrelated = {{3}};
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
 
     {
         polyglue_provider_view views[1] = {{base, &table.base.header}};
@@ -65,19 +65,19 @@ int main(void) {
     CHECK(polyglue_provider_enter(owner, base, sizeof(base_table), &call, NULL) == POLYGLUE_OK);
     CHECK(call.table == &table.base.header && call.cookie == &destroyed);
     CHECK(((const base_table*)call.table)->name(call.cookie, &value) == POLYGLUE_OK && value == 7);
-    CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
+    CHECK(polyglue_provider_leave(call.pin, NULL) == POLYGLUE_OK);
 
     CHECK(polyglue_provider_enter(owner, derived, sizeof(derived_table), &call, NULL) == POLYGLUE_OK);
     CHECK(call.table == &table.header && ((const derived_table*)call.table)->age(call.cookie, &value) == POLYGLUE_OK && value == 9);
-    CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
+    CHECK(polyglue_provider_leave(call.pin, NULL) == POLYGLUE_OK);
 
-    CHECK(polyglue_provider_supports(owner, base, sizeof(base_table)) == POLYGLUE_OK);
-    CHECK(polyglue_provider_supports(owner, derived, sizeof(derived_table)) == POLYGLUE_OK);
-    CHECK(polyglue_provider_supports(owner, unrelated, sizeof(base_table)) == POLYGLUE_INCOMPATIBLE_CONTRACT);
-    CHECK(polyglue_provider_supports(owner, base, sizeof(derived_table)) == POLYGLUE_INCOMPATIBLE_ABI);
+    CHECK(polyglue_provider_supports(owner, base, sizeof(base_table), NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_supports(owner, derived, sizeof(derived_table), NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_supports(owner, unrelated, sizeof(base_table), NULL) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(polyglue_provider_supports(owner, base, sizeof(derived_table), NULL) == POLYGLUE_INCOMPATIBLE_ABI);
     CHECK(polyglue_provider_enter(owner, base, sizeof(derived_table), &call, NULL) == POLYGLUE_INCOMPATIBLE_ABI);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK && destroyed == 1);
-    CHECK(polyglue_provider_supports(owner, base, sizeof(base_table)) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK && destroyed == 1);
+    CHECK(polyglue_provider_supports(owner, base, sizeof(base_table), NULL) == POLYGLUE_STALE_HANDLE);
 
     const polyglue_provider_view missing[1] = {{base, NULL}};
     CHECK(create(context, missing, 1, &table, &destroyed, &owner) == POLYGLUE_INVALID_DESCRIPTOR);
@@ -89,6 +89,6 @@ int main(void) {
     CHECK(create(context, incompatible, 1, &table, &destroyed, &owner) == POLYGLUE_INCOMPATIBLE_ABI);
     CHECK(destroyed == 1);
 
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK && polyglue_context_release(context, NULL) == POLYGLUE_OK);
     return 0;
 }

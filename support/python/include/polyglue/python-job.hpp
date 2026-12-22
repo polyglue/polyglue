@@ -90,7 +90,7 @@ class Job {
         }
 
         std::uint8_t cancelled = 0;
-        const auto status = polyglue_async_execution_cancelled(job->storedExecution, &cancelled);
+        const auto status = polyglue_async_execution_cancelled(job->storedExecution, &cancelled, nullptr);
         return PyBool_FromLong(status != Status::Ok || cancelled != 0 ? 1 : 0);
     }
 
@@ -161,9 +161,9 @@ class Job {
 
         storedEnded = true;
         const auto finished = static_cast<Status>(storedFinish(*this, status, details));
-        (void)polyglue_async_execution_end(storedExecution);
-        (void)polyglue_async_execution_release(storedExecution);
-        (void)polyglue_async_completion_release(storedCompletion);
+        (void)polyglue_async_execution_end(storedExecution, nullptr);
+        (void)polyglue_async_execution_release(storedExecution, nullptr);
+        (void)polyglue_async_completion_release(storedCompletion, nullptr);
         return finished;
     }
 

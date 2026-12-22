@@ -7,7 +7,7 @@
 #define POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES UINT64_C(268435456)
 
 static inline polyglue_status polyglue_value_measure(polyglue_value_kind kind, polyglue_bytes_view view, uint64_t* total) {
-    const polyglue_status status = polyglue_value_validate(kind, view);
+    const polyglue_status status = polyglue_value_validate(kind, view, NULL);
 
     if (status != POLYGLUE_OK) {
         return status;

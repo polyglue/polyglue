@@ -101,7 +101,7 @@ A provider is your implementation of an interface. You write one C function per 
 
 A `polyglue_token` is a small value that stands for an object PolyGlue owns, such as a context or a provider. C cannot hold a C++ object, so it holds the token and passes it to every call. Start each token empty with `POLYGLUE_TOKEN_INIT`, let a call fill it in, and release it when you are done, because C has no collector to do it for you.
 
-Every function returns a `polyglue_status`, because C has no exceptions. `POLYGLUE_OK` means success. Any other value names what failed, and `polyglue_status_name` turns it into a readable name. Generated calls also take a last `polyglue_error_details**` output that receives the reason for a failure, as [Error details](#-error-details) explains.
+Every function returns a `polyglue_status`, because C has no exceptions. `POLYGLUE_OK` means success. Any other value names what failed, and `polyglue_status_name` turns it into a readable name. The runtime functions and the generated calls also take a last `polyglue_error_details**` output that receives the reason for a failure, as [Error details](#-error-details) explains. Pass `NULL` when the status is enough.
 
 `polyglue_context_open` takes the context options first. Pass `NULL` for a context without limits. To bound how many objects of a kind the context may hold at once, fill `polyglue_context_options` and set the limits you need. A limit counts only when `isSet` is 1, and a set limit must be at least 1. An unset limit leaves that kind unbounded. Creating one more object than a limit allows fails with `POLYGLUE_RESOURCE_EXHAUSTED` and creates nothing, and releasing an object frees its place again.
 
@@ -113,7 +113,7 @@ options.providers = (polyglue_limit){1, 0, 16};
 options.operations = (polyglue_limit){1, 0, 64};
 
 polyglue_token context = POLYGLUE_TOKEN_INIT;
-polyglue_status status = polyglue_context_open(&options, &context);
+polyglue_status status = polyglue_context_open(&options, &context, NULL);
 ```
 
 The limits are `providers`, `operations`, `cancellations`, `values`, `references`, `attachments`, `streams` and `data`.
@@ -124,7 +124,7 @@ To check that a test released everything it created, read the live objects of ea
 
 ```c
 polyglue_context_counts counts = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_context_counts)}};
-polyglue_status status = polyglue_context_counts_read(context, &counts);
+polyglue_status status = polyglue_context_counts_read(context, &counts, NULL);
 ```
 
 To see what happened in a context, open it with `traceEnabled` set to 1. The context then keeps the last 1024 transitions: context opened and closing, attachment opened and closing, provider created, and async operation started, cancelling and completed. Each event has the context, attachment and operation IDs, the elapsed time since the context opened in nanoseconds and the completion status. It never holds a value or a handle. `polyglue_context_trace_read` moves the oldest events out and reports how many events the full log could not keep. Tracing is off by default.
@@ -136,12 +136,12 @@ polyglue_context_options options = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_conte
 options.traceEnabled = 1;
 
 polyglue_token context = POLYGLUE_TOKEN_INIT;
-polyglue_status status = polyglue_context_open(&options, &context);
+polyglue_status status = polyglue_context_open(&options, &context, NULL);
 
 polyglue_trace_event events[64];
 uint32_t count = 0;
 uint64_t dropped = 0;
-status = polyglue_context_trace_read(context, events, 64, &count, &dropped);
+status = polyglue_context_trace_read(context, events, 64, &count, &dropped, NULL);
 
 for (uint32_t index = 0; index < count; ++index) {
     printf("%llu %u %u\n", (unsigned long long)events[index].elapsedNanoseconds, events[index].transition, events[index].status);
@@ -191,7 +191,7 @@ int main(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token calculator = POLYGLUE_TOKEN_INIT;
 
-    if (polyglue_context_open(NULL, &context) != POLYGLUE_OK) {
+    if (polyglue_context_open(NULL, &context, NULL) != POLYGLUE_OK) {
         return 1;
     }
 
@@ -209,9 +209,9 @@ int main(void) {
         printf("failed: %s\n", polyglue_status_name(status));
     }
 
-    polyglue_provider_release(calculator);
-    polyglue_context_close(context);
-    polyglue_context_release(context);
+    polyglue_provider_release(calculator, NULL);
+    polyglue_context_close(context, NULL);
+    polyglue_context_release(context, NULL);
     return status == POLYGLUE_OK ? 0 : 1;
 }
 ```
@@ -245,10 +245,10 @@ const polyglue_service_key key = calculator_calculator_service_key();
 polyglue_token context = POLYGLUE_TOKEN_INIT;
 polyglue_token provider = POLYGLUE_TOKEN_INIT;
 
-polyglue_runtime_context(&context);
+polyglue_runtime_context(&context, NULL);
 calculator_calculator_bind(context, &table, NULL, destroy, &provider);
-polyglue_service_set(key, provider);
-polyglue_provider_release(provider);
+polyglue_service_set(key, provider, NULL);
+polyglue_provider_release(provider, NULL);
 ```
 
 `polyglue_service_get` returns a handle that reaches the current implementation on every call. You can get it before anything is set. A call fails with `POLYGLUE_MISSING_SERVICE` while the slot is empty. Release the handle with `polyglue_provider_release` when you are done.
@@ -260,9 +260,9 @@ polyglue_token calculator = POLYGLUE_TOKEN_INIT;
 calculator_answer answer = {0};
 const calculator_operands input = {40, 2};
 
-polyglue_service_get(key, &calculator);
+polyglue_service_get(key, &calculator, NULL);
 calculator_calculator_sum(calculator, input, &answer, NULL);
-polyglue_provider_release(calculator);
+polyglue_provider_release(calculator, NULL);
 ```
 
 | Function | Behavior |
@@ -291,9 +291,9 @@ static int changes = 0;
 polyglue_notification notification = {&changes, calculator_changed, observer_released};
 polyglue_token observation = POLYGLUE_TOKEN_INIT;
 
-polyglue_service_observe(context, key, &notification, &observation);
-polyglue_service_notify(key);
-polyglue_service_observation_close(observation);
+polyglue_service_observe(context, key, &notification, &observation, NULL);
+polyglue_service_notify(key, NULL);
+polyglue_service_observation_close(observation, NULL);
 ```
 
 Closing never waits for a `notify` that is running, so `notify` may close its own observation. The full example is [examples/native-registry/registry-c.c](../../examples/native-registry/registry-c.c), and [tests/native/service-slots.c](../../tests/native/service-slots.c) covers every case. [Call code across languages](../cross-layer-calls.md#-service-slots) implements a media player in C with a pthread mutex.
@@ -406,7 +406,7 @@ const polyglue_bytes_view hello = {(const uint8_t *)"hello", 5};
 polyglue_token reply = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_echo(store, hello, &reply, NULL) == POLYGLUE_OK) {
-    polyglue_value_read(reply, POLYGLUE_VALUE_UTF8, print_text, NULL);
+    polyglue_value_read(reply, POLYGLUE_VALUE_UTF8, print_text, NULL, NULL);
 }
 
 polyglue_value_clear(&reply);
@@ -519,7 +519,7 @@ const demo_array_int32 input = {numbers, 3};
 polyglue_token output = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_sum(store, input, &output, NULL) == POLYGLUE_OK) {
-    polyglue_array_read(output, POLYGLUE_SCALAR_I32, print_numbers, NULL);
+    polyglue_array_read(output, POLYGLUE_SCALAR_I32, print_numbers, NULL, NULL);
 }
 
 polyglue_value_clear(&output);
@@ -547,7 +547,7 @@ static polyglue_status POLYGLUE_CALL print_names(void *cookie, const polyglue_li
 
     for (uint64_t index = 0; index < polyglue_list_count(list); ++index) {
         polyglue_bytes_view name = {0};
-        polyglue_list_get(list, index, &name);
+        polyglue_list_get(list, index, &name, NULL);
         printf("%.*s\n", (int)name.size, (const char *)name.data);
     }
 
@@ -559,7 +559,7 @@ const demo_list_string input = {names, 2};
 polyglue_token output = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_echo(store, input, &output, NULL) == POLYGLUE_OK) {
-    polyglue_list_read(output, POLYGLUE_LIST_UTF8, print_names, NULL);
+    polyglue_list_read(output, POLYGLUE_LIST_UTF8, print_names, NULL, NULL);
 }
 
 polyglue_value_clear(&output);
@@ -796,9 +796,9 @@ static polyglue_status POLYGLUE_CALL load(void *cookie, polyglue_token completio
     (void)id;
     const polyglue_bytes_view text = {(const uint8_t *)"loaded", 6};
     demo_store_load_complete(completion, text);
-    polyglue_async_execution_end(execution);
-    polyglue_async_execution_release(execution);
-    polyglue_async_completion_release(completion);
+    polyglue_async_execution_end(execution, NULL);
+    polyglue_async_execution_release(execution, NULL);
+    polyglue_async_completion_release(completion, NULL);
     return POLYGLUE_OK;
 }
 ```
@@ -813,11 +813,11 @@ polyglue_token text = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_load(context, store, 7, &operation) == POLYGLUE_OK) {
     if (demo_store_load_take(operation, &text, NULL) == POLYGLUE_OK) {
-        polyglue_value_read(text, POLYGLUE_VALUE_UTF8, print_text, NULL);
+        polyglue_value_read(text, POLYGLUE_VALUE_UTF8, print_text, NULL, NULL);
         polyglue_value_clear(&text);
     }
 
-    polyglue_async_operation_release(operation);
+    polyglue_async_operation_release(operation, NULL);
 }
 ```
 
@@ -830,7 +830,7 @@ static void POLYGLUE_CALL loaded(void *user, polyglue_status status, polyglue_to
     (void)user;
 
     if (status == POLYGLUE_OK) {
-        polyglue_value_read(*result, POLYGLUE_VALUE_UTF8, print_text, NULL);
+        polyglue_value_read(*result, POLYGLUE_VALUE_UTF8, print_text, NULL, NULL);
         polyglue_value_clear(result);
     } else if (details) {
         const polyglue_bytes_view message = polyglue_error_details_message(details);
@@ -843,7 +843,7 @@ demo_store_load_start_completion(context, store, 7, loaded, NULL);
 
 A provider reports a failure with `demo_store_load_fail(completion, status)`, or with `demo_store_load_fail_details(completion, details)` to send a message the caller can show. The caller receives those details: `_take` writes them to its last argument when it is not `NULL`, and you release them with `polyglue_error_details_destroy`. The completion function borrows them for the call. PolyGlue never creates a thread for you. If the provider works in the background, your code owns that thread or queue. You can also register a wakeup with `polyglue_async_watch` instead of polling.
 
-To cancel one operation, call `polyglue_async_cancel(operation)`. Its `_take` then returns `POLYGLUE_CANCELLED`. The provider sees the request through `polyglue_async_execution_cancelled(execution, &cancelled)`, or registers a one-shot wakeup with `polyglue_async_execution_watch(execution, &notification)`, which runs when the caller cancels or the context closes, and is dropped unrun when the execution ends. Cancelling only stops delivery. The provider still decides when its work stops, and it still ends the execution.
+To cancel one operation, call `polyglue_async_cancel(operation, NULL)`. Its `_take` then returns `POLYGLUE_CANCELLED`. The provider sees the request through `polyglue_async_execution_cancelled(execution, &cancelled, NULL)`, or registers a one-shot wakeup with `polyglue_async_execution_watch(execution, &notification, NULL)`, which runs when the caller cancels or the context closes, and is dropped unrun when the execution ends. Cancelling only stops delivery. The provider still decides when its work stops, and it still ends the execution.
 
 To cancel many calls together, add a `CancellationToken` parameter. This snippet follows [examples/native-cancellation/downloads-c.c](../../examples/native-cancellation/downloads-c.c).
 
@@ -861,15 +861,15 @@ interface Store {
 polyglue_token source = POLYGLUE_TOKEN_INIT;
 polyglue_token token = POLYGLUE_TOKEN_INIT;
 polyglue_token operation = POLYGLUE_TOKEN_INIT;
-polyglue_cancel_source_create(context, &source);
-polyglue_cancel_source_token(source, &token);
+polyglue_cancel_source_create(context, &source, NULL);
+polyglue_cancel_source_token(source, &token, NULL);
 
 demo_store_load(context, store, 7, token, &operation);
-polyglue_cancel_source_request(source);
+polyglue_cancel_source_request(source, NULL);
 
-polyglue_async_operation_release(operation);
-polyglue_cancel_token_release(token);
-polyglue_cancel_source_release(source);
+polyglue_async_operation_release(operation, NULL);
+polyglue_cancel_token_release(token, NULL);
+polyglue_cancel_source_release(source, NULL);
 ```
 
 A call that starts with an already cancelled token returns `POLYGLUE_CANCELLED` without entering the provider. Sync operations can take a token too, and the provider checks it with `polyglue_cancel_token_requested`. `polyglue_context_close` returns `POLYGLUE_DRAIN_PENDING` while async work is still running.
@@ -891,7 +891,7 @@ interface Crew {
 ```c
 const demo_list_agent members = {&scout, 1};
 demo_crew_gather(context, crew, members, &operation);
-polyglue_provider_release(scout); /* The operation keeps the agent alive. */
+polyglue_provider_release(scout, NULL); /* The operation keeps the agent alive. */
 ```
 
 ⚙️ **C · Take the Gathered Agents and Clear Your Copy**
@@ -903,7 +903,7 @@ if (demo_crew_gather_take(operation, &gathered, NULL) == POLYGLUE_OK) {
     demo_list_agent_owned_clear(&gathered);
 }
 
-polyglue_async_operation_release(operation);
+polyglue_async_operation_release(operation, NULL);
 ```
 
 ### ⏳ Static Async Operations
@@ -928,7 +928,7 @@ static void POLYGLUE_CALL forecasted(void *user, polyglue_status status, polyglu
     (void)details;
 
     if (status == POLYGLUE_OK) {
-        polyglue_value_read(*result, POLYGLUE_VALUE_UTF8, print_text, NULL);
+        polyglue_value_read(*result, POLYGLUE_VALUE_UTF8, print_text, NULL, NULL);
         polyglue_value_clear(result);
     }
 }
@@ -978,9 +978,9 @@ if (shop_http_client_shared(&client, &details) != POLYGLUE_OK) {
     return 1;
 }
 
-polyglue_runtime_context(&context);
+polyglue_runtime_context(&context, NULL);
 shop_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t *)url, strlen(url)}, fetched, NULL);
-polyglue_provider_release(client);
+polyglue_provider_release(client, NULL);
 ```
 
 `shop_http_client_create(&client, &details)` writes a new client in the same way.
@@ -1219,7 +1219,7 @@ polyglue_token progress = POLYGLUE_TOKEN_INIT;
 
 if (demo_progress_bind(context, &table, NULL, destroy, &progress) == POLYGLUE_OK) {
     demo_store_download(store, progress, NULL);
-    polyglue_provider_release(progress);
+    polyglue_provider_release(progress, NULL);
 }
 ```
 
@@ -1295,7 +1295,7 @@ polyglue_token pacer = {0};
 uint8_t goesOn = 0;
 transfers_downloader_pacer(downloader, 2, &pacer, NULL);
 transfers_progress_invoke(pacer, 1, 3, &goesOn, NULL);
-polyglue_provider_release(pacer);
+polyglue_provider_release(pacer, NULL);
 ```
 
 A synchronous operation can take an optional callback. Pass `transfers_optional_progress_none()` for no callback, or `transfers_optional_progress_some(progress)` for one. A present callback has the lifetime of its parameter.
@@ -1443,7 +1443,7 @@ static polyglue_status POLYGLUE_CALL watch(void *cookie, demo_store_watch_submit
     const polyglue_token *context = cookie;
     polyglue_token source = POLYGLUE_TOKEN_INIT;
     (void)details;
-    const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source);
+    const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source, NULL);
 
     if (status != POLYGLUE_OK) {
         return status;
@@ -1461,13 +1461,13 @@ The consumer subscribes and asks for a number of items. The producer offers item
 polyglue_token source = POLYGLUE_TOKEN_INIT;
 polyglue_token subscription = POLYGLUE_TOKEN_INIT;
 demo_store_watch(store, &source, NULL);
-polyglue_stream_subscribe(source, &subscription);
-polyglue_stream_request(subscription, 2);
+polyglue_stream_subscribe(source, &subscription, NULL);
+polyglue_stream_request(subscription, 2, NULL);
 
 demo_stream_int32_offer(producer, 1);
 demo_stream_int32_offer(producer, 2);
-polyglue_stream_end(producer, POLYGLUE_OK);
-polyglue_stream_release(producer);
+polyglue_stream_end(producer, POLYGLUE_OK, NULL);
+polyglue_stream_release(producer, NULL);
 
 demo_stream_int32_event event;
 
@@ -1495,9 +1495,9 @@ polyglue_error_details *failure = NULL;
 polyglue_error_details_publish(&failure, POLYGLUE_PROVIDER_FAILED, polyglue_error_text(""), polyglue_error_text("provider"), polyglue_error_text("The store is closed"));
 
 if (failure != NULL) {
-    polyglue_stream_fail(producer, failure);
+    polyglue_stream_fail(producer, failure, NULL);
 } else {
-    polyglue_stream_end(producer, POLYGLUE_PROVIDER_FAILED);
+    polyglue_stream_end(producer, POLYGLUE_PROVIDER_FAILED, NULL);
 }
 ```
 
@@ -1533,7 +1533,7 @@ interface Press {
 
 ```c
 polyglue_token cover = POLYGLUE_TOKEN_INIT;
-polyglue_data_retain(photo, &cover);
+polyglue_data_retain(photo, &cover, NULL);
 const archive_page page = {{1, cover}, {&cover, 1}};
 archive_stream_page_offer(producer, page);
 polyglue_data_clear(&cover);
@@ -1581,13 +1581,13 @@ interface Store {
 const uint8_t bytes[] = {1, 2, 3};
 const polyglue_bytes_view view = {bytes, sizeof(bytes)};
 polyglue_token stored = POLYGLUE_TOKEN_INIT;
-polyglue_data_copy(context, view, &stored);
+polyglue_data_copy(context, view, &stored, NULL);
 
 polyglue_token data = POLYGLUE_TOKEN_INIT;
 uint64_t size = 0;
 
 if (demo_store_load(store, &data, NULL) == POLYGLUE_OK) {
-    polyglue_data_size(data, &size);
+    polyglue_data_size(data, &size, NULL);
 }
 
 polyglue_data_clear(&data);
@@ -1636,6 +1636,23 @@ The constant becomes `NAMES_LIMIT`. Every PolyGlue target uses the C header, so 
 
 Every generated operation takes a last `polyglue_error_details **details` output. Pass `NULL` when you only need the status. When the call fails, it fills the output with the failing operation, the phase and a safe UTF-8 message of at most 4096 bytes, and you release it with `polyglue_error_details_destroy`. A successful call leaves it empty.
 
+The runtime functions, such as `polyglue_context_open` and `polyglue_service_get`, take the same output. Their operation is the name of the function, their phase is `runtime` and their message says what the status means. A poll that has no outcome yet returns `POLYGLUE_NOT_READY` and fills nothing, because it has not failed.
+
+⚙️ **C · Print Why a Runtime Function Failed**
+
+```c
+polyglue_error_details *details = NULL;
+
+if (polyglue_provider_release(owner, &details) != POLYGLUE_OK) {
+    const polyglue_bytes_view operation = polyglue_error_details_operation(details);
+    const polyglue_bytes_view message = polyglue_error_details_message(details);
+    fprintf(stderr, "%.*s: %.*s\n", (int)operation.size, (const char *)operation.data, (int)message.size, (const char *)message.data);
+    polyglue_error_details_destroy(details);
+}
+```
+
+The generated helpers that bind an implementation, start or complete an async operation, or move a stream element return only a status.
+
 ⚙️ **C · Print Why a Call Failed**
 
 ```c
@@ -1668,8 +1685,8 @@ polyglue_token weak = POLYGLUE_TOKEN_INIT;
 polyglue_token owner = POLYGLUE_TOKEN_INIT;
 uint32_t present = 0;
 
-polyglue_provider_weaken(listener, &weak);
-polyglue_weak_upgrade(weak, &owner, &present);
+polyglue_provider_weaken(listener, &weak, NULL);
+polyglue_weak_upgrade(weak, &owner, &present, NULL);
 ```
 
 `polyglue_weak_upgrade` sets `present` to 1 and returns a new owner while some owner still holds the implementation, and sets it to 0 after the last owner has gone. Release the owner with `polyglue_provider_release`, copy a weak ticket with `polyglue_weak_retain` and release it with `polyglue_weak_release`. A token of another kind fails with `POLYGLUE_WRONG_HANDLE_KIND` and a token from another process with `POLYGLUE_INVALID_ORIGIN`, never as absence.

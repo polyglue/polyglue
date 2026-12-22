@@ -4,6 +4,7 @@
 #include <polyglue/abi.h>
 
 #include <memory>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <polyglue/weak-handle.hpp>
@@ -17,11 +18,8 @@ class WeakRefAbi {
     template <typename T>
     static WeakRef<T> retain(abi::Token weak) {
         abi::Token copy{};
-        const auto status = static_cast<Status>(polyglue_weak_retain(weak, &copy));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_weak_retain(weak, &copy, runtime.details()));
 
         return WeakRef<T>(std::make_shared<const WeakHandle>(copy));
     }

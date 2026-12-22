@@ -16,9 +16,9 @@ static polyglue_bytes_view view(const char* text, size_t size) {
 }
 
 static void finish(polyglue_token completion, polyglue_token execution) {
-    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(completion, NULL) == POLYGLUE_OK);
 }
 
 static polyglue_status POLYGLUE_CALL login(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_bytes_view email, polyglue_bytes_view password) {
@@ -84,7 +84,7 @@ int main(void) {
     int errors = 0;
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token provider = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(auth_login_service_bind(context, &table, &errors, destroy, &provider) == POLYGLUE_OK);
     polyglue_bytes_view email = view("user@example.org", 16);
     const polyglue_bytes_view password = view("test", 4);
@@ -95,11 +95,11 @@ int main(void) {
     CHECK(auth_login_service_login(context, provider, email, password, &operation) == POLYGLUE_OK);
     CHECK(auth_login_service_login_take(operation, &result, NULL) == POLYGLUE_OK);
     CHECK(result.initialized == 1 && result.tag == 0);
-    CHECK(polyglue_value_read(result.payload.success.userId, POLYGLUE_VALUE_UTF8, check_text, &email) == POLYGLUE_OK);
+    CHECK(polyglue_value_read(result.payload.success.userId, POLYGLUE_VALUE_UTF8, check_text, &email, NULL) == POLYGLUE_OK);
     CHECK(auth_login_service_login_take(operation, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
     auth_result_7_session_login_error_owned_clear(&result);
     CHECK(result.initialized == 0);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     CHECK(auth_login_service_login(context, provider, email, empty, &operation) == POLYGLUE_OK);
@@ -107,13 +107,13 @@ int main(void) {
     CHECK(result.initialized == 1 && result.tag == 1);
     CHECK(result.payload.failure == AUTH_LOGIN_ERROR_INVALID_CREDENTIALS);
     auth_result_7_session_login_error_owned_clear(&result);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     CHECK(auth_login_service_login(context, provider, email, view("x", 1), &operation) == POLYGLUE_OK);
     CHECK(auth_login_service_login_take(operation, &result, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(result.initialized == 0);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     auth_result_4_void_string_owned signedOut = {0};
@@ -121,7 +121,7 @@ int main(void) {
     CHECK(auth_login_service_logout_take(operation, &signedOut, NULL) == POLYGLUE_OK);
     CHECK(signedOut.initialized == 1 && signedOut.tag == 0);
     auth_result_4_void_string_owned_clear(&signedOut);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 
     errors = 1;
     operation = (polyglue_token){0};
@@ -129,9 +129,9 @@ int main(void) {
     CHECK(auth_login_service_logout_take(operation, &signedOut, NULL) == POLYGLUE_OK);
     CHECK(signedOut.initialized == 1 && signedOut.tag == 1);
     polyglue_bytes_view offline = view("offline", 7);
-    CHECK(polyglue_value_read(signedOut.payload.failure, POLYGLUE_VALUE_UTF8, check_text, &offline) == POLYGLUE_OK);
+    CHECK(polyglue_value_read(signedOut.payload.failure, POLYGLUE_VALUE_UTF8, check_text, &offline, NULL) == POLYGLUE_OK);
     auth_result_4_void_string_owned_clear(&signedOut);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 
     auth_result_5_int32_int32_owned validation = {0};
     CHECK(auth_login_service_validate(provider, email, &validation, NULL) == POLYGLUE_OK);
@@ -140,7 +140,7 @@ int main(void) {
     CHECK(auth_login_service_validate(provider, empty, &validation, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(validation.initialized == 0);
 
-    CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(provider, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
 }

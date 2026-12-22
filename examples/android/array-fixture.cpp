@@ -26,14 +26,14 @@ class PackedCalls {
         }
 
         abi::Token token{};
-        const auto found = polyglue_service_get(key, &token);
+        const auto found = polyglue_service_get(key, &token, nullptr);
 
         if (found != Status::Ok) {
             return polyglue::jni::Values::statusWord(found);
         }
 
         const auto status = polyglue::jni::Values::writeToken(env, owner, token) ? call(env, nullptr, owner, operation, input, inputBytes, output, outputBytes) : polyglue::jni::Values::statusWord(Status::InternalError);
-        const auto released = polyglue_provider_release(token);
+        const auto released = polyglue_provider_release(token, nullptr);
         return released == Status::Ok ? status : polyglue::jni::Values::statusWord(released);
     }
 };

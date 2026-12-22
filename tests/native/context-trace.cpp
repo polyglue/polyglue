@@ -52,21 +52,21 @@ class ContextTraceTest {
     static abi::Token open(uint32_t traceEnabled) {
         const auto chosen = options(traceEnabled);
         abi::Token context{};
-        CHECK(polyglue_context_open(&chosen, &context) == Status::Ok);
+        CHECK(polyglue_context_open(&chosen, &context, nullptr) == Status::Ok);
         return context;
     }
 
     static abi::Token provider(abi::Token scope, Fixture& fixture) {
         abi::Token owner{};
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, &fixture, noop};
-        CHECK(polyglue_provider_create(scope, &descriptor, &owner) == Status::Ok);
+        CHECK(polyglue_provider_create(scope, &descriptor, &owner, nullptr) == Status::Ok);
         return owner;
     }
 
     static std::vector<abi::TraceEvent> drain(abi::Token context, uint64_t& dropped) {
         std::vector<abi::TraceEvent> events(2048);
         uint32_t count = 0;
-        CHECK(polyglue_context_trace_read(context, events.data(), static_cast<uint32_t>(events.size()), &count, &dropped) == Status::Ok);
+        CHECK(polyglue_context_trace_read(context, events.data(), static_cast<uint32_t>(events.size()), &count, &dropped, nullptr) == Status::Ok);
         events.resize(count);
         return events;
     }
@@ -80,29 +80,29 @@ class ContextTraceTest {
         CHECK(drain(context, dropped).empty() && dropped == 0);
 
         abi::Token defaults{};
-        CHECK(polyglue_context_open(nullptr, &defaults) == Status::Ok);
+        CHECK(polyglue_context_open(nullptr, &defaults, nullptr) == Status::Ok);
         CHECK(drain(defaults, dropped).empty() && dropped == 0);
 
         auto invalid = options(2);
         abi::Token rejected{};
-        CHECK(polyglue_context_open(&invalid, &rejected) == Status::InvalidDescriptor && rejected.ticket == 0);
+        CHECK(polyglue_context_open(&invalid, &rejected, nullptr) == Status::InvalidDescriptor && rejected.ticket == 0);
         invalid = options(1);
         invalid.reserved = 1;
-        CHECK(polyglue_context_open(&invalid, &rejected) == Status::InvalidDescriptor && rejected.ticket == 0);
+        CHECK(polyglue_context_open(&invalid, &rejected, nullptr) == Status::InvalidDescriptor && rejected.ticket == 0);
 
         abi::TraceEvent event{};
         uint32_t count = 0;
-        CHECK(polyglue_context_trace_read(context, &event, 1, nullptr, &dropped) == Status::InvalidArgument);
-        CHECK(polyglue_context_trace_read(context, &event, 1, &count, nullptr) == Status::InvalidArgument);
-        CHECK(polyglue_context_trace_read(context, nullptr, 1, &count, &dropped) == Status::InvalidArgument);
-        CHECK(polyglue_context_trace_read(context, nullptr, 0, &count, &dropped) == Status::Ok && count == 0);
-        CHECK(polyglue_context_trace_read(abi::Token{}, &event, 1, &count, &dropped) != Status::Ok && count == 0 && dropped == 0);
+        CHECK(polyglue_context_trace_read(context, &event, 1, nullptr, &dropped, nullptr) == Status::InvalidArgument);
+        CHECK(polyglue_context_trace_read(context, &event, 1, &count, nullptr, nullptr) == Status::InvalidArgument);
+        CHECK(polyglue_context_trace_read(context, nullptr, 1, &count, &dropped, nullptr) == Status::InvalidArgument);
+        CHECK(polyglue_context_trace_read(context, nullptr, 0, &count, &dropped, nullptr) == Status::Ok && count == 0);
+        CHECK(polyglue_context_trace_read(abi::Token{}, &event, 1, &count, &dropped, nullptr) != Status::Ok && count == 0 && dropped == 0);
 
-        CHECK(polyglue_provider_release(owner) == Status::Ok);
+        CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
 
         for (const auto& closed : {context, defaults}) {
-            CHECK(polyglue_context_close(closed) == Status::Ok);
-            CHECK(polyglue_context_release(closed) == Status::Ok);
+            CHECK(polyglue_context_close(closed, nullptr) == Status::Ok);
+            CHECK(polyglue_context_release(closed, nullptr) == Status::Ok);
         }
     }
 
@@ -111,7 +111,7 @@ class ContextTraceTest {
         const auto context = open(1);
         static constexpr abi::Executor ownerExecutor{{abi::abiVersion, sizeof(abi::Executor)}, nullptr, alwaysCurrent, rejectTasks, nullptr};
         abi::Token attachment{};
-        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &attachment) == Status::Ok);
+        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &attachment, nullptr) == Status::Ok);
         Fixture fixture;
         const auto owner = provider(attachment, fixture);
         abi::AsyncPayload arguments{&fixture, noop};
@@ -120,22 +120,22 @@ class ContextTraceTest {
         abi::Token preparedAgain{};
         abi::Token completed{};
         abi::Token cancelled{};
-        CHECK(polyglue_async_prepare(context, owner, contract, sizeof(table), contract, enter, &arguments, &prepared) == Status::Ok);
-        CHECK(polyglue_async_start(prepared, &completed) == Status::Ok);
+        CHECK(polyglue_async_prepare(context, owner, contract, sizeof(table), contract, enter, &arguments, &prepared, nullptr) == Status::Ok);
+        CHECK(polyglue_async_start(prepared, &completed, nullptr) == Status::Ok);
         const auto first = fixture.invocation;
         abi::AsyncPayload failure{};
-        CHECK(polyglue_async_complete(first.completion, contract, Status::ProviderFailed, &failure) == Status::Ok);
-        CHECK(polyglue_async_prepare(context, owner, contract, sizeof(table), contract, enter, &moreArguments, &preparedAgain) == Status::Ok);
-        CHECK(polyglue_async_start(preparedAgain, &cancelled) == Status::Ok);
+        CHECK(polyglue_async_complete(first.completion, contract, Status::ProviderFailed, &failure, nullptr) == Status::Ok);
+        CHECK(polyglue_async_prepare(context, owner, contract, sizeof(table), contract, enter, &moreArguments, &preparedAgain, nullptr) == Status::Ok);
+        CHECK(polyglue_async_start(preparedAgain, &cancelled, nullptr) == Status::Ok);
         const auto second = fixture.invocation;
-        CHECK(polyglue_async_cancel(cancelled) == Status::Ok);
-        CHECK(polyglue_async_cancel(cancelled) == Status::Ok);
-        CHECK(polyglue_attachment_close(attachment) == Status::DrainPending);
+        CHECK(polyglue_async_cancel(cancelled, nullptr) == Status::Ok);
+        CHECK(polyglue_async_cancel(cancelled, nullptr) == Status::Ok);
+        CHECK(polyglue_attachment_close(attachment, nullptr) == Status::DrainPending);
 
         abi::TraceEvent oldest{};
         uint32_t count = 0;
         uint64_t dropped = 9;
-        CHECK(polyglue_context_trace_read(context, &oldest, 1, &count, &dropped) == Status::Ok && count == 1 && dropped == 0);
+        CHECK(polyglue_context_trace_read(context, &oldest, 1, &count, &dropped, nullptr) == Status::Ok && count == 1 && dropped == 0);
         CHECK(oldest.transition == abi::traceContextOpened && oldest.context != 0 && oldest.attachment == 0 && oldest.operation == 0);
 
         const auto events = drain(context, dropped);
@@ -154,23 +154,23 @@ class ContextTraceTest {
         CHECK(drain(context, dropped).empty() && dropped == 0);
 
         for (const auto& invocation : {first, second}) {
-            CHECK(polyglue_async_execution_end(invocation.execution) == Status::Ok);
-            CHECK(polyglue_async_execution_release(invocation.execution) == Status::Ok);
-            CHECK(polyglue_async_completion_release(invocation.completion) == Status::Ok);
+            CHECK(polyglue_async_execution_end(invocation.execution, nullptr) == Status::Ok);
+            CHECK(polyglue_async_execution_release(invocation.execution, nullptr) == Status::Ok);
+            CHECK(polyglue_async_completion_release(invocation.completion, nullptr) == Status::Ok);
         }
 
-        CHECK(polyglue_async_operation_release(completed) == Status::Ok);
-        CHECK(polyglue_async_operation_release(cancelled) == Status::Ok);
-        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
-        CHECK(polyglue_async_prepared_release(preparedAgain) == Status::Ok);
-        CHECK(polyglue_provider_release(owner) == Status::Ok);
-        CHECK(polyglue_attachment_await_closed(attachment, 1000) == Status::Ok);
-        CHECK(polyglue_attachment_release(attachment) == Status::Ok);
-        CHECK(polyglue_context_close(context) == Status::Ok);
-        CHECK(polyglue_context_close(context) == Status::Ok);
+        CHECK(polyglue_async_operation_release(completed, nullptr) == Status::Ok);
+        CHECK(polyglue_async_operation_release(cancelled, nullptr) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared, nullptr) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(preparedAgain, nullptr) == Status::Ok);
+        CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
+        CHECK(polyglue_attachment_await_closed(attachment, 1000, nullptr) == Status::Ok);
+        CHECK(polyglue_attachment_release(attachment, nullptr) == Status::Ok);
+        CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
         const auto closing = drain(context, dropped);
         CHECK(closing.size() == 1 && closing[0].transition == abi::traceContextClosing && dropped == 0);
-        CHECK(polyglue_context_release(context) == Status::Ok);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
     }
 
     // The log keeps a bounded number of events, counts every event it could not keep and reports each drop once.
@@ -191,11 +191,11 @@ class ContextTraceTest {
         CHECK(drain(context, dropped).size() == 1 && dropped == 0);
 
         for (const auto& owner : owners) {
-            CHECK(polyglue_provider_release(owner) == Status::Ok);
+            CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
         }
 
-        CHECK(polyglue_context_close(context) == Status::Ok);
-        CHECK(polyglue_context_release(context) == Status::Ok);
+        CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
     }
 };
 

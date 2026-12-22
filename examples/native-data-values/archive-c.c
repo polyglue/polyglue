@@ -44,7 +44,7 @@ static polyglue_status POLYGLUE_CALL total(void* cookie, archive_list_data_ref c
 
     for (uint64_t index = 0; index < chunks.count; ++index) {
         uint64_t size = 0;
-        CHECK(polyglue_data_size(chunks.items[index], &size) == POLYGLUE_OK);
+        CHECK(polyglue_data_size(chunks.items[index], &size, NULL) == POLYGLUE_OK);
         *result += size;
     }
 
@@ -66,8 +66,8 @@ static polyglue_status POLYGLUE_CALL shelve(void* cookie, archive_shelf shelf, a
 }
 
 static void finish(polyglue_token completion, polyglue_token execution) {
-    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK && polyglue_async_execution_release(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(execution, NULL) == POLYGLUE_OK && polyglue_async_execution_release(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(completion, NULL) == POLYGLUE_OK);
 }
 
 static polyglue_status POLYGLUE_CALL fetch(void* cookie, polyglue_token completion, polyglue_token execution, int32_t size) {
@@ -82,7 +82,7 @@ static polyglue_status POLYGLUE_CALL measure(void* cookie, polyglue_token comple
     uint64_t first = 0;
     uint64_t second = 0;
     (void)cookie;
-    CHECK(polyglue_data_size(data, &first) == POLYGLUE_OK && polyglue_data_size(extra, &second) == POLYGLUE_OK);
+    CHECK(polyglue_data_size(data, &first, NULL) == POLYGLUE_OK && polyglue_data_size(extra, &second, NULL) == POLYGLUE_OK);
     CHECK(archive_loader_measure_complete(completion, first + second) == POLYGLUE_OK);
     finish(completion, execution);
     return POLYGLUE_OK;
@@ -130,8 +130,8 @@ int main(void) {
     const polyglue_bytes_view source = {bytes, 4};
     uint64_t before = 0;
     uint64_t after = 0;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
-    CHECK(polyglue_data_copy(context, source, &stored) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_data_copy(context, source, &stored, NULL) == POLYGLUE_OK);
     CHECK(archive_archive_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
     polyglue_data_copy_count(&before, NULL);
 
@@ -157,7 +157,7 @@ int main(void) {
     coverShelf.payload.cover = stored;
     archive_shelf_owned shelved = {0, 0, {POLYGLUE_TOKEN_INIT}};
     uint64_t shelvedSize = 0;
-    CHECK(archive_archive_shelve(owner, coverShelf, &shelved, NULL) == POLYGLUE_OK && shelved.tag == ARCHIVE_SHELF_COVER && polyglue_data_size(shelved.payload.cover, &shelvedSize) == POLYGLUE_OK && shelvedSize == 4);
+    CHECK(archive_archive_shelve(owner, coverShelf, &shelved, NULL) == POLYGLUE_OK && shelved.tag == ARCHIVE_SHELF_COVER && polyglue_data_size(shelved.payload.cover, &shelvedSize, NULL) == POLYGLUE_OK && shelvedSize == 4);
     archive_shelf_owned_clear(&shelved);
 
     static const archive_loader_table loaderTable = {{POLYGLUE_ABI_VERSION, sizeof(archive_loader_table)}, fetch, measure, keep, stack};
@@ -166,48 +166,48 @@ int main(void) {
     polyglue_token fetched = POLYGLUE_TOKEN_INIT;
     CHECK(archive_loader_bind(context, &loaderTable, NULL, destroy, &loader) == POLYGLUE_OK);
     CHECK(archive_loader_fetch(context, loader, 3, &operation) == POLYGLUE_OK);
-    CHECK(archive_loader_fetch_take(operation, &fetched, NULL) == POLYGLUE_OK && polyglue_data_size(fetched, &size) == POLYGLUE_OK && size == 4);
+    CHECK(archive_loader_fetch_take(operation, &fetched, NULL) == POLYGLUE_OK && polyglue_data_size(fetched, &size, NULL) == POLYGLUE_OK && size == 4);
     polyglue_data_clear(&fetched);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 
     uint64_t measured = 0;
     polyglue_token operation2 = POLYGLUE_TOKEN_INIT;
     CHECK(archive_loader_measure(context, loader, stored, stored, &operation2) == POLYGLUE_OK);
     CHECK(archive_loader_measure_take(operation2, &measured, NULL) == POLYGLUE_OK && measured == 8);
-    CHECK(polyglue_async_operation_release(operation2) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation2, NULL) == POLYGLUE_OK);
 
     /* The started operation retains the DataRef owners inside the page, so the caller releases its own before the loader answers. */
     polyglue_token scratch = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_data_retain(stored, &scratch) == POLYGLUE_OK);
+    CHECK(polyglue_data_retain(stored, &scratch, NULL) == POLYGLUE_OK);
     const archive_page page = {{1, scratch}, {&scratch, 1}};
     polyglue_token operation3 = POLYGLUE_TOKEN_INIT;
     CHECK(archive_loader_keep(context, loader, page, &operation3) == POLYGLUE_OK);
     polyglue_data_clear(&scratch);
     uint64_t keptSize = 0;
-    CHECK(keptPage.cover.present == 1 && polyglue_data_size(keptPage.cover.value, &keptSize) == POLYGLUE_OK && keptSize == 4 && keptPage.chunks.count == 1);
+    CHECK(keptPage.cover.present == 1 && polyglue_data_size(keptPage.cover.value, &keptSize, NULL) == POLYGLUE_OK && keptSize == 4 && keptPage.chunks.count == 1);
     CHECK(archive_loader_keep_complete(keepCompletion, keptPage) == POLYGLUE_OK);
     finish(keepCompletion, keepExecution);
     archive_page_owned keptOwned = {{0, 0, POLYGLUE_TOKEN_INIT}, {NULL, 0}};
     CHECK(archive_loader_keep_take(operation3, &keptOwned, NULL) == POLYGLUE_OK && keptOwned.cover.present == 1 && keptOwned.chunks.count == 1);
     archive_page_owned_clear(&keptOwned);
-    CHECK(polyglue_async_operation_release(operation3) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(loader) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation3, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(loader, NULL) == POLYGLUE_OK);
 
     /* A stream item retains the DataRef owners inside its page, so the producer releases its own before the consumer reads them. */
     polyglue_token producer = POLYGLUE_TOKEN_INIT;
     polyglue_token pages = POLYGLUE_TOKEN_INIT;
     polyglue_token subscription = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_stream_create(context, 2, &producer, &pages) == POLYGLUE_OK);
-    CHECK(polyglue_stream_subscribe(pages, &subscription) == POLYGLUE_OK && polyglue_stream_request(subscription, 2) == POLYGLUE_OK);
-    CHECK(polyglue_data_retain(stored, &scratch) == POLYGLUE_OK);
+    CHECK(polyglue_stream_create(context, 2, &producer, &pages, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_stream_subscribe(pages, &subscription, NULL) == POLYGLUE_OK && polyglue_stream_request(subscription, 2, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_data_retain(stored, &scratch, NULL) == POLYGLUE_OK);
     const archive_page printed = {{1, scratch}, {&scratch, 1}};
     CHECK(archive_stream_page_offer(producer, printed) == POLYGLUE_OK);
     polyglue_data_clear(&scratch);
-    CHECK(polyglue_stream_end(producer, POLYGLUE_OK) == POLYGLUE_OK && polyglue_stream_release(producer) == POLYGLUE_OK);
+    CHECK(polyglue_stream_end(producer, POLYGLUE_OK, NULL) == POLYGLUE_OK && polyglue_stream_release(producer, NULL) == POLYGLUE_OK);
     archive_stream_page_event pageEvent = {0, POLYGLUE_OK, {{0, POLYGLUE_TOKEN_INIT}, {NULL, 0}}, {NULL, NULL}, NULL};
     uint64_t pageSize = 0;
     CHECK(archive_stream_page_take(subscription, &pageEvent) == POLYGLUE_OK && pageEvent.kind == POLYGLUE_STREAM_ITEM && pageEvent.value.cover.present == 1 && pageEvent.value.chunks.count == 1);
-    CHECK(polyglue_data_size(pageEvent.value.cover.value, &pageSize) == POLYGLUE_OK && pageSize == 4 && polyglue_data_size(pageEvent.value.chunks.items[0], &pageSize) == POLYGLUE_OK && pageSize == 4);
+    CHECK(polyglue_data_size(pageEvent.value.cover.value, &pageSize, NULL) == POLYGLUE_OK && pageSize == 4 && polyglue_data_size(pageEvent.value.chunks.items[0], &pageSize, NULL) == POLYGLUE_OK && pageSize == 4);
     archive_stream_page_event_clear(&pageEvent);
     CHECK(archive_stream_page_take(subscription, &pageEvent) == POLYGLUE_OK && pageEvent.kind == POLYGLUE_STREAM_END && pageEvent.status == POLYGLUE_OK);
     archive_stream_page_event_clear(&pageEvent);
@@ -217,8 +217,8 @@ int main(void) {
     polyglue_data_copy_count(&after, NULL);
     CHECK(after == before);
     polyglue_data_clear(&stored);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK && polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C data values passed");
     return 0;
 }

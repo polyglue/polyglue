@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_ABI_H
 #define POLYGLUE_ABI_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #if defined(_WIN32)
@@ -23,7 +24,7 @@
 extern "C" {
 #endif
 
-#define POLYGLUE_ABI_VERSION 2u
+#define POLYGLUE_ABI_VERSION 3u
 
 /* The status of every call. C and C++ share this fixed-width type, so a function has the same type in both languages, even when one calls the other through a pointer. */
 typedef uint32_t polyglue_status;
@@ -151,6 +152,9 @@ typedef struct polyglue_abi_header {
     uint32_t structSize;
 } polyglue_abi_header;
 
+/* Owned details of a failed call. polyglue/error-details.h declares the functions that read and destroy them. */
+typedef struct polyglue_error_details polyglue_error_details;
+
 typedef struct polyglue_token {
     uint64_t origin[2];
     uint64_t context;
@@ -250,41 +254,39 @@ typedef struct polyglue_trace_event {
 
 POLYGLUE_API const char* POLYGLUE_CALL polyglue_status_name(polyglue_status status);
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_open(const polyglue_context_options* options, polyglue_token* control);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_close(polyglue_token control);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_release(polyglue_token control);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_open(const polyglue_context_options* options, polyglue_token* control, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_close(polyglue_token control, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_release(polyglue_token control, polyglue_error_details** details);
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_await_closed(polyglue_token control, uint64_t timeoutMilliseconds);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_counts_read(polyglue_token control, polyglue_context_counts* counts);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_await_closed(polyglue_token control, uint64_t timeoutMilliseconds, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_counts_read(polyglue_token control, polyglue_context_counts* counts, polyglue_error_details** details);
 /* Moves up to capacity of the oldest traced events into events, in the order they happened, and reports the events the full or busy log could not keep since the last read. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_trace_read(polyglue_token control, polyglue_trace_event* events, uint32_t capacity, uint32_t* count, uint64_t* dropped);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_close(polyglue_token attachment);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_await_closed(polyglue_token attachment, uint64_t timeoutMilliseconds);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_release(polyglue_token attachment);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_reference(polyglue_token ticket, polyglue_token* reference);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_reference_release(polyglue_token reference);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_trace_read(polyglue_token control, polyglue_trace_event* events, uint32_t capacity, uint32_t* count, uint64_t* dropped, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_close(polyglue_token attachment, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_await_closed(polyglue_token attachment, uint64_t timeoutMilliseconds, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_release(polyglue_token attachment, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_reference(polyglue_token ticket, polyglue_token* reference, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_reference_release(polyglue_token reference, polyglue_error_details** details);
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_create(polyglue_token scope, const polyglue_provider_descriptor* descriptor, polyglue_token* owner);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_retain(polyglue_token owner, polyglue_token* retained);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_release(polyglue_token owner);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_lease(polyglue_token owner, uint32_t flags, polyglue_token* lease);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_create(polyglue_token scope, const polyglue_provider_descriptor* descriptor, polyglue_token* owner, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_retain(polyglue_token owner, polyglue_token* retained, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_release(polyglue_token owner, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_lease(polyglue_token owner, uint32_t flags, polyglue_token* lease, polyglue_error_details** details);
 /* A weak reference names a provider without keeping it alive. An upgrade sets present to 1 and returns a new owner, or sets it to 0 once every owner has gone. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_weaken(polyglue_token owner, polyglue_token* weak);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_upgrade(polyglue_token weak, polyglue_token* owner, uint32_t* present);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_retain(polyglue_token weak, polyglue_token* retained);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_release(polyglue_token weak);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_revoke(polyglue_token lease);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_weaken(polyglue_token owner, polyglue_token* weak, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_upgrade(polyglue_token weak, polyglue_token* owner, uint32_t* present, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_retain(polyglue_token weak, polyglue_token* retained, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_release(polyglue_token weak, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_revoke(polyglue_token lease, polyglue_error_details** details);
 /* A transfer hands a provider owner to another attachment of the same context. It holds its own owner until the destination claims it once on its executor or its holder abandons it, and closing either attachment or the context revokes it, after which a claim fails and the holder still abandons it. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_transfer_create(polyglue_token owner, polyglue_token destination, polyglue_token* transfer);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_transfer_claim(polyglue_token transfer, polyglue_token destination, polyglue_token* owner);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_transfer_abandon(polyglue_token transfer);
-/* Owned details of a failed call. polyglue/error-details.h declares the functions that read and destroy them. */
-typedef struct polyglue_error_details polyglue_error_details;
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_transfer_create(polyglue_token owner, polyglue_token destination, polyglue_token* transfer, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_transfer_claim(polyglue_token transfer, polyglue_token destination, polyglue_token* owner, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_transfer_abandon(polyglue_token transfer, polyglue_error_details** details);
 
 /* Admits a call and pins its implementation. When the call reaches the empty slot of a service whose implementation the IDL names, admission creates it first, and a failed creation publishes what happened and what to do into the optional details output. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_enter(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call, polyglue_error_details** details);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_leave(polyglue_token pin);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_supports(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_leave(polyglue_token pin, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_supports(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_error_details** details);
 
 static inline int polyglue_provider_is_empty(polyglue_token owner) {
     return !owner.origin[0] && !owner.origin[1] && !owner.context && !owner.ticket;
@@ -297,7 +299,7 @@ static inline polyglue_status polyglue_provider_check(polyglue_token owner) {
 static inline void polyglue_provider_clear(polyglue_token* owner) {
     if (!polyglue_provider_is_empty(*owner)) {
         const polyglue_token empty = POLYGLUE_TOKEN_INIT;
-        (void)polyglue_provider_release(*owner);
+        (void)polyglue_provider_release(*owner, NULL);
         *owner = empty;
     }
 }
@@ -305,7 +307,7 @@ static inline void polyglue_provider_clear(polyglue_token* owner) {
 static inline void polyglue_weak_clear(polyglue_token* weak) {
     if (!polyglue_provider_is_empty(*weak)) {
         const polyglue_token empty = POLYGLUE_TOKEN_INIT;
-        (void)polyglue_weak_release(*weak);
+        (void)polyglue_weak_release(*weak, NULL);
         *weak = empty;
     }
 }

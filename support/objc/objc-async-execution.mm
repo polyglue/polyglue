@@ -29,7 +29,7 @@
 
 - (BOOL)isCancelled {
     uint8_t cancelled = 0;
-    const auto status = polyglue_async_execution_cancelled(storedExecution, &cancelled);
+    const auto status = polyglue_async_execution_cancelled(storedExecution, &cancelled, nullptr);
     return status != polyglue::Status::Ok || cancelled != 0 ? YES : NO;
 }
 
@@ -42,16 +42,16 @@
         return;
     }
 
-    (void)polyglue_async_execution_end(storedExecution);
-    (void)polyglue_async_execution_release(storedExecution);
-    (void)polyglue_async_completion_release(storedCompletion);
+    (void)polyglue_async_execution_end(storedExecution, nullptr);
+    (void)polyglue_async_execution_release(storedExecution, nullptr);
+    (void)polyglue_async_completion_release(storedCompletion, nullptr);
 }
 
 - (void)dealloc {
     // An implementation that drops its completion block without calling it still ends the operation, as a provider failure.
     if ([self claim]) {
         polyglue::abi::AsyncPayload payload{};
-        (void)polyglue_async_complete(storedCompletion, storedContract, polyglue::Status::ProviderFailed, &payload);
+        (void)polyglue_async_complete(storedCompletion, storedContract, polyglue::Status::ProviderFailed, &payload, nullptr);
     }
 
     [self finish];

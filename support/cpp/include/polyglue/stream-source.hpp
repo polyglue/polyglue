@@ -4,7 +4,7 @@
 #include <polyglue/stream.h>
 
 #include <cstdint>
-#include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/runtime.hpp>
 #include <polyglue/status.hpp>
 #include <polyglue/stream-producer.hpp>
@@ -45,11 +45,8 @@ class StreamSource {
 
     StreamSubscription<T, Traits> subscribe() {
         abi::Token subscription{};
-        const auto status = static_cast<Status>(polyglue_stream_subscribe(storedSource, &subscription));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_stream_subscribe(storedSource, &subscription, runtime.details()));
 
         return StreamSubscription<T, Traits>(subscription);
     }
@@ -62,18 +59,15 @@ class StreamSource {
     static std::pair<StreamProducer<T, Traits>, StreamSource> open(std::uint32_t capacity) {
         abi::Token producer{};
         abi::Token source{};
-        const auto status = static_cast<Status>(polyglue_stream_create(detail::Runtime::context(), capacity, &producer, &source));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_stream_create(detail::Runtime::context(), capacity, &producer, &source, runtime.details()));
 
         return {StreamProducer<T, Traits>(producer), StreamSource(source)};
     }
 
     void reset() noexcept {
         if (!polyglue_provider_is_empty(storedSource)) {
-            (void)polyglue_stream_release(std::exchange(storedSource, {}));
+            (void)polyglue_stream_release(std::exchange(storedSource, {}), nullptr);
         }
     }
 

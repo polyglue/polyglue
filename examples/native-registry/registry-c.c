@@ -61,24 +61,24 @@ int main(void) {
     polyglue_notification notification = {&watcher, battery_changed, watcher_released};
     int32_t level = 0;
 
-    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
-    CHECK(polyglue_service_observe(context, key, &notification, &observation) == POLYGLUE_OK);
-    CHECK(polyglue_service_get(key, &device) == POLYGLUE_OK);
+    CHECK(polyglue_runtime_context(&context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_service_observe(context, key, &notification, &observation, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_service_get(key, &device, NULL) == POLYGLUE_OK);
     CHECK(devices_device_service_battery_level(device, &level, NULL) == POLYGLUE_MISSING_SERVICE);
 
     CHECK(devices_device_service_bind(context, &device_table, &battery, destroy_device, &owner) == POLYGLUE_OK);
-    CHECK(polyglue_service_set(key, owner) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_service_set(key, owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
     CHECK(watcher.signals == 1);
     CHECK(devices_device_service_battery_level(device, &level, NULL) == POLYGLUE_OK && level == 90);
 
     battery.level = 60;
-    CHECK(polyglue_service_notify(key) == POLYGLUE_OK && watcher.signals == 2);
+    CHECK(polyglue_service_notify(key, NULL) == POLYGLUE_OK && watcher.signals == 2);
     CHECK(devices_device_service_battery_level(device, &level, NULL) == POLYGLUE_OK && level == 60);
 
-    CHECK(polyglue_service_clear(key) == POLYGLUE_OK && battery.destroyed == 1 && watcher.signals == 3);
-    CHECK(polyglue_service_observation_close(observation) == POLYGLUE_OK && watcher.destroyed == 1);
-    CHECK(polyglue_provider_release(device) == POLYGLUE_OK);
+    CHECK(polyglue_service_clear(key, NULL) == POLYGLUE_OK && battery.destroyed == 1 && watcher.signals == 3);
+    CHECK(polyglue_service_observation_close(observation, NULL) == POLYGLUE_OK && watcher.destroyed == 1);
+    CHECK(polyglue_provider_release(device, NULL) == POLYGLUE_OK);
     puts("C service slots passed");
     return 0;
 }

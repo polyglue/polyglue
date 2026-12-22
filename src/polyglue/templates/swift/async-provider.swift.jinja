@@ -19,13 +19,13 @@ let input{{ loop.index }} = {{ from_c(arg.type, "arg" ~ loop.index, retained=arg
 {% endfor %}
 Swift.Task {
     defer {
-        _ = polyglue_async_execution_end(execution)
-        _ = polyglue_async_execution_release(execution)
-        _ = polyglue_async_completion_release(completion)
+        _ = polyglue_async_execution_end(execution, nil)
+        _ = polyglue_async_execution_release(execution, nil)
+        _ = polyglue_async_completion_release(completion, nil)
     }
 
     var cancelled: Swift.UInt8 = 0
-    let status = polyglue_async_execution_cancelled(execution, &cancelled)
+    let status = polyglue_async_execution_cancelled(execution, &cancelled, nil)
 
     guard status == POLYGLUE_OK && cancelled == 0 else {
         _ = {{ op.async_prefix }}_fail(completion, status == POLYGLUE_OK ? POLYGLUE_CANCELLED : status)

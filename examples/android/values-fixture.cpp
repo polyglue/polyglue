@@ -30,7 +30,7 @@ class PackedText {
         }
 
         const auto status = polyglue::jni::Values::writeToken(env, owner, token) ? Java_messages_StoreBinding_nativeInvoke(env, nullptr, owner, 1, input, inputBytes, output, outputBytes) : polyglue::jni::Values::statusWord(Status::InternalError);
-        const auto released = polyglue_provider_release(token);
+        const auto released = polyglue_provider_release(token, nullptr);
         return released == Status::Ok ? status : polyglue::jni::Values::statusWord(released);
     }
 };

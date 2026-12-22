@@ -10,13 +10,13 @@ extension PolyGlueSupport {
 
         package init(source: polyglue_token, take: @escaping (polyglue_token) throws -> PolyGlueSupport.StreamEvent<Element>) throws {
             var subscription = polyglue_token()
-            try PolyGlueSupport.Provider.check(polyglue_stream_subscribe(source, &subscription))
+            try PolyGlueSupport.Provider.check(polyglue_stream_subscribe(source, &subscription, nil))
             self.subscription = subscription
             self.take = take
         }
 
         deinit {
-            precondition(polyglue_stream_release(subscription) == POLYGLUE_OK)
+            precondition(polyglue_stream_release(subscription, nil) == POLYGLUE_OK)
         }
 
         package func next() async throws -> Element? {
@@ -25,7 +25,7 @@ extension PolyGlueSupport {
             }
 
             if !requested {
-                try PolyGlueSupport.Provider.check(polyglue_stream_request(subscription, 1))
+                try PolyGlueSupport.Provider.check(polyglue_stream_request(subscription, 1, nil))
                 requested = true
             }
 
@@ -36,9 +36,9 @@ extension PolyGlueSupport {
                 case .notReady:
                     // Cancelling the waiting task cancels the subscription, which ends the stream and wakes the wait.
                     try await Swift.withTaskCancellationHandler {
-                        try await PolyGlueSupport.StreamSignal.wait(for: ticket) { polyglue_stream_watch($0, $1) }
+                        try await PolyGlueSupport.StreamSignal.wait(for: ticket) { polyglue_stream_watch($0, $1, nil) }
                     } onCancel: {
-                        _ = polyglue_stream_cancel(ticket)
+                        _ = polyglue_stream_cancel(ticket, nil)
                     }
                 case .item(let element):
                     requested = false

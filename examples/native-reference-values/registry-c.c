@@ -93,7 +93,7 @@ int main(void) {
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     const polyglue_bytes_view hello = {(const uint8_t*)"hello", 5};
     const polyglue_bytes_view other = {(const uint8_t*)"x", 1};
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(registry_greeter_bind(context, &greeterTable, NULL, destroy_greeter, &greeter) == POLYGLUE_OK);
     CHECK(registry_registry_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
@@ -125,8 +125,8 @@ int main(void) {
     CHECK(registry_registry_count(owner, view, &total, NULL) == POLYGLUE_OK && total == 2);
     registry_list_greeter_owned_clear(&listed);
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_provider_release(greeter) == POLYGLUE_OK && greetersDestroyed == 1);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK && polyglue_provider_release(greeter, NULL) == POLYGLUE_OK && greetersDestroyed == 1);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK && polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C reference values passed");
     return 0;
 }

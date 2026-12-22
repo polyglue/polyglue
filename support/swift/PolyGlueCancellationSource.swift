@@ -9,13 +9,13 @@ public final class PolyGlueCancellationSource: Swift.Sendable {
 
     public init() throws {
         var source = polyglue_token()
-        try PolyGlueSupport.Provider.check(polyglue_cancel_source_create(try ServiceRegistry.context(), &source))
+        try PolyGlueSupport.Provider.check(polyglue_cancel_source_create(try ServiceRegistry.context(), &source, nil))
 
         var token = polyglue_token()
-        let status = polyglue_cancel_source_token(source, &token)
+        let status = polyglue_cancel_source_token(source, &token, nil)
 
         guard status == POLYGLUE_OK else {
-            _ = polyglue_cancel_source_release(source)
+            _ = polyglue_cancel_source_release(source, nil)
             throw PolyGlueRuntimeError(code: status)
         }
 
@@ -24,12 +24,12 @@ public final class PolyGlueCancellationSource: Swift.Sendable {
     }
 
     deinit {
-        precondition(polyglue_cancel_source_release(handle) == POLYGLUE_OK)
+        precondition(polyglue_cancel_source_release(handle, nil) == POLYGLUE_OK)
     }
 
     /// Requests cancellation once. Later requests change nothing.
     public func cancel() {
-        precondition(polyglue_cancel_source_request(handle) == POLYGLUE_OK)
+        precondition(polyglue_cancel_source_request(handle, nil) == POLYGLUE_OK)
     }
 
     /// Runs the body with a token that is cancelled when the current task is cancelled, so Swift task cancellation reaches operations that declare a CancellationToken.

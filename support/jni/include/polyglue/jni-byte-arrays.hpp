@@ -109,7 +109,7 @@ class ByteArrays {
         }
 
         output = {bytes.data, bytes.size / sizeof(Element)};
-        const auto validated = static_cast<Status>(polyglue_array_validate(kind, output));
+        const auto validated = static_cast<Status>(polyglue_array_validate(kind, output, nullptr));
         return validated == Status::InvalidArgument ? invalid : validated;
     }
 
@@ -178,7 +178,7 @@ class ByteArrays {
             *output = static_cast<std::uint8_t*>(snapshot.storage.get());
             return Status::Ok;
         };
-        const auto status = static_cast<Status>(polyglue_list_pack(kind, value, allocate, &target));
+        const auto status = static_cast<Status>(polyglue_list_pack(kind, value, allocate, &target, nullptr));
 
         if (status != Status::Ok) {
             return status == Status::InvalidArgument ? Status::InvalidDescriptor : status;
@@ -215,7 +215,7 @@ class ByteArrays {
             return Status::InvalidDescriptor;
         }
 
-        const auto status = static_cast<Status>(polyglue_array_validate(kind, value));
+        const auto status = static_cast<Status>(polyglue_array_validate(kind, value, nullptr));
 
         if (status != Status::Ok) {
             return status == Status::InvalidArgument ? Status::InvalidDescriptor : status;
@@ -242,7 +242,7 @@ class ByteArrays {
             const auto& output = *static_cast<const ReadTarget*>(cookie);
             return output.target.write(output.index, {static_cast<const std::uint8_t*>(value.data), value.count * sizeof(Element)});
         };
-        return static_cast<Status>(polyglue_array_read(owner, kind, copy, &target));
+        return static_cast<Status>(polyglue_array_read(owner, kind, copy, &target, nullptr));
     }
 
    private:
@@ -296,7 +296,7 @@ class ByteArrays {
             const auto& output = *static_cast<const ReadTarget*>(cookie);
             return output.target.write(output.index, value);
         };
-        return static_cast<Status>(read(owner, kind, copy, &target));
+        return static_cast<Status>(read(owner, kind, copy, &target, nullptr));
     }
 
     Status reserve(std::uint64_t size) noexcept {

@@ -62,9 +62,9 @@ int main(int argc, char** argv) {
     pthread_join(thread, NULL);
 
     const int sameThread = worker.reply.thread == worker.before && worker.after == worker.before && worker.before != mainThread;
-    const int passed = worker.status == POLYGLUE_OK && worker.reply.status == 200 && polyglue_value_read(worker.reply.body, POLYGLUE_VALUE_BYTES, compare, "late") == POLYGLUE_OK && sameThread && heartbeats >= 3;
+    const int passed = worker.status == POLYGLUE_OK && worker.reply.status == 200 && polyglue_value_read(worker.reply.body, POLYGLUE_VALUE_BYTES, compare, "late", NULL) == POLYGLUE_OK && sameThread && heartbeats >= 3;
     blocking_blocking_reply_owned_clear(&worker.reply);
-    polyglue_provider_release(worker.client);
+    polyglue_provider_release(worker.client, NULL);
 
     if (!passed) {
         fprintf(stderr, "C blocking worker failed\n");

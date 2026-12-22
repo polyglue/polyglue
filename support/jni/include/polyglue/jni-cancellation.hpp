@@ -16,7 +16,7 @@ class Cancellation {
             return Status::Ok;
         }
 
-        polyglue_cancel_source_release(source);
+        polyglue_cancel_source_release(source, nullptr);
         return Status::InvalidArgument;
     }
 
@@ -25,7 +25,7 @@ class Cancellation {
             return Status::Ok;
         }
 
-        polyglue_cancel_token_release(token);
+        polyglue_cancel_token_release(token, nullptr);
         return Status::InvalidArgument;
     }
 };

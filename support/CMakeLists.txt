@@ -17,6 +17,7 @@ set(POLYGLUE_CORE_SOURCES
     core/src/bootstrap.cpp
     core/src/cancellation-abi.cpp
     core/src/cancellation-runtime.cpp
+    core/src/core-exports.cpp
     core/src/data-runtime.cpp
     core/src/error-details.cpp
     core/src/list-abi.cpp

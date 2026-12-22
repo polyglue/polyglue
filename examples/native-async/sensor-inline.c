@@ -19,18 +19,18 @@ static polyglue_status POLYGLUE_CALL calibrate(void* cookie, polyglue_token comp
         async_example_sensor_calibrate_complete(completion, reading);
     }
 
-    polyglue_async_execution_end(execution);
-    polyglue_async_execution_release(execution);
-    polyglue_async_completion_release(completion);
+    polyglue_async_execution_end(execution, NULL);
+    polyglue_async_execution_release(execution, NULL);
+    polyglue_async_completion_release(completion, NULL);
     return POLYGLUE_OK;
 }
 
 static polyglue_status POLYGLUE_CALL reset(void* cookie, polyglue_token completion, polyglue_token execution) {
     (void)cookie;
     async_example_sensor_reset_complete(completion);
-    polyglue_async_execution_end(execution);
-    polyglue_async_execution_release(execution);
-    polyglue_async_completion_release(completion);
+    polyglue_async_execution_end(execution, NULL);
+    polyglue_async_execution_release(execution, NULL);
+    polyglue_async_completion_release(completion, NULL);
     return POLYGLUE_OK;
 }
 
@@ -50,14 +50,14 @@ static polyglue_status bind_inline_sensor(polyglue_token context, polyglue_token
 int set_inline_sensor(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    polyglue_status status = polyglue_runtime_context(&context);
+    polyglue_status status = polyglue_runtime_context(&context, NULL);
 
     if (status == POLYGLUE_OK) {
         status = bind_inline_sensor(context, &owner);
     }
 
     if (status == POLYGLUE_OK) {
-        status = polyglue_service_set(async_example_sensor_service_key(), owner);
+        status = polyglue_service_set(async_example_sensor_service_key(), owner, NULL);
         polyglue_provider_clear(&owner);
     }
 
@@ -69,10 +69,10 @@ int start_c_calibration(void) {
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     const async_example_reading reading = {1024, 800};
     int failures = 0;
-    failures += polyglue_runtime_context(&context) != POLYGLUE_OK;
-    failures += polyglue_service_get(async_example_sensor_service_key(), &owner) != POLYGLUE_OK;
+    failures += polyglue_runtime_context(&context, NULL) != POLYGLUE_OK;
+    failures += polyglue_service_get(async_example_sensor_service_key(), &owner, NULL) != POLYGLUE_OK;
     failures += async_example_sensor_calibrate(context, owner, reading, 10, &callerOperation) != POLYGLUE_OK;
-    failures += polyglue_provider_release(owner) != POLYGLUE_OK;
+    failures += polyglue_provider_release(owner, NULL) != POLYGLUE_OK;
     return failures == 0 ? 0 : 1;
 }
 
@@ -81,6 +81,6 @@ int take_c_calibration(void) {
     int failures = 0;
     failures += async_example_sensor_calibrate_take(callerOperation, &value, NULL) != POLYGLUE_OK;
     failures += value.sensor != 1024 || value.value != 810;
-    failures += polyglue_async_operation_release(callerOperation) != POLYGLUE_OK;
+    failures += polyglue_async_operation_release(callerOperation, NULL) != POLYGLUE_OK;
     return failures == 0 ? 0 : 1;
 }

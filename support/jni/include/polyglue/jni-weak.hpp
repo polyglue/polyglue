@@ -16,7 +16,7 @@ class Weak {
             return Status::Ok;
         }
 
-        polyglue_weak_release(weak);
+        polyglue_weak_release(weak, nullptr);
         return Status::InvalidArgument;
     }
 };

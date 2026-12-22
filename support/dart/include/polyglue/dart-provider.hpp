@@ -106,7 +106,7 @@ class Provider {
         }
 
         *key = attachment->keyOf(call.cookie);
-        return static_cast<Status>(polyglue_provider_leave(call.pin));
+        return static_cast<Status>(polyglue_provider_leave(call.pin, nullptr));
     }
 
     // Hands an async operation to the isolate. Native code may start it on any thread, so the Dart implementation runs later on the isolate's event loop.

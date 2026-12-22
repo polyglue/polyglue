@@ -17,7 +17,7 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
     if (!data) {
 {% if operation.result.stream %}
         /* The completion owns the source it was given, so a source it cannot store is released. */
-        (void)polyglue_stream_release(result);
+        (void)polyglue_stream_release(result, NULL);
 {% endif %}
         status = {{ operation.async_prefix }}_fail(completion, POLYGLUE_RESOURCE_EXHAUSTED);
         return status == POLYGLUE_OK ? POLYGLUE_RESOURCE_EXHAUSTED : status;
@@ -60,7 +60,7 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
     *data = {{ capture(operation.result, "result", "&cursor") }};
     polyglue_async_payload payload = {data, {{ operation.async_prefix }}_destroy};
 {% endif %}
-    status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload);
+    status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload, NULL);
 
     /* A completion that the runtime did not accept still releases what the payload owns. */
     if (payload.data) {
@@ -106,7 +106,7 @@ static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_comp
     *data = {{ capture(operation.result, "result", "&cursor") }};
     polyglue_async_payload payload = {data, {{ operation.async_prefix }}_held_destroy};
 {% endif %}
-    status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload);
+    status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload, NULL);
 
     /* A completion that the runtime did not accept still releases what the payload owns. */
     if (payload.data) {

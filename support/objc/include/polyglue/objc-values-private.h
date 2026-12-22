@@ -10,6 +10,7 @@
 #include <polyglue/list.h>
 #include <polyglue/uuid.h>
 #include <polyglue/value-capture.h>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/runtime-error.hpp>
 
 #include <cmath>
@@ -167,11 +168,8 @@ class ObjcValues {
         requireObject(values, [NSArray class]);
         const auto count = values.count;
         uint64_t remaining = 0;
-        const auto status = static_cast<Status>(polyglue_list_payload_limit(count, &remaining));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_list_payload_limit(count, &remaining, runtime.details()));
 
         reserve(count * sizeof(abi::BytesView));
         std::vector<abi::BytesView> items;
@@ -318,7 +316,7 @@ class ObjcValues {
 
     template <typename Element, Element *(*Decode)(abi::BytesView)>
     static NSArray *decodeList(abi::ListView value, abi::ListKind kind) {
-        const auto status = static_cast<Status>(polyglue_list_validate(kind, value));
+        const auto status = static_cast<Status>(polyglue_list_validate(kind, value, nullptr));
 
         if (status != Status::Ok) {
             throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);
@@ -409,11 +407,8 @@ class ObjcValues {
     static NSArray *decodeListAccess(const abi::ListAccess *access) {
         return materializeList(polyglue_list_count(access), [&](uint64_t index) {
             abi::BytesView value{};
-            const auto status = static_cast<Status>(polyglue_list_get(access, index, &value));
-
-            if (status != Status::Ok) {
-                throw RuntimeError(status);
-            }
+            detail::RuntimeCall runtime;
+            runtime.require(polyglue_list_get(access, index, &value, runtime.details()));
 
             return Decode(value);
         });
@@ -439,7 +434,7 @@ class ObjcValues {
     }
 
     static void check(abi::BytesView view, abi::ValueKind kind) {
-        const auto status = static_cast<Status>(polyglue_value_validate(kind, view));
+        const auto status = static_cast<Status>(polyglue_value_validate(kind, view, nullptr));
 
         if (status != Status::Ok) {
             throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);
@@ -469,11 +464,8 @@ class ObjcValues {
                 return Status::InternalError;
             }
         };
-        const auto status = static_cast<Status>(Read(owner, kind, reader, &result));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(Read(owner, kind, reader, &result, runtime.details()));
 
         return result.value;
     }

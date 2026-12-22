@@ -25,7 +25,7 @@ typedef struct c_player {
 } c_player;
 
 static void announce_change(void) {
-    (void)polyglue_service_notify(player_media_player_service_key());
+    (void)polyglue_service_notify(player_media_player_service_key(), NULL);
 }
 
 static polyglue_status POLYGLUE_CALL player_load(void* cookie, polyglue_bytes_view url, polyglue_error_details** details) {
@@ -143,14 +143,14 @@ int main(void) {
     implementation->volume = 1;
 
     /* C implements the player and sets it as the service. */
-    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
+    CHECK(polyglue_runtime_context(&context, NULL) == POLYGLUE_OK);
     CHECK(player_media_player_bind(context, &player_table, implementation, player_destroy, &owner) == POLYGLUE_OK);
-    CHECK(polyglue_service_set(key, owner) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_service_set(key, owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
 
     /* Any C code gets the service, controls it and reads its status. */
-    CHECK(polyglue_service_get(key, &player) == POLYGLUE_OK);
-    CHECK(polyglue_service_observe(context, key, &notification, &observation) == POLYGLUE_OK);
+    CHECK(polyglue_service_get(key, &player, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_service_observe(context, key, &notification, &observation, NULL) == POLYGLUE_OK);
     CHECK(player_media_player_load(player, (polyglue_bytes_view){(const uint8_t*)url, sizeof(url) - 1}, NULL) == POLYGLUE_OK);
     CHECK(player_media_player_play(player, NULL) == POLYGLUE_OK);
     CHECK(player_media_player_seek(player, 42, NULL) == POLYGLUE_OK);
@@ -158,10 +158,10 @@ int main(void) {
     CHECK(status.playing == 1 && status.position == 42 && status.length == 180 && signals == 3);
     player_player_status_owned_clear(&status);
 
-    CHECK(polyglue_service_clear(key) == POLYGLUE_OK && signals == 4);
+    CHECK(polyglue_service_clear(key, NULL) == POLYGLUE_OK && signals == 4);
     CHECK(player_media_player_play(player, NULL) == POLYGLUE_MISSING_SERVICE);
-    CHECK(polyglue_service_observation_close(observation) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(player) == POLYGLUE_OK);
+    CHECK(polyglue_service_observation_close(observation, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(player, NULL) == POLYGLUE_OK);
     puts("C media player passed");
     return 0;
 }

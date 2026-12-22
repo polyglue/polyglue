@@ -11,18 +11,18 @@ public final class PolyGlueData: @unchecked Swift.Sendable {
 
     package convenience init(retaining owner: polyglue_token) throws {
         var retained = polyglue_token()
-        try PolyGlueSupport.Provider.check(polyglue_data_retain(owner, &retained))
+        try PolyGlueSupport.Provider.check(polyglue_data_retain(owner, &retained, nil))
         self.init(taking: retained)
     }
 
     deinit {
-        precondition(polyglue_data_release(handle) == POLYGLUE_OK)
+        precondition(polyglue_data_release(handle, nil) == POLYGLUE_OK)
     }
 
     /// New zero-filled storage of the given size, owned by the process runtime.
     public static func allocate(count: Swift.Int) throws -> PolyGlueData {
         var owner = polyglue_token()
-        try PolyGlueSupport.Provider.check(polyglue_data_allocate(try ServiceRegistry.context(), Swift.UInt64(count), &owner))
+        try PolyGlueSupport.Provider.check(polyglue_data_allocate(try ServiceRegistry.context(), Swift.UInt64(count), &owner, nil))
         return PolyGlueData(taking: owner)
     }
 
@@ -32,7 +32,7 @@ public final class PolyGlueData: @unchecked Swift.Sendable {
         var owner = polyglue_token()
 
         let status = PolyGlueSupport.Values.withView(bytes) { view in
-            polyglue_data_copy(context, view, &owner)
+            polyglue_data_copy(context, view, &owner, nil)
         }
 
         try PolyGlueSupport.Provider.check(status)
@@ -49,14 +49,14 @@ public final class PolyGlueData: @unchecked Swift.Sendable {
 
     public func count() throws -> Swift.Int {
         var size: Swift.UInt64 = 0
-        try PolyGlueSupport.Provider.check(polyglue_data_size(handle, &size))
+        try PolyGlueSupport.Provider.check(polyglue_data_size(handle, &size, nil))
         return Swift.Int(size)
     }
 
     /// A reference to a range of the same storage, so the bytes are not copied.
     public func slice(offset: Swift.Int, count: Swift.Int) throws -> PolyGlueData {
         var slice = polyglue_token()
-        try PolyGlueSupport.Provider.check(polyglue_data_slice(handle, Swift.UInt64(offset), Swift.UInt64(count), &slice))
+        try PolyGlueSupport.Provider.check(polyglue_data_slice(handle, Swift.UInt64(offset), Swift.UInt64(count), &slice, nil))
         return PolyGlueData(taking: slice)
     }
 

@@ -12,7 +12,7 @@ static inline polyglue_status {{ operation.entry }}_start(const polyglue_token *
     polyglue_status status = {{ interface.c_name }}_provider(&owner);
 
     if (status == POLYGLUE_OK) {
-        status = polyglue_runtime_context(&context);
+        status = polyglue_runtime_context(&context, NULL);
     }
 
     if (status != POLYGLUE_OK) {
@@ -41,7 +41,7 @@ static inline polyglue_status {{ operation.entry }}_start_completion({% for arg 
     polyglue_status status = {{ interface.c_name }}_provider(&owner);
 
     if (status == POLYGLUE_OK) {
-        status = polyglue_runtime_context(&context);
+        status = polyglue_runtime_context(&context, NULL);
     }
 
     if (status != POLYGLUE_OK) {

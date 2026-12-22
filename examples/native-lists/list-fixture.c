@@ -70,9 +70,9 @@ static polyglue_status POLYGLUE_CALL scalars(void* cookie, lists_scalars input, 
 static polyglue_status POLYGLUE_CALL bits(void* cookie, polyglue_token completion, polyglue_token execution, lists_list_bool input) {
     (void)cookie;
     CHECK(lists_store_bits_complete(completion, input) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(completion, NULL) == POLYGLUE_OK);
     return POLYGLUE_OK;
 }
 
@@ -87,9 +87,9 @@ void complete_c_list_call(void) {
     CHECK(pendingValues.elements[0].size == 3 && memcmp(pendingValues.elements[0].data, "a\0b", 3) == 0);
     CHECK(pendingValues.elements[1].size == 0);
     CHECK(lists_store_later_complete(pendingCompletion, pendingValues) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_end(pendingExecution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(pendingExecution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(pendingCompletion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(pendingExecution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(pendingExecution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(pendingCompletion, NULL) == POLYGLUE_OK);
     pendingCompletion = (polyglue_token){0};
     pendingExecution = (polyglue_token){0};
 }
@@ -98,8 +98,8 @@ static polyglue_status POLYGLUE_CALL check_items(void* cookie, const polyglue_li
     (void)cookie;
     CHECK(polyglue_list_count(list) == 2);
     polyglue_bytes_view item = {0};
-    CHECK(polyglue_list_get(list, 0, &item) == POLYGLUE_OK && item.size == 3 && memcmp(item.data, "a\0b", 3) == 0);
-    CHECK(polyglue_list_get(list, 1, &item) == POLYGLUE_OK && item.size == 0);
+    CHECK(polyglue_list_get(list, 0, &item, NULL) == POLYGLUE_OK && item.size == 3 && memcmp(item.data, "a\0b", 3) == 0);
+    CHECK(polyglue_list_get(list, 1, &item, NULL) == POLYGLUE_OK && item.size == 0);
     return POLYGLUE_OK;
 }
 
@@ -109,7 +109,7 @@ void check_c_list_consumer(polyglue_token owner) {
     polyglue_token result = POLYGLUE_TOKEN_INIT;
     CHECK(lists_store_names(owner, (lists_list_string){items, 2}, &result, NULL) == POLYGLUE_OK);
     data[0] = 0xff;
-    CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&result);
     CHECK(lists_store_names(owner, (lists_list_string){items, 2}, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_value_is_empty(result));
@@ -127,8 +127,8 @@ void check_c_list_capture(polyglue_token context, polyglue_token owner) {
     complete_c_list_call();
     polyglue_token result = POLYGLUE_TOKEN_INIT;
     CHECK(lists_store_later_take(operation, &result, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-    CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&result);
 }
 
@@ -146,9 +146,9 @@ void check_c_scalar_lists(polyglue_token context, polyglue_token owner) {
     values[0] = 2;
     polyglue_token output = POLYGLUE_TOKEN_INIT;
     CHECK(lists_store_bits_take(operation, &output, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(output, POLYGLUE_LIST_BOOL, check_bits, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_BOOL, check_bits, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(output, POLYGLUE_LIST_BOOL, check_bits, NULL, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_BOOL, check_bits, NULL, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     polyglue_value_clear(&output);
     operation = (polyglue_token){0};
     CHECK(lists_store_bits(context, owner, (lists_list_bool){values, 3}, &operation) == POLYGLUE_INVALID_ARGUMENT);

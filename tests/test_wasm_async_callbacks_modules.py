@@ -59,7 +59,7 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_tasks_courier_deliver(std::uint32_t tokens, std::uint32_t outcome, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
     assert "(void)tasks_courier_deliver_complete(completion, value);" in cpp
     assert "(void)tasks_courier_check_complete(completion);" in cpp
-    assert "(void)polyglue_async_completion_release(completion);" in cpp
+    assert "(void)polyglue_async_completion_release(completion, nullptr);" in cpp
     assert "polyglue_wasm_finish_tasks_post_office" not in cpp
 
 

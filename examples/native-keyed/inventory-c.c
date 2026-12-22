@@ -115,7 +115,7 @@ int main(void) {
     static const inventory_inventory_table table = {{POLYGLUE_ABI_VERSION, sizeof(inventory_inventory_table)}, echo, codes, group, lookup, split, tables, serials};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(inventory_inventory_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     const int64_t distinct[3] = {9, -1, 4};
@@ -176,8 +176,8 @@ int main(void) {
     inventory_list_uuid_owned_clear(&ordered);
     CHECK(inventory_inventory_serials(owner, (inventory_list_uuid){NULL, 0}, &ordered, NULL) == POLYGLUE_OK && ordered.count == 0);
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK && polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C sets and maps passed");
     return 0;
 }

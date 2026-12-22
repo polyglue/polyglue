@@ -8,7 +8,7 @@ namespace polyglue {
 
 void ObjcCreators::declare(abi::ServiceKey key, const char *implementation, abi::ServiceFunction create) noexcept {
     const abi::BytesView name{reinterpret_cast<const uint8_t *>(implementation), std::strlen(implementation)};
-    polyglue_service_declare_function(key, abi::serviceLanguageObjc, name, create);
+    polyglue_service_declare_function(key, abi::serviceLanguageObjc, name, create, nullptr);
 }
 
 Status ObjcCreators::create(abi::ErrorDetails **details, const char *identity, const char *implementation, Protocol *protocol, Set set) {

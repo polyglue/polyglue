@@ -18,7 +18,7 @@ class CancellationLink {
         }
 
         abi::Notification notification{target, notify, destroy};
-        const auto status = static_cast<Status>(polyglue_cancel_token_subscribe(declared, &notification, &observer));
+        const auto status = static_cast<Status>(polyglue_cancel_token_subscribe(declared, &notification, &observer, nullptr));
 
         if (status != Status::Ok) {
             delete target;
@@ -30,7 +30,7 @@ class CancellationLink {
    private:
     // A source released after its call ended reports a stale handle, which needs no action.
     static void POLYGLUE_CALL notify(void* cookie) noexcept {
-        polyglue_cancel_source_request(*static_cast<abi::Token*>(cookie));
+        polyglue_cancel_source_request(*static_cast<abi::Token*>(cookie), nullptr);
     }
 
     static void POLYGLUE_CALL destroy(void* cookie) noexcept {

@@ -23,7 +23,7 @@ def test_wasm_derived_interfaces_call_inherited_operations_and_cast_down_through
 
     # A derived provider table embeds its base tables, and its own entries dispatch from the root interface's operations to its own.
     assert "{ {::polyglue::abi::abiVersion, sizeof(zoo_animal_table)}, { {::polyglue::abi::abiVersion, sizeof(zoo_resident_table)}, provideZooDogZooResidentName }, provideZooDogZooAnimalLegs }," in cpp
-    assert "return polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table));" in cpp
+    assert "return polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table), nullptr);" in cpp
     # Each interface is a class whose references are instances of it and of its bases, so the prototypes link once every class exists.
     assert 'export class Dog {\n    static [polyglueServiceKey] = globalThis.Object.freeze({ name: "Dog", identity: "zoo.Dog", suffix: "zoo_dog", dispatch: polyglueDispatchDog, proxy: polyglueProxyDog, bridge: polyglueModuleBridge });\n' in js
     assert '        if (new.target === Dog) {\n            throw new globalThis.TypeError("Dog is an interface: implement it in a class or receive it from a PolyGlue call");' in js
@@ -97,7 +97,7 @@ def test_wasm_streams_of_interface_references_lend_offered_items_and_adopt_taken
     producer = js.split("function polyglueProduceDemoStreamHook(")[1].split("\n}\n")[0]
 
     # A taken reference outlives its cleared event, and JavaScript adopts it like a call result.
-    assert "polyglue_provider_retain(event.value, &retained)" in cpp
+    assert "polyglue_provider_retain(event.value, &retained, nullptr)" in cpp
     assert "polyglueReadHook({ bridge, implementation: false, lent: [] }, output, 0)" in js
     # An offered item lends its reference only until native code copies it.
     assert "input.set(polyglueWriteHook(polyglueExchange, item), 0);" in producer

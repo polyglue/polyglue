@@ -117,7 +117,7 @@ class Provider {
     template <typename Table, typename Bind>
     static abi::Status bind(PyObject* dispatcher, const Table& table, Bind bindNative, abi::Token* owner) noexcept {
         abi::Token context{};
-        const auto opened = polyglue_runtime_context(&context);
+        const auto opened = polyglue_runtime_context(&context, nullptr);
 
         if (opened != Status::Ok) {
             return opened;

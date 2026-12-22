@@ -103,7 +103,7 @@ static inline polyglue_status {{ stream.stream }}_offer(polyglue_token producer,
 
 {% endif %}
     polyglue_async_payload item = {data, {{ stream.stream }}_destroy};
-    const polyglue_status status = polyglue_stream_offer(producer, &item);
+    const polyglue_status status = polyglue_stream_offer(producer, &item, NULL);
 
     if (status != POLYGLUE_OK) {
         {{ stream.stream }}_destroy(data);
@@ -120,7 +120,7 @@ static inline polyglue_status {{ stream.stream }}_take(polyglue_token subscripti
     const {{ stream.stream }}_event empty = {{ plan.guard }}_ZERO;
     polyglue_stream_event raw = {{ plan.guard }}_ZERO;
     *event = empty;
-    const polyglue_status status = polyglue_stream_take(subscription, &raw);
+    const polyglue_status status = polyglue_stream_take(subscription, &raw, NULL);
 
     if (status != POLYGLUE_OK) {
         return status;

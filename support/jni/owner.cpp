@@ -10,7 +10,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueProvider_nativeR
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue_provider_release(token));
+    return polyglue::jni::Values::statusWord(polyglue_provider_release(token, nullptr));
 }
 
 // A provider reference that native code lends for one call is retained, so Kotlin owns its own reference.
@@ -22,7 +22,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueProvider_nativeR
     }
 
     polyglue::abi::Token copy{};
-    const auto status = polyglue_provider_retain(token, &copy);
+    const auto status = polyglue_provider_retain(token, &copy, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -39,5 +39,5 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_ServiceRegistry_nativeDr
 extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_support_AsyncProvider_nativeCancelled(JNIEnv* env, jclass, jlongArray execution) {
     polyglue::abi::Token token{};
     uint8_t cancelled = 0;
-    return !polyglue::jni::Values::readToken(env, execution, token) || polyglue_async_execution_cancelled(token, &cancelled) != polyglue::Status::Ok || cancelled ? JNI_TRUE : JNI_FALSE;
+    return !polyglue::jni::Values::readToken(env, execution, token) || polyglue_async_execution_cancelled(token, &cancelled, nullptr) != polyglue::Status::Ok || cancelled ? JNI_TRUE : JNI_FALSE;
 }

@@ -74,6 +74,6 @@ def test_cpp_sources_and_templates_use_cpp_names_for_c_abi_types_and_constants()
 
 
 def test_the_scan_keeps_c_names_only_at_the_boundary():
-    text = 'extern "C" polyglue_status exported(polyglue_token token) {\n#include <polyglue/abi.h>\nstruct polyglue_error_details {\n{% if type.value_kind == "POLYGLUE_VALUE_UTF8" %}\n    polyglue_token leaked = POLYGLUE_TOKEN_INIT;\n    return polyglue_provider_release(leaked);\n'
+    text = 'extern "C" polyglue_status exported(polyglue_token token) {\n#include <polyglue/abi.h>\nstruct polyglue_error_details {\n{% if type.value_kind == "POLYGLUE_VALUE_UTF8" %}\n    polyglue_token leaked = POLYGLUE_TOKEN_INIT;\n    return polyglue_provider_release(leaked, nullptr);\n'
 
     assert c_names_in_cpp(text, forbidden_names()) == ["polyglue_token", "POLYGLUE_TOKEN_INIT"]

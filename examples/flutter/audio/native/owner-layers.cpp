@@ -28,7 +28,7 @@ class OwnerLayers {
     // Reads the live providers of the process runtime, so the test can prove that every layer returns to its baseline.
     static flutter_owner_providers providers() noexcept {
         polyglue::abi::Token context{};
-        const auto opened = polyglue_runtime_context(&context);
+        const auto opened = polyglue_runtime_context(&context, nullptr);
 
         if (opened != polyglue::Status::Ok) {
             return {opened, 0};
@@ -36,7 +36,7 @@ class OwnerLayers {
 
         polyglue::abi::ContextCounts counts{};
         counts.header = {polyglue::abi::abiVersion, sizeof(counts)};
-        const auto read = polyglue_context_counts_read(context, &counts);
+        const auto read = polyglue_context_counts_read(context, &counts, nullptr);
         return {read, counts.providers};
     }
 };

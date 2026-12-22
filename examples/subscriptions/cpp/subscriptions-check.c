@@ -61,7 +61,7 @@ int main(void) {
     level_recorder second = {{0}, 0, 0};
     level_recorder alpha = {{0}, 0, 0};
     level_recorder beta = {{0}, 0, 0};
-    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
+    CHECK(polyglue_runtime_context(&context, NULL) == POLYGLUE_OK);
     CHECK(subscriptions_battery_monitor_create(&monitor, NULL) == POLYGLUE_OK);
 
     polyglue_token firstListener = listen(context, &first);
@@ -92,13 +92,13 @@ int main(void) {
     CHECK(active(two) == 0);
     CHECK(report(monitor, 60) == 0 && beta.count == 2);
 
-    CHECK(polyglue_provider_release(firstListener) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(secondListener) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(alphaListener) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(betaListener) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(one) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(two) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(monitor) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(firstListener, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(secondListener, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(alphaListener, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(betaListener, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(one, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(two, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(monitor, NULL) == POLYGLUE_OK);
     CHECK(first.destroyed == 1 && second.destroyed == 1 && alpha.destroyed == 1 && beta.destroyed == 1);
     puts("C listeners and subscriptions passed");
     return 0;

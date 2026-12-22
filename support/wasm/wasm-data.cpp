@@ -18,10 +18,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_allocate(std:
         return polyglue::Status::InvalidArgument;
     }
 
-    auto status = polyglue_runtime_context(&context);
+    auto status = polyglue_runtime_context(&context, nullptr);
 
     if (status == polyglue::Status::Ok) {
-        status = polyglue_data_allocate(context, size, &owner);
+        status = polyglue_data_allocate(context, size, &owner, nullptr);
     }
 
     if (status == polyglue::Status::Ok) {
@@ -40,10 +40,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_copy(std::uin
         return polyglue::Status::InvalidArgument;
     }
 
-    auto status = polyglue_runtime_context(&context);
+    auto status = polyglue_runtime_context(&context, nullptr);
 
     if (status == polyglue::Status::Ok) {
-        status = polyglue_data_copy(context, polyglue::abi::BytesView{reinterpret_cast<const std::uint8_t*>(bytes), size}, &owner);
+        status = polyglue_data_copy(context, polyglue::abi::BytesView{reinterpret_cast<const std::uint8_t*>(bytes), size}, &owner, nullptr);
     }
 
     if (status == polyglue::Status::Ok) {
@@ -60,7 +60,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_size(std::uin
         return polyglue::Status::InvalidArgument;
     }
 
-    const auto status = polyglue_data_size({{originLow, originHigh}, context, ticket}, &size);
+    const auto status = polyglue_data_size({{originLow, originHigh}, context, ticket}, &size, nullptr);
 
     if (status == polyglue::Status::Ok) {
         std::memcpy(reinterpret_cast<void*>(output), &size, sizeof(size));
@@ -76,7 +76,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_slice(std::ui
         return polyglue::Status::InvalidArgument;
     }
 
-    const auto status = polyglue_data_slice({{originLow, originHigh}, context, ticket}, offset, length, &slice);
+    const auto status = polyglue_data_slice({{originLow, originHigh}, context, ticket}, offset, length, &slice, nullptr);
 
     if (status == polyglue::Status::Ok) {
         wasm::Values::writeToken(output, slice);
@@ -135,7 +135,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_retain(std::u
         return polyglue::Status::InvalidArgument;
     }
 
-    const auto status = polyglue_data_retain({{originLow, originHigh}, context, ticket}, &retained);
+    const auto status = polyglue_data_retain({{originLow, originHigh}, context, ticket}, &retained, nullptr);
 
     if (status == polyglue::Status::Ok) {
         wasm::Values::writeToken(output, retained);
@@ -145,7 +145,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_retain(std::u
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_release(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
-    return polyglue_data_release({{originLow, originHigh}, context, ticket});
+    return polyglue_data_release({{originLow, originHigh}, context, ticket}, nullptr);
 }
 
 // Writes the copies the runtime made since the process started and their total size in bytes.

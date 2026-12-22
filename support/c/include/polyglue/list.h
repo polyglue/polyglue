@@ -20,12 +20,12 @@ typedef struct polyglue_list_view {
 typedef struct polyglue_list_access polyglue_list_access;
 typedef polyglue_status(POLYGLUE_CALL* polyglue_list_reader)(void* cookie, const polyglue_list_access* access);
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_payload_limit(uint64_t count, uint64_t* limit);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_validate(polyglue_list_kind kind, polyglue_list_view view);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_copy(polyglue_token scope, polyglue_list_kind kind, polyglue_list_view view, polyglue_token* owner);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_read(polyglue_token owner, polyglue_list_kind kind, polyglue_list_reader reader, void* cookie);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_payload_limit(uint64_t count, uint64_t* limit, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_validate(polyglue_list_kind kind, polyglue_list_view view, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_copy(polyglue_token scope, polyglue_list_kind kind, polyglue_list_view view, polyglue_token* owner, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_read(polyglue_token owner, polyglue_list_kind kind, polyglue_list_reader reader, void* cookie, polyglue_error_details** details);
 POLYGLUE_API uint64_t POLYGLUE_CALL polyglue_list_count(const polyglue_list_access* access);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_get(const polyglue_list_access* access, uint64_t index, polyglue_bytes_view* item);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_get(const polyglue_list_access* access, uint64_t index, polyglue_bytes_view* item, polyglue_error_details** details);
 
 #ifdef __cplusplus
 }

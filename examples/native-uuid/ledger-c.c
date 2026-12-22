@@ -73,7 +73,7 @@ int main(void) {
     const ledger_ledger_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, echo, entry, maybe, keys};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(ledger_ledger_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     const polyglue_uuid first = identifier(0x12, 0xff);
@@ -106,9 +106,9 @@ int main(void) {
     const ledger_entry twins[2] = {{first, none, {NULL, 0}, {NULL, 0}}, {first, none, {NULL, 0}, {NULL, 0}}};
     CHECK(ledger_ledger_keys(owner, (ledger_list_entry){twins, 2}, &ids, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C uuid passed");
     return 0;
 }

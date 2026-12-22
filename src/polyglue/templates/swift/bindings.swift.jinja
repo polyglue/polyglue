@@ -206,7 +206,7 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
         let status = submit(resultCookie, source)
 
         if status != POLYGLUE_OK {
-            precondition(polyglue_stream_release(source) == POLYGLUE_OK)
+            precondition(polyglue_stream_release(source, nil) == POLYGLUE_OK)
         }
 
         return status

@@ -36,7 +36,7 @@ class ListElements {
         for (std::size_t index = 0; index < storedElements.size(); ++index) {
             polyglue_bytes_view item{};
 
-            if (polyglue_list_get(access, index, &item) != POLYGLUE_OK || item.size != storedElements[index].size) {
+            if (polyglue_list_get(access, index, &item, nullptr) != POLYGLUE_OK || item.size != storedElements[index].size) {
                 return false;
             }
 
@@ -46,7 +46,7 @@ class ListElements {
         }
 
         polyglue_bytes_view outside{};
-        return polyglue_list_get(access, storedElements.size(), &outside) != POLYGLUE_OK;
+        return polyglue_list_get(access, storedElements.size(), &outside, nullptr) != POLYGLUE_OK;
     }
 
    private:

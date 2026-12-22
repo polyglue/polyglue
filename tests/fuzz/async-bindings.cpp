@@ -20,7 +20,7 @@ class Async {
         const auto owner = (choice & 2) ? real.owner : forged(input);
         const polyglue_contract_id contract = (choice & 4) ? real.contract : polyglue_contract_id{{static_cast<std::uint8_t>(input.byte())}};
         const auto tableSize = (choice & 8) ? real.tableSize : input.word();
-        const auto status = polyglue_async_binding_validate(control, owner, contract, tableSize);
+        const auto status = polyglue_async_binding_validate(control, owner, contract, tableSize, nullptr);
         FuzzInput::require(status <= POLYGLUE_STATUS_LAST, "a binding check gives a typed status");
 
         const auto exact = (choice & 15) == 15;
@@ -53,7 +53,7 @@ class Async {
     static Real create() {
         Real real{{}, {{91}}, sizeof(table)};
         const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, real.contract, &table, nullptr, keep, 0, nullptr};
-        FuzzInput::require(polyglue_provider_create(RuntimeScope::context(), &descriptor, &real.owner) == POLYGLUE_OK, "the real provider is created");
+        FuzzInput::require(polyglue_provider_create(RuntimeScope::context(), &descriptor, &real.owner, nullptr) == POLYGLUE_OK, "the real provider is created");
         return real;
     }
 

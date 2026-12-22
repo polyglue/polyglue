@@ -33,7 +33,7 @@ Dart is the one language that attaches to the runtime once per isolate. Each iso
 
 PolyGlue rejects code built for another version instead of running it:
 
-- 🔢 **The ABI version.** Every function table starts with `POLYGLUE_ABI_VERSION`, which is `2`, and its size. A table from another version, or one smaller than the caller expects, fails with `IncompatibleAbi`.
+- 🔢 **The ABI version.** Every function table starts with `POLYGLUE_ABI_VERSION`, which is `3`, and its size. A table from another version, or one smaller than the caller expects, fails with `IncompatibleAbi`.
 - 📜 **The contract.** Every call into an implementation carries the fingerprint of the IDL it was built from. A caller built from a different IDL fails with `IncompatibleContract`.
 - 🌐 **The WebAssembly module.** `PolyGlue.load()` rejects a `.wasm` file from another bridge version with `IncompatibleAbi`, and a module compiled from another IDL fails with `IncompatibleContract`.
 - 🎯 **Dart.** The Dart support checks the ABI version and the token size of the app binary it opens.

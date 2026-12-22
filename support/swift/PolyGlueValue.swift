@@ -93,14 +93,14 @@ extension PolyGlueSupport {
         }
 
         private static func checkedBuffer(_ view: polyglue_bytes_view) throws -> Swift.UnsafeBufferPointer<Swift.UInt8> {
-            try PolyGlueSupport.Provider.check(polyglue_value_validate(POLYGLUE_VALUE_BYTES, view))
+            try PolyGlueSupport.Provider.check(polyglue_value_validate(POLYGLUE_VALUE_BYTES, view, nil))
             return Swift.UnsafeBufferPointer(start: view.data, count: Swift.Int(view.size))
         }
 
         private static func read<Result>(_ owner: polyglue_token, kind: polyglue_value_kind, reader: polyglue_value_reader) throws -> Result {
             var result: Result?
             let status = withUnsafeMutablePointer(to: &result) { pointer in
-                polyglue_value_read(owner, kind, reader, pointer)
+                polyglue_value_read(owner, kind, reader, pointer, nil)
             }
             try PolyGlueSupport.Provider.check(status)
 

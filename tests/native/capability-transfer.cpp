@@ -46,34 +46,34 @@ class CapabilityTransferTest {
         abi::Token destination{};
 
         Fixture() {
-            CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
-            CHECK(polyglue_context_attach(context, &sourceExecutor, abi::entryOwnerThread, &source) == Status::Ok);
-            CHECK(polyglue_context_attach(context, &destinationExecutor, abi::entryOwnerThread, &destination) == Status::Ok);
+            CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+            CHECK(polyglue_context_attach(context, &sourceExecutor, abi::entryOwnerThread, &source, nullptr) == Status::Ok);
+            CHECK(polyglue_context_attach(context, &destinationExecutor, abi::entryOwnerThread, &destination, nullptr) == Status::Ok);
         }
 
         abi::Token provider(abi::Token scope) {
             abi::Token owner{};
             const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, &destructions, destroy};
-            CHECK(polyglue_provider_create(scope, &descriptor, &owner) == Status::Ok);
+            CHECK(polyglue_provider_create(scope, &descriptor, &owner, nullptr) == Status::Ok);
             return owner;
         }
 
         abi::Token transfer(abi::Token owner) {
             abi::Token created{};
-            CHECK(polyglue_transfer_create(owner, destination, &created) == Status::Ok && created.ticket != 0);
+            CHECK(polyglue_transfer_create(owner, destination, &created, nullptr) == Status::Ok && created.ticket != 0);
             return created;
         }
 
         void finish() {
             for (const auto& attachment : {source, destination}) {
-                const auto closed = polyglue_attachment_close(attachment);
+                const auto closed = polyglue_attachment_close(attachment, nullptr);
                 CHECK(closed == Status::Ok || closed == Status::ClosedAttachment);
-                CHECK(polyglue_attachment_await_closed(attachment, 1000) == Status::Ok);
-                CHECK(polyglue_attachment_release(attachment) == Status::Ok);
+                CHECK(polyglue_attachment_await_closed(attachment, 1000, nullptr) == Status::Ok);
+                CHECK(polyglue_attachment_release(attachment, nullptr) == Status::Ok);
             }
 
-            CHECK(polyglue_context_close(context) == Status::Ok);
-            CHECK(polyglue_context_release(context) == Status::Ok);
+            CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+            CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
         }
     };
 
@@ -84,23 +84,23 @@ class CapabilityTransferTest {
         const auto transfer = fixture.transfer(owner);
         abi::Token claimed{};
 
-        CHECK(polyglue_transfer_claim(transfer, fixture.source, &claimed) == Status::InvalidArgument && claimed.ticket == 0);
-        CHECK(polyglue_transfer_claim(transfer, fixture.context, &claimed) == Status::InvalidArgument);
+        CHECK(polyglue_transfer_claim(transfer, fixture.source, &claimed, nullptr) == Status::InvalidArgument && claimed.ticket == 0);
+        CHECK(polyglue_transfer_claim(transfer, fixture.context, &claimed, nullptr) == Status::InvalidArgument);
         fixture.destinationCurrent = false;
-        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed) == Status::WrongExecutor && claimed.ticket == 0);
+        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed, nullptr) == Status::WrongExecutor && claimed.ticket == 0);
         fixture.destinationCurrent = true;
-        CHECK(polyglue_transfer_claim(transfer, fixture.destination, nullptr) == Status::InvalidArgument);
+        CHECK(polyglue_transfer_claim(transfer, fixture.destination, nullptr, nullptr) == Status::InvalidArgument);
 
-        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed) == Status::Ok && claimed.ticket != 0 && claimed.ticket != owner.ticket);
-        CHECK(polyglue_provider_supports(claimed, contract, sizeof(table)) == Status::Ok);
+        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed, nullptr) == Status::Ok && claimed.ticket != 0 && claimed.ticket != owner.ticket);
+        CHECK(polyglue_provider_supports(claimed, contract, sizeof(table), nullptr) == Status::Ok);
         abi::Token again{};
-        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &again) == Status::StaleHandle && again.ticket == 0);
-        CHECK(polyglue_transfer_abandon(transfer) == Status::StaleHandle);
+        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &again, nullptr) == Status::StaleHandle && again.ticket == 0);
+        CHECK(polyglue_transfer_abandon(transfer, nullptr) == Status::StaleHandle);
 
         // The claimed owner is independent: the provider lives until both owners release it.
-        CHECK(polyglue_provider_release(owner) == Status::Ok);
+        CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
         CHECK(fixture.destructions == 0);
-        CHECK(polyglue_provider_release(claimed) == Status::Ok);
+        CHECK(polyglue_provider_release(claimed, nullptr) == Status::Ok);
         CHECK(fixture.destructions == 1);
         fixture.finish();
     }
@@ -110,13 +110,13 @@ class CapabilityTransferTest {
         Fixture fixture;
         const auto owner = fixture.provider(fixture.context);
         const auto transfer = fixture.transfer(owner);
-        CHECK(polyglue_provider_release(owner) == Status::Ok);
+        CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
         CHECK(fixture.destructions == 0);
-        CHECK(polyglue_transfer_abandon(transfer) == Status::Ok);
+        CHECK(polyglue_transfer_abandon(transfer, nullptr) == Status::Ok);
         CHECK(fixture.destructions == 1);
-        CHECK(polyglue_transfer_abandon(transfer) == Status::StaleHandle);
+        CHECK(polyglue_transfer_abandon(transfer, nullptr) == Status::StaleHandle);
         abi::Token claimed{};
-        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed) == Status::StaleHandle);
+        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed, nullptr) == Status::StaleHandle);
         fixture.finish();
     }
 
@@ -126,14 +126,14 @@ class CapabilityTransferTest {
             Fixture fixture;
             const auto owner = fixture.provider(fixture.source);
             const auto transfer = fixture.transfer(owner);
-            CHECK(polyglue_provider_release(owner) == Status::Ok);
+            CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
             CHECK(fixture.destructions == 0);
 
-            CHECK(polyglue_attachment_close(closeSource ? fixture.source : fixture.destination) == Status::Ok);
+            CHECK(polyglue_attachment_close(closeSource ? fixture.source : fixture.destination, nullptr) == Status::Ok);
             CHECK(fixture.destructions == 1);
             abi::Token claimed{};
-            CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed) == Status::ClosedAttachment && claimed.ticket == 0);
-            CHECK(polyglue_transfer_abandon(transfer) == Status::Ok);
+            CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed, nullptr) == Status::ClosedAttachment && claimed.ticket == 0);
+            CHECK(polyglue_transfer_abandon(transfer, nullptr) == Status::Ok);
             fixture.finish();
         }
     }
@@ -143,14 +143,14 @@ class CapabilityTransferTest {
         Fixture fixture;
         const auto owner = fixture.provider(fixture.source);
         const auto transfer = fixture.transfer(owner);
-        CHECK(polyglue_provider_release(owner) == Status::Ok);
-        CHECK(polyglue_context_close(fixture.context) == Status::DrainPending);
+        CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
+        CHECK(polyglue_context_close(fixture.context, nullptr) == Status::DrainPending);
         CHECK(fixture.destructions == 1);
         abi::Token claimed{};
-        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed) == Status::ClosedContext);
+        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed, nullptr) == Status::ClosedContext);
         fixture.finish();
-        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed) == Status::ClosedContext);
-        CHECK(polyglue_transfer_abandon(transfer) == Status::Ok);
+        CHECK(polyglue_transfer_claim(transfer, fixture.destination, &claimed, nullptr) == Status::ClosedContext);
+        CHECK(polyglue_transfer_abandon(transfer, nullptr) == Status::Ok);
     }
 
     // A transfer needs a live provider owner and a live attachment of the same context other than the provider's own.
@@ -158,28 +158,28 @@ class CapabilityTransferTest {
         Fixture fixture;
         const auto owner = fixture.provider(fixture.source);
         abi::Token transfer{};
-        CHECK(polyglue_transfer_create(owner, fixture.source, &transfer) == Status::InvalidArgument && transfer.ticket == 0);
-        CHECK(polyglue_transfer_create(owner, fixture.context, &transfer) == Status::WrongHandleKind);
-        CHECK(polyglue_transfer_create(owner, fixture.destination, nullptr) == Status::InvalidArgument);
+        CHECK(polyglue_transfer_create(owner, fixture.source, &transfer, nullptr) == Status::InvalidArgument && transfer.ticket == 0);
+        CHECK(polyglue_transfer_create(owner, fixture.context, &transfer, nullptr) == Status::WrongHandleKind);
+        CHECK(polyglue_transfer_create(owner, fixture.destination, nullptr, nullptr) == Status::InvalidArgument);
 
         abi::Token lease{};
-        CHECK(polyglue_provider_lease(owner, abi::leaseOneShot, &lease) == Status::Ok);
-        CHECK(polyglue_transfer_create(lease, fixture.destination, &transfer) == Status::WrongHandleKind);
-        CHECK(polyglue_provider_revoke(lease) == Status::Ok);
+        CHECK(polyglue_provider_lease(owner, abi::leaseOneShot, &lease, nullptr) == Status::Ok);
+        CHECK(polyglue_transfer_create(lease, fixture.destination, &transfer, nullptr) == Status::WrongHandleKind);
+        CHECK(polyglue_provider_revoke(lease, nullptr) == Status::Ok);
 
         Fixture other;
-        CHECK(polyglue_transfer_create(owner, other.destination, &transfer) == Status::InvalidArgument);
+        CHECK(polyglue_transfer_create(owner, other.destination, &transfer, nullptr) == Status::InvalidArgument);
         other.finish();
 
         abi::Token closing{};
-        CHECK(polyglue_context_attach(fixture.context, &fixture.destinationExecutor, abi::entryOwnerThread, &closing) == Status::Ok);
-        CHECK(polyglue_attachment_close(closing) == Status::Ok);
-        CHECK(polyglue_transfer_create(owner, closing, &transfer) == Status::ClosedAttachment);
-        CHECK(polyglue_attachment_release(closing) == Status::Ok);
-        CHECK(polyglue_transfer_create(owner, closing, &transfer) == Status::StaleHandle);
+        CHECK(polyglue_context_attach(fixture.context, &fixture.destinationExecutor, abi::entryOwnerThread, &closing, nullptr) == Status::Ok);
+        CHECK(polyglue_attachment_close(closing, nullptr) == Status::Ok);
+        CHECK(polyglue_transfer_create(owner, closing, &transfer, nullptr) == Status::ClosedAttachment);
+        CHECK(polyglue_attachment_release(closing, nullptr) == Status::Ok);
+        CHECK(polyglue_transfer_create(owner, closing, &transfer, nullptr) == Status::StaleHandle);
 
-        CHECK(polyglue_provider_release(owner) == Status::Ok);
-        CHECK(polyglue_transfer_create(owner, fixture.destination, &transfer) == Status::StaleHandle);
+        CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
+        CHECK(polyglue_transfer_create(owner, fixture.destination, &transfer, nullptr) == Status::StaleHandle);
         fixture.finish();
     }
 
@@ -189,7 +189,7 @@ class CapabilityTransferTest {
             Fixture fixture;
             const auto owner = fixture.provider(fixture.source);
             const auto transfer = fixture.transfer(owner);
-            CHECK(polyglue_provider_release(owner) == Status::Ok);
+            CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
             std::atomic<int> claims{0};
             std::atomic<int> revoked{0};
             std::vector<abi::Token> owners(4);
@@ -197,7 +197,7 @@ class CapabilityTransferTest {
 
             for (auto& claimed : owners) {
                 threads.emplace_back([&fixture, &claims, &revoked, &claimed, transfer] {
-                    const auto status = polyglue_transfer_claim(transfer, fixture.destination, &claimed);
+                    const auto status = polyglue_transfer_claim(transfer, fixture.destination, &claimed, nullptr);
                     CHECK(status == Status::Ok || status == Status::StaleHandle || status == Status::ClosedAttachment);
                     claims += status == Status::Ok ? 1 : 0;
                     revoked += status == Status::ClosedAttachment ? 1 : 0;
@@ -205,7 +205,7 @@ class CapabilityTransferTest {
             }
 
             threads.emplace_back([&fixture] {
-                const auto closed = polyglue_attachment_close(fixture.destination);
+                const auto closed = polyglue_attachment_close(fixture.destination, nullptr);
                 CHECK(closed == Status::Ok || closed == Status::DrainPending);
             });
 
@@ -214,12 +214,12 @@ class CapabilityTransferTest {
             }
 
             CHECK(claims <= 1 && (claims == 1 || fixture.destructions == 1));
-            const auto abandoned = polyglue_transfer_abandon(transfer);
+            const auto abandoned = polyglue_transfer_abandon(transfer, nullptr);
             CHECK(claims == 1 ? abandoned == Status::StaleHandle : abandoned == Status::Ok);
 
             for (const auto& claimed : owners) {
                 if (claimed.ticket != 0) {
-                    CHECK(polyglue_provider_release(claimed) == Status::Ok);
+                    CHECK(polyglue_provider_release(claimed, nullptr) == Status::Ok);
                 }
             }
 

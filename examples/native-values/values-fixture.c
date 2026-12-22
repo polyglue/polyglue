@@ -84,7 +84,7 @@ static polyglue_status POLYGLUE_CALL check_view(void* cookie, polyglue_bytes_vie
 }
 
 void check_bytes(polyglue_token owner, polyglue_value_kind kind, polyglue_bytes_view expected) {
-    REQUIRE(polyglue_value_read(owner, kind, check_view, &expected) == POLYGLUE_OK);
+    REQUIRE(polyglue_value_read(owner, kind, check_view, &expected, NULL) == POLYGLUE_OK);
 }
 
 void check_c_values(polyglue_token owner) {

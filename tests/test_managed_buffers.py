@@ -68,8 +68,8 @@ def test_kotlin_views_lend_a_data_ref_under_a_scoped_lease_in_the_jni_glue(tmp_p
     assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in glue
     assert "return polyglue::detail::DataLease::write(argument2, [&](::polyglue::abi::MutableBytesView view2) noexcept {" in glue
     assert "return shop_processor_both(owner, view1, view2, &details);" in glue
-    assert "polyglue_data_release(nativeResult);" in glue
-    assert "const auto kept = static_cast<::polyglue::Status>(polyglue_data_retain(value.data, &retained));" in glue
+    assert "polyglue_data_release(nativeResult, nullptr);" in glue
+    assert "const auto kept = static_cast<::polyglue::Status>(polyglue_data_retain(value.data, &retained, nullptr));" in glue
     assert "polyglue_data_release(::polyglue::abi::Token{" in glue
 
 
@@ -85,7 +85,7 @@ def test_kotlin_implementations_borrow_views_retain_data_refs_and_transfer_resul
     assert "value.transfer().copyInto(output, 0)" in binding
     assert "val value = provider(polyglue.support.PolyGlueData.borrowed(input, 0))" in callback and "value.transfer().copyInto(output, 0)" in callback
     assert "const polyglue::detail::DataLoan loan1(arg1);" in glue and "words.data()[0] = polyglue::jni::Values::encode(loan1.owner().origin[0]);" in glue
-    assert "const auto released = static_cast<::polyglue::Status>(polyglue_data_release(value));" in glue
+    assert "const auto released = static_cast<::polyglue::Status>(polyglue_data_release(value, nullptr));" in glue
 
 
 def test_swift_references_an_async_interface_it_only_calls(tmp_path):

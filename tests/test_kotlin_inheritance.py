@@ -38,7 +38,7 @@ def test_kotlin_interfaces_inherit_natively_and_reach_every_inherited_operation(
     assert "{ {::polyglue::abi::abiVersion, sizeof(zoo_animal_table)}, { {::polyglue::abi::abiVersion, sizeof(zoo_named_table)}, provideZooDogZooNamedName, }, provideZooDogZooAnimalLegs, }," in glue
     assert "return provider->call(2, input, output" in glue
     assert "case 2:\n            return polyglue::jni::Values::statusWord(JniBridge::consume_zoo_named_name(" in glue
-    assert "Java_app_zoo_DogBinding_nativeSupports" in glue and "polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table))" in glue
+    assert "Java_app_zoo_DogBinding_nativeSupports" in glue and "polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table), nullptr)" in glue
     assert "Java_app_zoo_NamedBinding_nativeSupports" not in glue
 
 

@@ -36,9 +36,9 @@ static polyglue_status POLYGLUE_CALL calibrate(void* cookie, polyglue_token comp
 static polyglue_status POLYGLUE_CALL reset(void* cookie, polyglue_token completion, polyglue_token execution) {
     (void)cookie;
     CHECK(async_example_sensor_reset_fail(completion, POLYGLUE_PROVIDER_FAILED) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(completion, NULL) == POLYGLUE_OK);
     return POLYGLUE_OK;
 }
 
@@ -74,9 +74,9 @@ static void POLYGLUE_CALL reset_done(void* user, polyglue_status status, const p
 
 static void finish(Sensor* sensor) {
     CHECK(async_example_sensor_calibrate_complete(sensor->completion, sensor->reading) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_end(sensor->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(sensor->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(sensor->completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(sensor->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(sensor->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(sensor->completion, NULL) == POLYGLUE_OK);
     sensor->pending = 0;
 }
 
@@ -87,7 +87,7 @@ int main(void) {
     Outcome failed = {0};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(async_example_sensor_bind(context, &table, &sensor, destroy_sensor, &owner) == POLYGLUE_OK);
 
     const async_example_reading input = {7, 40};
@@ -102,17 +102,17 @@ int main(void) {
 
     Outcome closing = {0};
     CHECK(async_example_sensor_calibrate_start_completion(context, owner, input, 1, calibrated, &closing) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_DRAIN_PENDING);
     CHECK(closing.calls == 1 && closing.status == POLYGLUE_CANCELLED);
     CHECK(async_example_sensor_calibrate_complete(sensor.completion, sensor.reading) != POLYGLUE_OK);
-    CHECK(polyglue_async_execution_end(sensor.execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(sensor.execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(sensor.completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(sensor.execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(sensor.execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(sensor.completion, NULL) == POLYGLUE_OK);
     CHECK(closing.calls == 1);
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("Completion functions passed");
     return 0;
 }

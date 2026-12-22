@@ -125,7 +125,7 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
     assert "let input1 = try PolyGlueSupport.Values.text(arg1)" in output
     assert "try await provider.play(url: input1)" in output
     assert "demo_player_echo_complete(completion, native)" in output
-    assert "polyglue_async_execution_end(execution)" in output
+    assert "polyglue_async_execution_end(execution, nil)" in output
     assert "public protocol Player: Swift.AnyObject, Swift.Sendable" in output
     assert "public func connect" not in output and "public func bind" not in output
     assert "demo_player_echo_observing(context, owner, cancellation.token, polyglueView1, &operation)" in output

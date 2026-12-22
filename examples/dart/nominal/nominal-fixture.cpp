@@ -22,7 +22,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_r
     std::uint64_t result = 99;
     const auto enumStatus = polyglue_dart_invoke_household_configuration_select(attachment, &owner, invalidEnum.data(), nullptr, &result, nullptr, nullptr);
     const auto flagsStatus = polyglue_dart_invoke_household_configuration_select(attachment, &owner, invalidFlags.data(), nullptr, &result, nullptr, nullptr);
-    const auto released = polyglue_provider_release(owner);
+    const auto released = polyglue_provider_release(owner, nullptr);
 
     if (enumStatus != polyglue::Status::InvalidArgument || flagsStatus != polyglue::Status::InvalidArgument || result != 99) {
         return polyglue::Status::InternalError;

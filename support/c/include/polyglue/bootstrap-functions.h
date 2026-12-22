@@ -1,8 +1,12 @@
 #ifndef POLYGLUE_BOOTSTRAP_FUNCTIONS_H
 #define POLYGLUE_BOOTSTRAP_FUNCTIONS_H
 
-// Every function of the C ABI in the frozen order of polyglue_bootstrap_table. STATUS entries return a status, VALUE entries name their result type first and VOID entries return nothing. Each entry names the function, its table member, its parameters and its arguments.
-#define POLYGLUE_BOOTSTRAP_FUNCTIONS(STATUS, VALUE, VOID) \
+// Adds the optional error details output to a parameter list, and the matching argument to an argument list.
+#define POLYGLUE_WITH_DETAILS(...) (__VA_ARGS__, polyglue_error_details** details)
+#define POLYGLUE_PASS_DETAILS(...) (__VA_ARGS__, details)
+
+// Every function of the C ABI in the frozen order of polyglue_bootstrap_table. STATUS entries return a status and take the optional error details output as their last parameter, which POLYGLUE_WITH_DETAILS adds. DIRECT entries return a status and list every parameter, VALUE entries name their result type first and VOID entries return nothing. Each entry names the function, its table member, its parameters and its arguments.
+#define POLYGLUE_BOOTSTRAP_FUNCTIONS(STATUS, DIRECT, VALUE, VOID) \
     VALUE(const char*, polyglue_status_name, statusName, (polyglue_status status), (status)) \
     STATUS(polyglue_context_open, contextOpen, (const polyglue_context_options* options, polyglue_token* control), (options, control)) \
     STATUS(polyglue_context_close, contextClose, (polyglue_token control), (control)) \
@@ -22,11 +26,11 @@
     STATUS(polyglue_weak_retain, weakRetain, (polyglue_token weak, polyglue_token* retained), (weak, retained)) \
     STATUS(polyglue_weak_release, weakRelease, (polyglue_token weak), (weak)) \
     STATUS(polyglue_provider_revoke, providerRevoke, (polyglue_token lease), (lease)) \
-    STATUS(polyglue_provider_enter, providerEnter, (polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call, polyglue_error_details** details), (owner, contract, tableSize, call, details)) \
+    DIRECT(polyglue_provider_enter, providerEnter, (polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call, polyglue_error_details** details), (owner, contract, tableSize, call, details)) \
     STATUS(polyglue_provider_leave, providerLeave, (polyglue_token pin), (pin)) \
     STATUS(polyglue_provider_supports, providerSupports, (polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize), (owner, contract, tableSize)) \
-    STATUS(polyglue_error_details_create, errorDetailsCreate, (polyglue_status code, polyglue_bytes_view operation, polyglue_bytes_view phase, polyglue_bytes_view message, polyglue_error_details** details), (code, operation, phase, message, details)) \
-    STATUS(polyglue_error_details_code, errorDetailsCode, (const polyglue_error_details* details), (details)) \
+    DIRECT(polyglue_error_details_create, errorDetailsCreate, (polyglue_status code, polyglue_bytes_view operation, polyglue_bytes_view phase, polyglue_bytes_view message, polyglue_error_details** details), (code, operation, phase, message, details)) \
+    DIRECT(polyglue_error_details_code, errorDetailsCode, (const polyglue_error_details* details), (details)) \
     VALUE(polyglue_bytes_view, polyglue_error_details_operation, errorDetailsOperation, (const polyglue_error_details* details), (details)) \
     VALUE(polyglue_bytes_view, polyglue_error_details_phase, errorDetailsPhase, (const polyglue_error_details* details), (details)) \
     VALUE(polyglue_bytes_view, polyglue_error_details_message, errorDetailsMessage, (const polyglue_error_details* details), (details)) \
@@ -68,7 +72,7 @@
     STATUS(polyglue_async_watch, asyncWatch, (polyglue_token operation, polyglue_notification* notification), (operation, notification)) \
     STATUS(polyglue_async_operation_release, asyncOperationRelease, (polyglue_token operation), (operation)) \
     STATUS(polyglue_async_complete, asyncComplete, (polyglue_token completion, polyglue_contract_id operationContract, polyglue_status status, polyglue_async_payload* payload), (completion, operationContract, status, payload)) \
-    STATUS(polyglue_async_fail, asyncFail, (polyglue_token completion, polyglue_contract_id operationContract, polyglue_error_details* details), (completion, operationContract, details)) \
+    STATUS(polyglue_async_fail, asyncFail, (polyglue_token completion, polyglue_contract_id operationContract, polyglue_error_details* failure), (completion, operationContract, failure)) \
     STATUS(polyglue_async_completion_retain, asyncCompletionRetain, (polyglue_token completion, polyglue_token* retained), (completion, retained)) \
     STATUS(polyglue_async_completion_release, asyncCompletionRelease, (polyglue_token completion), (completion)) \
     STATUS(polyglue_async_execution_cancelled, asyncExecutionCancelled, (polyglue_token execution, uint8_t* cancelled), (execution, cancelled)) \
@@ -121,7 +125,7 @@
     STATUS(polyglue_list_unpack, listUnpack, (polyglue_list_kind kind, polyglue_bytes_view bytes, polyglue_list_reader reader, void* cookie), (kind, bytes, reader, cookie)) \
     STATUS(polyglue_list_read_packed, listReadPacked, (polyglue_token owner, polyglue_list_kind kind, polyglue_value_reader reader, void* cookie), (owner, kind, reader, cookie)) \
     STATUS(polyglue_context_counts_read, contextCountsRead, (polyglue_token control, polyglue_context_counts* counts), (control, counts)) \
-    STATUS(polyglue_stream_fail, streamFail, (polyglue_token producer, polyglue_error_details* details), (producer, details)) \
+    STATUS(polyglue_stream_fail, streamFail, (polyglue_token producer, polyglue_error_details* failure), (producer, failure)) \
     STATUS(polyglue_context_trace_read, contextTraceRead, (polyglue_token control, polyglue_trace_event* events, uint32_t capacity, uint32_t* count, uint64_t* dropped), (control, events, capacity, count, dropped)) \
     STATUS(polyglue_transfer_create, transferCreate, (polyglue_token owner, polyglue_token destination, polyglue_token* transfer), (owner, destination, transfer)) \
     STATUS(polyglue_transfer_claim, transferClaim, (polyglue_token transfer, polyglue_token destination, polyglue_token* owner), (transfer, destination, owner)) \

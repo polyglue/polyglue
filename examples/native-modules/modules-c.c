@@ -118,8 +118,8 @@ static polyglue_status POLYGLUE_CALL updates(void* cookie, repository_users_upda
     polyglue_token producer = POLYGLUE_TOKEN_INIT;
     polyglue_token source = POLYGLUE_TOKEN_INIT;
     (void)cookie;
-    CHECK(polyglue_stream_create(streamScope, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source) == POLYGLUE_OK);
-    CHECK(polyglue_stream_end(producer, POLYGLUE_OK) == POLYGLUE_OK && polyglue_stream_release(producer) == POLYGLUE_OK);
+    CHECK(polyglue_stream_create(streamScope, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_stream_end(producer, POLYGLUE_OK, NULL) == POLYGLUE_OK && polyglue_stream_release(producer, NULL) == POLYGLUE_OK);
     return submit(resultCookie, source);
 }
 
@@ -134,7 +134,7 @@ int main(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token clockOwner = POLYGLUE_TOKEN_INIT;
     polyglue_token users = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     streamScope = context;
     CHECK(dom_clock_bind(context, &clockTable, NULL, destroy, &clockOwner) == POLYGLUE_OK);
     // The stopwatch table starts with the table of its base, the domain module's clock.
@@ -180,10 +180,10 @@ int main(void) {
     // An instance over a DataRef borrows the buffer in and returns an owned reference to the same bytes.
     polyglue_token data = POLYGLUE_TOKEN_INIT;
     uint64_t size = 0;
-    CHECK(polyglue_data_copy(context, (polyglue_bytes_view){(const uint8_t*)name, 3}, &data) == POLYGLUE_OK);
+    CHECK(polyglue_data_copy(context, (polyglue_bytes_view){(const uint8_t*)name, 3}, &data, NULL) == POLYGLUE_OK);
     repository_tally_data_ref_owned stamped = {0};
     CHECK(repository_users_stamp(users, (repository_tally_data_ref){data, 1}, &stamped, NULL) == POLYGLUE_OK && stamped.visits == 2);
-    CHECK(polyglue_data_size(stamped.value, &size) == POLYGLUE_OK && size == 3);
+    CHECK(polyglue_data_size(stamped.value, &size, NULL) == POLYGLUE_OK && size == 3);
     repository_tally_data_ref_owned_clear(&stamped);
     polyglue_data_clear(&data);
 
@@ -198,17 +198,17 @@ int main(void) {
     polyglue_token stream = POLYGLUE_TOKEN_INIT;
     polyglue_token subscription = POLYGLUE_TOKEN_INIT;
     repository_stream_dom_user_event event;
-    CHECK(repository_users_updates(users, &stream, NULL) == POLYGLUE_OK && polyglue_stream_subscribe(stream, &subscription) == POLYGLUE_OK);
+    CHECK(repository_users_updates(users, &stream, NULL) == POLYGLUE_OK && polyglue_stream_subscribe(stream, &subscription, NULL) == POLYGLUE_OK);
     CHECK(repository_stream_dom_user_take(subscription, &event) == POLYGLUE_OK && event.kind == POLYGLUE_STREAM_END && event.status == POLYGLUE_OK);
     repository_stream_dom_user_event_clear(&event);
     polyglue_stream_clear(&subscription);
     polyglue_stream_clear(&stream);
 
-    CHECK(polyglue_provider_release(users) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(clockOwner) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(stopwatchOwner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(users, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(clockOwner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(stopwatchOwner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C modules passed");
     return 0;
 }

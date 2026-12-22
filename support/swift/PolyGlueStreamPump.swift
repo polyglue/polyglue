@@ -10,7 +10,7 @@ extension PolyGlueSupport {
             case .swift(let makeIterator):
                 var producer = polyglue_token()
                 var source = polyglue_token()
-                try PolyGlueSupport.Provider.check(polyglue_stream_create(try ServiceRegistry.context(), Swift.UInt32(POLYGLUE_STREAM_DEFAULT_CAPACITY), &producer, &source))
+                try PolyGlueSupport.Provider.check(polyglue_stream_create(try ServiceRegistry.context(), Swift.UInt32(POLYGLUE_STREAM_DEFAULT_CAPACITY), &producer, &source, nil))
                 let ticket = producer
 
                 Swift.Task {
@@ -19,7 +19,7 @@ extension PolyGlueSupport {
 
                     // A consumer that cancelled has already ended the stream, so only the producer's own outcome is reported, with the message of its failure.
                     end(ticket, status, message)
-                    precondition(polyglue_stream_release(ticket) == POLYGLUE_OK)
+                    precondition(polyglue_stream_release(ticket, nil) == POLYGLUE_OK)
                 }
 
                 return source
@@ -37,11 +37,11 @@ extension PolyGlueSupport {
             }
 
             guard let details else {
-                _ = polyglue_stream_end(producer, status)
+                _ = polyglue_stream_end(producer, status, nil)
                 return
             }
 
-            _ = polyglue_stream_fail(producer, details)
+            _ = polyglue_stream_fail(producer, details, nil)
         }
 
         // Waits for demand and capacity instead of dropping an item, and stops when the consumer cancels. A failure returns its message with its status.
@@ -51,7 +51,7 @@ extension PolyGlueSupport {
                     var status = try offer(producer, element)
 
                     while status == POLYGLUE_NOT_READY {
-                        try await PolyGlueSupport.StreamSignal.wait(for: producer) { polyglue_stream_producer_watch($0, $1) }
+                        try await PolyGlueSupport.StreamSignal.wait(for: producer) { polyglue_stream_producer_watch($0, $1, nil) }
                         status = try offer(producer, element)
                     }
 

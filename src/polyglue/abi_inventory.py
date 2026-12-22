@@ -10,7 +10,7 @@ from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 
 # The support structs of this ABI version are frozen in polyglue/abi-layout.h for the p64 and p32 profiles.
-ABI_VERSION = 2
+ABI_VERSION = 3
 PROFILES = (AbiProfile("p64", 8, "UINTPTR_MAX == UINT64_MAX"), AbiProfile("p32", 4, "UINTPTR_MAX == UINT32_MAX"))
 SCALARS = {"uint8_t": 1, "int8_t": 1, "uint16_t": 2, "int16_t": 2, "uint32_t": 4, "int32_t": 4, "uint64_t": 8, "int64_t": 8, "float": 4, "double": 8}
 POINTER = "*"

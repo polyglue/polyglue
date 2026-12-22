@@ -411,7 +411,7 @@ int main(void) {
     shop_cart_total_cents(cart, &totalCents, NULL);
     printf("%" PRId32 " items, %" PRId64 " cents\n", count, totalCents);
 
-    polyglue_provider_release(cart);
+    polyglue_provider_release(cart, NULL);
     return 0;
 }
 ```
@@ -592,13 +592,13 @@ static void POLYGLUE_CALL fetched(void *user, polyglue_status status, catalog_pr
 int main(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token productCatalog = POLYGLUE_TOKEN_INIT;
-    polyglue_runtime_context(&context);
+    polyglue_runtime_context(&context, NULL);
     catalog_product_catalog_shared(&productCatalog, NULL);
 
     const polyglue_bytes_view id = {(const uint8_t *)"apple", 5};
     catalog_product_catalog_fetch_start_completion(context, productCatalog, id, fetched, NULL);
 
-    polyglue_provider_release(productCatalog);
+    polyglue_provider_release(productCatalog, NULL);
     return 0;
 }
 ```
@@ -718,7 +718,7 @@ C has no collector, so C code releases every reference it gets.
 ⚙️ **C · Release a Cart**
 
 ```c
-polyglue_provider_release(cart);
+polyglue_provider_release(cart, NULL);
 ```
 
 🤖 **Kotlin · Release a Cart**

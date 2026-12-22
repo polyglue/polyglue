@@ -47,9 +47,9 @@ static polyglue_status POLYGLUE_CALL inspect(void* cookie, arrays_optional_array
 
 static polyglue_status POLYGLUE_CALL complete_measure(polyglue_token completion, polyglue_token execution, arrays_array_float64 readings) {
     CHECK(arrays_store_measure_complete(completion, readings) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(execution) == POLYGLUE_OK);
-    return polyglue_async_completion_release(completion);
+    CHECK(polyglue_async_execution_end(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(execution, NULL) == POLYGLUE_OK);
+    return polyglue_async_completion_release(completion, NULL);
 }
 
 static polyglue_status POLYGLUE_CALL measure(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_bytes_view label, arrays_array_float64 readings) {
@@ -105,7 +105,7 @@ int polyglue_fixture_array_check(polyglue_token context, polyglue_token owner) {
     arrays_recording input = {{label, 1}, {boolean, 2}, arrays_optional_array_float32_some((arrays_array_float32){&sample, 1})};
     arrays_recording_owned result = {0};
     CHECK(arrays_store_echo(owner, input, &result, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(result.enabled, POLYGLUE_SCALAR_BOOL, compare_bool, NULL) == POLYGLUE_OK && result.samples.present == 1);
+    CHECK(polyglue_array_read(result.enabled, POLYGLUE_SCALAR_BOOL, compare_bool, NULL, NULL) == POLYGLUE_OK && result.samples.present == 1);
     arrays_recording_owned_clear(&result);
 
     input.enabled.count = 3;
@@ -114,21 +114,21 @@ int polyglue_fixture_array_check(polyglue_token context, polyglue_token owner) {
     const uint64_t wide[] = {UINT64_MAX, UINT64_C(9007199254740993)};
     polyglue_token output = POLYGLUE_TOKEN_INIT;
     CHECK(arrays_store_wide(owner, (arrays_array_uint64){wide, 2}, &output, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_U64, compare_uint64, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_U64, compare_uint64, NULL, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&output);
 
     arrays_result_13_array_float32_array_bool_owned inspected = {0};
     CHECK(arrays_store_inspect(owner, arrays_optional_array_float32_none(), &inspected, NULL) == POLYGLUE_OK);
-    CHECK(inspected.initialized == 1 && inspected.tag == 1 && polyglue_array_read(inspected.payload.failure, POLYGLUE_SCALAR_BOOL, compare_bool, NULL) == POLYGLUE_OK);
+    CHECK(inspected.initialized == 1 && inspected.tag == 1 && polyglue_array_read(inspected.payload.failure, POLYGLUE_SCALAR_BOOL, compare_bool, NULL, NULL) == POLYGLUE_OK);
     arrays_result_13_array_float32_array_bool_owned_clear(&inspected);
 
     const double readings[] = {0.5, -8.0};
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
     CHECK(arrays_store_measure(context, owner, (polyglue_bytes_view){label, 1}, (arrays_array_float64){readings, 2}, &operation) == POLYGLUE_OK);
     CHECK(arrays_store_measure_take(operation, &output, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_F64, compare_double, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_F64, compare_double, NULL, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&output);
-    return polyglue_async_operation_release(operation) == POLYGLUE_OK;
+    return polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK;
 }
 
 int polyglue_fixture_array_check_deferred(polyglue_token context) {
@@ -147,7 +147,7 @@ int polyglue_fixture_array_check_deferred(polyglue_token context) {
     CHECK(work.label.data[0] == 'x' && work.readings.data[0] == 0.5);
     CHECK(complete_measure(work.completion, work.execution, work.readings) == POLYGLUE_OK);
     CHECK(arrays_store_measure_take(operation, &output, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_F64, compare_double, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_F64, compare_double, NULL, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&output);
-    return polyglue_async_operation_release(operation) == POLYGLUE_OK && polyglue_provider_release(owner) == POLYGLUE_OK;
+    return polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK && polyglue_provider_release(owner, NULL) == POLYGLUE_OK;
 }

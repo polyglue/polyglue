@@ -34,9 +34,9 @@ static polyglue_status POLYGLUE_CALL update(void* cookie, polyglue_token complet
         CHECK(async_example_availability_selector_update_complete(completion, sharing) == POLYGLUE_OK);
     }
 
-    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(completion, NULL) == POLYGLUE_OK);
     return POLYGLUE_OK;
 }
 
@@ -49,7 +49,7 @@ int main(void) {
     unsigned calls = 0;
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(async_example_availability_selector_bind(context, &table, &calls, destroy, &owner) == POLYGLUE_OK);
     const async_example_selection input = {{ASYNC_EXAMPLE_AVAILABILITY_DEFAULT, ASYNC_EXAMPLE_SHARING_COMBINED}};
     async_example_selection result = {0};
@@ -66,14 +66,14 @@ int main(void) {
     CHECK(async_example_availability_selector_update(context, owner, ASYNC_EXAMPLE_AVAILABILITY_CURRENT, 0, &operation) == POLYGLUE_OK);
     async_example_sharing sharing = ASYNC_EXAMPLE_SHARING_REMOTE;
     CHECK(async_example_availability_selector_update_take(operation, &sharing, NULL) == POLYGLUE_OK && sharing == 0);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     CHECK(async_example_availability_selector_update(context, owner, ASYNC_EXAMPLE_AVAILABILITY_DEFAULT, ASYNC_EXAMPLE_SHARING_REMOTE, &operation) == POLYGLUE_OK);
     CHECK(async_example_availability_selector_update_take(operation, &sharing, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
     return 0;
 }

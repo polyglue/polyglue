@@ -17,9 +17,9 @@ class ValueLists {
         FuzzInput input(data, size);
         const polyglue_list_kind kind = 13 + input.byte() % 4;
         const ListElements elements(input);
-        const auto validated = polyglue_list_validate(kind, elements.view());
+        const auto validated = polyglue_list_validate(kind, elements.view(), nullptr);
         polyglue_token owner{};
-        const auto copied = polyglue_list_copy(RuntimeScope::context(), kind, elements.view(), &owner);
+        const auto copied = polyglue_list_copy(RuntimeScope::context(), kind, elements.view(), &owner, nullptr);
         FuzzInput::require(copied == validated, "a copy accepts exactly what validation accepts");
 
         if (copied != POLYGLUE_OK) {
@@ -28,8 +28,8 @@ class ValueLists {
         }
 
         Expected expected{&elements, false};
-        FuzzInput::require(polyglue_list_read(owner, kind, compare, &expected) == POLYGLUE_OK && expected.matched, "the list reads back unchanged");
-        FuzzInput::require(polyglue_value_release(owner) == POLYGLUE_OK, "the list releases once");
+        FuzzInput::require(polyglue_list_read(owner, kind, compare, &expected, nullptr) == POLYGLUE_OK && expected.matched, "the list reads back unchanged");
+        FuzzInput::require(polyglue_value_release(owner, nullptr) == POLYGLUE_OK, "the list releases once");
     }
 
    private:

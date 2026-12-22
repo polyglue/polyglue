@@ -1,12 +1,13 @@
 #include <polyglue/cancellation.h>
 
 #include "abi-boundary.hpp"
+#include "core-functions.hpp"
 
 using polyglue::AbiBoundary;
 using polyglue::Runtime;
 using polyglue::TicketKind;
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_create(polyglue_token context, polyglue_token* source) {
+polyglue::abi::Status polyglue::CoreFunctions::cancelSourceCreate(polyglue::abi::Token context, polyglue::abi::Token* source) {
     if (!AbiBoundary::emptyTokenOutput(source)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -14,7 +15,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_create(polyglue_
     return AbiBoundary::callRuntime(&Runtime::createCancellation, context, *source);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_token(polyglue_token source, polyglue_token* token) {
+polyglue::abi::Status polyglue::CoreFunctions::cancelSourceToken(polyglue::abi::Token source, polyglue::abi::Token* token) {
     if (!AbiBoundary::emptyTokenOutput(token)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -22,15 +23,15 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_token(polyglue_t
     return AbiBoundary::callRuntime(&Runtime::retainCancellation, source, TicketKind::cancelSource, *token);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_request(polyglue_token source) {
+polyglue::abi::Status polyglue::CoreFunctions::cancelSourceRequest(polyglue::abi::Token source) {
     return AbiBoundary::callRuntime(&Runtime::requestCancellation, source);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_release(polyglue_token source) {
+polyglue::abi::Status polyglue::CoreFunctions::cancelSourceRelease(polyglue::abi::Token source) {
     return AbiBoundary::callRuntime(&Runtime::releaseCancellation, source, TicketKind::cancelSource);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_retain(polyglue_token token, polyglue_token* retained) {
+polyglue::abi::Status polyglue::CoreFunctions::cancelTokenRetain(polyglue::abi::Token token, polyglue::abi::Token* retained) {
     if (!AbiBoundary::emptyTokenOutput(retained)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -38,7 +39,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_retain(polyglue_t
     return AbiBoundary::callRuntime(&Runtime::retainCancellation, token, TicketKind::cancelToken, *retained);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_requested(polyglue_token token, uint8_t* requested) {
+polyglue::abi::Status polyglue::CoreFunctions::cancelTokenRequested(polyglue::abi::Token token, uint8_t* requested) {
     if (!AbiBoundary::aligned(requested)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -47,7 +48,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_requested(polyglu
     return AbiBoundary::callRuntime(&Runtime::cancellationRequested, token, *requested);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_subscribe(polyglue_token token, polyglue_notification* notification, polyglue_token* observer) {
+polyglue::abi::Status polyglue::CoreFunctions::cancelTokenSubscribe(polyglue::abi::Token token, polyglue::abi::Notification* notification, polyglue::abi::Token* observer) {
     if (!AbiBoundary::aligned(observer) || AbiBoundary::overlaps(observer, sizeof(*observer), notification, sizeof(*notification)) || !AbiBoundary::emptyTokenOutput(observer)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -59,10 +60,10 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_subscribe(polyglu
     return AbiBoundary::callRuntime(&Runtime::subscribeCancellation, token, *notification, *observer);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_release(polyglue_token token) {
+polyglue::abi::Status polyglue::CoreFunctions::cancelTokenRelease(polyglue::abi::Token token) {
     return AbiBoundary::callRuntime(&Runtime::releaseCancellation, token, TicketKind::cancelToken);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_observer_release(polyglue_token observer) {
+polyglue::abi::Status polyglue::CoreFunctions::cancelObserverRelease(polyglue::abi::Token observer) {
     return AbiBoundary::callRuntime(&Runtime::releaseCancellation, observer, TicketKind::cancelObserver);
 }

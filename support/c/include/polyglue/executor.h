@@ -28,10 +28,10 @@ typedef struct polyglue_executor {
     void(POLYGLUE_CALL* destroy)(void* cookie);
 } polyglue_executor;
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_attach(polyglue_token scope, const polyglue_executor* owner, polyglue_entry entry, polyglue_token* attachment);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_bind_executor(polyglue_token attachment, polyglue_bytes_view name, const polyglue_executor* executor);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_is_current(polyglue_token attachment, polyglue_bytes_view name, uint8_t* current);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_submit(polyglue_token attachment, polyglue_bytes_view name, polyglue_task task);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_attach(polyglue_token scope, const polyglue_executor* owner, polyglue_entry entry, polyglue_token* attachment, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_bind_executor(polyglue_token attachment, polyglue_bytes_view name, const polyglue_executor* executor, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_is_current(polyglue_token attachment, polyglue_bytes_view name, uint8_t* current, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_submit(polyglue_token attachment, polyglue_bytes_view name, polyglue_task task, polyglue_error_details** details);
 
 #ifdef __cplusplus
 }

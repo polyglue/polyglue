@@ -24,7 +24,7 @@ static inline void {{ operation.async_prefix }}_completion_deliver({{ operation.
     }
 
     state->completed = 1;
-    (void)polyglue_async_operation_release(state->operation);
+    (void)polyglue_async_operation_release(state->operation, NULL);
     state->completion(state->user, status{% if has_result %}, status == POLYGLUE_OK ? &result : NULL{% endif %}, details);
     polyglue_error_details_destroy(details);
 }
@@ -68,7 +68,7 @@ static inline polyglue_status {{ operation.async_prefix }}_start_completion_trac
     // The completion may free the state on another thread once the watch is accepted, so the operation is read first.
     const polyglue_token started = state->operation;
     polyglue_notification watch = {state, {{ operation.async_prefix }}_completion_ready, {{ operation.async_prefix }}_completion_release};
-    status = polyglue_async_watch(started, &watch);
+    status = polyglue_async_watch(started, &watch, NULL);
 
     if (status == POLYGLUE_OK) {
         if (operation) {
@@ -84,8 +84,8 @@ static inline polyglue_status {{ operation.async_prefix }}_start_completion_trac
         return POLYGLUE_OK;
     }
 
-    (void)polyglue_async_cancel(state->operation);
-    (void)polyglue_async_operation_release(state->operation);
+    (void)polyglue_async_cancel(state->operation, NULL);
+    (void)polyglue_async_operation_release(state->operation, NULL);
     free(state);
     return status;
 }

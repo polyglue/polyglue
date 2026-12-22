@@ -3,8 +3,8 @@ from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[1] / "support/core/src"
 
-# libstdc++ allocates while it default-constructs these types, so a noexcept constructor that holds one terminates the process when that allocation fails.
-ALLOCATING_MEMBERS = re.compile(r"^\s+std::(deque|condition_variable_any)\b[^;(]*;", re.MULTILINE)
+# The standard library of GCC or of MSVC allocates while it default-constructs these types, so a noexcept constructor that holds one terminates the process when that allocation fails.
+ALLOCATING_MEMBERS = re.compile(r"^\s+(std::(deque|condition_variable_any|list|map|set|unordered_map|unordered_set)|CancellationObserver::Queue)\b[^;(]*;", re.MULTILINE)
 
 
 def test_core_classes_with_allocating_members_have_no_noexcept_constructor():

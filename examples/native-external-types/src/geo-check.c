@@ -34,7 +34,7 @@ int main(void) {
     geo_geo_point_value point = {0.0, 0.0};
     polyglue_error_details* details = NULL;
 
-    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
+    CHECK(polyglue_runtime_context(&context, NULL) == POLYGLUE_OK);
     CHECK(geo_location_service_create(&service, NULL) == POLYGLUE_OK);
     CHECK(geo_location_service_current(service, &point, NULL) == POLYGLUE_OK);
     CHECK(point.latitude == -23.5 && point.longitude == -46.6);
@@ -126,7 +126,7 @@ int main(void) {
     CHECK(geo_location_service_remaining(service, route, 2000.0, &meters, &details) == POLYGLUE_CONVERSION_FAILED);
     polyglue_error_details_destroy(details);
 
-    CHECK(polyglue_provider_release(service) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(service, NULL) == POLYGLUE_OK);
     puts("geo external type check passed");
     return 0;
 }

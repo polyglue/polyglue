@@ -19,22 +19,22 @@ typedef struct polyglue_service_key {
 } polyglue_service_key;
 
 /* The process runtime is created by the first call that needs it and lives until the process ends. Its context cannot be closed. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_runtime_context(polyglue_token* context);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_runtime_context(polyglue_token* context, polyglue_error_details** details);
 
 /* Each interface has one slot in the process runtime. The last implementation set wins and nothing is restored. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_set(polyglue_service_key key, polyglue_token provider);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_clear(polyglue_service_key key);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_set(polyglue_service_key key, polyglue_token provider, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_clear(polyglue_service_key key, polyglue_error_details** details);
 
 /* The owner resolves the current implementation at every call and is released with polyglue_provider_release. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_get(polyglue_service_key key, polyglue_token* owner);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_contains(polyglue_service_key key, uint8_t* present);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_get(polyglue_service_key key, polyglue_token* owner, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_contains(polyglue_service_key key, uint8_t* present, polyglue_error_details** details);
 
 /* Observers receive a signal after every set, clear and notify. Signals carry no payload, never overlap for one observer and may be coalesced. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_notify(polyglue_service_key key);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_observe(polyglue_token scope, polyglue_service_key key, polyglue_notification* notification, polyglue_token* observation);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_notify(polyglue_service_key key, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_observe(polyglue_token scope, polyglue_service_key key, polyglue_notification* notification, polyglue_token* observation, polyglue_error_details** details);
 
 /* Closing never waits for a running signal. The notification's destroy runs once, after the last signal returns. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_observation_close(polyglue_token observation);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_observation_close(polyglue_token observation, polyglue_error_details** details);
 
 /* The languages that create an implementation named in the IDL, such as @kotlin.implementation. */
 typedef enum polyglue_service_language {
@@ -52,19 +52,19 @@ typedef enum polyglue_service_language {
 typedef polyglue_status(POLYGLUE_CALL* polyglue_service_creator)(void* host, polyglue_service_key key, polyglue_bytes_view implementation, polyglue_error_details** details);
 
 /* The generated glue declares each implementation named in the IDL while the app binary loads. A declaration never creates the process runtime. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_error_details** details);
 
 /* A creator linked into the app binary, such as the one Swift and Objective-C generate, builds the implementation of its one service and sets it in its slot. It runs outside every runtime lock, on the thread whose call found the slot empty. */
 typedef polyglue_status(POLYGLUE_CALL* polyglue_service_function)(polyglue_error_details** details);
 
 /* The generated glue of a language whose creator is linked into the app binary declares each implementation with that creator, so no host binds one. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare_function(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_service_function create);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare_function(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_service_function create, polyglue_error_details** details);
 
 /* A host binds the creator of its language once, so the first call through an empty slot of a declared service creates the implementation. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_bind_creator(uint32_t language, void* host, polyglue_service_creator create);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_bind_creator(uint32_t language, void* host, polyglue_service_creator create, polyglue_error_details** details);
 
 /* A host that leaves the process, such as a Dart isolate that ends, resets each service it created, so the next call through the empty slot creates the implementation again on a host that is still running. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_reset_creation(polyglue_service_key key);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_reset_creation(polyglue_service_key key, polyglue_error_details** details);
 
 #ifdef __cplusplus
 }

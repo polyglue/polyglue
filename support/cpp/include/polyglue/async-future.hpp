@@ -10,6 +10,7 @@
 #include <mutex>
 #include <optional>
 #include <polyglue/error-details-abi.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <type_traits>
@@ -54,7 +55,7 @@ class Future {
             return Status::InvalidState;
         }
 
-        const auto status = static_cast<Status>(polyglue_async_cancel(operation));
+        const auto status = static_cast<Status>(polyglue_async_cancel(operation, nullptr));
         return status == Status::StaleHandle ? Status::InvalidState : status;
     }
 
@@ -117,13 +118,14 @@ class Future {
 
         future.storedOwned = true;
         abi::Notification watch{watched.release(), wake, destroy};
-        const auto registered = static_cast<Status>(polyglue_async_watch(future.operation, &watch));
+        detail::RuntimeCall runtime;
+        const auto registered = polyglue_async_watch(future.operation, &watch, runtime.details());
 
         if (registered != Status::Ok) {
             watched.reset(static_cast<std::shared_ptr<Signal>*>(watch.data));
 
             if (registered != Status::ClosedContext) {
-                throw RuntimeError(registered);
+                runtime.require(registered);
             }
 
             signal->notify();
@@ -188,7 +190,7 @@ class Future {
 
     void reset() noexcept {
         if (storedOwned.exchange(false)) {
-            polyglue_async_operation_release(operation);
+            polyglue_async_operation_release(operation, nullptr);
         }
 
         storedReady = {};

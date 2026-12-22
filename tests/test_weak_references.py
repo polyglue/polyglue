@@ -85,7 +85,7 @@ def test_kotlin_weak_references_borrow_retain_adopt_and_transfer_weak_tickets(tm
     assert "polyglue.support.PolyGlueWeakRef.adopt(polyglueResult, 0, { owner -> ListenerBinding.adopt(owner, 0) })" in binding
     assert "polyglue.support.PolyGlueWeakRef.retained(" in binding and ".transfer().copyInto(" in binding
     assert "public fun Listener.toWeakRef(): polyglue.support.PolyGlueWeakRef<Listener>" in weak
-    assert "polyglue_weak_release(nativeResult);" in glue and "polyglue_weak_release(value)" in glue
+    assert "polyglue_weak_release(nativeResult, nullptr);" in glue and "polyglue_weak_release(value, nullptr)" in glue
 
 
 # Java reuses the Kotlin exchange rules with Java lambdas, and each weak target gets a static weaken().
@@ -131,8 +131,8 @@ def test_word_targets_pass_weak_references_inside_records_and_optionals(tmp_path
     assert "System.arraycopy(polyglue.support.PolyGlueWeakRef.toWords(" in java
     assert "(polyglue_weak_ref.PolyGlueWeakRef.transfer if transfer else polyglue_weak_ref.PolyGlueWeakRef.lend)(" in python
     assert " if owned else polyglue_weak_ref.PolyGlueWeakRef.retained(" in python
-    assert "polyglue_provider_is_empty(value.target) ? ::polyglue::Status::Ok : static_cast<::polyglue::Status>(polyglue_weak_retain(value.target, &retained))" in glue
-    assert "polyglue::detail::WordReferences::forget(" in glue and "if (!polyglue_provider_is_empty(value.target)) {\n            polyglue_weak_release(value.target);" in glue
+    assert "polyglue_provider_is_empty(value.target) ? ::polyglue::Status::Ok : static_cast<::polyglue::Status>(polyglue_weak_retain(value.target, &retained, nullptr))" in glue
+    assert "polyglue::detail::WordReferences::forget(" in glue and "if (!polyglue_provider_is_empty(value.target)) {\n            polyglue_weak_release(value.target, nullptr);" in glue
 
 
 # C# lends a weak ticket through its call and adopts a returned one, an implementation retains a lent one and transfers its result, a record codec decides at run time, and each weak target gets Weaken.
@@ -190,9 +190,9 @@ def test_native_targets_hold_weak_references_in_collections_results_and_async_op
     assert "static inline void hub_list_weak_listener_owned_clear(hub_list_weak_listener_owned *value) {\n    for (uint64_t index = 0; index < value->count; ++index) {\n        polyglue_weak_clear(&value->items[index]);" in header
 
     # The async arguments retain the weak ticket and every ticket inside the watches, and release them when execution ends.
-    assert "const polyglue_status retainStatus1 = polyglue_weak_retain(arg1, &retained1);" in header
+    assert "const polyglue_status retainStatus1 = polyglue_weak_retain(arg1, &retained1, NULL);" in header
     assert "polyglue_weak_clear(&arguments->arg1);\n    uint64_t remaining2 = UINT64_MAX;\n    polyglue_private_drop_hub_list_watch(&arguments->arg2, &remaining2);" in header
-    assert "const polyglue_status status = polyglue_weak_retain(*owner, &fresh);" in header
+    assert "const polyglue_status status = polyglue_weak_retain(*owner, &fresh, NULL);" in header
     assert "polyglue_weak_clear(&value->target);\n    --*remaining;" in header
 
     # Each stream item retains its own weak ticket, which the consumer releases when it clears the event.
@@ -227,7 +227,7 @@ def test_async_operations_retain_the_weak_tickets_they_lend(tmp_path):
     objc = (tmp_path / "objc/objc/hub-hub.mm").read_text(encoding="utf-8")
     glue = {target: (tmp_path / f"{target}/hub-{target}.cpp").read_text(encoding="utf-8") for target in ("kotlin", "dart", "wasm", "python", "csharp")}
 
-    assert all(text.count("polyglue_weak_retain(value, &retained)") == 2 for text in glue.values())
+    assert all(text.count("polyglue_weak_retain(value, &retained, nullptr)") == 2 for text in glue.values())
     assert "let input1 = try polyglueWeak_hub_listener(retaining: arg1)" in swift
     assert swift.count("materialize(cookie) { try polyglueWeak_hub_listener(retaining: value) }") == 2
     assert "value = polyglue::ObjcWeak::adopt(*result, polyglue::ObjcWeak::opener<hub_listener_table>());" in objc
@@ -246,7 +246,7 @@ def test_streams_retain_the_weak_tickets_their_events_hold(tmp_path):
     adapter = (tmp_path / "dart/dart/lib/src/hub_ear_adapter.dart").read_text(encoding="utf-8")
     glue = {target: (tmp_path / f"{target}/hub-{target}.cpp").read_text(encoding="utf-8") for target in ("kotlin", "dart", "wasm", "python")}
 
-    assert all("polyglue_weak_retain(taken.value, &retained)" in text for target, text in glue.items() if target != "wasm")
-    assert "polyglue_weak_retain(event.value, &retained)" in glue["wasm"]
+    assert all("polyglue_weak_retain(taken.value, &retained, nullptr)" in text for target, text in glue.items() if target != "wasm")
+    assert "polyglue_weak_retain(event.value, &retained, nullptr)" in glue["wasm"]
     assert "hub_stream_weak_listener_offer(producer, value.borrow())" in swift
     assert "scalar_values.dart" not in adapter

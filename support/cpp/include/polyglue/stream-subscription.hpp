@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <polyglue/error-details-abi.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <polyglue/stream-signal.hpp>
@@ -34,22 +35,16 @@ class StreamSubscription {
     ~StreamSubscription() { reset(); }
 
     void request(std::uint64_t count) {
-        const auto status = static_cast<Status>(polyglue_stream_request(storedSubscription, count));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_stream_request(storedSubscription, count, runtime.details()));
 
         // The core rejects a request that would overflow its demand, so this sum stays in range.
         outstandingDemand += count;
     }
 
     void cancel() {
-        const auto status = static_cast<Status>(polyglue_stream_cancel(storedSubscription));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_stream_cancel(storedSubscription, runtime.details()));
     }
 
     // Returns the next item, or no value after a normal end. A failed or cancelled stream throws its status. It requests one item itself when no earlier request is outstanding, so a reader never waits for an item nobody asked for.
@@ -103,7 +98,7 @@ class StreamSubscription {
 
     void reset() noexcept {
         if (!polyglue_provider_is_empty(storedSubscription)) {
-            (void)polyglue_stream_release(std::exchange(storedSubscription, {}));
+            (void)polyglue_stream_release(std::exchange(storedSubscription, {}), nullptr);
         }
     }
 

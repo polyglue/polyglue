@@ -49,7 +49,7 @@ extension PolyGlueSupport {
         package static func read<Output>(_ owner: polyglue_token, kind: polyglue_scalar_kind, reader: polyglue_array_reader) throws -> Output {
             var result: Output?
             let status = Swift.withUnsafeMutablePointer(to: &result) { pointer in
-                polyglue_array_read(owner, kind, reader, pointer)
+                polyglue_array_read(owner, kind, reader, pointer, nil)
             }
             try PolyGlueSupport.Provider.check(status)
 
@@ -77,7 +77,7 @@ extension PolyGlueSupport {
         }
 
         private static func checkedBuffer<Element>(_ view: polyglue_array_view, kind: polyglue_scalar_kind, as element: Element.Type) throws -> Swift.UnsafeBufferPointer<Element> {
-            try PolyGlueSupport.Provider.check(polyglue_array_validate(kind, view))
+            try PolyGlueSupport.Provider.check(polyglue_array_validate(kind, view, nil))
             let address = view.data.map { $0.assumingMemoryBound(to: element) }
             return Swift.UnsafeBufferPointer(start: address, count: Swift.Int(view.count))
         }

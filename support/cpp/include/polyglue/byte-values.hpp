@@ -119,7 +119,7 @@ class ByteValues {
             return status;
         };
 
-        return static_cast<Status>(polyglue_list_pack(kind, value, allocator, &target));
+        return static_cast<Status>(polyglue_list_pack(kind, value, allocator, &target, nullptr));
     }
 
     Status copyList(std::uint32_t index, abi::ListKind kind, abi::Token owner) noexcept {
@@ -139,12 +139,12 @@ class ByteValues {
         }
 
         output = {bytes.data, bytes.size / sizeof(Element)};
-        return static_cast<Status>(polyglue_array_validate(kind, output));
+        return static_cast<Status>(polyglue_array_validate(kind, output, nullptr));
     }
 
     template <typename Element>
     Status borrowArray(std::uint32_t index, abi::ScalarKind kind, abi::ArrayView value) noexcept {
-        const auto status = static_cast<Status>(polyglue_array_validate(kind, value));
+        const auto status = static_cast<Status>(polyglue_array_validate(kind, value, nullptr));
         return status == Status::Ok ? borrow(index, arrayBytes<Element>(value)) : status;
     }
 
@@ -161,7 +161,7 @@ class ByteValues {
             return target.values.copyBytes(target.index, arrayBytes<Element>(value));
         };
 
-        return static_cast<Status>(polyglue_array_read(owner, kind, reader, &target));
+        return static_cast<Status>(polyglue_array_read(owner, kind, reader, &target, nullptr));
     }
 
    private:
@@ -190,7 +190,7 @@ class ByteValues {
             return target.values.copyBytes(target.index, value);
         };
 
-        return static_cast<Status>(read(owner, kind, reader, &target));
+        return static_cast<Status>(read(owner, kind, reader, &target, nullptr));
     }
 
     Status copyBytes(std::uint32_t index, abi::BytesView value) noexcept {

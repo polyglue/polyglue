@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "abi-boundary.hpp"
+#include "core-functions.hpp"
 #include "utf8.hpp"
 #include "value-validation.hpp"
 
@@ -117,7 +118,7 @@ polyglue::Status polyglue::ValueValidation::validatePayload(polyglue::abi::Value
     return polyglue::Status::Ok;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_value_validate(polyglue_value_kind kind, polyglue_bytes_view view) {
+polyglue::abi::Status polyglue::CoreFunctions::valueValidate(polyglue::abi::ValueKind kind, polyglue::abi::BytesView view) {
     if (kind != polyglue::abi::valueUtf8 && kind != polyglue::abi::valueBytes) {
         return polyglue::Status::InvalidArgument;
     }
@@ -126,7 +127,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_value_validate(polyglue_value_
     return status == polyglue::Status::Ok ? polyglue::ValueValidation::validatePayload(kind, view) : status;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_value_copy(polyglue_token scope, polyglue_value_kind kind, polyglue_bytes_view view, polyglue_token* owner) {
+polyglue::abi::Status polyglue::CoreFunctions::valueCopy(polyglue::abi::Token scope, polyglue::abi::ValueKind kind, polyglue::abi::BytesView view, polyglue::abi::Token* owner) {
     if (kind != polyglue::abi::valueUtf8 && kind != polyglue::abi::valueBytes) {
         return polyglue::Status::InvalidArgument;
     }
@@ -135,7 +136,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_value_copy(polyglue_token scop
     return status == polyglue::Status::Ok ? ValueAbi::copyCheckedValue(scope, kind, view, owner) : status;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_value_read(polyglue_token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie) {
+polyglue::abi::Status polyglue::CoreFunctions::valueRead(polyglue::abi::Token owner, polyglue::abi::ValueKind kind, polyglue::abi::ValueReader reader, void* cookie) {
     if (reader == nullptr || (kind != polyglue::abi::valueUtf8 && kind != polyglue::abi::valueBytes)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -143,23 +144,23 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_value_read(polyglue_token owne
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::readValue, owner, kind, reader, cookie);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_value_release(polyglue_token owner) {
+polyglue::abi::Status polyglue::CoreFunctions::valueRelease(polyglue::abi::Token owner) {
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::releaseValue, owner);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_array_validate(polyglue_scalar_kind kind, polyglue_array_view view) {
+polyglue::abi::Status polyglue::CoreFunctions::arrayValidate(polyglue::abi::ScalarKind kind, polyglue::abi::ArrayView view) {
     polyglue::abi::BytesView bytes{};
     const auto status = ValueAbi::arrayBytes(kind, view, bytes);
     return status == polyglue::Status::Ok ? polyglue::ValueValidation::validatePayload(kind, bytes) : status;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_array_copy(polyglue_token scope, polyglue_scalar_kind kind, polyglue_array_view view, polyglue_token* owner) {
+polyglue::abi::Status polyglue::CoreFunctions::arrayCopy(polyglue::abi::Token scope, polyglue::abi::ScalarKind kind, polyglue::abi::ArrayView view, polyglue::abi::Token* owner) {
     polyglue::abi::BytesView bytes{};
     const auto status = ValueAbi::arrayBytes(kind, view, bytes);
     return status == polyglue::Status::Ok ? ValueAbi::copyCheckedValue(scope, kind, bytes, owner) : status;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_array_read(polyglue_token owner, polyglue_scalar_kind kind, polyglue_array_reader reader, void* cookie) {
+polyglue::abi::Status polyglue::CoreFunctions::arrayRead(polyglue::abi::Token owner, polyglue::abi::ScalarKind kind, polyglue::abi::ArrayReader reader, void* cookie) {
     const auto width = ValueAbi::scalarLayout(kind).first;
 
     if (width == 0 || reader == nullptr) {
@@ -176,8 +177,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_array_read(polyglue_token owne
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::readValue, owner, kind, read, &state);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_array_measure(polyglue_scalar_kind kind, polyglue_array_view view, std::uint64_t* total) {
-    const auto status = polyglue_array_validate(kind, view);
+polyglue::abi::Status polyglue::CoreFunctions::arrayMeasure(polyglue::abi::ScalarKind kind, polyglue::abi::ArrayView view, std::uint64_t* total) {
+    const auto status = polyglue::CoreFunctions::arrayValidate(kind, view);
 
     if (status != polyglue::Status::Ok || view.count == 0) {
         return status;

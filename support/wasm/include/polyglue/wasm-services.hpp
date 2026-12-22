@@ -35,8 +35,8 @@ class Services {
             return status;
         }
 
-        status = polyglue_service_set(service, owner);
-        const auto released = polyglue_provider_release(owner);
+        status = polyglue_service_set(service, owner, nullptr);
+        const auto released = polyglue_provider_release(owner, nullptr);
         return status != Status::Ok ? status : released;
     }
 
@@ -63,7 +63,7 @@ class Services {
         }
 
         abi::Token owner{};
-        const auto status = polyglue_service_get(service, &owner);
+        const auto status = polyglue_service_get(service, &owner, nullptr);
 
         if (status == Status::Ok) {
             Values::writeToken(output, owner);
@@ -77,7 +77,7 @@ class Services {
             return Status::InvalidArgument;
         }
 
-        return polyglue_service_contains(service, reinterpret_cast<std::uint8_t*>(static_cast<std::uintptr_t>(output)));
+        return polyglue_service_contains(service, reinterpret_cast<std::uint8_t*>(static_cast<std::uintptr_t>(output)), nullptr);
     }
 
     static abi::Status observe(std::uint32_t key, abi::ServiceKey service, std::uint32_t output) noexcept {
@@ -87,7 +87,7 @@ class Services {
             return Status::InvalidArgument;
         }
 
-        auto status = polyglue_runtime_context(&context);
+        auto status = polyglue_runtime_context(&context, nullptr);
 
         if (status != Status::Ok) {
             return status;
@@ -101,7 +101,7 @@ class Services {
 
         abi::Notification notification{signal, ServiceSignal::dispatch, ServiceSignal::destroy};
         abi::Token observation{};
-        status = polyglue_service_observe(context, service, &notification, &observation);
+        status = polyglue_service_observe(context, service, &notification, &observation, nullptr);
 
         if (status != Status::Ok) {
             delete signal;
@@ -116,7 +116,7 @@ class Services {
     template <typename Table, typename Bind>
     static abi::Status bind(std::uint32_t key, const Table& table, Bind attach, abi::Token& owner) noexcept {
         abi::Token context{};
-        const auto status = polyglue_runtime_context(&context);
+        const auto status = polyglue_runtime_context(&context, nullptr);
 
         if (status != Status::Ok) {
             return status;

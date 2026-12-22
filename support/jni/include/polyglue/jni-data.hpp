@@ -17,7 +17,7 @@ class Data {
             return Status::Ok;
         }
 
-        polyglue_data_release(owner);
+        polyglue_data_release(owner, nullptr);
         return Status::InvalidArgument;
     }
 
@@ -32,14 +32,14 @@ class Data {
         }
 
         const abi::BytesView view{reinterpret_cast<const std::uint8_t*>(elements), static_cast<std::uint64_t>(length)};
-        const auto status = static_cast<Status>(polyglue_data_copy(context, view, &owner));
+        const auto status = static_cast<Status>(polyglue_data_copy(context, view, &owner, nullptr));
         env->ReleaseByteArrayElements(bytes, elements, JNI_ABORT);
         return status;
     }
 
     static Status read(JNIEnv* env, abi::Token owner, jobjectArray output) noexcept {
         Target target{env, output};
-        const auto status = static_cast<Status>(polyglue_data_read(owner, Data::fill, &target));
+        const auto status = static_cast<Status>(polyglue_data_read(owner, Data::fill, &target, nullptr));
         return status == Status::Ok ? target.status : status;
     }
 
@@ -50,7 +50,7 @@ class Data {
         }
 
         Source source{env, bytes, static_cast<std::uint64_t>(offset)};
-        const auto status = static_cast<Status>(polyglue_data_write(owner, Data::store, &source));
+        const auto status = static_cast<Status>(polyglue_data_write(owner, Data::store, &source, nullptr));
         return status == Status::Ok ? source.status : status;
     }
 

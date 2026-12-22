@@ -11,17 +11,17 @@ int main(void) {
     polyglue_token cOwner = POLYGLUE_TOKEN_INIT;
     polyglue_token cppOwner = POLYGLUE_TOKEN_INIT;
 
-    if (polyglue_runtime_context(&context) != POLYGLUE_OK || polyglue_fixture_array_bind(context, &cOwner) != POLYGLUE_OK || polyglue_service_set(key, cOwner) != POLYGLUE_OK) {
+    if (polyglue_runtime_context(&context, NULL) != POLYGLUE_OK || polyglue_fixture_array_bind(context, &cOwner) != POLYGLUE_OK || polyglue_service_set(key, cOwner, NULL) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
     const int cppCallerPassed = polyglue_fixture_array_check_service();
 
-    if (polyglue_fixture_array_set_service() != POLYGLUE_OK || polyglue_service_get(key, &cppOwner) != POLYGLUE_OK) {
+    if (polyglue_fixture_array_set_service() != POLYGLUE_OK || polyglue_service_get(key, &cppOwner, NULL) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
     const int cCallerPassed = polyglue_fixture_array_check(context, cppOwner);
-    const int released = polyglue_provider_release(cOwner) == POLYGLUE_OK && polyglue_provider_release(cppOwner) == POLYGLUE_OK && polyglue_service_clear(key) == POLYGLUE_OK;
+    const int released = polyglue_provider_release(cOwner, NULL) == POLYGLUE_OK && polyglue_provider_release(cppOwner, NULL) == POLYGLUE_OK && polyglue_service_clear(key, NULL) == POLYGLUE_OK;
     return cppCallerPassed && cCallerPassed && released ? EXIT_SUCCESS : EXIT_FAILURE;
 }

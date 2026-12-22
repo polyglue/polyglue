@@ -40,7 +40,7 @@ static polyglue_status POLYGLUE_CALL read_number(void* cookie, int32_t argument,
 
 static void POLYGLUE_CALL destroy_provider(void* cookie) {
     provider_state* state = cookie;
-    CHECK(polyglue_context_close(state->context) == POLYGLUE_DRAIN_PENDING);
+    CHECK(polyglue_context_close(state->context, NULL) == POLYGLUE_DRAIN_PENDING);
     ++state->destructions;
 }
 
@@ -53,34 +53,34 @@ int main(void) {
     const polyglue_contract_id wrongContract = {{9}};
     int32_t result = 0;
 
-    CHECK(polyglue_context_open(NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_context_open(NULL, &state.context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(state.context) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_context_open(NULL, NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_context_open(NULL, &state.context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(state.context, NULL) == POLYGLUE_INVALID_STATE);
 
     polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table.header, &state, destroy_provider};
 
-    CHECK(polyglue_provider_create(state.context, NULL, &owner) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(polyglue_provider_create(state.context, NULL, &owner, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(owner.ticket == 0);
     descriptor.header.abiVersion += 1;
-    CHECK(polyglue_provider_create(state.context, &descriptor, &owner) == POLYGLUE_INCOMPATIBLE_ABI);
+    CHECK(polyglue_provider_create(state.context, &descriptor, &owner, NULL) == POLYGLUE_INCOMPATIBLE_ABI);
     CHECK(state.destructions == 0);
     descriptor.header.abiVersion = POLYGLUE_ABI_VERSION;
 
-    CHECK(polyglue_provider_create(state.context, &descriptor, &owner) == POLYGLUE_OK);
-    CHECK(polyglue_provider_retain(owner, &second) == POLYGLUE_OK);
+    CHECK(polyglue_provider_create(state.context, &descriptor, &owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_retain(owner, &second, NULL) == POLYGLUE_OK);
     CHECK(owner.ticket != second.ticket);
 
     polyglue_token wrongOrigin = owner;
     wrongOrigin.origin[0] ^= UINT64_C(1);
-    CHECK(polyglue_provider_release(wrongOrigin) == POLYGLUE_INVALID_ORIGIN);
+    CHECK(polyglue_provider_release(wrongOrigin, NULL) == POLYGLUE_INVALID_ORIGIN);
 
     polyglue_token otherContext = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &otherContext) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &otherContext, NULL) == POLYGLUE_OK);
     polyglue_token wrongContext = owner;
     wrongContext.context = otherContext.context;
-    CHECK(polyglue_provider_release(wrongContext) == POLYGLUE_STALE_HANDLE);
-    CHECK(polyglue_context_close(otherContext) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(otherContext) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(wrongContext, NULL) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_context_close(otherContext, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(otherContext, NULL) == POLYGLUE_OK);
 
     polyglue_provider_call call = {0};
     CHECK(polyglue_provider_enter(owner, wrongContract, sizeof(table), &call, NULL) == POLYGLUE_INCOMPATIBLE_CONTRACT);
@@ -89,21 +89,21 @@ int main(void) {
     CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call, NULL) == POLYGLUE_OK);
     const number_provider* typed = (const number_provider*)call.table;
     CHECK(typed->read(call.cookie, -1, &result) == POLYGLUE_PROVIDER_FAILED && result == 0);
-    CHECK(polyglue_provider_release(call.pin) == POLYGLUE_WRONG_HANDLE_KIND);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_provider_release(call.pin, NULL) == POLYGLUE_WRONG_HANDLE_KIND);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_STALE_HANDLE);
 
-    CHECK(polyglue_context_close(state.context) == POLYGLUE_DRAIN_PENDING);
-    CHECK(polyglue_provider_release(second) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(state.context, NULL) == POLYGLUE_DRAIN_PENDING);
+    CHECK(polyglue_provider_release(second, NULL) == POLYGLUE_OK);
     CHECK(state.destructions == 0);
     polyglue_provider_call rejected = {0};
     CHECK(polyglue_provider_enter(second, contract, sizeof(table), &rejected, NULL) == POLYGLUE_STALE_HANDLE);
     CHECK(typed->read(call.cookie, 17, &result) == POLYGLUE_OK && result == 17);
-    CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
-    CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_provider_leave(call.pin, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_leave(call.pin, NULL) == POLYGLUE_STALE_HANDLE);
     CHECK(state.calls == 2 && state.destructions == 1);
-    CHECK(polyglue_context_close(state.context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(state.context) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(state.context) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_context_close(state.context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(state.context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(state.context, NULL) == POLYGLUE_STALE_HANDLE);
     return 0;
 }

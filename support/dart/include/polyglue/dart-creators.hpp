@@ -25,8 +25,8 @@ class Creators {
     class Declaration {
        public:
         Declaration(abi::ServiceKey key, const char* implementation) noexcept {
-            polyglue_service_declare(key, abi::serviceLanguageDart, {reinterpret_cast<const std::uint8_t*>(implementation), std::strlen(implementation)});
-            polyglue_service_bind_creator(abi::serviceLanguageDart, nullptr, create);
+            polyglue_service_declare(key, abi::serviceLanguageDart, {reinterpret_cast<const std::uint8_t*>(implementation), std::strlen(implementation)}, nullptr);
+            polyglue_service_bind_creator(abi::serviceLanguageDart, nullptr, create, nullptr);
         }
     };
 
@@ -66,8 +66,8 @@ class Creators {
         auto status = Status::Ok;
 
         for (const auto& entry : withdrawn) {
-            const auto reset = entry.filled ? static_cast<Status>(polyglue_service_reset_creation(entry.key)) : Status::Ok;
-            const auto released = static_cast<Status>(polyglue_provider_release(entry.provider));
+            const auto reset = entry.filled ? static_cast<Status>(polyglue_service_reset_creation(entry.key, nullptr)) : Status::Ok;
+            const auto released = static_cast<Status>(polyglue_provider_release(entry.provider, nullptr));
             status = status != Status::Ok ? status : reset != Status::Ok ? reset
                                                                          : released;
         }
@@ -91,7 +91,7 @@ class Creators {
             offers().push_back({attachment, key, provider, std::string(reinterpret_cast<const char*>(key.identity.data), static_cast<std::size_t>(key.identity.size)), false});
             return Status::Ok;
         } catch (const std::bad_alloc&) {
-            polyglue_provider_release(provider);
+            polyglue_provider_release(provider, nullptr);
             return Status::ResourceExhausted;
         }
     }
@@ -114,7 +114,7 @@ class Creators {
 
             for (auto& entry : offers()) {
                 if (entry.identity == identity) {
-                    status = static_cast<Status>(polyglue_provider_retain(entry.provider, &provider));
+                    status = static_cast<Status>(polyglue_provider_retain(entry.provider, &provider, nullptr));
                     entry.filled = status == Status::Ok;
                     break;
                 }
@@ -133,8 +133,8 @@ class Creators {
             return status;
         }
 
-        const auto published = static_cast<Status>(polyglue_service_set(key, provider));
-        const auto released = static_cast<Status>(polyglue_provider_release(provider));
+        const auto published = static_cast<Status>(polyglue_service_set(key, provider, nullptr));
+        const auto released = static_cast<Status>(polyglue_provider_release(provider, nullptr));
         return published != Status::Ok ? published : released;
     }
 

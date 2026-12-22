@@ -57,7 +57,7 @@
             status = [self subscribe];
 
             if (status == polyglue::Status::Ok && !storedRequested) {
-                status = static_cast<polyglue::Status>(polyglue_stream_request(storedSubscription, 1));
+                status = static_cast<polyglue::Status>(polyglue_stream_request(storedSubscription, 1, nullptr));
                 storedRequested = status == polyglue::Status::Ok;
             }
 
@@ -97,7 +97,7 @@
 
     // Cancelling the subscription tells the producer to stop and drops the runtime's wakeup, so the waiting read is answered here.
     if (!polyglue_provider_is_empty(subscription)) {
-        (void)polyglue_stream_cancel(subscription);
+        (void)polyglue_stream_cancel(subscription, nullptr);
     }
 
     if (pending != nil) {
@@ -163,7 +163,7 @@
         return polyglue::Status::InvalidState;
     }
 
-    const auto subscribed = static_cast<polyglue::Status>(polyglue_stream_subscribe(storedSource, &storedSubscription));
+    const auto subscribed = static_cast<polyglue::Status>(polyglue_stream_subscribe(storedSource, &storedSubscription, nullptr));
     polyglue_stream_clear(&storedSource);
     return subscribed;
 }
@@ -183,7 +183,7 @@
         if (!storedTake(storedSubscription, &item, &status, &details)) {
             void *cookie = (__bridge_retained void *)self;
             polyglue::abi::Notification notification{cookie, [](void *data) { [PolyGlueObjcStream signal:data]; }, [](void *data) { [PolyGlueObjcStream destroy:data]; }};
-            status = static_cast<polyglue::Status>(polyglue_stream_watch(storedSubscription, &notification));
+            status = static_cast<polyglue::Status>(polyglue_stream_watch(storedSubscription, &notification, nullptr));
 
             if (status == polyglue::Status::Ok) {
                 return;

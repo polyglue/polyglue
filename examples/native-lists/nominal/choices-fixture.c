@@ -68,9 +68,9 @@ void finish_c_choices(void) {
     }
 
     CHECK(nominal_lists_choices_confirm_complete(pendingCompletion, pendingAvailabilities) == expected);
-    CHECK(polyglue_async_execution_end(pendingExecution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(pendingExecution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(pendingCompletion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(pendingExecution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(pendingExecution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(pendingCompletion, NULL) == POLYGLUE_OK);
     pendingExecution = (polyglue_token){0};
 }
 
@@ -98,8 +98,8 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
     nominal_lists_selection_owned selection = {0};
     CHECK(nominal_lists_choices_echo(owner, input, &selection, NULL) == POLYGLUE_OK);
     grants[0] = 4;
-    CHECK(polyglue_array_read(selection.availabilities, POLYGLUE_LIST_I32, check_availabilities, NULL) == POLYGLUE_OK);
-    CHECK(selection.grants.present == 1 && polyglue_array_read(selection.grants.value, POLYGLUE_LIST_U32, check_grants, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(selection.availabilities, POLYGLUE_LIST_I32, check_availabilities, NULL, NULL) == POLYGLUE_OK);
+    CHECK(selection.grants.present == 1 && polyglue_array_read(selection.grants.value, POLYGLUE_LIST_U32, check_grants, NULL, NULL) == POLYGLUE_OK);
     nominal_lists_selection_owned_clear(&selection);
     CHECK(nominal_lists_choices_echo(owner, input, &selection, NULL) == POLYGLUE_INVALID_ARGUMENT);
     input.grants = nominal_lists_optional_list_sharing_none();
@@ -109,11 +109,11 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
     nominal_lists_result_17_list_availability_list_sharing_owned outcome = {0};
     const nominal_lists_list_sharing empty = {0};
     CHECK(nominal_lists_choices_report(owner, empty, &outcome, NULL) == POLYGLUE_OK && outcome.tag == 0);
-    CHECK(polyglue_array_read(outcome.payload.success, POLYGLUE_LIST_I32, check_availabilities, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(outcome.payload.success, POLYGLUE_LIST_I32, check_availabilities, NULL, NULL) == POLYGLUE_OK);
     nominal_lists_result_17_list_availability_list_sharing_owned_clear(&outcome);
     grants[0] = highMask;
     CHECK(nominal_lists_choices_report(owner, grantView, &outcome, NULL) == POLYGLUE_OK && outcome.tag == 1);
-    CHECK(polyglue_array_read(outcome.payload.failure, POLYGLUE_LIST_U32, check_grants, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(outcome.payload.failure, POLYGLUE_LIST_U32, check_grants, NULL, NULL) == POLYGLUE_OK);
     nominal_lists_result_17_list_availability_list_sharing_owned_clear(&outcome);
 
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
@@ -126,8 +126,8 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
 
     polyglue_token result = POLYGLUE_TOKEN_INIT;
     CHECK(nominal_lists_choices_confirm_take(operation, &result, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(result, POLYGLUE_LIST_I32, check_availabilities, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(result, POLYGLUE_LIST_I32, check_availabilities, NULL, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&result);
     operation = (polyglue_token){0};
     CHECK(nominal_lists_choices_confirm(context, owner, availabilityView, &operation) == POLYGLUE_INVALID_ARGUMENT);
@@ -140,6 +140,6 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
         CHECK(nominal_lists_choices_confirm(context, owner, (nominal_lists_list_availability){0}, &operation) == POLYGLUE_OK);
         finish();
         CHECK(nominal_lists_choices_confirm_take(operation, &result, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
-        CHECK(polyglue_value_is_empty(result) && polyglue_async_operation_release(operation) == POLYGLUE_OK);
+        CHECK(polyglue_value_is_empty(result) && polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
     }
 }

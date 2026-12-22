@@ -12,7 +12,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_CancellationSource_nativ
     }
 
     polyglue::abi::Token source{};
-    const auto status = polyglue_cancel_source_create(runtime, &source);
+    const auto status = polyglue_cancel_source_create(runtime, &source, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -29,7 +29,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_CancellationSource_nativ
     }
 
     polyglue::abi::Token token{};
-    const auto status = polyglue_cancel_source_token(handle, &token);
+    const auto status = polyglue_cancel_source_token(handle, &token, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -45,7 +45,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_CancellationSource_nativ
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue_cancel_source_request(handle));
+    return polyglue::jni::Values::statusWord(polyglue_cancel_source_request(handle, nullptr));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_CancellationSource_nativeRelease(JNIEnv* env, jclass, jlongArray source) {
@@ -55,7 +55,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_CancellationSource_nativ
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue_cancel_source_release(handle));
+    return polyglue::jni::Values::statusWord(polyglue_cancel_source_release(handle, nullptr));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_CancellationToken_nativeRequested(JNIEnv* env, jclass, jlongArray token, jintArray output) {
@@ -66,7 +66,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_CancellationToken_native
     }
 
     uint8_t requested = 0;
-    const auto status = polyglue_cancel_token_requested(handle, &requested);
+    const auto status = polyglue_cancel_token_requested(handle, &requested, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -86,7 +86,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_CancellationToken_native
     }
 
     polyglue::abi::Token retained{};
-    const auto status = polyglue_cancel_token_retain(handle, &retained);
+    const auto status = polyglue_cancel_token_retain(handle, &retained, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -102,5 +102,5 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_CancellationToken_native
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue_cancel_token_release(handle));
+    return polyglue::jni::Values::statusWord(polyglue_cancel_token_release(handle, nullptr));
 }

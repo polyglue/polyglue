@@ -4,7 +4,7 @@
 {% for arg in operation.arguments %}
 {% if arg.type.cancellation %}
     uint8_t requested{{ loop.index }} = 0;
-    const polyglue_status tokenStatus{{ loop.index }} = polyglue_cancel_token_requested(arg{{ loop.index }}, &requested{{ loop.index }});
+    const polyglue_status tokenStatus{{ loop.index }} = polyglue_cancel_token_requested(arg{{ loop.index }}, &requested{{ loop.index }}, NULL);
 
     if (tokenStatus{{ loop.index }} != POLYGLUE_OK) {
         return tokenStatus{{ loop.index }};

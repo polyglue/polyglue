@@ -88,7 +88,7 @@ int main(void) {
     const outcomes_judge_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, score};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(outcomes_judge_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     const outcomes_note note = {{(const uint8_t*)"four", 4}};
@@ -115,7 +115,7 @@ int main(void) {
     CHECK(outcomes_referee_review(referee, verdict, &reviewed, NULL) == POLYGLUE_OK);
     CHECK(reviewed.points.tag == 0 && reviewed.points.payload.success == 42);
     int matched = 0;
-    CHECK(reviewed.note.tag == 0 && polyglue_value_read(reviewed.note.payload.success.text, POLYGLUE_VALUE_UTF8, matchFour, &matched) == POLYGLUE_OK && matched);
+    CHECK(reviewed.note.tag == 0 && polyglue_value_read(reviewed.note.payload.success.text, POLYGLUE_VALUE_UTF8, matchFour, &matched, NULL) == POLYGLUE_OK && matched);
     outcomes_verdict_owned_clear(&reviewed);
 
     const outcomes_verdict failed = {outcomes_result_5_int32_fault_failure(OUTCOMES_FAULT_BUSY), outcomes_result_4_note_fault_failure(OUTCOMES_FAULT_BUSY)};
@@ -154,10 +154,10 @@ int main(void) {
     const outcomes_list_result_4_note_fault rejected = {undeclared, 1};
     CHECK(outcomes_referee_tally(referee, rejected, &tallied, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
-    CHECK(polyglue_provider_release(referee) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(referee, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C result parameters and fields passed");
     return 0;
 }

@@ -188,7 +188,7 @@ def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_p
     assert (kotlin / "support/kotlin/CoroutineProvider.kt").is_file()
     assert not (native / "support/kotlin").exists()
     assert "demo_player_echo_complete" in bridge
-    assert "polyglue_async_execution_end(execution)" in bridge
+    assert "polyglue_async_execution_end(execution, nullptr)" in bridge
     assert "_echo_observing(" in bridge
     assert "_echo_deliver(" in bridge
     assert "PlayerBinding_nativeInvoke" in bridge

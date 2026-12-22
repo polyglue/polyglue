@@ -84,7 +84,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_{{ operation
 {% endif %}
 {% else %}
     ::polyglue::abi::Token context{};
-    const auto runtime = polyglue_runtime_context(&context);
+    const auto runtime = polyglue_runtime_context(&context, nullptr);
 
     if (runtime != ::polyglue::Status::Ok) {
         return runtime;
@@ -247,9 +247,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function 
         (void){{ operation.async_prefix }}_fail(completion, failed);
     }
 
-    (void)polyglue_async_execution_end(execution);
-    (void)polyglue_async_execution_release(execution);
-    (void)polyglue_async_completion_release(completion);
+    (void)polyglue_async_execution_end(execution, nullptr);
+    (void)polyglue_async_execution_release(execution, nullptr);
+    (void)polyglue_async_completion_release(completion, nullptr);
 }
 {% endmacro %}
 #include {{ profile.header }}
@@ -368,7 +368,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_put_{{ int
         return ::polyglue::Status::InvalidArgument;
     }
 
-    return polyglue_service_set({{ interface.c_name }}_service_key(), token);
+    return polyglue_service_set({{ interface.c_name }}_service_key(), token, nullptr);
 }
 {% endif %}
 
@@ -383,7 +383,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_get_{{ int
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_clear_{{ interface.c_name }}() {
-    return polyglue_service_clear({{ interface.c_name }}_service_key());
+    return polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_contains_{{ interface.c_name }}(std::uint32_t present) {
@@ -391,7 +391,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_contains_{
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_notify_{{ interface.c_name }}() {
-    return polyglue_service_notify({{ interface.c_name }}_service_key());
+    return polyglue_service_notify({{ interface.c_name }}_service_key(), nullptr);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observe_{{ interface.c_name }}(std::uint32_t key, std::uint32_t observation) {
@@ -408,7 +408,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_supports_{{ interf
         return ::polyglue::Status::InvalidArgument;
     }
 
-    return polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    return polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), nullptr);
 }
 
 {% endif %}
@@ -465,7 +465,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ stream.str
         {{ element.owned_name | cpp_abi }} item{};
         const std::unique_ptr<{{ element.owned_name | cpp_abi }}, decltype(&{{ element.owned_name }}_clear)> ownedItem(&item, {{ element.owned_name }}_clear);
         ::polyglue::abi::Token scope{};
-        const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope));
+        const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope, nullptr));
 
         if (opened != ::polyglue::Status::Ok) {
             return opened;

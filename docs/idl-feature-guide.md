@@ -142,7 +142,7 @@ interface Cart +cpp {
 C has no classes, no exceptions and no garbage collector, so C code works with three small types that the other languages hide. Every C example on this page uses them.
 
 - 🚦 **`polyglue_status` says whether a call worked.** C cannot throw an exception, so every PolyGlue function returns a status instead. `POLYGLUE_OK` means success. Any other value names what failed, such as `POLYGLUE_MISSING_SERVICE` or `POLYGLUE_STALE_HANDLE`, and `polyglue_status_name(status)` turns it into readable text for a log.
-- 📝 **`polyglue_error_details` says why a call failed.** The status is only a code. Every generated call takes a last `polyglue_error_details**` output that, after a failure, holds the failing operation, the phase and a message, such as the text of the exception a Kotlin implementation threw. Pass `NULL` when the status is enough. When you pass an address, it stays `NULL` unless the failing side published details, so check it before you read it, and release it with `polyglue_error_details_destroy`, which also accepts `NULL`.
+- 📝 **`polyglue_error_details` says why a call failed.** The status is only a code. Every runtime function and every generated call that runs an operation takes a last `polyglue_error_details**` output that, after a failure, holds the failing operation, the phase and a message, such as the text of the exception a Kotlin implementation threw. Pass `NULL` when the status is enough. When you pass an address, it stays `NULL` unless the failing side published details, so check it before you read it, and release it with `polyglue_error_details_destroy`, which also accepts `NULL`.
 - 🎫 **`polyglue_token` holds an object for you.** A cart lives in C++, and C cannot hold a C++ object. PolyGlue gives C a token instead, a small value that stands for the object, and every call takes the token. Start each token empty with `POLYGLUE_TOKEN_INIT`, let a call fill it in, and call `polyglue_provider_release` when you are done, because C has no collector to do it for you.
 
 ⚙️ **C · Use a Status, Error Details and a Token**
@@ -184,7 +184,7 @@ static void count_items(void) {
     }
 
     polyglue_error_details_destroy(details);
-    polyglue_provider_release(cart);
+    polyglue_provider_release(cart, NULL);
 }
 ```
 
@@ -283,7 +283,7 @@ static int add_coffee(void) {
     int32_t count = 0;
     const polyglue_status status = shop_cart_add(cart, coffee, &count, &details);
     polyglue_error_details_destroy(details);
-    polyglue_provider_release(cart);
+    polyglue_provider_release(cart, NULL);
     return status == POLYGLUE_OK ? count : -1;
 }
 ```
@@ -528,10 +528,10 @@ static const shop_cart_listener_table listener_table = {{POLYGLUE_ABI_VERSION, s
 static void watch_cart(polyglue_token cart) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token listener = POLYGLUE_TOKEN_INIT;
-    polyglue_runtime_context(&context);
+    polyglue_runtime_context(&context, NULL);
     shop_cart_listener_bind(context, &listener_table, NULL, NULL, &listener);
     shop_cart_watch(cart, listener, NULL);
-    polyglue_provider_release(listener);
+    polyglue_provider_release(listener, NULL);
 }
 ```
 
@@ -832,10 +832,10 @@ C binds the listener table from [Interfaces You Implement](#-interfaces-you-impl
 ```c
 polyglue_token context = POLYGLUE_TOKEN_INIT;
 polyglue_token listener = POLYGLUE_TOKEN_INIT;
-polyglue_runtime_context(&context);
+polyglue_runtime_context(&context, NULL);
 shop_cart_listener_bind(context, &listener_table, NULL, NULL, &listener);
-polyglue_service_set(shop_cart_listener_service_key(), listener);
-polyglue_provider_release(listener);
+polyglue_service_set(shop_cart_listener_service_key(), listener, NULL);
+polyglue_provider_release(listener, NULL);
 ```
 
 🟦 **C++ · Set the Listener and the Cart**
@@ -921,9 +921,9 @@ Any language gets the object in a slot and calls it, whoever set it. Here every 
 ```c
 polyglue_token cart = POLYGLUE_TOKEN_INIT;
 int32_t count = 0;
-polyglue_service_get(shop_cart_service_key(), &cart);
+polyglue_service_get(shop_cart_service_key(), &cart, NULL);
 shop_cart_count(cart, &count, NULL);
-polyglue_provider_release(cart);
+polyglue_provider_release(cart, NULL);
 ```
 
 🟦 **C++ · Get the Cart**
@@ -1001,8 +1001,8 @@ You can call `get` before any language sets the slot. A call through it fails wi
 
 ```c
 uint8_t present = 0;
-polyglue_service_contains(shop_cart_listener_service_key(), &present);
-polyglue_service_clear(shop_cart_listener_service_key());
+polyglue_service_contains(shop_cart_listener_service_key(), &present, NULL);
+polyglue_service_clear(shop_cart_listener_service_key(), NULL);
 ```
 
 🟦 **C++ · Check and Clear the Listener**
@@ -1440,12 +1440,12 @@ static void show_shipped(void) {
     const polyglue_bytes_view title = {(const uint8_t*)"Order shipped", 13};
     const polyglue_bytes_view message = {(const uint8_t*)"Your coffee is on its way.", 26};
 
-    if (polyglue_service_get(shop_notifier_service_key(), &notifier) != POLYGLUE_OK) {
+    if (polyglue_service_get(shop_notifier_service_key(), &notifier, NULL) != POLYGLUE_OK) {
         return;
     }
 
     shop_notifier_show(notifier, title, message, NULL);
-    polyglue_provider_release(notifier);
+    polyglue_provider_release(notifier, NULL);
 }
 ```
 
@@ -1584,9 +1584,9 @@ static void fetch_page(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token client = POLYGLUE_TOKEN_INIT;
     shop_http_client_shared(&client, NULL);
-    polyglue_runtime_context(&context);
+    polyglue_runtime_context(&context, NULL);
     shop_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t*)url, strlen(url)}, on_fetched, NULL);
-    polyglue_provider_release(client);
+    polyglue_provider_release(client, NULL);
 }
 ```
 
@@ -1682,9 +1682,9 @@ interface DeliveryEstimator +cpp +c +swift +objc +kotlin +java +dart +js +python
 static polyglue_status POLYGLUE_CALL estimate(void* cookie, polyglue_token completion, polyglue_token execution) {
     (void)cookie;
     shop_delivery_estimator_estimate_complete(completion, (polyglue_bytes_view){(const uint8_t*)"Tomorrow", 8});
-    polyglue_async_execution_end(execution);
-    polyglue_async_execution_release(execution);
-    polyglue_async_completion_release(completion);
+    polyglue_async_execution_end(execution, NULL);
+    polyglue_async_execution_release(execution, NULL);
+    polyglue_async_completion_release(completion, NULL);
     return POLYGLUE_OK;
 }
 ```
@@ -1831,13 +1831,13 @@ static const shop_delivery_estimator_table estimatorTable = {{POLYGLUE_ABI_VERSI
 polyglue_token context = POLYGLUE_TOKEN_INIT;
 polyglue_token estimator = POLYGLUE_TOKEN_INIT;
 polyglue_token tracked = POLYGLUE_TOKEN_INIT;
-polyglue_runtime_context(&context);
+polyglue_runtime_context(&context, NULL);
 shop_delivery_estimator_bind(context, &estimatorTable, NULL, NULL, &estimator);
 
 shop_tracker_track(estimator, &tracked, NULL);
 
 polyglue_value_clear(&tracked);
-polyglue_provider_release(estimator);
+polyglue_provider_release(estimator, NULL);
 ```
 
 C binds the `estimate` function it implements above into a provider and passes the handle. The C estimator completes at once, so `track` can wait for it.
@@ -2089,7 +2089,7 @@ static polyglue_status POLYGLUE_CALL print_names(void* cookie, const polyglue_li
 
     for (uint64_t index = 0; index < polyglue_list_count(list); ++index) {
         polyglue_bytes_view name = {0};
-        polyglue_list_get(list, index, &name);
+        polyglue_list_get(list, index, &name, NULL);
         printf("%.*s\n", (int)name.size, (const char*)name.data);
     }
 
@@ -2100,7 +2100,7 @@ static void list_names(polyglue_token catalog) {
     polyglue_token names = POLYGLUE_TOKEN_INIT;
 
     if (shop_catalog_names(catalog, &names, NULL) == POLYGLUE_OK) {
-        polyglue_list_read(names, POLYGLUE_LIST_UTF8, print_names, NULL);
+        polyglue_list_read(names, POLYGLUE_LIST_UTF8, print_names, NULL, NULL);
     }
 
     polyglue_value_clear(&names);
@@ -2903,8 +2903,8 @@ shop_battery_monitor_subscribe(monitor, listener, &subscription, NULL);
 shop_battery_monitor_report(monitor, 40, &delivered, NULL);
 shop_battery_subscription_cancel(subscription, NULL);
 shop_battery_monitor_close(monitor, NULL);
-polyglue_provider_release(subscription);
-polyglue_provider_release(listener);
+polyglue_provider_release(subscription, NULL);
+polyglue_provider_release(listener, NULL);
 ```
 
 The monitor releases each C listener it kept, and `destroy_recorder` runs once when the last reference goes.
@@ -3169,7 +3169,7 @@ if (shop_listing_first_page(listing, &page, NULL) == POLYGLUE_OK) {
     shop_page_product_owned_clear(&page);
 }
 
-polyglue_provider_release(listing);
+polyglue_provider_release(listing, NULL);
 ```
 
 🟦 **C++ · Read the First Page**
@@ -3262,16 +3262,16 @@ polyglue_token source = POLYGLUE_TOKEN_INIT;
 polyglue_token token = POLYGLUE_TOKEN_INIT;
 polyglue_token search = POLYGLUE_TOKEN_INIT;
 int32_t matches = 0;
-polyglue_runtime_context(&context);
-polyglue_cancel_source_create(context, &source);
-polyglue_cancel_source_token(source, &token);
+polyglue_runtime_context(&context, NULL);
+polyglue_cancel_source_create(context, &source, NULL);
+polyglue_cancel_source_token(source, &token, NULL);
 
 shop_search_create(&search, NULL);
 shop_search_count(search, (polyglue_bytes_view){(const uint8_t *)"coffee", 6}, token, &matches, NULL);
 
-polyglue_provider_release(search);
-polyglue_cancel_token_release(token);
-polyglue_cancel_source_release(source);
+polyglue_provider_release(search, NULL);
+polyglue_cancel_token_release(token, NULL);
+polyglue_cancel_source_release(source, NULL);
 ```
 
 🟦 **C++ · Search With a Token**
@@ -3391,7 +3391,7 @@ static polyglue_status POLYGLUE_CALL updates(void *cookie, int32_t count, shop_o
     const polyglue_token *context = cookie;
     polyglue_token source = POLYGLUE_TOKEN_INIT;
     (void)details;
-    const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &feedProducer, &source);
+    const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &feedProducer, &source, NULL);
 
     if (status != POLYGLUE_OK) {
         return status;
@@ -3403,8 +3403,8 @@ static polyglue_status POLYGLUE_CALL updates(void *cookie, int32_t count, shop_o
 
 static void send_next_update(void) {
     if (feedRemaining == 0) {
-        polyglue_stream_end(feedProducer, POLYGLUE_OK);
-        polyglue_stream_release(feedProducer);
+        polyglue_stream_end(feedProducer, POLYGLUE_OK, NULL);
+        polyglue_stream_release(feedProducer, NULL);
         return;
     }
 
@@ -3557,16 +3557,16 @@ static void POLYGLUE_CALL read_updates(void *data) {
     }
 
     polyglue_notification wake = {subscription, read_updates, forget_updates};
-    polyglue_stream_watch(*subscription, &wake);
+    polyglue_stream_watch(*subscription, &wake, NULL);
 }
 
 polyglue_token feed = POLYGLUE_TOKEN_INIT;
 polyglue_token source = POLYGLUE_TOKEN_INIT;
 shop_order_feed_create(&feed, NULL);
 shop_order_feed_updates(feed, 3, &source, NULL);
-polyglue_stream_subscribe(source, &updates);
+polyglue_stream_subscribe(source, &updates, NULL);
 polyglue_stream_clear(&source);
-polyglue_stream_request(updates, 3);
+polyglue_stream_request(updates, 3, NULL);
 read_updates(&updates);
 ```
 
@@ -3813,10 +3813,10 @@ polyglue_token remembered = POLYGLUE_TOKEN_INIT;
 polyglue_token owner = POLYGLUE_TOKEN_INIT;
 uint32_t present = 0;
 
-polyglue_provider_weaken(cart, &weak);
+polyglue_provider_weaken(cart, &weak, NULL);
 shop_checkout_remember(checkout, weak, &details);
 shop_checkout_recall(checkout, &remembered, &details);
-polyglue_weak_upgrade(remembered, &owner, &present);
+polyglue_weak_upgrade(remembered, &owner, &present, NULL);
 ```
 
 🍎 **Swift · Remember a Cart**
@@ -3937,11 +3937,11 @@ polyglue_token label = POLYGLUE_TOKEN_INIT;
 shop_aisle_create(&aisle, NULL);
 
 if (shop_aisle_label_at(aisle, 3, &label, NULL) == POLYGLUE_OK) {
-    polyglue_value_read(label, POLYGLUE_VALUE_UTF8, print_label, NULL);
+    polyglue_value_read(label, POLYGLUE_VALUE_UTF8, print_label, NULL, NULL);
 }
 
 polyglue_value_clear(&label);
-polyglue_provider_release(aisle);
+polyglue_provider_release(aisle, NULL);
 ```
 
 🍎 **Swift · Read a Label**
@@ -4042,12 +4042,12 @@ int32_t price = 0;
 shop_shelf_create(&shelf, NULL);
 
 if (shop_shelf_find_int32(shelf, 7, &name, NULL) == POLYGLUE_OK) {
-    polyglue_value_read(name, POLYGLUE_VALUE_UTF8, print_label, NULL);
+    polyglue_value_read(name, POLYGLUE_VALUE_UTF8, print_label, NULL, NULL);
 }
 
 shop_shelf_find_string(shelf, rice, &price, NULL);
 polyglue_value_clear(&name);
-polyglue_provider_release(shelf);
+polyglue_provider_release(shelf, NULL);
 ```
 
 The `print_label` reader is the one from [Custom Names](#-custom-names). A C implementation fills the table members `findInt32` and `findString`, and an overload without parameters ends in `_void`.
@@ -4351,7 +4351,7 @@ static int32_t rate_coffee(void) {
     int32_t stars = 0;
     const polyglue_status status = reviews_product_reviews_rate(reviews, coffee, &stars, &details);
     polyglue_error_details_destroy(details);
-    polyglue_provider_release(reviews);
+    polyglue_provider_release(reviews, NULL);
     return status == POLYGLUE_OK ? stars : -1;
 }
 ```

@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
     const http_http_request request = {{(const uint8_t*)argv[1], strlen(argv[1])}, {(const uint8_t*)"GET", 3}, {NULL, 0}};
     const struct timespec tick = {0, 10000000};
 
-    if (polyglue_runtime_context(&context) != POLYGLUE_OK || http_http_client_create((polyglue_duration)30000000000, &client, NULL) != POLYGLUE_OK) {
+    if (polyglue_runtime_context(&context, NULL) != POLYGLUE_OK || http_http_client_create((polyglue_duration)30000000000, &client, NULL) != POLYGLUE_OK) {
         fprintf(stderr, "The HTTP client could not start\n");
         return 1;
     }
@@ -63,14 +63,14 @@ int main(int argc, char** argv) {
 
     if (outcome.status != POLYGLUE_OK) {
         fprintf(stderr, "Network failure: status %u reached the caller as an invocation error\n", (unsigned)outcome.status);
-        polyglue_provider_release(client);
+        polyglue_provider_release(client, NULL);
         return 3;
     }
 
     int32_t status = 0;
     http_http_exchange_status(outcome.exchange, &status, NULL);
     printf("Live HTTP status %d\n", status);
-    polyglue_provider_release(outcome.exchange);
-    polyglue_provider_release(client);
+    polyglue_provider_release(outcome.exchange, NULL);
+    polyglue_provider_release(client, NULL);
     return status >= 200 && status < 300 ? 0 : 4;
 }

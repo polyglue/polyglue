@@ -60,9 +60,9 @@ class Job {
         }
 
         const auto finished = static_cast<Status>(job->storedFinish(*job, status, details));
-        (void)polyglue_async_execution_end(job->storedExecution);
-        (void)polyglue_async_execution_release(job->storedExecution);
-        (void)polyglue_async_completion_release(job->storedCompletion);
+        (void)polyglue_async_execution_end(job->storedExecution, nullptr);
+        (void)polyglue_async_execution_release(job->storedExecution, nullptr);
+        (void)polyglue_async_completion_release(job->storedCompletion, nullptr);
         delete job;
         return finished;
     }
@@ -70,7 +70,7 @@ class Job {
     // Reports whether the caller already cancelled the operation, so C# never starts an implementation nobody waits for.
     bool cancelled() const noexcept {
         std::uint8_t cancelled = 0;
-        const auto status = polyglue_async_execution_cancelled(storedExecution, &cancelled);
+        const auto status = polyglue_async_execution_cancelled(storedExecution, &cancelled, nullptr);
         return status != Status::Ok || cancelled != 0;
     }
 

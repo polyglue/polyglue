@@ -32,7 +32,7 @@ PolyGlueObjcProvider *ObjcCallback<{{ interface.c_name }}_table>::lend({{ block 
 
     ::polyglue::abi::Token context{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context, nullptr), error)) {
         return nil;
     }
 
@@ -55,7 +55,7 @@ PolyGlueObjcProvider *ObjcCallback<{{ interface.c_name }}_table>::lend({{ block 
     if (retained) {
         ::polyglue::abi::Token kept{};
 
-        if (polyglue_provider_retain(lease, &kept) != ::polyglue::Status::Ok) {
+        if (polyglue_provider_retain(lease, &kept, nullptr) != ::polyglue::Status::Ok) {
             return nil;
         }
 

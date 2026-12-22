@@ -5,7 +5,7 @@
 #include <polyglue/cancellation.h>
 
 #include <cstdint>
-#include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/status.hpp>
 #include <utility>
 
@@ -31,17 +31,14 @@ class CancellationToken {
 
     ~CancellationToken() {
         if (!polyglue_provider_is_empty(storedToken)) {
-            (void)polyglue_cancel_token_release(storedToken);
+            (void)polyglue_cancel_token_release(storedToken, nullptr);
         }
     }
 
     bool requested() const {
         std::uint8_t requested = 0;
-        const auto status = static_cast<Status>(polyglue_cancel_token_requested(storedToken, &requested));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_cancel_token_requested(storedToken, &requested, runtime.details()));
 
         return requested != 0;
     }
@@ -53,11 +50,8 @@ class CancellationToken {
 
     static CancellationToken retain(abi::Token token) {
         abi::Token retained{};
-        const auto status = static_cast<Status>(polyglue_cancel_token_retain(token, &retained));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_cancel_token_retain(token, &retained, runtime.details()));
 
         return CancellationToken(retained);
     }

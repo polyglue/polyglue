@@ -30,7 +30,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_r
     const auto missing = polyglue_dart_invoke_messages_store_text(attachment, &owner, &arguments, input.get(), &result, output.get(), nullptr);
     const auto borrowed = input->borrow(0, {invalidUtf8.data(), invalidUtf8.size()});
     const auto invalid = polyglue_dart_invoke_messages_store_text(attachment, &owner, &arguments, input.get(), &result, output.get(), nullptr);
-    const auto released = polyglue_provider_release(owner);
+    const auto released = polyglue_provider_release(owner, nullptr);
 
     if (borrowed != polyglue::Status::Ok || missing != polyglue::Status::InvalidArgument || invalid != polyglue::Status::InvalidArgument || output->has(0)) {
         return polyglue::Status::InternalError;

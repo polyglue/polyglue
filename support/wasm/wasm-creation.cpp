@@ -11,13 +11,13 @@ EM_JS(polyglue::Status, polyglue_wasm_create, (std::uint32_t language, const std
 namespace polyglue::wasm {
 
 Creation::Declaration::Declaration(abi::ServiceKey key, std::uint32_t language, const char* implementation) noexcept {
-    polyglue_service_declare(key, language, {reinterpret_cast<const std::uint8_t*>(implementation), std::strlen(implementation)});
+    polyglue_service_declare(key, language, {reinterpret_cast<const std::uint8_t*>(implementation), std::strlen(implementation)}, nullptr);
 }
 
 // JavaScript and Dart Web share the instance, and the generated module of each declares its creators in one place, so the bridge creates both and names the language in its errors.
 Status Creation::bind() noexcept {
-    const auto status = static_cast<Status>(polyglue_service_bind_creator(abi::serviceLanguageJavascript, nullptr, createJavaScript));
-    return status != Status::Ok ? status : static_cast<Status>(polyglue_service_bind_creator(abi::serviceLanguageDart, nullptr, createDart));
+    const auto status = static_cast<Status>(polyglue_service_bind_creator(abi::serviceLanguageJavascript, nullptr, createJavaScript, nullptr));
+    return status != Status::Ok ? status : static_cast<Status>(polyglue_service_bind_creator(abi::serviceLanguageDart, nullptr, createDart, nullptr));
 }
 
 abi::Status POLYGLUE_CALL Creation::createJavaScript(void*, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {

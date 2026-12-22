@@ -95,7 +95,7 @@ using ::{{ plan.namespace }}::detail::WordBridge;
 {% if interface.implementable_in("dart") and not interface.callback %}
 // Stores a reference Dart already holds, which the slot retains.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_put_{{ interface.c_name }}(const polyglue_token* owner) {
-    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_set({{ interface.c_name }}_service_key(), *owner);
+    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_set({{ interface.c_name }}_service_key(), *owner, nullptr);
 }
 {% if interface.implementation %}
 
@@ -137,7 +137,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_supp
         return ::polyglue::Status::InvalidArgument;
     }
 
-    return polyglue_provider_supports(*owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    return polyglue_provider_supports(*owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), nullptr);
 }
 
 {% endif %}
@@ -147,7 +147,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_clear_{{ interface.c_name }}() {
-    return polyglue_service_clear({{ interface.c_name }}_service_key());
+    return polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_contains_{{ interface.c_name }}(std::uint8_t* present) {
@@ -155,7 +155,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_notify_{{ interface.c_name }}() {
-    return polyglue_service_notify({{ interface.c_name }}_service_key());
+    return polyglue_service_notify({{ interface.c_name }}_service_key(), nullptr);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_observe_{{ interface.c_name }}(polyglue::dart::Attachment* attachment, std::uint32_t key, polyglue_token* observation) {
@@ -283,7 +283,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
     const auto write = [&]() noexcept -> ::polyglue::Status {
 {% if nested %}
         ::polyglue::abi::Token scope{};
-        const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope));
+        const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope, nullptr));
 
         if (opened != ::polyglue::Status::Ok) {
             return opened;

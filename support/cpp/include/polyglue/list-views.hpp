@@ -71,7 +71,7 @@ class ListViews {
             }
 
             for (std::uint64_t index = 0; index < count; ++index) {
-                const auto status = static_cast<Status>(polyglue_list_get(list, index, &elements[index]));
+                const auto status = static_cast<Status>(polyglue_list_get(list, index, &elements[index], nullptr));
 
                 if (status != Status::Ok) {
                     return status;
@@ -81,7 +81,7 @@ class ListViews {
             used += bytes;
             return Status::Ok;
         };
-        return static_cast<Status>(polyglue_list_unpack(kind, packed, reader, &target));
+        return static_cast<Status>(polyglue_list_unpack(kind, packed, reader, &target, nullptr));
     }
 
    private:

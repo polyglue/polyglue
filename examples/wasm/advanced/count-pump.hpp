@@ -19,7 +19,7 @@ class CountPump {
         polyglue::abi::Token producer{};
         polyglue::abi::Token source{};
 
-        if (polyglue_runtime_context(&context) != polyglue::Status::Ok || polyglue_stream_create(context, 4, &producer, &source) != polyglue::Status::Ok) {
+        if (polyglue_runtime_context(&context, nullptr) != polyglue::Status::Ok || polyglue_stream_create(context, 4, &producer, &source, nullptr) != polyglue::Status::Ok) {
             throw polyglue::RuntimeError(polyglue::Status::ResourceExhausted);
         }
 
@@ -40,7 +40,7 @@ class CountPump {
     void arm() noexcept {
         polyglue::abi::Notification notification{this, CountPump::ready, CountPump::keep};
 
-        if (polyglue_stream_producer_watch(storedProducer, &notification) != polyglue::Status::Ok) {
+        if (polyglue_stream_producer_watch(storedProducer, &notification, nullptr) != polyglue::Status::Ok) {
             finish(false);
         }
     }
@@ -67,10 +67,10 @@ class CountPump {
 
     void finish(bool ended) noexcept {
         if (ended) {
-            (void)polyglue_stream_end(storedProducer, polyglue::Status::Ok);
+            (void)polyglue_stream_end(storedProducer, polyglue::Status::Ok, nullptr);
         }
 
-        (void)polyglue_stream_release(storedProducer);
+        (void)polyglue_stream_release(storedProducer, nullptr);
         delete this;
     }
 

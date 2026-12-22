@@ -139,9 +139,9 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
     // A reference nested in an owned value is retained for the managed side, because clearing the owned value releases the original. An empty weak reference names nothing to retain.
     ::polyglue::abi::Token retained{};
 {% if type.weak_target %}
-    const auto kept = polyglue_provider_is_empty({{ value }}) ? ::polyglue::Status::Ok : static_cast<::polyglue::Status>(polyglue_weak_retain({{ value }}, &retained));
+    const auto kept = polyglue_provider_is_empty({{ value }}) ? ::polyglue::Status::Ok : static_cast<::polyglue::Status>(polyglue_weak_retain({{ value }}, &retained, nullptr));
 {% else %}
-    const auto kept = static_cast<::polyglue::Status>({{ "polyglue_data_retain" if type.data_ref else "polyglue_provider_retain" }}({{ value }}, &retained));
+    const auto kept = static_cast<::polyglue::Status>({{ "polyglue_data_retain" if type.data_ref else "polyglue_provider_retain" }}({{ value }}, &retained, nullptr));
 {% endif %}
 
     if (kept != ::polyglue::Status::Ok) {
@@ -175,7 +175,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {{ "JniBridge" if jni else "WordBridge" }}::{{ ("release_" ~ type.c_name) | camel }}({{ words }}, {{ offset }});
 {% elif type.data_ref %}
 {% set word = "polyglue::jni::Values::decode<std::uint64_t>" if jni else "static_cast<std::uint64_t>" %}
-polyglue_data_release(::polyglue::abi::Token{ { {{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]) }, {{ word }}({{ words }}[{{ offset }} + 2]), {{ word }}({{ words }}[{{ offset }} + 3]) });
+polyglue_data_release(::polyglue::abi::Token{ { {{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]) }, {{ word }}({{ words }}[{{ offset }} + 2]), {{ word }}({{ words }}[{{ offset }} + 3]) }, nullptr);
 {% elif type.weak_target %}
 {% set word = "polyglue::jni::Values::decode<std::uint64_t>" if jni else "static_cast<std::uint64_t>" %}
 polyglue::detail::WordReferences::forget({{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]), {{ word }}({{ words }}[{{ offset }} + 2]), {{ word }}({{ words }}[{{ offset }} + 3]));
@@ -188,13 +188,13 @@ polyglue::detail::WordReferences::release({{ word }}({{ words }}[{{ offset }}]),
 {% if type.record or type.result_arguments or type.optional_payload or type.variant %}
 {{ "JniBridge" if jni else "WordBridge" }}::{{ ("release_" ~ type.c_name) | camel }}({{ value }});
 {% elif type.data_ref %}
-polyglue_data_release({{ value }});
+polyglue_data_release({{ value }}, nullptr);
 {% elif type.weak_target %}
 if (!polyglue_provider_is_empty({{ value }})) {
-    polyglue_weak_release({{ value }});
+    polyglue_weak_release({{ value }}, nullptr);
 }
 {% elif type.interface %}
-polyglue_provider_release({{ value }});
+polyglue_provider_release({{ value }}, nullptr);
 {% elif type.record_element %}
 {% set index = "index" ~ depth %}
 for (std::uint64_t {{ index }} = 0; {{ index }} < {{ value }}.count; ++{{ index }}) {
@@ -407,7 +407,7 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
     // Each reference is retained for the managed side, which adopts it, and a failed list releases the references it already retained.
     const auto write = [&value, &retained](std::uint64_t at, std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> ::polyglue::Status {
         ::polyglue::abi::Token token{};
-        const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at], &token));
+        const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at], &token, nullptr));
 
         if (kept != ::polyglue::Status::Ok) {
             return kept;
@@ -424,7 +424,7 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
 
     if (status != ::polyglue::Status::Ok) {
         for (const auto& token : retained) {
-            polyglue_provider_release(token);
+            polyglue_provider_release(token, nullptr);
         }
     }
 

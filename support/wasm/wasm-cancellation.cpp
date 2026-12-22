@@ -19,17 +19,17 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_source_crea
         return polyglue::Status::InvalidArgument;
     }
 
-    auto status = polyglue_runtime_context(&context);
+    auto status = polyglue_runtime_context(&context, nullptr);
 
     if (status == polyglue::Status::Ok) {
-        status = polyglue_cancel_source_create(context, &source);
+        status = polyglue_cancel_source_create(context, &source, nullptr);
     }
 
     if (status == polyglue::Status::Ok) {
-        status = polyglue_cancel_source_token(source, &token);
+        status = polyglue_cancel_source_token(source, &token, nullptr);
 
         if (status != polyglue::Status::Ok) {
-            (void)polyglue_cancel_source_release(source);
+            (void)polyglue_cancel_source_release(source, nullptr);
             return status;
         }
     }
@@ -44,15 +44,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_source_crea
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_source_request(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
-    return polyglue_cancel_source_request({{originLow, originHigh}, context, ticket});
+    return polyglue_cancel_source_request({{originLow, originHigh}, context, ticket}, nullptr);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_source_release(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
-    return polyglue_cancel_source_release({{originLow, originHigh}, context, ticket});
+    return polyglue_cancel_source_release({{originLow, originHigh}, context, ticket}, nullptr);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_token_release(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
-    return polyglue_cancel_token_release({{originLow, originHigh}, context, ticket});
+    return polyglue_cancel_token_release({{originLow, originHigh}, context, ticket}, nullptr);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_requested(std::uint32_t token, std::uint32_t output) {
@@ -62,7 +62,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_requested(s
         return polyglue::Status::InvalidArgument;
     }
 
-    return polyglue_cancel_token_requested(observed, reinterpret_cast<std::uint8_t*>(static_cast<std::uintptr_t>(output)));
+    return polyglue_cancel_token_requested(observed, reinterpret_cast<std::uint8_t*>(static_cast<std::uintptr_t>(output)), nullptr);
 }
 
 // Signals the JavaScript listener under the key once the token is cancelled, also when it already was.
@@ -81,7 +81,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_observe(std
 
     polyglue::abi::Notification notification{signal, wasm::ServiceSignal::dispatch, wasm::ServiceSignal::destroy};
     polyglue::abi::Token observer{};
-    const auto status = polyglue_cancel_token_subscribe(observed, &notification, &observer);
+    const auto status = polyglue_cancel_token_subscribe(observed, &notification, &observer, nullptr);
 
     if (status != polyglue::Status::Ok) {
         delete signal;
@@ -93,5 +93,5 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_observe(std
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_cancel_observer_release(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
-    return polyglue_cancel_observer_release({{originLow, originHigh}, context, ticket});
+    return polyglue_cancel_observer_release({{originLow, originHigh}, context, ticket}, nullptr);
 }

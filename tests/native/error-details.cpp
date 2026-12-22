@@ -1,3 +1,4 @@
+#include <polyglue/bootstrap.h>
 #include <polyglue/error-details.h>
 
 #include <cstddef>
@@ -9,11 +10,31 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <type_traits>
 
 namespace polyglue::test {
 
 class ErrorDetailsTest {
    public:
+    // The parameters of a runtime function without its details output, which is always the last one.
+    template <typename Taken, typename... Rest>
+    struct Leading;
+
+    template <typename... Taken>
+    struct Leading<std::tuple<Taken...>, abi::ErrorDetails**> {
+        using Type = std::tuple<Taken...>;
+    };
+
+    template <typename... Taken, typename First, typename... Rest>
+        requires(sizeof...(Rest) > 0)
+    struct Leading<std::tuple<Taken...>, First, Rest...> {
+        using Type = typename Leading<std::tuple<Taken..., First>, Rest...>::Type;
+    };
+
+    template <typename... Parameters>
+    using LeadingParameters = std::type_identity<typename Leading<std::tuple<>, Parameters...>::Type>;
+
     static inline thread_local int allocationsBeforeFailure = -1;
 
     // A code the C ABI does not define, such as a C caller could pass.
@@ -144,6 +165,64 @@ class ErrorDetailsTest {
             polyglue_error_details_destroy(details);
         }
     }
+
+    // Calls one runtime function with empty arguments, which every fallible function rejects, and one that succeeds must stay silent.
+    template <typename... Parameters>
+    static void testRuntimeFunction(const char* name, abi::Status(POLYGLUE_CALL* function)(Parameters...)) {
+        const auto call = [function](abi::ErrorDetails** details) {
+            return [function, details]<typename... Leading>(std::type_identity<std::tuple<Leading...>>) { return function(Leading{}..., details); }(LeadingParameters<Parameters...>{});
+        };
+        const auto status = call(nullptr);
+        abi::ErrorDetails* details = nullptr;
+
+        const auto repeatedStatus = call(&details);
+
+        if (status == Status::Ok || repeatedStatus != status || details == nullptr) {
+            std::fprintf(stderr, "%s: returned %s and then %s\n", name, polyglue_status_name(status), polyglue_status_name(repeatedStatus));
+        }
+
+        CHECK(status != Status::Ok && repeatedStatus == status);
+        CHECK(details != nullptr && polyglue_error_details_code(details) == status);
+        CHECK(equal(polyglue_error_details_operation(details), name) && equal(polyglue_error_details_phase(details), "runtime") && polyglue_error_details_message(details).size != 0);
+
+        // Details of an earlier failure stay in place.
+        auto* first = details;
+        CHECK(call(&details) == status && details == first);
+        polyglue_error_details_destroy(details);
+
+        // Failing to allocate the details never changes the status the same call returns without them.
+        bool published = false;
+
+        for (int failure = 0; !published; ++failure) {
+            allocationsBeforeFailure = failure;
+            const auto expected = call(nullptr);
+            allocationsBeforeFailure = -1;
+
+            details = nullptr;
+            allocationsBeforeFailure = failure;
+            const auto repeated = call(&details);
+            allocationsBeforeFailure = -1;
+
+            CHECK(repeated == expected);
+            published = details != nullptr;
+            polyglue_error_details_destroy(details);
+        }
+    }
+
+    static void testEveryRuntimeFunctionPublishesDetails() {
+        // clang-format off
+#define TEST_STATUS(function, member, parameters, arguments) testRuntimeFunction(#function, function);
+#define TEST_DIRECT(function, member, parameters, arguments)
+#define TEST_VALUE(result, function, member, parameters, arguments)
+#define TEST_VOID(function, member, parameters, arguments)
+        // clang-format on
+        POLYGLUE_BOOTSTRAP_FUNCTIONS(TEST_STATUS, TEST_DIRECT, TEST_VALUE, TEST_VOID)
+        testRuntimeFunction("polyglue_provider_enter", polyglue_provider_enter);
+#undef TEST_STATUS
+#undef TEST_DIRECT
+#undef TEST_VALUE
+#undef TEST_VOID
+    }
 };
 
 }  // namespace polyglue::test
@@ -184,4 +263,5 @@ int main() {
     ErrorDetailsTest::testPublishFillsOnlyAnEmptyOutput();
     ErrorDetailsTest::testPublishBoundsAndRepairsText();
     ErrorDetailsTest::testPublishUnderAllocationFailureLeavesNoDetails();
+    ErrorDetailsTest::testEveryRuntimeFunctionPublishesDetails();
 }

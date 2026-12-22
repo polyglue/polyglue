@@ -30,7 +30,7 @@ class AttachmentLifecycleTest {
 
     static abi::Status bind(abi::Token scope, abi::Token* owner) {
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, nullptr, destroy};
-        return polyglue_provider_create(scope, &descriptor, owner);
+        return polyglue_provider_create(scope, &descriptor, owner, nullptr);
     }
 
     static uint8_t POLYGLUE_CALL alwaysCurrent(void*) {
@@ -54,35 +54,35 @@ class AttachmentLifecycleTest {
         abi::Token late{};
         abi::ProviderCall call{};
         abi::ProviderCall rejected{};
-        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
-        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &attachment) == Status::Ok && attachment.context == context.context);
-        CHECK(polyglue_attachment_await_closed(attachment, 0) == Status::InvalidState);
+        CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &attachment, nullptr) == Status::Ok && attachment.context == context.context);
+        CHECK(polyglue_attachment_await_closed(attachment, 0, nullptr) == Status::InvalidState);
         CHECK(bind(attachment, &owner) == Status::Ok);
-        CHECK(polyglue_context_reference(attachment, &late) == Status::Ok && late.context == context.context);
-        CHECK(polyglue_context_reference_release(late) == Status::Ok);
+        CHECK(polyglue_context_reference(attachment, &late, nullptr) == Status::Ok && late.context == context.context);
+        CHECK(polyglue_context_reference_release(late, nullptr) == Status::Ok);
         late = {};
         CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call, nullptr) == Status::Ok);
 
-        CHECK(polyglue_attachment_close(attachment) == Status::DrainPending);
-        CHECK(polyglue_attachment_close(attachment) == Status::DrainPending);
+        CHECK(polyglue_attachment_close(attachment, nullptr) == Status::DrainPending);
+        CHECK(polyglue_attachment_close(attachment, nullptr) == Status::DrainPending);
         CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &rejected, nullptr) == Status::ClosedAttachment);
         CHECK(bind(attachment, &late) == Status::ClosedAttachment && empty(late));
-        CHECK(polyglue_context_reference(attachment, &late) == Status::ClosedAttachment && empty(late));
-        CHECK(polyglue_attachment_await_closed(attachment, 0) == Status::DrainPending);
-        CHECK(polyglue_attachment_release(attachment) == Status::DrainPending);
+        CHECK(polyglue_context_reference(attachment, &late, nullptr) == Status::ClosedAttachment && empty(late));
+        CHECK(polyglue_attachment_await_closed(attachment, 0, nullptr) == Status::DrainPending);
+        CHECK(polyglue_attachment_release(attachment, nullptr) == Status::DrainPending);
 
-        std::thread leaving([&call] { CHECK(polyglue_provider_leave(call.pin) == Status::Ok); });
+        std::thread leaving([&call] { CHECK(polyglue_provider_leave(call.pin, nullptr) == Status::Ok); });
         leaving.join();
-        CHECK(polyglue_attachment_await_closed(attachment, 0) == Status::DrainPending);
+        CHECK(polyglue_attachment_await_closed(attachment, 0, nullptr) == Status::DrainPending);
 
-        std::thread releasing([owner] { CHECK(polyglue_provider_release(owner) == Status::Ok); });
-        CHECK(polyglue_attachment_await_closed(attachment, 60000) == Status::Ok);
+        std::thread releasing([owner] { CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok); });
+        CHECK(polyglue_attachment_await_closed(attachment, 60000, nullptr) == Status::Ok);
         releasing.join();
         CHECK(destroys == 1);
-        CHECK(polyglue_attachment_release(attachment) == Status::Ok);
-        CHECK(polyglue_attachment_release(attachment) == Status::StaleHandle);
-        CHECK(polyglue_context_close(context) == Status::Ok);
-        CHECK(polyglue_context_release(context) == Status::Ok);
+        CHECK(polyglue_attachment_release(attachment, nullptr) == Status::Ok);
+        CHECK(polyglue_attachment_release(attachment, nullptr) == Status::StaleHandle);
+        CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
     }
 
     static void testContextShutdownClosesEveryAttachmentAndAwaitsTheirRelease() {
@@ -92,27 +92,27 @@ class AttachmentLifecycleTest {
         abi::Token second{};
         abi::Token owner{};
         abi::Token late{};
-        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
-        CHECK(polyglue_context_reference(context, &reference) == Status::Ok);
-        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &first) == Status::Ok);
-        CHECK(polyglue_context_attach(reference, &ownerExecutor, abi::entryOwnerThread, &second) == Status::Ok);
-        CHECK(polyglue_context_await_closed(context, 0) == Status::InvalidState);
+        CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_reference(context, &reference, nullptr) == Status::Ok);
+        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &first, nullptr) == Status::Ok);
+        CHECK(polyglue_context_attach(reference, &ownerExecutor, abi::entryOwnerThread, &second, nullptr) == Status::Ok);
+        CHECK(polyglue_context_await_closed(context, 0, nullptr) == Status::InvalidState);
         CHECK(bind(second, &owner) == Status::Ok);
 
-        CHECK(polyglue_context_close(context) == Status::DrainPending);
-        CHECK(polyglue_context_attach(reference, &ownerExecutor, abi::entryOwnerThread, &late) == Status::ClosedContext && empty(late));
+        CHECK(polyglue_context_close(context, nullptr) == Status::DrainPending);
+        CHECK(polyglue_context_attach(reference, &ownerExecutor, abi::entryOwnerThread, &late, nullptr) == Status::ClosedContext && empty(late));
         CHECK(bind(first, &late) == Status::ClosedAttachment);
-        CHECK(polyglue_attachment_close(first) == Status::Ok);
-        CHECK(polyglue_attachment_release(first) == Status::Ok);
-        CHECK(polyglue_context_await_closed(context, 0) == Status::DrainPending);
-        CHECK(polyglue_provider_release(owner) == Status::Ok);
-        CHECK(polyglue_attachment_release(second) == Status::Ok);
-        CHECK(polyglue_context_await_closed(context, 0) == Status::DrainPending);
-        CHECK(polyglue_context_reference_release(reference) == Status::Ok);
-        CHECK(polyglue_context_await_closed(context, 0) == Status::Ok);
-        CHECK(polyglue_context_release(context) == Status::Ok);
-        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &late) == Status::StaleHandle);
-        CHECK(polyglue_attachment_close(context) == Status::WrongHandleKind);
+        CHECK(polyglue_attachment_close(first, nullptr) == Status::Ok);
+        CHECK(polyglue_attachment_release(first, nullptr) == Status::Ok);
+        CHECK(polyglue_context_await_closed(context, 0, nullptr) == Status::DrainPending);
+        CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok);
+        CHECK(polyglue_attachment_release(second, nullptr) == Status::Ok);
+        CHECK(polyglue_context_await_closed(context, 0, nullptr) == Status::DrainPending);
+        CHECK(polyglue_context_reference_release(reference, nullptr) == Status::Ok);
+        CHECK(polyglue_context_await_closed(context, 0, nullptr) == Status::Ok);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &late, nullptr) == Status::StaleHandle);
+        CHECK(polyglue_attachment_close(context, nullptr) == Status::WrongHandleKind);
     }
 
     static void testEveryAttachAllocationFailureRollsBack() {
@@ -121,20 +121,20 @@ class AttachmentLifecycleTest {
         for (int failure = 0; attached == Status::ResourceExhausted; ++failure) {
             abi::Token context{};
             abi::Token attachment{};
-            CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
+            CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
             allocationsBeforeFailure = failure;
-            attached = polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &attachment);
+            attached = polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &attachment, nullptr);
             allocationsBeforeFailure = -1;
 
             if (attached == Status::Ok) {
-                CHECK(polyglue_context_close(context) == Status::DrainPending);
-                CHECK(polyglue_attachment_release(attachment) == Status::Ok);
+                CHECK(polyglue_context_close(context, nullptr) == Status::DrainPending);
+                CHECK(polyglue_attachment_release(attachment, nullptr) == Status::Ok);
             } else {
                 CHECK(attached == Status::ResourceExhausted && empty(attachment));
             }
 
-            CHECK(polyglue_context_close(context) == Status::Ok);
-            CHECK(polyglue_context_release(context) == Status::Ok);
+            CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+            CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
         }
     }
 };

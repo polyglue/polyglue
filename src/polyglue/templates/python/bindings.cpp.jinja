@@ -97,7 +97,7 @@ class Module {
         }
 
         auto* saved = PyEval_SaveThread();
-        const auto status = polyglue_provider_release(token);
+        const auto status = polyglue_provider_release(token, nullptr);
         PyEval_RestoreThread(saved);
         return PyLong_FromUnsignedLong(status);
     }
@@ -110,7 +110,7 @@ class Module {
             return nullptr;
         }
 
-        const auto status = polyglue_provider_retain(token, &retained);
+        const auto status = polyglue_provider_retain(token, &retained, nullptr);
         return Module::tokenResult(status, retained);
     }
 
@@ -164,7 +164,7 @@ class Module {
             const auto write = [&]() noexcept -> ::polyglue::Status {
 {% if nested %}
                 ::polyglue::abi::Token scope{};
-                const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope));
+                const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope, nullptr));
 
                 if (opened != ::polyglue::Status::Ok) {
                     return opened;
@@ -238,7 +238,7 @@ class Module {
             return nullptr;
         }
 
-        const auto status = polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+        const auto status = polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), nullptr);
         return PyBool_FromLong(status == ::polyglue::Status::Ok ? 1 : 0);
     }
 {% endif %}
@@ -259,17 +259,17 @@ class Module {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_service_set({{ interface.c_name }}_service_key(), owner));
+        return PyLong_FromUnsignedLong(polyglue_service_set({{ interface.c_name }}_service_key(), owner, nullptr));
     }
 
     static PyObject* {{ ("service_get_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
         ::polyglue::abi::Token owner{};
-        const auto status = polyglue_service_get({{ interface.c_name }}_service_key(), &owner);
+        const auto status = polyglue_service_get({{ interface.c_name }}_service_key(), &owner, nullptr);
         return Module::tokenResult(status, owner);
     }
 
     static PyObject* {{ ("service_clear_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
-        return PyLong_FromUnsignedLong(polyglue_service_clear({{ interface.c_name }}_service_key()));
+        return PyLong_FromUnsignedLong(polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr));
     }
 
     static PyObject* {{ ("service_observe_" ~ interface.c_name) | camel }}(PyObject*, PyObject* callback) noexcept {
@@ -278,7 +278,7 @@ class Module {
 
     static PyObject* {{ ("service_contains_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
         std::uint8_t present = 0;
-        const auto status = polyglue_service_contains({{ interface.c_name }}_service_key(), &present);
+        const auto status = polyglue_service_contains({{ interface.c_name }}_service_key(), &present, nullptr);
         return Py_BuildValue("(IO)", static_cast<unsigned int>(status), present != 0 ? Py_True : Py_False);
     }
 {% endif %}
@@ -360,7 +360,7 @@ class Module {
 {{ decode_arguments(operation, profile, packed_lists=packed | length > 0) | indent(4, first=true) }}
 {% if receiver %}
         ::polyglue::abi::Token context{};
-        const auto runtime = polyglue_runtime_context(&context);
+        const auto runtime = polyglue_runtime_context(&context, nullptr);
 
         if (runtime != ::polyglue::Status::Ok) {
             return runtime;

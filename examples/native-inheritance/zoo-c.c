@@ -68,7 +68,7 @@ static polyglue_status POLYGLUE_CALL compare(void* cookie, polyglue_bytes_view v
 }
 
 static void check_text(polyglue_token* value, const char* expected) {
-    CHECK(polyglue_value_read(*value, POLYGLUE_VALUE_UTF8, compare, (void*)expected) == POLYGLUE_OK);
+    CHECK(polyglue_value_read(*value, POLYGLUE_VALUE_UTF8, compare, (void*)expected, NULL) == POLYGLUE_OK);
     polyglue_value_clear(value);
 }
 
@@ -87,7 +87,7 @@ int main(void) {
     polyglue_token value = POLYGLUE_TOKEN_INIT;
     int destroyed = 0;
     int32_t legs = 0;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(zoo_dog_bind(context, &dogTable, &destroyed, destroy, &dog) == POLYGLUE_OK);
     CHECK(zoo_animal_bind(context, &catTable, &destroyed, destroy, &cat) == POLYGLUE_OK);
 
@@ -102,12 +102,12 @@ int main(void) {
     CHECK(zoo_resident_name(cat, &value, NULL) == POLYGLUE_OK);
     check_text(&value, "Tom");
     CHECK(zoo_dog_bark(cat, 1, &value, NULL) == POLYGLUE_INCOMPATIBLE_CONTRACT && polyglue_value_is_empty(value));
-    CHECK(polyglue_provider_supports(cat, zoo_dog_contract(), sizeof(zoo_dog_table)) == POLYGLUE_INCOMPATIBLE_CONTRACT);
-    CHECK(polyglue_provider_supports(dog, zoo_resident_contract(), sizeof(zoo_resident_table)) == POLYGLUE_OK);
+    CHECK(polyglue_provider_supports(cat, zoo_dog_contract(), sizeof(zoo_dog_table), NULL) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(polyglue_provider_supports(dog, zoo_resident_contract(), sizeof(zoo_resident_table), NULL) == POLYGLUE_OK);
     CHECK(zoo_dog_bind(context, NULL, &destroyed, destroy, &value) == POLYGLUE_INVALID_DESCRIPTOR);
 
-    CHECK(polyglue_provider_release(dog) == POLYGLUE_OK && polyglue_provider_release(cat) == POLYGLUE_OK && destroyed == 2);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(dog, NULL) == POLYGLUE_OK && polyglue_provider_release(cat, NULL) == POLYGLUE_OK && destroyed == 2);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK && polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C inheritance passed");
     return 0;
 }

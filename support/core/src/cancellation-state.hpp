@@ -11,7 +11,7 @@ namespace polyglue {
 
 class CancellationState {
    public:
-    explicit CancellationState(std::shared_ptr<Context> context) noexcept : context(std::move(context)) {
+    explicit CancellationState(std::shared_ptr<Context> context) : context(std::move(context)) {
         counted = this->context->reserve(ContextCounter::cancellations);
     }
 

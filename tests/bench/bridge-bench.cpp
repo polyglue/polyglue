@@ -57,7 +57,7 @@ class BridgeBench {
     static int run(int count, char** arguments) {
         const auto* output = count > 1 ? arguments[1] : nullptr;
         const std::uint64_t samples = count > 2 ? std::strtoull(arguments[2], nullptr, 10) : 2001;
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context, nullptr) == POLYGLUE_OK);
         std::string json = "{\"build\":\"" + std::string(POLYGLUE_BENCH_BUILD) + "\",\"platform\":\"" + platform() + "\",\"compiler\":\"" + escaped(__VERSION__) + "\",\"samples\":" + std::to_string(samples) + ",\"unit\":\"ns per operation\",\"cases\":[";
 
         // clang-format off
@@ -82,8 +82,8 @@ class BridgeBench {
         }
 
         json += "]}\n";
-        CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(polyglue_context_close(context, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_context_release(context, nullptr) == POLYGLUE_OK);
 
         if (output != nullptr) {
             auto* file = std::fopen(output, "w");
@@ -137,48 +137,48 @@ class BridgeBench {
 
     static void prepareProvider() {
         const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table.header, nullptr, keep, 0, nullptr};
-        CHECK(polyglue_provider_create(context, &descriptor, &provider) == POLYGLUE_OK);
+        CHECK(polyglue_provider_create(context, &descriptor, &provider, nullptr) == POLYGLUE_OK);
     }
 
     static void finishProvider() {
-        CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
+        CHECK(polyglue_provider_release(provider, nullptr) == POLYGLUE_OK);
     }
 
     static void callProvider() {
         polyglue_provider_call call{};
         CHECK(polyglue_provider_enter(provider, contract, sizeof(Table), &call, nullptr) == POLYGLUE_OK);
         sink += reinterpret_cast<const Table*>(call.table)->call(call.cookie, 7);
-        CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
+        CHECK(polyglue_provider_leave(call.pin, nullptr) == POLYGLUE_OK);
     }
 
     static void asyncRoundTrip() {
         polyglue_async_payload arguments{&invocation, keep};
         polyglue_token prepared{};
         polyglue_token operation{};
-        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(Table), contract, enter, &arguments, &prepared) == POLYGLUE_OK);
-        CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
+        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(Table), contract, enter, &arguments, &prepared, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_start(prepared, &operation, nullptr) == POLYGLUE_OK);
         polyglue_async_payload result{&invocation, keep};
-        CHECK(polyglue_async_complete(invocation.completion, contract, POLYGLUE_OK, &result) == POLYGLUE_OK);
-        CHECK(polyglue_async_execution_end(invocation.execution) == POLYGLUE_OK);
-        CHECK(polyglue_async_execution_release(invocation.execution) == POLYGLUE_OK);
-        CHECK(polyglue_async_completion_release(invocation.completion) == POLYGLUE_OK);
+        CHECK(polyglue_async_complete(invocation.completion, contract, POLYGLUE_OK, &result, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_execution_end(invocation.execution, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_execution_release(invocation.execution, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_completion_release(invocation.completion, nullptr) == POLYGLUE_OK);
         polyglue_async_delivery delivery{};
-        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == POLYGLUE_OK);
-        CHECK(polyglue_async_delivery_release(delivery.owner) == POLYGLUE_OK);
-        CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
+        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_delivery_release(delivery.owner, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_operation_release(operation, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_prepared_release(prepared, nullptr) == POLYGLUE_OK);
     }
 
     static void copyValue(polyglue_value_kind kind, std::size_t size) {
         polyglue_token owner{};
-        CHECK(polyglue_value_copy(context, kind, {payload.data(), size}, &owner) == POLYGLUE_OK);
-        CHECK(polyglue_value_release(owner) == POLYGLUE_OK);
+        CHECK(polyglue_value_copy(context, kind, {payload.data(), size}, &owner, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_value_release(owner, nullptr) == POLYGLUE_OK);
     }
 
     static void copyArray() {
         polyglue_token owner{};
-        CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_I32, {numbers.data(), numbers.size()}, &owner) == POLYGLUE_OK);
-        CHECK(polyglue_value_release(owner) == POLYGLUE_OK);
+        CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_I32, {numbers.data(), numbers.size()}, &owner, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_value_release(owner, nullptr) == POLYGLUE_OK);
     }
 
     static void copyList() {
@@ -189,23 +189,23 @@ class BridgeBench {
         }
 
         polyglue_token owner{};
-        CHECK(polyglue_list_copy(context, POLYGLUE_LIST_UTF8, {items, 16}, &owner) == POLYGLUE_OK);
-        CHECK(polyglue_value_release(owner) == POLYGLUE_OK);
+        CHECK(polyglue_list_copy(context, POLYGLUE_LIST_UTF8, {items, 16}, &owner, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_value_release(owner, nullptr) == POLYGLUE_OK);
     }
 
     static void prepareData() {
-        CHECK(polyglue_data_copy(context, {payload.data(), payload.size()}, &data) == POLYGLUE_OK);
+        CHECK(polyglue_data_copy(context, {payload.data(), payload.size()}, &data, nullptr) == POLYGLUE_OK);
     }
 
     static void finishData() {
-        CHECK(polyglue_data_release(data) == POLYGLUE_OK);
+        CHECK(polyglue_data_release(data, nullptr) == POLYGLUE_OK);
     }
 
     // Sharing a DataRef retains the same storage, so the copy counter shows no copy, unlike the bytes value copy above.
     static void shareData() {
         polyglue_token shared{};
-        CHECK(polyglue_data_retain(data, &shared) == POLYGLUE_OK);
-        CHECK(polyglue_data_release(shared) == POLYGLUE_OK);
+        CHECK(polyglue_data_retain(data, &shared, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_data_release(shared, nullptr) == POLYGLUE_OK);
     }
 
     static std::string platform() {

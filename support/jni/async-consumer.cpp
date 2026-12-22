@@ -56,10 +56,10 @@ Status AsyncConsumer::create(JNIEnv* env, jobject consumer, Deliver deliver, Asy
 Status AsyncConsumer::watch(JNIEnv* env, AsyncConsumer* consumer, abi::Token operation) noexcept {
     consumer->storedOperation = operation;
     abi::Notification notification{consumer, notify, destroy};
-    const auto status = static_cast<Status>(polyglue_async_watch(operation, &notification));
+    const auto status = static_cast<Status>(polyglue_async_watch(operation, &notification, nullptr));
 
     if (status != Status::Ok) {
-        polyglue_async_operation_release(operation);
+        polyglue_async_operation_release(operation, nullptr);
         discard(env, consumer);
     }
 
@@ -92,7 +92,7 @@ void AsyncConsumer::finish(JNIEnv* env) noexcept {
     if (notified) {
         abi::ErrorDetails* details = nullptr;
         const auto status = static_cast<Status>(storedDeliver(*this, env, storedOperation, &details));
-        const auto released = polyglue_async_operation_release(storedOperation);
+        const auto released = polyglue_async_operation_release(storedOperation, nullptr);
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
         const auto operation = Errors::part(env, owned.get(), 0);
         const auto phase = Errors::part(env, owned.get(), 1);
@@ -159,23 +159,23 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_AsyncConsumer_nativeCanc
     }
 
     polyglue::abi::Token source{};
-    const auto created = polyglue_cancel_source_create(control, &source);
+    const auto created = polyglue_cancel_source_create(control, &source, nullptr);
 
     if (created != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(created);
     }
 
     polyglue::abi::Token token{};
-    const auto retained = polyglue_cancel_source_token(source, &token);
+    const auto retained = polyglue_cancel_source_token(source, &token, nullptr);
 
     if (retained != polyglue::Status::Ok) {
-        polyglue_cancel_source_release(source);
+        polyglue_cancel_source_release(source, nullptr);
         return polyglue::jni::Values::statusWord(retained);
     }
 
     if (!polyglue::jni::Values::writeToken(env, sourceWords, source) || !polyglue::jni::Values::writeToken(env, tokenWords, token)) {
-        polyglue_cancel_token_release(token);
-        polyglue_cancel_source_release(source);
+        polyglue_cancel_token_release(token, nullptr);
+        polyglue_cancel_source_release(source, nullptr);
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
@@ -190,10 +190,10 @@ extern "C" JNIEXPORT void JNICALL Java_polyglue_support_AsyncConsumer_nativeRele
     }
 
     if (cancel == JNI_TRUE) {
-        polyglue_cancel_source_request(source);
+        polyglue_cancel_source_request(source, nullptr);
     }
 
-    polyglue_cancel_source_release(source);
+    polyglue_cancel_source_release(source, nullptr);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_AsyncConsumer_nativeLink(JNIEnv* env, jclass, jlongArray declaredWords, jlongArray sourceWords, jlongArray observerWords) {
@@ -212,7 +212,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_AsyncConsumer_nativeLink
     }
 
     if (!polyglue::jni::Values::writeToken(env, observerWords, observer)) {
-        polyglue_cancel_observer_release(observer);
+        polyglue_cancel_observer_release(observer, nullptr);
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
@@ -223,7 +223,7 @@ extern "C" JNIEXPORT void JNICALL Java_polyglue_support_AsyncConsumer_nativeRele
     polyglue::abi::Token observer{};
 
     if (polyglue::jni::Values::readToken(env, words, observer)) {
-        polyglue_cancel_observer_release(observer);
+        polyglue_cancel_observer_release(observer, nullptr);
     }
 }
 
@@ -231,6 +231,6 @@ extern "C" JNIEXPORT void JNICALL Java_polyglue_support_AsyncConsumer_nativeRele
     polyglue::abi::Token token{};
 
     if (polyglue::jni::Values::readToken(env, words, token)) {
-        polyglue_cancel_token_release(token);
+        polyglue_cancel_token_release(token, nullptr);
     }
 }

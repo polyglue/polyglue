@@ -27,8 +27,8 @@ class Data {
 
         abi::Token context{};
         abi::Token owner{};
-        auto status = polyglue_runtime_context(&context);
-        status = status == Status::Ok ? polyglue_data_allocate(context, size, &owner) : status;
+        auto status = polyglue_runtime_context(&context, nullptr);
+        status = status == Status::Ok ? polyglue_data_allocate(context, size, &owner, nullptr) : status;
         return Data::tokenResult(status, owner);
     }
 
@@ -42,8 +42,8 @@ class Data {
 
         abi::Token context{};
         abi::Token owner{};
-        auto status = polyglue_runtime_context(&context);
-        status = status == Status::Ok ? polyglue_data_copy(context, abi::BytesView{static_cast<const std::uint8_t*>(buffer.buf), static_cast<std::uint64_t>(buffer.len)}, &owner) : status;
+        auto status = polyglue_runtime_context(&context, nullptr);
+        status = status == Status::Ok ? polyglue_data_copy(context, abi::BytesView{static_cast<const std::uint8_t*>(buffer.buf), static_cast<std::uint64_t>(buffer.len)}, &owner, nullptr) : status;
         PyBuffer_Release(&buffer);
         return Data::tokenResult(status, owner);
     }
@@ -56,7 +56,7 @@ class Data {
         }
 
         std::uint64_t size = 0;
-        const auto status = polyglue_data_size(owner, &size);
+        const auto status = polyglue_data_size(owner, &size, nullptr);
         return Py_BuildValue("(IK)", static_cast<unsigned int>(status), static_cast<unsigned long long>(size));
     }
 
@@ -69,7 +69,7 @@ class Data {
         }
 
         abi::Token retained{};
-        return Data::tokenResult(polyglue_data_retain(owner, &retained), retained);
+        return Data::tokenResult(polyglue_data_retain(owner, &retained, nullptr), retained);
     }
 
     static PyObject* slice(PyObject*, PyObject* arguments) noexcept {
@@ -83,7 +83,7 @@ class Data {
         }
 
         abi::Token slice{};
-        return Data::tokenResult(polyglue_data_slice(owner, offset, length, &slice), slice);
+        return Data::tokenResult(polyglue_data_slice(owner, offset, length, &slice, nullptr), slice);
     }
 
     // Copies the shared bytes out under a read lease.
@@ -158,7 +158,7 @@ class Data {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_data_release(owner));
+        return PyLong_FromUnsignedLong(polyglue_data_release(owner, nullptr));
     }
 
    private:

@@ -24,9 +24,9 @@ class ScalarArrays {
         const auto width = widthOf(kind);
         const std::uint64_t count = width == 0 ? claimed : (claimed < input.remaining() / width ? claimed : input.remaining() / width);
         const polyglue_array_view view{storage.data() + shift, count};
-        const auto validated = polyglue_array_validate(kind, view);
+        const auto validated = polyglue_array_validate(kind, view, nullptr);
         polyglue_token owner{};
-        const auto copied = polyglue_array_copy(RuntimeScope::context(), kind, view, &owner);
+        const auto copied = polyglue_array_copy(RuntimeScope::context(), kind, view, &owner, nullptr);
         FuzzInput::require(copied == validated, "a copy accepts exactly what validation accepts");
 
         if (copied != POLYGLUE_OK) {
@@ -35,8 +35,8 @@ class ScalarArrays {
         }
 
         Expected expected{view, width, false};
-        FuzzInput::require(polyglue_array_read(owner, kind, compare, &expected) == POLYGLUE_OK && expected.matched, "the array reads back unchanged");
-        FuzzInput::require(polyglue_value_release(owner) == POLYGLUE_OK, "the array releases once");
+        FuzzInput::require(polyglue_array_read(owner, kind, compare, &expected, nullptr) == POLYGLUE_OK && expected.matched, "the array reads back unchanged");
+        FuzzInput::require(polyglue_value_release(owner, nullptr) == POLYGLUE_OK, "the array releases once");
     }
 
    private:

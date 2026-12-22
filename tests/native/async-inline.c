@@ -42,48 +42,48 @@ static polyglue_status POLYGLUE_CALL inline_entry(const polyglue_async_invocatio
     CHECK(invocation->arguments == fixture);
     CHECK(fixture->operation.ticket != 0);
     CHECK(fixture->argumentDestroys == 0);
-    CHECK(polyglue_async_execution_release(invocation->execution) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_async_execution_release(invocation->execution, NULL) == POLYGLUE_INVALID_STATE);
 
     polyglue_status observed = 90;
-    CHECK(polyglue_async_observe(fixture->operation, &observed) == POLYGLUE_NOT_READY && observed == 0);
+    CHECK(polyglue_async_observe(fixture->operation, &observed, NULL) == POLYGLUE_NOT_READY && observed == 0);
 
     polyglue_async_payload payload = {fixture, destroy_result};
-    CHECK(polyglue_async_complete(fixture->operation, contract, POLYGLUE_OK, &payload) == POLYGLUE_WRONG_HANDLE_KIND);
+    CHECK(polyglue_async_complete(fixture->operation, contract, POLYGLUE_OK, &payload, NULL) == POLYGLUE_WRONG_HANDLE_KIND);
     CHECK(payload.data == fixture && fixture->payloadDestroys == 0);
 
     polyglue_async_payload invalid = {fixture, NULL};
-    CHECK(polyglue_async_complete(invocation->completion, contract, POLYGLUE_OK, &invalid) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(polyglue_async_complete(invocation->completion, contract, POLYGLUE_OK, &invalid, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(invalid.data == fixture);
 
-    CHECK(polyglue_async_complete(invocation->completion, contract, POLYGLUE_OK, &payload) == POLYGLUE_OK);
+    CHECK(polyglue_async_complete(invocation->completion, contract, POLYGLUE_OK, &payload, NULL) == POLYGLUE_OK);
     CHECK(payload.data == NULL && payload.destroy == NULL);
-    CHECK(polyglue_async_observe(fixture->operation, &observed) == POLYGLUE_NOT_READY);
+    CHECK(polyglue_async_observe(fixture->operation, &observed, NULL) == POLYGLUE_NOT_READY);
 
     polyglue_token retained = {{0}, 0, 0};
-    CHECK(polyglue_async_completion_retain(invocation->completion, &retained) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_retain(invocation->completion, &retained, NULL) == POLYGLUE_OK);
     CHECK(retained.ticket != invocation->completion.ticket);
-    CHECK(polyglue_async_completion_release(invocation->completion) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(invocation->completion) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_async_completion_release(invocation->completion, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(invocation->completion, NULL) == POLYGLUE_STALE_HANDLE);
 
     polyglue_async_payload duplicate = {fixture, destroy_result};
-    CHECK(polyglue_async_complete(retained, contract, POLYGLUE_OK, &duplicate) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_async_complete(retained, contract, POLYGLUE_OK, &duplicate, NULL) == POLYGLUE_INVALID_STATE);
     CHECK(duplicate.data == NULL && fixture->payloadDestroys == 1);
-    CHECK(polyglue_async_completion_release(retained) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(retained, NULL) == POLYGLUE_OK);
 
     polyglue_async_delivery delivery = {0};
-    CHECK(polyglue_async_delivery_claim(fixture->operation, contract, &delivery) == POLYGLUE_OK);
+    CHECK(polyglue_async_delivery_claim(fixture->operation, contract, &delivery, NULL) == POLYGLUE_OK);
     CHECK(delivery.status == POLYGLUE_OK && delivery.data == fixture);
-    CHECK(polyglue_async_delivery_claim(fixture->operation, contract, &delivery) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_OK) == POLYGLUE_OK);
-    CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_OK) == POLYGLUE_INVALID_STATE);
-    CHECK(polyglue_async_cancel(fixture->operation) == POLYGLUE_OK);
-    CHECK(polyglue_async_observe(fixture->operation, &observed) == POLYGLUE_OK && observed == POLYGLUE_OK);
-    CHECK(polyglue_async_delivery_release(delivery.owner) == POLYGLUE_OK);
+    CHECK(polyglue_async_delivery_claim(fixture->operation, contract, &delivery, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_OK, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_OK, NULL) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_async_cancel(fixture->operation, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_observe(fixture->operation, &observed, NULL) == POLYGLUE_OK && observed == POLYGLUE_OK);
+    CHECK(polyglue_async_delivery_release(delivery.owner, NULL) == POLYGLUE_OK);
     CHECK(fixture->payloadDestroys == 2);
 
-    CHECK(polyglue_async_execution_end(invocation->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_end(invocation->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(invocation->execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(invocation->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(invocation->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(invocation->execution, NULL) == POLYGLUE_OK);
     CHECK(fixture->argumentDestroys == 0 && fixture->providerDestroys == 0);
     return POLYGLUE_OK;
 }
@@ -97,9 +97,9 @@ static polyglue_status POLYGLUE_CALL reject_entry(const polyglue_async_invocatio
 static polyglue_status POLYGLUE_CALL end_without_completion(const polyglue_async_invocation* invocation) {
     struct fixture* fixture = invocation->cookie;
     ++fixture->entries;
-    CHECK(polyglue_async_execution_end(invocation->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(invocation->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(invocation->completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(invocation->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(invocation->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(invocation->completion, NULL) == POLYGLUE_OK);
     return POLYGLUE_OK;
 }
 
@@ -114,55 +114,55 @@ static polyglue_status POLYGLUE_CALL fail_with_details(const polyglue_async_invo
     struct fixture* fixture = invocation->cookie;
     const polyglue_contract_id other = {{12}};
     ++fixture->entries;
-    CHECK(polyglue_async_fail(invocation->completion, contract, NULL) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_async_fail(invocation->completion, contract, details_of(POLYGLUE_NOT_READY, "not a terminal status")) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_async_fail(invocation->completion, other, details_of(POLYGLUE_PROVIDER_FAILED, "wrong contract")) == POLYGLUE_INCOMPATIBLE_CONTRACT);
-    CHECK(polyglue_async_fail(invocation->completion, contract, details_of(POLYGLUE_PROVIDER_FAILED, "offline")) == POLYGLUE_OK);
-    CHECK(polyglue_async_fail(invocation->completion, contract, details_of(POLYGLUE_PROVIDER_FAILED, "twice")) == POLYGLUE_INVALID_STATE);
-    CHECK(polyglue_async_execution_end(invocation->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(invocation->execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(invocation->completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_fail(invocation->completion, contract, NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_async_fail(invocation->completion, contract, details_of(POLYGLUE_NOT_READY, "not a terminal status"), NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_async_fail(invocation->completion, other, details_of(POLYGLUE_PROVIDER_FAILED, "wrong contract"), NULL) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(polyglue_async_fail(invocation->completion, contract, details_of(POLYGLUE_PROVIDER_FAILED, "offline"), NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_fail(invocation->completion, contract, details_of(POLYGLUE_PROVIDER_FAILED, "twice"), NULL) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_async_execution_end(invocation->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(invocation->execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(invocation->completion, NULL) == POLYGLUE_OK);
     return POLYGLUE_OK;
 }
 
 static polyglue_token bind(polyglue_token context, struct fixture* fixture) {
     const polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, {{11}}, &table, fixture, destroy_provider};
     polyglue_token provider = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_provider_create(context, &descriptor, &provider) == POLYGLUE_OK);
+    CHECK(polyglue_provider_create(context, &descriptor, &provider, NULL) == POLYGLUE_OK);
     return provider;
 }
 
 static void check_inline(void) {
     struct fixture fixture = {0};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     const polyglue_token provider = bind(context, &fixture);
     polyglue_async_payload args = {&fixture, destroy_arguments};
     polyglue_token prepared = POLYGLUE_TOKEN_INIT;
 
     const polyglue_contract_id other = {{12}};
-    CHECK(polyglue_async_prepare(context, provider, other, sizeof(table), contract, inline_entry, &args, &prepared) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(polyglue_async_prepare(context, provider, other, sizeof(table), contract, inline_entry, &args, &prepared, NULL) == POLYGLUE_INCOMPATIBLE_CONTRACT);
     CHECK(args.data == &fixture && prepared.ticket == 0);
-    CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, inline_entry, &args, &prepared) == POLYGLUE_OK);
+    CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, inline_entry, &args, &prepared, NULL) == POLYGLUE_OK);
     CHECK(args.data == NULL && args.destroy == NULL);
-    CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(provider, NULL) == POLYGLUE_OK);
     CHECK(fixture.providerDestroys == 0 && fixture.argumentDestroys == 0);
 
-    CHECK(polyglue_async_start(prepared, &fixture.operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_start(prepared, &fixture.operation, NULL) == POLYGLUE_OK);
     CHECK(fixture.operation.ticket != 0 && fixture.entries == 1);
     CHECK(fixture.argumentDestroys == 1 && fixture.providerDestroys == 1);
     polyglue_token duplicate = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_async_start(prepared, &duplicate) == POLYGLUE_INVALID_STATE && duplicate.ticket == 0);
-    CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-    CHECK(polyglue_async_operation_release(fixture.operation) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_async_start(prepared, &duplicate, NULL) == POLYGLUE_INVALID_STATE && duplicate.ticket == 0);
+    CHECK(polyglue_async_prepared_release(prepared, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_DRAIN_PENDING);
+    CHECK(polyglue_async_operation_release(fixture.operation, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
 }
 
 static void check_failures(void) {
     struct fixture fixture = {0};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     const polyglue_token provider = bind(context, &fixture);
     const polyglue_async_entry entries[] = {reject_entry, end_without_completion, fail_with_details};
     const polyglue_status outcomes[] = {POLYGLUE_SCHEDULER_REJECTED, POLYGLUE_PROVIDER_FAILED, POLYGLUE_PROVIDER_FAILED};
@@ -171,12 +171,12 @@ static void check_failures(void) {
         polyglue_async_payload args = {&fixture, destroy_arguments};
         polyglue_token prepared = POLYGLUE_TOKEN_INIT;
         polyglue_token owner = POLYGLUE_TOKEN_INIT;
-        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, entries[index], &args, &prepared) == POLYGLUE_OK);
-        CHECK(polyglue_async_start(prepared, &owner) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
+        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, entries[index], &args, &prepared, NULL) == POLYGLUE_OK);
+        CHECK(polyglue_async_start(prepared, &owner, NULL) == POLYGLUE_OK);
+        CHECK(polyglue_async_prepared_release(prepared, NULL) == POLYGLUE_OK);
 
         polyglue_async_delivery delivery = {0};
-        CHECK(polyglue_async_delivery_claim(owner, contract, &delivery) == POLYGLUE_OK && delivery.status == outcomes[index]);
+        CHECK(polyglue_async_delivery_claim(owner, contract, &delivery, NULL) == POLYGLUE_OK && delivery.status == outcomes[index]);
 
         /* Only a provider that failed with details leaves them as the delivery's data. */
         if (entries[index] == fail_with_details) {
@@ -188,24 +188,24 @@ static void check_failures(void) {
             CHECK(delivery.data == NULL);
         }
 
-        CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_OK) == POLYGLUE_OK);
-        CHECK(polyglue_async_delivery_release(delivery.owner) == POLYGLUE_OK);
+        CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_OK, NULL) == POLYGLUE_OK);
+        CHECK(polyglue_async_delivery_release(delivery.owner, NULL) == POLYGLUE_OK);
         polyglue_status actual = 0;
-        CHECK(polyglue_async_observe(owner, &actual) == POLYGLUE_OK && actual == outcomes[index]);
-        CHECK(polyglue_async_operation_release(owner) == POLYGLUE_OK);
+        CHECK(polyglue_async_observe(owner, &actual, NULL) == POLYGLUE_OK && actual == outcomes[index]);
+        CHECK(polyglue_async_operation_release(owner, NULL) == POLYGLUE_OK);
     }
 
     polyglue_async_payload args = {&fixture, destroy_arguments};
     polyglue_token unstarted = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, reject_entry, &args, &unstarted) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
+    CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, reject_entry, &args, &unstarted, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(provider, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_DRAIN_PENDING);
     CHECK(fixture.argumentDestroys == 4 && fixture.providerDestroys == 1 && fixture.entries == 3);
     polyglue_token revoked = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_async_start(unstarted, &revoked) == POLYGLUE_CLOSED_CONTEXT && revoked.ticket == 0);
-    CHECK(polyglue_async_start(unstarted, &revoked) == POLYGLUE_INVALID_STATE);
-    CHECK(polyglue_async_prepared_release(unstarted) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_async_start(unstarted, &revoked, NULL) == POLYGLUE_CLOSED_CONTEXT && revoked.ticket == 0);
+    CHECK(polyglue_async_start(unstarted, &revoked, NULL) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_async_prepared_release(unstarted, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
 }
 
 int main(void) {

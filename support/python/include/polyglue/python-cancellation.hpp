@@ -18,10 +18,10 @@ class Cancellation {
     static PyObject* sourceCreate(PyObject*, PyObject*) noexcept {
         abi::Token context{};
         abi::Token source{};
-        auto status = polyglue_runtime_context(&context);
+        auto status = polyglue_runtime_context(&context, nullptr);
 
         if (status == Status::Ok) {
-            status = polyglue_cancel_source_create(context, &source);
+            status = polyglue_cancel_source_create(context, &source, nullptr);
         }
 
         return Cancellation::tokenResult(status, source);
@@ -35,7 +35,7 @@ class Cancellation {
             return nullptr;
         }
 
-        return Cancellation::tokenResult(polyglue_cancel_source_token(source, &token), token);
+        return Cancellation::tokenResult(polyglue_cancel_source_token(source, &token, nullptr), token);
     }
 
     static PyObject* sourceRequest(PyObject*, PyObject* argument) noexcept {
@@ -54,7 +54,7 @@ class Cancellation {
             return nullptr;
         }
 
-        const auto status = polyglue_cancel_token_requested(token, &requested);
+        const auto status = polyglue_cancel_token_requested(token, &requested, nullptr);
         return Py_BuildValue("(IO)", static_cast<unsigned int>(status), requested != 0 ? Py_True : Py_False);
     }
 
@@ -66,7 +66,7 @@ class Cancellation {
             return nullptr;
         }
 
-        return Cancellation::tokenResult(polyglue_cancel_token_retain(token, &retained), retained);
+        return Cancellation::tokenResult(polyglue_cancel_token_retain(token, &retained, nullptr), retained);
     }
 
     static PyObject* tokenRelease(PyObject*, PyObject* argument) noexcept {
@@ -92,7 +92,7 @@ class Cancellation {
 
         abi::Notification notification{target, Cancellation::request, Cancellation::forget};
         abi::Token observer{};
-        const auto status = polyglue_cancel_token_subscribe(declared, &notification, &observer);
+        const auto status = polyglue_cancel_token_subscribe(declared, &notification, &observer, nullptr);
 
         if (status != Status::Ok) {
             delete target;
@@ -108,21 +108,21 @@ class Cancellation {
    private:
     // A source released after its call ended reports a stale handle, which needs no action.
     static void POLYGLUE_CALL request(void* cookie) noexcept {
-        polyglue_cancel_source_request(*static_cast<abi::Token*>(cookie));
+        polyglue_cancel_source_request(*static_cast<abi::Token*>(cookie), nullptr);
     }
 
     static void POLYGLUE_CALL forget(void* cookie) noexcept {
         delete static_cast<abi::Token*>(cookie);
     }
 
-    static PyObject* apply(PyObject* argument, abi::Status(POLYGLUE_CALL* action)(abi::Token)) noexcept {
+    static PyObject* apply(PyObject* argument, abi::Status(POLYGLUE_CALL* action)(abi::Token, abi::ErrorDetails**)) noexcept {
         abi::Token token{};
 
         if (!Words::readToken(argument, token)) {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(action(token));
+        return PyLong_FromUnsignedLong(action(token, nullptr));
     }
 
     static PyObject* tokenResult(abi::Status status, const abi::Token& token) noexcept {

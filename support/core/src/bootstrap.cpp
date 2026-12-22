@@ -7,10 +7,12 @@ namespace polyglue {
 class Bootstrap {
    public:
 #define POLYGLUE_ENTRY_STATUS(function, member, parameters, arguments) function,
+#define POLYGLUE_ENTRY_DIRECT(function, member, parameters, arguments) function,
 #define POLYGLUE_ENTRY_VALUE(result, function, member, parameters, arguments) function,
 #define POLYGLUE_ENTRY_VOID(function, member, parameters, arguments) function,
-    static constexpr abi::BootstrapTable table{{abi::abiVersion, sizeof(abi::BootstrapTable)}, POLYGLUE_BOOTSTRAP_FUNCTIONS(POLYGLUE_ENTRY_STATUS, POLYGLUE_ENTRY_VALUE, POLYGLUE_ENTRY_VOID)};
+    static constexpr abi::BootstrapTable table{{abi::abiVersion, sizeof(abi::BootstrapTable)}, POLYGLUE_BOOTSTRAP_FUNCTIONS(POLYGLUE_ENTRY_STATUS, POLYGLUE_ENTRY_DIRECT, POLYGLUE_ENTRY_VALUE, POLYGLUE_ENTRY_VOID)};
 #undef POLYGLUE_ENTRY_STATUS
+#undef POLYGLUE_ENTRY_DIRECT
 #undef POLYGLUE_ENTRY_VALUE
 #undef POLYGLUE_ENTRY_VOID
 };

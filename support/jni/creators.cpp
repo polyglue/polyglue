@@ -10,7 +10,7 @@ namespace polyglue::jni {
 Creators::Declaration::Declaration(abi::ServiceKey key, std::uint32_t language, const char* implementation, const char* binding) noexcept {
     const std::string_view name(implementation);
 
-    if (polyglue_service_declare(key, language, {reinterpret_cast<const std::uint8_t*>(name.data()), name.size()}) != Status::Ok) {
+    if (polyglue_service_declare(key, language, {reinterpret_cast<const std::uint8_t*>(name.data()), name.size()}, nullptr) != Status::Ok) {
         return;
     }
 
@@ -47,7 +47,7 @@ jint Creators::load(JavaVM* vm, JNIEnv* env) noexcept {
         }
     }
 
-    if (polyglue_service_bind_creator(abi::serviceLanguageKotlin, vm, createImplementation) != Status::Ok || polyglue_service_bind_creator(abi::serviceLanguageJava, vm, createImplementation) != Status::Ok) {
+    if (polyglue_service_bind_creator(abi::serviceLanguageKotlin, vm, createImplementation, nullptr) != Status::Ok || polyglue_service_bind_creator(abi::serviceLanguageJava, vm, createImplementation, nullptr) != Status::Ok) {
         return JNI_ERR;
     }
 

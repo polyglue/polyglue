@@ -20,6 +20,11 @@ set_target_properties(status-guard PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUI
 target_link_libraries(status-guard PRIVATE polyglue::cpp)
 add_test(NAME status-guard COMMAND status-guard)
 
+add_executable(runtime-error runtime-error.cpp)
+set_target_properties(runtime-error PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(runtime-error PRIVATE polyglue::cpp)
+add_test(NAME runtime-error COMMAND runtime-error)
+
 add_executable(async-inline async-inline.c)
 set_target_properties(async-inline PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_link_libraries(async-inline PRIVATE polyglue::runtime)

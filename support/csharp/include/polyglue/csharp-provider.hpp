@@ -69,7 +69,7 @@ class Provider {
         }
 
         abi::Token context{};
-        const auto runtime = polyglue_runtime_context(&context);
+        const auto runtime = polyglue_runtime_context(&context, nullptr);
 
         if (runtime != Status::Ok) {
             Host::release(key);
@@ -104,8 +104,8 @@ class Provider {
             return bound;
         }
 
-        const auto status = polyglue_service_set(service, owner);
-        const auto released = polyglue_provider_release(owner);
+        const auto status = polyglue_service_set(service, owner, nullptr);
+        const auto released = polyglue_provider_release(owner, nullptr);
         return status != Status::Ok ? status : released;
     }
 

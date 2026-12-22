@@ -12,12 +12,12 @@ extension PolyGlueSupport {
         // Native code lends a reference only for the current call, so a provider that outlives the call retains it.
         package init(retaining token: polyglue_token) throws {
             var retained = polyglue_token()
-            try PolyGlueSupport.Provider.check(polyglue_provider_retain(token, &retained))
+            try PolyGlueSupport.Provider.check(polyglue_provider_retain(token, &retained, nil))
             owner = retained
         }
 
         deinit {
-            precondition(polyglue_provider_release(owner) == POLYGLUE_OK)
+            precondition(polyglue_provider_release(owner, nil) == POLYGLUE_OK)
         }
 
         package func borrow() -> polyglue_token {
@@ -26,7 +26,7 @@ extension PolyGlueSupport {
 
         // A reference can be viewed as a derived interface only when its provider advertises that interface.
         package func supports(_ contract: polyglue_contract_id, tableSize: Swift.UInt32) throws -> Swift.Bool {
-            let status = polyglue_provider_supports(owner, contract, tableSize)
+            let status = polyglue_provider_supports(owner, contract, tableSize, nil)
 
             if status == POLYGLUE_INCOMPATIBLE_CONTRACT {
                 return false

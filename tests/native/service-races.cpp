@@ -31,8 +31,8 @@ class ServiceRaces {
     };
 
     void run() {
-        check(polyglue_runtime_context(&context) == Status::Ok);
-        check(polyglue_service_get(key(), &reference) == Status::Ok);
+        check(polyglue_runtime_context(&context, nullptr) == Status::Ok);
+        check(polyglue_service_get(key(), &reference, nullptr) == Status::Ok);
 
         std::vector<std::thread> workers;
 
@@ -49,8 +49,8 @@ class ServiceRaces {
             worker.join();
         }
 
-        check(polyglue_service_clear(key()) == Status::Ok);
-        check(polyglue_provider_release(reference) == Status::Ok);
+        check(polyglue_service_clear(key(), nullptr) == Status::Ok);
+        check(polyglue_provider_release(reference, nullptr) == Status::Ok);
         check(devices[0].destroyed.load() == rounds / 2 && devices[1].destroyed.load() == rounds / 2);
     }
 
@@ -96,12 +96,12 @@ class ServiceRaces {
             auto& device = devices[round % 2];
             const abi::ProviderDescriptor descriptor = {{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, {{1}}, &table.header, &device, destroy, 0, nullptr};
             abi::Token owner{};
-            check(polyglue_provider_create(context, &descriptor, &owner) == Status::Ok);
-            check(polyglue_service_set(key(), owner) == Status::Ok);
-            check(polyglue_provider_release(owner) == Status::Ok);
+            check(polyglue_provider_create(context, &descriptor, &owner, nullptr) == Status::Ok);
+            check(polyglue_service_set(key(), owner, nullptr) == Status::Ok);
+            check(polyglue_provider_release(owner, nullptr) == Status::Ok);
 
             if (round % 5 == 0) {
-                check(polyglue_service_clear(key()) == Status::Ok);
+                check(polyglue_service_clear(key(), nullptr) == Status::Ok);
             }
         }
     }
@@ -119,13 +119,13 @@ class ServiceRaces {
             std::int32_t name = 0;
             check(static_cast<const Table*>(static_cast<const void*>(entered.table))->name(entered.cookie, &name) == Status::Ok);
             check(name == 1 || name == 2);
-            check(polyglue_provider_leave(entered.pin) == Status::Ok);
+            check(polyglue_provider_leave(entered.pin, nullptr) == Status::Ok);
         }
     }
 
     void notify() {
         while (!stopping.load(std::memory_order_acquire)) {
-            check(polyglue_service_notify(key()) == Status::Ok);
+            check(polyglue_service_notify(key(), nullptr) == Status::Ok);
         }
     }
 
@@ -134,9 +134,9 @@ class ServiceRaces {
             Watcher watcher;
             abi::Notification notification{&watcher, signaled, released};
             abi::Token observation{};
-            check(polyglue_service_observe(context, key(), &notification, &observation) == Status::Ok);
+            check(polyglue_service_observe(context, key(), &notification, &observation, nullptr) == Status::Ok);
             std::this_thread::yield();
-            check(polyglue_service_observation_close(observation) == Status::Ok);
+            check(polyglue_service_observation_close(observation, nullptr) == Status::Ok);
 
             // Destroy may run on a signaling thread after close returns, so the watcher must outlive it.
             while (watcher.destroyed.load() == 0) {

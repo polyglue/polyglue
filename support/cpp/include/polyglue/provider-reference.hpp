@@ -4,7 +4,7 @@
 #include <polyglue/abi.h>
 
 #include <exception>
-#include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/status.hpp>
 
 namespace polyglue::detail {
@@ -12,15 +12,12 @@ namespace polyglue::detail {
 class ProviderReference {
    public:
     explicit ProviderReference(abi::Token owner) {
-        const auto status = static_cast<Status>(polyglue_provider_retain(owner, &storedOwned));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_provider_retain(owner, &storedOwned, runtime.details()));
     }
 
     ~ProviderReference() {
-        if (polyglue_provider_release(storedOwned) != Status::Ok) {
+        if (polyglue_provider_release(storedOwned, nullptr) != Status::Ok) {
             std::terminate();
         }
     }

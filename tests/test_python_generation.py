@@ -96,7 +96,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "words[0 : 0 + 4] = polyglue_stream_producer.StreamProducer.produce(loop, result, polyglue_offer_atelier_stream_point)" in bindings
     assert '{"offer_atelier_stream_point", Module::offerAtelierStreamPoint, METH_VARARGS, nullptr},' in extension
     # A reference or DataRef item is retained before its event is cleared, so Python owns its own reference.
-    assert "polyglue_provider_retain(taken.value, &retained)" in extension and "polyglue_data_retain(taken.value, &retained)" in extension
+    assert "polyglue_provider_retain(taken.value, &retained, nullptr)" in extension and "polyglue_data_retain(taken.value, &retained, nullptr)" in extension
 
     # A business result is the Success or Failure support value, even inside a record or a list.
     assert "from polyglue_support import success as polyglue_success\n" in bindings and "from polyglue_support import failure as polyglue_failure\n" in bindings

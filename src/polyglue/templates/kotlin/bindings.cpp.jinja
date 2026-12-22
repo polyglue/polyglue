@@ -68,7 +68,7 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
 {% elif operation.result.interface %}
     // Kotlin adopts the returned reference, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue::jni::Values::write(env, result, output)) {
-        polyglue_provider_release(nativeResult);
+        polyglue_provider_release(nativeResult, nullptr);
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -76,7 +76,7 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
 {% elif operation.result.data_ref %}
     // Kotlin adopts the returned DataRef, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue::jni::Values::write(env, result, output)) {
-        polyglue_data_release(nativeResult);
+        polyglue_data_release(nativeResult, nullptr);
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -84,7 +84,7 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
 {% elif operation.result.weak_target %}
     // Kotlin adopts the returned weak ticket, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue::jni::Values::write(env, result, output)) {
-        polyglue_weak_release(nativeResult);
+        polyglue_weak_release(nativeResult, nullptr);
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -92,7 +92,7 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
 {% elif operation.result.stream %}
     // Kotlin owns the returned stream source and subscribes to it, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue::jni::Values::write(env, result, output)) {
-        polyglue_stream_release(nativeResult);
+        polyglue_stream_release(nativeResult, nullptr);
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -143,13 +143,13 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg i
 
         // Kotlin transferred an owner token for its result, and the caller retains what it keeps during submit.
         const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
-        const auto released = static_cast<::polyglue::Status>(polyglue_provider_release(value));
+        const auto released = static_cast<::polyglue::Status>(polyglue_provider_release(value, nullptr));
         return submitted != ::polyglue::Status::Ok ? submitted : released;
 {% elif operation.result.data_ref %}
 
         // The JVM implementation transferred an owner of its shared bytes, and the caller retains what it keeps during submit.
         const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
-        const auto released = static_cast<::polyglue::Status>(polyglue_data_release(value));
+        const auto released = static_cast<::polyglue::Status>(polyglue_data_release(value, nullptr));
         return submitted != ::polyglue::Status::Ok ? submitted : released;
 {% elif operation.result.weak_target %}
 
@@ -160,7 +160,7 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg i
             return submitted;
         }
 
-        const auto released = static_cast<::polyglue::Status>(polyglue_weak_release(value));
+        const auto released = static_cast<::polyglue::Status>(polyglue_weak_release(value, nullptr));
         return submitted != ::polyglue::Status::Ok ? submitted : released;
 {% elif operation.result.captures_owners %}
 
@@ -275,7 +275,7 @@ static ::polyglue::Status {{ ("write_" ~ keyed.c_name) | camel }}(const {{ (keye
     const auto write = [&value, &retained](std::uint64_t at, std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> ::polyglue::Status {
 {{ write_value(key, "value.items[at].key", "words", 0, "values", owned, jni=false) | trim | indent(8, first=true) }}
         ::polyglue::abi::Token token{};
-        const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at].value, &token));
+        const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at].value, &token, nullptr));
 
         if (kept != ::polyglue::Status::Ok) {
             return kept;
@@ -292,7 +292,7 @@ static ::polyglue::Status {{ ("write_" ~ keyed.c_name) | camel }}(const {{ (keye
 
     if (status != ::polyglue::Status::Ok) {
         for (const auto& token : retained) {
-            polyglue_provider_release(token);
+            polyglue_provider_release(token, nullptr);
         }
     }
 
@@ -338,7 +338,7 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
     // Each reference is retained for Kotlin, which adopts it, and a failed list releases the references it already retained.
     const auto write = [&value, &retained](std::uint64_t at, std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> ::polyglue::Status {
         ::polyglue::abi::Token token{};
-        const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at], &token));
+        const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at], &token, nullptr));
 
         if (kept != ::polyglue::Status::Ok) {
             return kept;
@@ -355,7 +355,7 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
 
     if (status != ::polyglue::Status::Ok) {
         for (const auto& token : retained) {
-            polyglue_provider_release(token);
+            polyglue_provider_release(token, nullptr);
         }
     }
 
@@ -530,9 +530,9 @@ extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
             break;
     }
 
-    (void)polyglue_async_execution_end(execution);
-    (void)polyglue_async_execution_release(execution);
-    (void)polyglue_async_completion_release(completion);
+    (void)polyglue_async_execution_end(execution, nullptr);
+    (void)polyglue_async_execution_release(execution, nullptr);
+    (void)polyglue_async_completion_release(completion, nullptr);
 }
 
 {% endif %}
@@ -571,7 +571,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
 }
 
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeClear(JNIEnv*, jobject) {
-    return polyglue::jni::Values::statusWord(polyglue_service_clear({{ interface.c_name }}_service_key()));
+    return polyglue::jni::Values::statusWord(polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr));
 }
 
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeContains(JNIEnv* env, jobject, jintArray present) {
@@ -579,7 +579,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
 }
 
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeNotify(JNIEnv*, jobject) {
-    return polyglue::jni::Values::statusWord(polyglue_service_notify({{ interface.c_name }}_service_key()));
+    return polyglue::jni::Values::statusWord(polyglue_service_notify({{ interface.c_name }}_service_key(), nullptr));
 }
 
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeObserve(JNIEnv* env, jobject, jobject observer, jlongArray observation) {
@@ -616,7 +616,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
         return polyglue::jni::Values::statusWord(::polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table)));
+    return polyglue::jni::Values::statusWord(polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), nullptr));
 }
 
 {% endif %}
@@ -697,7 +697,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_PolyGlueStreams_nativ
 {% if nested %}
     // The event lends the references and DataRef owners its item holds, so an owned copy in the process runtime retains them, and its writer retains them again for Kotlin, which adopts them.
     ::polyglue::abi::Token scope{};
-    const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope));
+    const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope, nullptr));
 
     if (opened != ::polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(opened);

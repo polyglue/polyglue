@@ -12,12 +12,12 @@ extension PolyGlueSupport {
         // Native code lends a weak ticket only for the current call, so a handle that outlives the call retains it.
         package init(retaining token: polyglue_token) throws {
             var retained = polyglue_token()
-            try PolyGlueSupport.Provider.check(polyglue_weak_retain(token, &retained))
+            try PolyGlueSupport.Provider.check(polyglue_weak_retain(token, &retained, nil))
             ticket = retained
         }
 
         deinit {
-            precondition(polyglue_weak_release(ticket) == POLYGLUE_OK)
+            precondition(polyglue_weak_release(ticket, nil) == POLYGLUE_OK)
         }
 
         package func borrow() -> polyglue_token {
@@ -26,7 +26,7 @@ extension PolyGlueSupport {
 
         package func retain() throws -> polyglue_token {
             var retained = polyglue_token()
-            try PolyGlueSupport.Provider.check(polyglue_weak_retain(ticket, &retained))
+            try PolyGlueSupport.Provider.check(polyglue_weak_retain(ticket, &retained, nil))
             return retained
         }
     }

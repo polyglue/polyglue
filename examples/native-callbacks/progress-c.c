@@ -75,9 +75,9 @@ int transfers_check_c_caller_open(void) {
     polyglue_token context = {0};
     ownerThread = 1;
     int failures = 0;
-    failures += polyglue_runtime_context(&context) != POLYGLUE_OK;
-    failures += polyglue_context_attach(context, &caller, POLYGLUE_ENTRY_OWNER_THREAD, &callerAttachment) != POLYGLUE_OK;
-    failures += polyglue_service_get(transfers_downloader_service_key(), &downloader) != POLYGLUE_OK;
+    failures += polyglue_runtime_context(&context, NULL) != POLYGLUE_OK;
+    failures += polyglue_context_attach(context, &caller, POLYGLUE_ENTRY_OWNER_THREAD, &callerAttachment, NULL) != POLYGLUE_OK;
+    failures += polyglue_service_get(transfers_downloader_service_key(), &downloader, NULL) != POLYGLUE_OK;
     failures += transfers_progress_bind(callerAttachment, &table, NULL, transfers_check_destroy, &progress) != POLYGLUE_OK;
     failures += transfers_inspect_bind(callerAttachment, &inspectTable, NULL, transfers_check_destroy, &inspect) != POLYGLUE_OK;
     failures += transfers_survey_bind(callerAttachment, &surveyTable, NULL, transfers_check_destroy, &survey) != POLYGLUE_OK;
@@ -117,7 +117,7 @@ int transfers_check_c_caller_run(void) {
     failures += transfers_downloader_pacer(downloader, 2, &pacer, NULL) != POLYGLUE_OK;
     failures += transfers_progress_invoke(pacer, 1, 3, &goesOn, NULL) != POLYGLUE_OK || goesOn != 1;
     failures += transfers_progress_invoke(pacer, 2, 3, &stops, NULL) != POLYGLUE_OK || stops != 0;
-    failures += polyglue_provider_release(pacer) != POLYGLUE_OK;
+    failures += polyglue_provider_release(pacer, NULL) != POLYGLUE_OK;
     return failures == 0 ? 0 : 1;
 }
 
@@ -129,11 +129,11 @@ int transfers_check_c_caller_run_without_progress(void) {
 
 int transfers_check_c_caller_close(void) {
     int failures = 0;
-    failures += polyglue_provider_release(progress) != POLYGLUE_OK;
-    failures += polyglue_provider_release(inspect) != POLYGLUE_OK;
-    failures += polyglue_provider_release(survey) != POLYGLUE_OK;
-    failures += polyglue_provider_release(downloader) != POLYGLUE_OK;
-    failures += polyglue_attachment_close(callerAttachment) != POLYGLUE_OK;
-    failures += polyglue_attachment_release(callerAttachment) != POLYGLUE_OK;
+    failures += polyglue_provider_release(progress, NULL) != POLYGLUE_OK;
+    failures += polyglue_provider_release(inspect, NULL) != POLYGLUE_OK;
+    failures += polyglue_provider_release(survey, NULL) != POLYGLUE_OK;
+    failures += polyglue_provider_release(downloader, NULL) != POLYGLUE_OK;
+    failures += polyglue_attachment_close(callerAttachment, NULL) != POLYGLUE_OK;
+    failures += polyglue_attachment_release(callerAttachment, NULL) != POLYGLUE_OK;
     return failures == 0 ? 0 : 1;
 }

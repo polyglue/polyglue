@@ -186,12 +186,12 @@ polyglue_token text = POLYGLUE_TOKEN_INIT;
 
 network_greeter_create(hi, &greeter, NULL);
 network_greeter_greet(greeter, ana, &text, NULL);
-polyglue_value_read(text, POLYGLUE_VALUE_UTF8, print_text, NULL);
+polyglue_value_read(text, POLYGLUE_VALUE_UTF8, print_text, NULL, NULL);
 polyglue_value_clear(&text);
-polyglue_provider_release(greeter);
+polyglue_provider_release(greeter, NULL);
 
 network_greeter_shared(&greeter, NULL);
-polyglue_provider_release(greeter);
+polyglue_provider_release(greeter, NULL);
 ```
 
 Every C call returns a status. Check it in real code.
@@ -367,7 +367,7 @@ static void POLYGLUE_CALL fetched(void* user, polyglue_status status, network_ht
 
     if (status == POLYGLUE_OK) {
         printf("%d ", response->status);
-        polyglue_value_read(response->body, POLYGLUE_VALUE_UTF8, print_text, NULL);
+        polyglue_value_read(response->body, POLYGLUE_VALUE_UTF8, print_text, NULL, NULL);
         network_http_response_owned_clear(response);
     }
 }
@@ -377,9 +377,9 @@ polyglue_token context = POLYGLUE_TOKEN_INIT;
 polyglue_token client = POLYGLUE_TOKEN_INIT;
 
 network_http_client_shared(&client, NULL);
-polyglue_runtime_context(&context);
+polyglue_runtime_context(&context, NULL);
 network_http_client_fetch_start_completion(context, client, url, fetched, NULL);
-polyglue_provider_release(client);
+polyglue_provider_release(client, NULL);
 ```
 
 C++ callers get a `polyglue::Future`. Call `get()` to wait, or `co_await` it in a coroutine.
@@ -546,10 +546,10 @@ static const network_logger_table logger_table = {{POLYGLUE_ABI_VERSION, sizeof(
 polyglue_token context = POLYGLUE_TOKEN_INIT;
 polyglue_token logger = POLYGLUE_TOKEN_INIT;
 
-polyglue_runtime_context(&context);
+polyglue_runtime_context(&context, NULL);
 network_logger_bind(context, &logger_table, NULL, keep_logger, &logger);
-polyglue_service_set(network_logger_service_key(), logger);
-polyglue_provider_release(logger);
+polyglue_service_set(network_logger_service_key(), logger, NULL);
+polyglue_provider_release(logger, NULL);
 ```
 
 🟦 **C++ · Implement and Set the Logger**
@@ -700,9 +700,9 @@ Any language can also get the logger back and call it, whoever set it.
 
 ```c
 const polyglue_bytes_view message = {(const uint8_t*)"Started", 7};
-polyglue_service_get(network_logger_service_key(), &logger);
+polyglue_service_get(network_logger_service_key(), &logger, NULL);
 network_logger_log(logger, message, NULL);
-polyglue_provider_release(logger);
+polyglue_provider_release(logger, NULL);
 ```
 
 🟦 **C++ · Get and Call the Logger**
@@ -778,10 +778,10 @@ static void POLYGLUE_CALL keep_counter(void* data) {
 int signals = 0;
 polyglue_notification notification = {&signals, count_signal, keep_counter};
 polyglue_token observation = POLYGLUE_TOKEN_INIT;
-polyglue_service_observe(context, network_logger_service_key(), &notification, &observation);
+polyglue_service_observe(context, network_logger_service_key(), &notification, &observation, NULL);
 ```
 
-Close it with `polyglue_service_observation_close(observation)`.
+Close it with `polyglue_service_observation_close(observation, NULL)`.
 
 The handler runs on the thread that made the change and never twice at the same time. Keep the observation alive while you want signals.
 
@@ -895,8 +895,8 @@ ServiceRegistry.Notify<Logger>();
 
 ```c
 uint8_t present = 0;
-polyglue_service_contains(network_logger_service_key(), &present);
-polyglue_service_clear(network_logger_service_key());
+polyglue_service_contains(network_logger_service_key(), &present, NULL);
+polyglue_service_clear(network_logger_service_key(), NULL);
 ```
 
 🟦 **C++ · Check and Clear the Logger**
@@ -1163,9 +1163,9 @@ polyglue_token notifier = POLYGLUE_TOKEN_INIT;
 const polyglue_bytes_view title = {(const uint8_t*)"Order shipped", 13};
 const polyglue_bytes_view message = {(const uint8_t*)"Your coffee is on its way.", 26};
 
-polyglue_service_get(shop_notifier_service_key(), &notifier);
+polyglue_service_get(shop_notifier_service_key(), &notifier, NULL);
 shop_notifier_show(notifier, title, message, NULL);
-polyglue_provider_release(notifier);
+polyglue_provider_release(notifier, NULL);
 ```
 
 The first call creates the named class on the calling thread, once for the whole process. Every other language gets the service with its usual `get`.

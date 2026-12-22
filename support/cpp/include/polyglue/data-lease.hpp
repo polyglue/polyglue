@@ -11,14 +11,14 @@ class DataLease {
     template <typename Call>
     static Status read(abi::Token owner, Call&& call) noexcept {
         State<Call> state{&call, Status::Ok};
-        const auto leased = static_cast<Status>(polyglue_data_read(owner, DataLease::enterRead<Call>, &state));
+        const auto leased = static_cast<Status>(polyglue_data_read(owner, DataLease::enterRead<Call>, &state, nullptr));
         return leased == Status::Ok ? state.status : leased;
     }
 
     template <typename Call>
     static Status write(abi::Token owner, Call&& call) noexcept {
         State<Call> state{&call, Status::Ok};
-        const auto leased = static_cast<Status>(polyglue_data_write(owner, DataLease::enterWrite<Call>, &state));
+        const auto leased = static_cast<Status>(polyglue_data_write(owner, DataLease::enterWrite<Call>, &state, nullptr));
         return leased == Status::Ok ? state.status : leased;
     }
 

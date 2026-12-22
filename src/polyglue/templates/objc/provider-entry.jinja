@@ -78,7 +78,7 @@
                     const auto submitted = submit(resultCookie, source);
 
                     if (submitted != ::polyglue::Status::Ok) {
-                        (void)polyglue_stream_release(source);
+                        (void)polyglue_stream_release(source, nullptr);
                     }
 
                     return submitted;

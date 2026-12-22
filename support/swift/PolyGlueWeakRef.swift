@@ -17,7 +17,7 @@ public struct PolyGlueWeakRef<Target>: @unchecked Swift.Sendable {
         }
 
         var weak = polyglue_token()
-        try PolyGlueSupport.Provider.check(polyglue_provider_weaken(backed.provider.borrow(), &weak))
+        try PolyGlueSupport.Provider.check(polyglue_provider_weaken(backed.provider.borrow(), &weak, nil))
         self.init(handle: PolyGlueSupport.WeakHandle(taking: weak), open: open)
     }
 
@@ -34,7 +34,7 @@ public struct PolyGlueWeakRef<Target>: @unchecked Swift.Sendable {
 
         var owner = polyglue_token()
         var present: Swift.UInt32 = 0
-        try PolyGlueSupport.Provider.check(polyglue_weak_upgrade(handle.borrow(), &owner, &present))
+        try PolyGlueSupport.Provider.check(polyglue_weak_upgrade(handle.borrow(), &owner, &present, nil))
 
         if present == 0 {
             return nil

@@ -36,7 +36,7 @@ def test_implementable_interfaces_inherit_protocols_embed_base_tables_and_lend_t
     assert f"table = {{ {{::polyglue::abi::abiVersion, sizeof(demo_dog_table)}}, {animal_table}, provideDemoDogBark }};" in dog_source
     assert "@interface POLYGLUE_Private_demo_dog : NSObject <DemoDog, PolyGlueObjcOwned>" in dog_source
     assert "demo_named_name(owner" in dog_source
-    assert "polyglue_provider_supports(owner, demo_dog_contract(), sizeof(demo_dog_table))" in dog_source
+    assert "polyglue_provider_supports(owner, demo_dog_contract(), sizeof(demo_dog_table), nullptr)" in dog_source
     assert "if (!polyglue::ObjcInheritance::lend(value, @protocol(DemoNamed), &derived, error)) {" in named_source
     assert "@interface DemoDogService () <PolyGlueObjcLending>" in dog_source and "+ (PolyGlueObjcProvider *)polyglueLend:(id)value error:(NSError **)error {" in dog_source
 

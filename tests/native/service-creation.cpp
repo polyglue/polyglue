@@ -23,8 +23,8 @@ class ServiceCreation {
     };
 
     void run() {
-        check(polyglue_service_bind_creator(abi::serviceLanguageKotlin, this, create) == Status::Ok);
-        check(polyglue_runtime_context(&context) == Status::Ok);
+        check(polyglue_service_bind_creator(abi::serviceLanguageKotlin, this, create, nullptr) == Status::Ok);
+        check(polyglue_runtime_context(&context, nullptr) == Status::Ok);
         rejectsMalformedDeclarations();
         createsOnceForConcurrentCallers();
         reportsReentrantCreation();
@@ -97,11 +97,11 @@ class ServiceCreation {
         if (identity == reentrant) {
             abi::Token reference{};
             abi::ProviderCall call{};
-            check(polyglue_service_get(key(reentrant), &reference) == Status::Ok);
+            check(polyglue_service_get(key(reentrant), &reference, nullptr) == Status::Ok);
             abi::ErrorDetails* inner = nullptr;
             check(polyglue_provider_enter(reference, {{7}}, sizeof(Table), &call, &inner) == Status::ReentrantWait);
             check(message(inner, reentrant).find("called creation.Reentrant again before the creation finished. Do not call a service from the constructor") != std::string::npos);
-            check(polyglue_provider_release(reference) == Status::Ok);
+            check(polyglue_provider_release(reference, nullptr) == Status::Ok);
         }
 
         if (identity == failing) {
@@ -128,19 +128,19 @@ class ServiceCreation {
     abi::Status set(const char* identity) {
         const abi::ProviderDescriptor descriptor = {{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, {{7}}, &table.header, nullptr, destroy, 0, nullptr};
         abi::Token owner{};
-        const auto status = polyglue_provider_create(context, &descriptor, &owner);
+        const auto status = polyglue_provider_create(context, &descriptor, &owner, nullptr);
 
         if (status != Status::Ok) {
             return status;
         }
 
-        const auto published = polyglue_service_set(key(identity), owner);
-        check(polyglue_provider_release(owner) == Status::Ok);
+        const auto published = polyglue_service_set(key(identity), owner, nullptr);
+        check(polyglue_provider_release(owner, nullptr) == Status::Ok);
         return published;
     }
 
     void declare(const char* identity, std::uint32_t language = abi::serviceLanguageKotlin) {
-        check(polyglue_service_declare(key(identity), language, text("app.Implementation")) == Status::Ok);
+        check(polyglue_service_declare(key(identity), language, text("app.Implementation"), nullptr) == Status::Ok);
     }
 
     abi::Status call(const char* identity) {
@@ -153,14 +153,14 @@ class ServiceCreation {
     abi::Status call(const char* identity, abi::ErrorDetails** details) {
         abi::Token reference{};
         abi::ProviderCall call{};
-        check(polyglue_service_get(key(identity), &reference) == Status::Ok);
+        check(polyglue_service_get(key(identity), &reference, nullptr) == Status::Ok);
         const auto status = polyglue_provider_enter(reference, {{7}}, sizeof(Table), &call, details);
 
         if (status == Status::Ok) {
-            check(polyglue_provider_leave(call.pin) == Status::Ok);
+            check(polyglue_provider_leave(call.pin, nullptr) == Status::Ok);
         }
 
-        check(polyglue_provider_release(reference) == Status::Ok);
+        check(polyglue_provider_release(reference, nullptr) == Status::Ok);
         return status;
     }
 
@@ -185,13 +185,13 @@ class ServiceCreation {
     }
 
     void rejectsMalformedDeclarations() {
-        check(polyglue_service_declare(key(concurrent), 0, text("app.Implementation")) == Status::InvalidArgument);
-        check(polyglue_service_declare(key(concurrent), abi::serviceLanguageKotlin, {nullptr, 0}) == Status::InvalidArgument);
-        check(polyglue_service_bind_creator(abi::serviceLanguageKotlin, this, nullptr) == Status::InvalidArgument);
+        check(polyglue_service_declare(key(concurrent), 0, text("app.Implementation"), nullptr) == Status::InvalidArgument);
+        check(polyglue_service_declare(key(concurrent), abi::serviceLanguageKotlin, {nullptr, 0}, nullptr) == Status::InvalidArgument);
+        check(polyglue_service_bind_creator(abi::serviceLanguageKotlin, this, nullptr, nullptr) == Status::InvalidArgument);
         declare(concurrent);
         static constexpr auto mismatched = "creation.Mismatched";
         declare(mismatched);
-        check(polyglue_service_declare({{reinterpret_cast<const std::uint8_t*>(mismatched), std::strlen(mismatched)}, {{8}}, sizeof(Table)}, abi::serviceLanguageKotlin, text("app.Implementation")) == Status::IncompatibleContract);
+        check(polyglue_service_declare({{reinterpret_cast<const std::uint8_t*>(mismatched), std::strlen(mismatched)}, {{8}}, sizeof(Table)}, abi::serviceLanguageKotlin, text("app.Implementation"), nullptr) == Status::IncompatibleContract);
         expect(mismatched, Status::IncompatibleContract, "was declared by bindings generated from another version of the IDL. Generate every binding of the app from the same IDL");
     }
 
@@ -199,9 +199,9 @@ class ServiceCreation {
         creations.store(0);
         std::uint8_t present = 1;
         abi::Token reference{};
-        check(polyglue_service_get(key(concurrent), &reference) == Status::Ok);
-        check(polyglue_service_contains(key(concurrent), &present) == Status::Ok && present == 0);
-        check(polyglue_provider_release(reference) == Status::Ok);
+        check(polyglue_service_get(key(concurrent), &reference, nullptr) == Status::Ok);
+        check(polyglue_service_contains(key(concurrent), &present, nullptr) == Status::Ok && present == 0);
+        check(polyglue_provider_release(reference, nullptr) == Status::Ok);
         check(creations.load() == 0);
 
         std::atomic<int> succeeded{0};
@@ -233,7 +233,7 @@ class ServiceCreation {
         declare(presetName);
         check(set(presetName) == Status::Ok);
         check(call(presetName) == Status::Ok);
-        check(polyglue_service_clear(key(presetName)) == Status::Ok);
+        check(polyglue_service_clear(key(presetName), nullptr) == Status::Ok);
         check(call(presetName) == Status::MissingService && creations.load() == 0);
     }
 
@@ -241,7 +241,7 @@ class ServiceCreation {
         creations.store(0);
         declare(cleared);
         check(call(cleared) == Status::Ok);
-        check(polyglue_service_clear(key(cleared)) == Status::Ok);
+        check(polyglue_service_clear(key(cleared), nullptr) == Status::Ok);
         check(call(cleared) == Status::MissingService && creations.load() == 1);
     }
 
@@ -266,7 +266,7 @@ class ServiceCreation {
         static constexpr auto jvm = "creation.Jvm";
         declare(jvm, abi::serviceLanguageJava);
         expect(jvm, Status::NotReady, "load it from the JVM with System.loadLibrary before the first call");
-        check(polyglue_service_bind_creator(abi::serviceLanguageCsharp, this, create) == Status::Ok);
+        check(polyglue_service_bind_creator(abi::serviceLanguageCsharp, this, create, nullptr) == Status::Ok);
         check(call(unbound) == Status::Ok);
     }
 
@@ -281,9 +281,9 @@ class ServiceCreation {
     void createsThroughALinkedFunction() {
         active = this;
         creations.store(0);
-        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createLinked) == Status::Ok);
-        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createLinked) == Status::Ok);
-        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createOther) == Status::InvalidState);
+        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createLinked, nullptr) == Status::Ok);
+        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createLinked, nullptr) == Status::Ok);
+        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createOther, nullptr) == Status::InvalidState);
         check(call(linked) == Status::Ok && call(linked) == Status::Ok && creations.load() == 1);
     }
 
@@ -292,11 +292,11 @@ class ServiceCreation {
         creations.store(0);
         declare(recreated);
         check(call(recreated) == Status::Ok);
-        check(polyglue_service_clear(key(recreated)) == Status::Ok);
+        check(polyglue_service_clear(key(recreated), nullptr) == Status::Ok);
         check(call(recreated) == Status::MissingService);
-        check(polyglue_service_reset_creation(key(recreated)) == Status::Ok);
+        check(polyglue_service_reset_creation(key(recreated), nullptr) == Status::Ok);
         check(call(recreated) == Status::Ok && creations.load() == 2);
-        check(polyglue_service_reset_creation(key("creation.Undeclared")) == Status::Ok);
+        check(polyglue_service_reset_creation(key("creation.Undeclared"), nullptr) == Status::Ok);
     }
 
     // A creator whose language is not ready yet leaves the creation open, so a later call creates the implementation once the language is ready.

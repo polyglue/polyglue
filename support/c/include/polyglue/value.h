@@ -24,10 +24,10 @@ static inline uint64_t polyglue_value_default_limit(void) {
     return POLYGLUE_DEFAULT_MAX_VALUE_BYTES;
 }
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_validate(polyglue_value_kind kind, polyglue_bytes_view view);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_copy(polyglue_token scope, polyglue_value_kind kind, polyglue_bytes_view view, polyglue_token* owner);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_read(polyglue_token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_release(polyglue_token owner);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_validate(polyglue_value_kind kind, polyglue_bytes_view view, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_copy(polyglue_token scope, polyglue_value_kind kind, polyglue_bytes_view view, polyglue_token* owner, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_read(polyglue_token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie, polyglue_error_details** details);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_release(polyglue_token owner, polyglue_error_details** details);
 
 static inline int polyglue_value_is_empty(polyglue_token owner) {
     return !owner.origin[0] && !owner.origin[1] && !owner.context && !owner.ticket;
@@ -36,7 +36,7 @@ static inline int polyglue_value_is_empty(polyglue_token owner) {
 static inline void polyglue_value_clear(polyglue_token* owner) {
     if (!polyglue_value_is_empty(*owner)) {
         const polyglue_token empty = POLYGLUE_TOKEN_INIT;
-        (void)polyglue_value_release(*owner);
+        (void)polyglue_value_release(*owner, NULL);
         *owner = empty;
     }
 }

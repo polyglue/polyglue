@@ -22,7 +22,7 @@ class Weak {
         }
 
         abi::Token weak{};
-        const auto status = static_cast<Status>(polyglue_provider_weaken(owner, &weak));
+        const auto status = static_cast<Status>(polyglue_provider_weaken(owner, &weak, nullptr));
         return Weak::ticketResult(status, weak);
     }
 
@@ -36,7 +36,7 @@ class Weak {
 
         abi::Token owner{};
         std::uint32_t present = 0;
-        const auto status = static_cast<Status>(polyglue_weak_upgrade(weak, &owner, &present));
+        const auto status = static_cast<Status>(polyglue_weak_upgrade(weak, &owner, &present, nullptr));
 
         if (status != Status::Ok || present == 0) {
             return Py_BuildValue("(IO)", static_cast<unsigned int>(status), Py_None);
@@ -45,7 +45,7 @@ class Weak {
         auto words = Words::token(owner);
 
         if (!words) {
-            polyglue_provider_release(owner);
+            polyglue_provider_release(owner, nullptr);
             return nullptr;
         }
 
@@ -60,7 +60,7 @@ class Weak {
         }
 
         abi::Token retained{};
-        const auto status = static_cast<Status>(polyglue_weak_retain(weak, &retained));
+        const auto status = static_cast<Status>(polyglue_weak_retain(weak, &retained, nullptr));
         return Weak::ticketResult(status, retained);
     }
 
@@ -71,7 +71,7 @@ class Weak {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_weak_release(weak));
+        return PyLong_FromUnsignedLong(polyglue_weak_release(weak, nullptr));
     }
 
    private:
@@ -81,7 +81,7 @@ class Weak {
 
         if (!words) {
             if (status == Status::Ok) {
-                polyglue_weak_release(weak);
+                polyglue_weak_release(weak, nullptr);
             }
 
             return nullptr;

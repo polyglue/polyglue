@@ -22,8 +22,8 @@ static polyglue_status POLYGLUE_CALL read_uint64(void* cookie, polyglue_array_vi
     const uint64_t* values = view.data;
     CHECK(view.count == 3 && (uintptr_t)view.data % _Alignof(uint64_t) == 0);
     CHECK(values[0] == 0 && values[1] == (UINT64_C(1) << 53) + 1 && values[2] == UINT64_MAX);
-    CHECK(polyglue_value_release(state->owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(state->context) == POLYGLUE_DRAIN_PENDING);
+    CHECK(polyglue_value_release(state->owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(state->context, NULL) == POLYGLUE_DRAIN_PENDING);
     CHECK(values[2] == UINT64_MAX);
     return POLYGLUE_PROVIDER_FAILED;
 }
@@ -60,68 +60,68 @@ static void validate_shapes(void) {
     const uint8_t boolean[] = {0, 1, 2};
     const polyglue_scalar_kind kinds[] = {POLYGLUE_SCALAR_BOOL, POLYGLUE_SCALAR_I8, POLYGLUE_SCALAR_U8, POLYGLUE_SCALAR_I16, POLYGLUE_SCALAR_U16, POLYGLUE_SCALAR_I32, POLYGLUE_SCALAR_U32, POLYGLUE_SCALAR_I64, POLYGLUE_SCALAR_U64, POLYGLUE_SCALAR_F32, POLYGLUE_SCALAR_F64};
     const polyglue_scalar_kind listKinds[] = {POLYGLUE_LIST_BOOL, POLYGLUE_LIST_I8, POLYGLUE_LIST_U8, POLYGLUE_LIST_I16, POLYGLUE_LIST_U16, POLYGLUE_LIST_I32, POLYGLUE_LIST_U32, POLYGLUE_LIST_I64, POLYGLUE_LIST_U64, POLYGLUE_LIST_F32, POLYGLUE_LIST_F64};
-    _Alignas(max_align_t) const uint64_t zero = 0;
+    _Alignas(16) const uint64_t zero = 0;
 
     for (size_t index = 0; index < sizeof(kinds) / sizeof(kinds[0]); ++index) {
-        CHECK(polyglue_array_validate(kinds[index], (polyglue_array_view){NULL, 0}) == POLYGLUE_OK);
+        CHECK(polyglue_array_validate(kinds[index], (polyglue_array_view){NULL, 0}, NULL) == POLYGLUE_OK);
         uint64_t arraySize = 0;
         uint64_t listSize = 0;
-        CHECK(polyglue_array_measure(kinds[index], (polyglue_array_view){&zero, 1}, &arraySize) == POLYGLUE_OK);
-        CHECK(polyglue_array_measure(listKinds[index], (polyglue_array_view){&zero, 1}, &listSize) == POLYGLUE_OK && listSize == arraySize);
+        CHECK(polyglue_array_measure(kinds[index], (polyglue_array_view){&zero, 1}, &arraySize, NULL) == POLYGLUE_OK);
+        CHECK(polyglue_array_measure(listKinds[index], (polyglue_array_view){&zero, 1}, &listSize, NULL) == POLYGLUE_OK && listSize == arraySize);
     }
 
-    CHECK(polyglue_array_validate(POLYGLUE_VALUE_BYTES, (polyglue_array_view){NULL, 0}) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_BOOL, (polyglue_array_view){boolean, 2}) == POLYGLUE_OK);
-    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_BOOL, (polyglue_array_view){boolean, 3}) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_array_validate(POLYGLUE_LIST_BOOL, (polyglue_array_view){boolean, 2}) == POLYGLUE_OK);
-    CHECK(polyglue_array_validate(POLYGLUE_LIST_BOOL, (polyglue_array_view){boolean, 3}) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_array_validate(POLYGLUE_LIST_U64, (polyglue_array_view){input, 2}) == POLYGLUE_OK);
-    CHECK(polyglue_array_validate(POLYGLUE_LIST_U64, (polyglue_array_view){(const uint8_t*)input + 1, 1}) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U8, (polyglue_array_view){boolean, 3}) == POLYGLUE_OK);
-    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U64, (polyglue_array_view){NULL, 1}) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U64, (polyglue_array_view){input, UINT64_MAX}) == POLYGLUE_RESOURCE_EXHAUSTED);
-    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U64, (polyglue_array_view){(const uint8_t*)input + 1, 1}) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U8, (polyglue_array_view){(const void*)UINTPTR_MAX, 2}) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_validate(POLYGLUE_VALUE_BYTES, (polyglue_array_view){NULL, 0}, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_BOOL, (polyglue_array_view){boolean, 2}, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_BOOL, (polyglue_array_view){boolean, 3}, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_validate(POLYGLUE_LIST_BOOL, (polyglue_array_view){boolean, 2}, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_validate(POLYGLUE_LIST_BOOL, (polyglue_array_view){boolean, 3}, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_validate(POLYGLUE_LIST_U64, (polyglue_array_view){input, 2}, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_validate(POLYGLUE_LIST_U64, (polyglue_array_view){(const uint8_t*)input + 1, 1}, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U8, (polyglue_array_view){boolean, 3}, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U64, (polyglue_array_view){NULL, 1}, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U64, (polyglue_array_view){input, UINT64_MAX}, NULL) == POLYGLUE_RESOURCE_EXHAUSTED);
+    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U64, (polyglue_array_view){(const uint8_t*)input + 1, 1}, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_validate(POLYGLUE_SCALAR_U8, (polyglue_array_view){(const void*)UINTPTR_MAX, 2}, NULL) == POLYGLUE_INVALID_ARGUMENT);
 }
 
 static void verify_copies(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
 
     const uint8_t invalid[] = {0, 2};
-    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_BOOL, (polyglue_array_view){invalid, 2}, &owner) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_BOOL, (polyglue_array_view){invalid, 2}, &owner, NULL) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_value_is_empty(owner));
-    CHECK(polyglue_array_copy(context, POLYGLUE_VALUE_UTF8, (polyglue_array_view){NULL, 0}, &owner) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_U8, (polyglue_array_view){&owner, sizeof(owner)}, &owner) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_copy(context, POLYGLUE_VALUE_UTF8, (polyglue_array_view){NULL, 0}, &owner, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_U8, (polyglue_array_view){&owner, sizeof(owner)}, &owner, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
     float floats[] = {-0.0f, 0.5f};
-    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_F32, (polyglue_array_view){floats, 2}, &owner) == POLYGLUE_OK);
+    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_F32, (polyglue_array_view){floats, 2}, &owner, NULL) == POLYGLUE_OK);
     floats[1] = -1.0f;
-    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_F32, read_float, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_U32, read_empty, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
-    CHECK(polyglue_value_read(owner, POLYGLUE_VALUE_BYTES, never_value_reader, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
-    CHECK(polyglue_array_read(owner, POLYGLUE_VALUE_BYTES, read_empty, NULL) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_F32, NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_F32, read_float, NULL, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_U32, read_empty, NULL, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(polyglue_value_read(owner, POLYGLUE_VALUE_BYTES, never_value_reader, NULL, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(polyglue_array_read(owner, POLYGLUE_VALUE_BYTES, read_empty, NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_F32, NULL, NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
     polyglue_value_clear(&owner);
 
     const uint8_t boolean[] = {1, 0};
-    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_BOOL, (polyglue_array_view){boolean, 2}, &owner) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_U8, read_empty, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
-    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_BOOL, read_bool, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_BOOL, (polyglue_array_view){boolean, 2}, &owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_U8, read_empty, NULL, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_BOOL, read_bool, NULL, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&owner);
 
-    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_I64, (polyglue_array_view){NULL, 0}, &owner) == POLYGLUE_OK);
-    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_I64, read_empty, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_I64, (polyglue_array_view){NULL, 0}, &owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_I64, read_empty, NULL, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&owner);
 
     uint64_t numbers[] = {0, (UINT64_C(1) << 53) + 1, UINT64_MAX};
-    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_U64, (polyglue_array_view){numbers, 3}, &owner) == POLYGLUE_OK);
+    CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_U64, (polyglue_array_view){numbers, 3}, &owner, NULL) == POLYGLUE_OK);
     numbers[2] = 0;
     read_state state = {owner, context};
-    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_U64, read_uint64, &state) == POLYGLUE_PROVIDER_FAILED);
-    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_U64, read_empty, NULL) == POLYGLUE_STALE_HANDLE);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_U64, read_uint64, &state, NULL) == POLYGLUE_PROVIDER_FAILED);
+    CHECK(polyglue_array_read(owner, POLYGLUE_SCALAR_U64, read_empty, NULL, NULL) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
 }
 
 int main(void) {

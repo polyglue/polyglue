@@ -52,37 +52,37 @@ class AsyncAllocationsTest {
     static abi::Token bind(abi::Token context, Fixture& fixture) {
         abi::Token provider{};
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, &fixture, noop};
-        CHECK(polyglue_provider_create(context, &descriptor, &provider) == Status::Ok);
+        CHECK(polyglue_provider_create(context, &descriptor, &provider, nullptr) == Status::Ok);
         return provider;
     }
 
     static void testRejectedCaptureAndStart() {
         Fixture fixture;
         abi::Token context{};
-        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
+        CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
         const auto provider = bind(context, fixture);
         abi::AsyncPayload arguments{&fixture, destroy};
         abi::Token prepared{};
 
         allocationsBeforeFailure = 0;
-        const auto captured = polyglue_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared);
+        const auto captured = polyglue_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared, nullptr);
         allocationsBeforeFailure = -1;
         CHECK(captured == Status::ResourceExhausted && arguments.data == &fixture && prepared.ticket == 0);
         CHECK(fixture.destroys == 0);
 
-        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared) == Status::Ok);
-        CHECK(polyglue_provider_release(provider) == Status::Ok);
+        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared, nullptr) == Status::Ok);
+        CHECK(polyglue_provider_release(provider, nullptr) == Status::Ok);
         abi::Token operation{};
 
         allocationsBeforeFailure = 1;
-        const auto started = polyglue_async_start(prepared, &operation);
+        const auto started = polyglue_async_start(prepared, &operation, nullptr);
         allocationsBeforeFailure = -1;
         CHECK(started == Status::ResourceExhausted && operation.ticket == 0 && fixture.entries == 0);
         CHECK(fixture.destroys == 1);
-        CHECK(polyglue_async_start(prepared, &operation) == Status::InvalidState);
-        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
-        CHECK(polyglue_context_close(context) == Status::Ok);
-        CHECK(polyglue_context_release(context) == Status::Ok);
+        CHECK(polyglue_async_start(prepared, &operation, nullptr) == Status::InvalidState);
+        CHECK(polyglue_async_prepared_release(prepared, nullptr) == Status::Ok);
+        CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
     }
 
     static void testNoAllocationsAfterAdmission() {
@@ -90,35 +90,35 @@ class AsyncAllocationsTest {
         abi::Token context{};
         abi::Token source{};
         abi::Token token{};
-        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
-        CHECK(polyglue_cancel_source_create(context, &source) == Status::Ok);
-        CHECK(polyglue_cancel_source_token(source, &token) == Status::Ok);
+        CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_source_create(context, &source, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_source_token(source, &token, nullptr) == Status::Ok);
         const auto provider = bind(context, fixture);
         abi::AsyncPayload arguments{&fixture, destroy};
         abi::Token prepared{};
         abi::Token operation{};
-        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared) == Status::Ok);
-        CHECK(polyglue_async_start_observing(prepared, token, &operation) == Status::Ok);
-        CHECK(polyglue_provider_release(provider) == Status::Ok);
+        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared, nullptr) == Status::Ok);
+        CHECK(polyglue_async_start_observing(prepared, token, &operation, nullptr) == Status::Ok);
+        CHECK(polyglue_provider_release(provider, nullptr) == Status::Ok);
         abi::AsyncPayload result{&fixture, destroy};
         abi::AsyncDelivery delivery{};
         abi::Notification notification{&fixture, notify, destroy};
 
         allocationsBeforeFailure = 0;
-        CHECK(polyglue_async_watch(operation, &notification) == Status::Ok);
-        CHECK(polyglue_async_complete(fixture.invocation.completion, contract, Status::Ok, &result) == Status::Ok);
-        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == Status::Ok);
-        CHECK(polyglue_cancel_source_request(source) == Status::Ok);
-        CHECK(polyglue_async_delivery_release(delivery.owner) == Status::Ok);
-        CHECK(polyglue_async_execution_end(fixture.invocation.execution) == Status::Ok);
-        CHECK(polyglue_async_execution_release(fixture.invocation.execution) == Status::Ok);
-        CHECK(polyglue_async_completion_release(fixture.invocation.completion) == Status::Ok);
-        CHECK(polyglue_async_operation_release(operation) == Status::Ok);
-        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
-        CHECK(polyglue_cancel_token_release(token) == Status::Ok);
-        CHECK(polyglue_cancel_source_release(source) == Status::Ok);
-        CHECK(polyglue_context_close(context) == Status::Ok);
-        CHECK(polyglue_context_release(context) == Status::Ok);
+        CHECK(polyglue_async_watch(operation, &notification, nullptr) == Status::Ok);
+        CHECK(polyglue_async_complete(fixture.invocation.completion, contract, Status::Ok, &result, nullptr) == Status::Ok);
+        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_source_request(source, nullptr) == Status::Ok);
+        CHECK(polyglue_async_delivery_release(delivery.owner, nullptr) == Status::Ok);
+        CHECK(polyglue_async_execution_end(fixture.invocation.execution, nullptr) == Status::Ok);
+        CHECK(polyglue_async_execution_release(fixture.invocation.execution, nullptr) == Status::Ok);
+        CHECK(polyglue_async_completion_release(fixture.invocation.completion, nullptr) == Status::Ok);
+        CHECK(polyglue_async_operation_release(operation, nullptr) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_token_release(token, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_source_release(source, nullptr) == Status::Ok);
+        CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
         allocationsBeforeFailure = -1;
         CHECK(fixture.destroys == 3 && fixture.signals == 1);
     }
@@ -129,21 +129,21 @@ class AsyncAllocationsTest {
         abi::Token source{};
         abi::Token token{};
         abi::Token observer{};
-        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
-        CHECK(polyglue_cancel_source_create(context, &source) == Status::Ok);
-        CHECK(polyglue_cancel_source_token(source, &token) == Status::Ok);
+        CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_source_create(context, &source, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_source_token(source, &token, nullptr) == Status::Ok);
         abi::Notification notification{&fixture, notify, destroy};
 
         allocationsBeforeFailure = 2;
-        const auto subscribed = polyglue_cancel_token_subscribe(token, &notification, &observer);
+        const auto subscribed = polyglue_cancel_token_subscribe(token, &notification, &observer, nullptr);
         allocationsBeforeFailure = -1;
         CHECK(subscribed == Status::ResourceExhausted && notification.data == &fixture && observer.ticket == 0);
-        CHECK(polyglue_cancel_source_request(source) == Status::Ok);
+        CHECK(polyglue_cancel_source_request(source, nullptr) == Status::Ok);
         CHECK(fixture.signals == 0 && fixture.destroys == 0);
-        CHECK(polyglue_cancel_token_release(token) == Status::Ok);
-        CHECK(polyglue_cancel_source_release(source) == Status::Ok);
-        CHECK(polyglue_context_close(context) == Status::Ok);
-        CHECK(polyglue_context_release(context) == Status::Ok);
+        CHECK(polyglue_cancel_token_release(token, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_source_release(source, nullptr) == Status::Ok);
+        CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
     }
 
     static void testValueAllocationRollback() {
@@ -152,26 +152,26 @@ class AsyncAllocationsTest {
         for (int remaining = 0; remaining < 3; ++remaining) {
             abi::Token context{};
             abi::Token owner{};
-            CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
+            CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
 
             allocationsBeforeFailure = remaining;
-            const auto copied = polyglue_value_copy(context, abi::valueBytes, {input, sizeof(input)}, &owner);
+            const auto copied = polyglue_value_copy(context, abi::valueBytes, {input, sizeof(input)}, &owner, nullptr);
             allocationsBeforeFailure = -1;
 
             CHECK(copied == Status::ResourceExhausted && owner.ticket == 0);
-            CHECK(polyglue_context_close(context) == Status::Ok);
-            CHECK(polyglue_context_release(context) == Status::Ok);
+            CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+            CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
         }
 
         abi::Token context{};
         abi::Token owner{};
-        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
-        CHECK(polyglue_value_copy(context, abi::valueBytes, {input, sizeof(input)}, &owner) == Status::Ok);
+        CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+        CHECK(polyglue_value_copy(context, abi::valueBytes, {input, sizeof(input)}, &owner, nullptr) == Status::Ok);
 
         allocationsBeforeFailure = 0;
-        CHECK(polyglue_value_release(owner) == Status::Ok);
-        CHECK(polyglue_context_close(context) == Status::Ok);
-        CHECK(polyglue_context_release(context) == Status::Ok);
+        CHECK(polyglue_value_release(owner, nullptr) == Status::Ok);
+        CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
         allocationsBeforeFailure = -1;
     }
 };

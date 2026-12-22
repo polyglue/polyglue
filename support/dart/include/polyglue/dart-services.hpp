@@ -51,7 +51,7 @@ class Services {
         attachment->addPending();
         abi::Notification notification{signal, ServiceSignal::dispatch, ServiceSignal::destroy};
         *observation = {};
-        const auto status = polyglue_service_observe(attachment->scope(), service, &notification, observation);
+        const auto status = polyglue_service_observe(attachment->scope(), service, &notification, observation, nullptr);
 
         if (status != Status::Ok) {
             delete signal;
@@ -62,7 +62,7 @@ class Services {
     }
 
     static abi::Status contains(abi::ServiceKey service, std::uint8_t* present) noexcept {
-        return present == nullptr ? Status::InvalidArgument : polyglue_service_contains(service, present);
+        return present == nullptr ? Status::InvalidArgument : polyglue_service_contains(service, present, nullptr);
     }
 
     static abi::Status get(abi::ServiceKey service, abi::Token* owner) noexcept {
@@ -71,7 +71,7 @@ class Services {
         }
 
         *owner = {};
-        return polyglue_service_get(service, owner);
+        return polyglue_service_get(service, owner, nullptr);
     }
 };
 

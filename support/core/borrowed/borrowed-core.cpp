@@ -53,6 +53,11 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_bootstrap(uint32_t, const poly
 
 // clang-format off
 #define POLYGLUE_FORWARD_STATUS(function, member, parameters, arguments) \
+    extern "C" polyglue_status POLYGLUE_CALL function POLYGLUE_WITH_DETAILS parameters { \
+        const auto* table = polyglue::BorrowedCore::table(); \
+        return table == nullptr ? polyglue::Status::InvalidState : table->member POLYGLUE_PASS_DETAILS arguments; \
+    }
+#define POLYGLUE_FORWARD_DIRECT(function, member, parameters, arguments) \
     extern "C" polyglue_status POLYGLUE_CALL function parameters { \
         const auto* table = polyglue::BorrowedCore::table(); \
         return table == nullptr ? polyglue::Status::InvalidState : table->member arguments; \
@@ -71,4 +76,4 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_bootstrap(uint32_t, const poly
     }
 // clang-format on
 
-POLYGLUE_BOOTSTRAP_FUNCTIONS(POLYGLUE_FORWARD_STATUS, POLYGLUE_FORWARD_VALUE, POLYGLUE_FORWARD_VOID)
+POLYGLUE_BOOTSTRAP_FUNCTIONS(POLYGLUE_FORWARD_STATUS, POLYGLUE_FORWARD_DIRECT, POLYGLUE_FORWARD_VALUE, POLYGLUE_FORWARD_VOID)

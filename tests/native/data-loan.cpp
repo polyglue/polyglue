@@ -38,24 +38,24 @@ int main() {
     polyglue::abi::Token lent{};
     polyglue::abi::Token derived{};
     std::array<std::uint8_t, 2> bytes{4, 2};
-    DataLoanTest::check(polyglue_context_open(nullptr, &context) == polyglue::Status::Ok);
-    DataLoanTest::check(polyglue_data_lend(context, bytes.data(), bytes.size(), 0, &lent) == polyglue::Status::Ok);
-    DataLoanTest::check(polyglue_data_retain(lent, &derived) == polyglue::Status::Ok);
+    DataLoanTest::check(polyglue_context_open(nullptr, &context, nullptr) == polyglue::Status::Ok);
+    DataLoanTest::check(polyglue_data_lend(context, bytes.data(), bytes.size(), 0, &lent, nullptr) == polyglue::Status::Ok);
+    DataLoanTest::check(polyglue_data_retain(lent, &derived, nullptr) == polyglue::Status::Ok);
 
     polyglue::test::CallbackGate gate;
     std::atomic<bool> revoked{false};
     // clang-format off
     std::thread reader([&] {
-        DataLoanTest::check(polyglue_data_read(derived, DataLoanTest::hold, &gate) == polyglue::Status::Ok);
+        DataLoanTest::check(polyglue_data_read(derived, DataLoanTest::hold, &gate, nullptr) == polyglue::Status::Ok);
     });
     gate.waitUntilEntered();
     std::thread revoker([&] {
-        DataLoanTest::check(polyglue_data_revoke(lent) == polyglue::Status::Ok);
+        DataLoanTest::check(polyglue_data_revoke(lent, nullptr) == polyglue::Status::Ok);
         revoked.store(true);
     });
     // clang-format on
 
-    while (polyglue_data_read(derived, DataLoanTest::skip, nullptr) != polyglue::Status::StaleHandle) {
+    while (polyglue_data_read(derived, DataLoanTest::skip, nullptr, nullptr) != polyglue::Status::StaleHandle) {
         std::this_thread::yield();
     }
 
@@ -64,6 +64,6 @@ int main() {
     reader.join();
     revoker.join();
     DataLoanTest::check(revoked.load());
-    DataLoanTest::check(polyglue_data_release(derived) == polyglue::Status::Ok);
-    DataLoanTest::check(polyglue_context_close(context) == polyglue::Status::Ok && polyglue_context_release(context) == polyglue::Status::Ok);
+    DataLoanTest::check(polyglue_data_release(derived, nullptr) == polyglue::Status::Ok);
+    DataLoanTest::check(polyglue_context_close(context, nullptr) == polyglue::Status::Ok && polyglue_context_release(context, nullptr) == polyglue::Status::Ok);
 }

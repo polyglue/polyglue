@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <polyglue/provider-proxy.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <polyglue/weak-handle.hpp>
@@ -33,11 +34,8 @@ class WeakRef {
         }
 
         abi::Token weak{};
-        const auto status = static_cast<Status>(polyglue_provider_weaken(proxy->token(), &weak));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_provider_weaken(proxy->token(), &weak, runtime.details()));
 
         storedHandle = std::make_shared<const detail::WeakHandle>(weak);
     }
@@ -51,11 +49,8 @@ class WeakRef {
 
         abi::Token owner{};
         std::uint32_t present = 0;
-        const auto status = static_cast<Status>(polyglue_weak_upgrade(storedHandle->token(), &owner, &present));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_weak_upgrade(storedHandle->token(), &owner, &present, runtime.details()));
 
         if (present == 0) {
             return nullptr;
@@ -67,15 +62,11 @@ class WeakRef {
         try {
             value = detail::WeakTraits<T>::open(owner);
         } catch (...) {
-            (void)polyglue_provider_release(owner);
+            (void)polyglue_provider_release(owner, nullptr);
             throw;
         }
 
-        const auto released = static_cast<Status>(polyglue_provider_release(owner));
-
-        if (released != Status::Ok) {
-            throw RuntimeError(released);
-        }
+        runtime.require(polyglue_provider_release(owner, runtime.details()));
 
         return value;
     }

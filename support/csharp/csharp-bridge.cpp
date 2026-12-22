@@ -65,7 +65,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     polyglue::abi::Notification notification{watch, csharp::CancelWatch::notify, csharp::CancelWatch::destroy};
-    const auto status = polyglue_async_execution_watch(job->execution(), &notification);
+    const auto status = polyglue_async_execution_watch(job->execution(), &notification, nullptr);
 
     if (status != polyglue::Status::Ok) {
         delete watch;
@@ -87,11 +87,11 @@ extern "C" POLYGLUE_CSHARP_EXPORT std::size_t POLYGLUE_CALL polyglue_csharp_toke
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_provider_release(const polyglue_token* owner) {
-    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_release(*owner);
+    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_release(*owner, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_provider_retain(const polyglue_token* borrowed, polyglue_token* retained) {
-    return borrowed == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_retain(*borrowed, retained);
+    return borrowed == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_retain(*borrowed, retained, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue::detail::ByteValues* POLYGLUE_CALL polyglue_csharp_values_create(std::uint32_t count) {
@@ -127,7 +127,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     polyglue::abi::Notification notification{watch, csharp::ReadyWatch::notify, csharp::ReadyWatch::destroy};
-    const auto status = polyglue_async_watch(*operation, &notification);
+    const auto status = polyglue_async_watch(*operation, &notification, nullptr);
 
     if (status != polyglue::Status::Ok) {
         delete watch;
@@ -137,11 +137,11 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_async_cancel(const polyglue_token* operation) {
-    return operation == nullptr ? polyglue::Status::InvalidArgument : polyglue_async_cancel(*operation);
+    return operation == nullptr ? polyglue::Status::InvalidArgument : polyglue_async_cancel(*operation, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_async_release(const polyglue_token* operation) {
-    return operation == nullptr ? polyglue::Status::InvalidArgument : polyglue_async_operation_release(*operation);
+    return operation == nullptr ? polyglue::Status::InvalidArgument : polyglue_async_operation_release(*operation, nullptr);
 }
 
 // A .NET token that a call lends to native code is linked to a source of the process runtime.
@@ -151,28 +151,28 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     polyglue::abi::Token context{};
-    const auto status = polyglue_runtime_context(&context);
-    return status == polyglue::Status::Ok ? polyglue_cancel_source_create(context, source) : status;
+    const auto status = polyglue_runtime_context(&context, nullptr);
+    return status == polyglue::Status::Ok ? polyglue_cancel_source_create(context, source, nullptr) : status;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_source_token(const polyglue_token* source, polyglue_token* token) {
-    return source == nullptr || token == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_token(*source, token);
+    return source == nullptr || token == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_token(*source, token, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_source_request(const polyglue_token* source) {
-    return source == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_request(*source);
+    return source == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_request(*source, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_source_release(const polyglue_token* source) {
-    return source == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_release(*source);
+    return source == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_release(*source, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_token_requested(const polyglue_token* token, std::uint8_t* requested) {
-    return token == nullptr || requested == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_token_requested(*token, requested);
+    return token == nullptr || requested == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_token_requested(*token, requested, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_token_release(const polyglue_token* token) {
-    return token == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_token_release(*token);
+    return token == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_token_release(*token, nullptr);
 }
 
 // A C# implementation observes the token native code lent it, and .NET runs the observer when the token is cancelled.
@@ -188,7 +188,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     polyglue::abi::Notification notification{watch, csharp::CancelWatch::notify, csharp::CancelWatch::destroy};
-    const auto status = polyglue_cancel_token_subscribe(*token, &notification, observer);
+    const auto status = polyglue_cancel_token_subscribe(*token, &notification, observer, nullptr);
 
     if (status != polyglue::Status::Ok) {
         delete watch;
@@ -199,11 +199,11 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 // Stops a service observation. A signal already running finishes, and .NET frees the observation's handle after it.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_observation_close(const polyglue_token* observation) {
-    return observation == nullptr ? polyglue::Status::InvalidArgument : polyglue_service_observation_close(*observation);
+    return observation == nullptr ? polyglue::Status::InvalidArgument : polyglue_service_observation_close(*observation, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_observer_release(const polyglue_token* observer) {
-    return observer == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_observer_release(*observer);
+    return observer == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_observer_release(*observer, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_error_message(const polyglue_error_details* details, polyglue_bytes_view* message) {
@@ -231,8 +231,8 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     polyglue::abi::Token context{};
-    const auto status = polyglue_runtime_context(&context);
-    return status == polyglue::Status::Ok ? polyglue_data_allocate(context, size, owner) : status;
+    const auto status = polyglue_runtime_context(&context, nullptr);
+    return status == polyglue::Status::Ok ? polyglue_data_allocate(context, size, owner, nullptr) : status;
 }
 
 // Copies bytes into new shared storage, a copy the runtime counts.
@@ -242,16 +242,16 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     polyglue::abi::Token context{};
-    const auto status = polyglue_runtime_context(&context);
-    return status == polyglue::Status::Ok ? polyglue_data_copy(context, polyglue::abi::BytesView{data, size}, owner) : status;
+    const auto status = polyglue_runtime_context(&context, nullptr);
+    return status == polyglue::Status::Ok ? polyglue_data_copy(context, polyglue::abi::BytesView{data, size}, owner, nullptr) : status;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_size(const polyglue_token* owner, std::uint64_t* size) {
-    return owner == nullptr || size == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_size(*owner, size);
+    return owner == nullptr || size == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_size(*owner, size, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_slice(const polyglue_token* owner, std::uint64_t offset, std::uint64_t length, polyglue_token* slice) {
-    return owner == nullptr || slice == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_slice(*owner, offset, length, slice);
+    return owner == nullptr || slice == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_slice(*owner, offset, length, slice, nullptr);
 }
 
 // Copies the shared bytes out under a read lease into a destination of exactly their size.
@@ -301,29 +301,29 @@ extern "C" POLYGLUE_CSHARP_EXPORT void POLYGLUE_CALL polyglue_csharp_data_copy_c
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_retain(const polyglue_token* borrowed, polyglue_token* retained) {
-    return borrowed == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_retain(*borrowed, retained);
+    return borrowed == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_retain(*borrowed, retained, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_release(const polyglue_token* owner) {
-    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_release(*owner);
+    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_release(*owner, nullptr);
 }
 
 // A weak ticket names an implementation without keeping it alive. Weakening takes the owner of a reference that crosses as a provider.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_weak_weaken(const polyglue_token* owner, polyglue_token* weak) {
-    return owner == nullptr || weak == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_weaken(*owner, weak);
+    return owner == nullptr || weak == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_weaken(*owner, weak, nullptr);
 }
 
 // Takes a new owner while the implementation lives, and reports absence after its last owner has gone.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_weak_upgrade(const polyglue_token* weak, polyglue_token* owner, std::uint32_t* present) {
-    return weak == nullptr || owner == nullptr || present == nullptr ? polyglue::Status::InvalidArgument : polyglue_weak_upgrade(*weak, owner, present);
+    return weak == nullptr || owner == nullptr || present == nullptr ? polyglue::Status::InvalidArgument : polyglue_weak_upgrade(*weak, owner, present, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_weak_retain(const polyglue_token* weak, polyglue_token* retained) {
-    return weak == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_weak_retain(*weak, retained);
+    return weak == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_weak_retain(*weak, retained, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_weak_release(const polyglue_token* weak) {
-    return weak == nullptr ? polyglue::Status::InvalidArgument : polyglue_weak_release(*weak);
+    return weak == nullptr ? polyglue::Status::InvalidArgument : polyglue_weak_release(*weak, nullptr);
 }
 
 // Subscribes to the source a ticket holds and puts the subscription in its place. The source is consumed whether or not the subscription succeeds.
@@ -333,12 +333,12 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     polyglue::abi::Token subscription{};
-    auto status = polyglue_stream_subscribe(*ticket, &subscription);
-    const auto released = polyglue_stream_release(*ticket);
+    auto status = polyglue_stream_subscribe(*ticket, &subscription, nullptr);
+    const auto released = polyglue_stream_release(*ticket, nullptr);
 
     if (status == polyglue::Status::Ok && released != polyglue::Status::Ok) {
-        (void)polyglue_stream_cancel(subscription);
-        (void)polyglue_stream_release(subscription);
+        (void)polyglue_stream_cancel(subscription, nullptr);
+        (void)polyglue_stream_release(subscription, nullptr);
         status = released;
     }
 
@@ -347,7 +347,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_request(const polyglue_token* subscription, std::uint64_t count) {
-    return subscription == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_request(*subscription, count);
+    return subscription == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_request(*subscription, count, nullptr);
 }
 
 // Wakes .NET once when the subscription has an event, or when it goes away without one.
@@ -363,7 +363,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     polyglue::abi::Notification notification{watch, csharp::ReadyWatch::notify, csharp::ReadyWatch::destroy};
-    const auto status = polyglue_stream_watch(*subscription, &notification);
+    const auto status = polyglue_stream_watch(*subscription, &notification, nullptr);
 
     if (status != polyglue::Status::Ok) {
         delete watch;
@@ -373,23 +373,23 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_cancel(const polyglue_token* subscription) {
-    return subscription == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_cancel(*subscription);
+    return subscription == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_cancel(*subscription, nullptr);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_release(const polyglue_token* ticket) {
-    return ticket == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_release(*ticket);
+    return ticket == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_release(*ticket, nullptr);
 }
 
 // Creates a stream for a C# producer in the process runtime and writes its producer and source tickets.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_create(std::uint32_t capacity, polyglue_token* producer, polyglue_token* source) {
     polyglue::abi::Token context{};
-    const auto status = polyglue_runtime_context(&context);
+    const auto status = polyglue_runtime_context(&context, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return status;
     }
 
-    return polyglue_stream_create(context, capacity, producer, source);
+    return polyglue_stream_create(context, capacity, producer, source, nullptr);
 }
 
 // Wakes .NET once when the producer has demand for an item, or when its subscriber goes away.
@@ -405,7 +405,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     polyglue::abi::Notification notification{watch, csharp::ReadyWatch::notify, csharp::ReadyWatch::destroy};
-    const auto status = polyglue_stream_producer_watch(*producer, &notification);
+    const auto status = polyglue_stream_producer_watch(*producer, &notification, nullptr);
 
     if (status != polyglue::Status::Ok) {
         delete watch;
@@ -415,7 +415,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_end(const polyglue_token* producer, polyglue_status status) {
-    return producer == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_end(*producer, status);
+    return producer == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_end(*producer, status, nullptr);
 }
 
 // Ends a stream whose C# producer failed with the message of its exception. Without memory for the message the stream still ends with the status.
@@ -426,5 +426,5 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
     polyglue::abi::ErrorDetails* details = nullptr;
     polyglue_error_details_publish(&details, status, polyglue_error_text(""), polyglue_error_text("provider"), polyglue::abi::BytesView{message, messageSize});
-    return details == nullptr ? polyglue_stream_end(*producer, status) : polyglue_stream_fail(*producer, details);
+    return details == nullptr ? polyglue_stream_end(*producer, status, nullptr) : polyglue_stream_fail(*producer, details, nullptr);
 }

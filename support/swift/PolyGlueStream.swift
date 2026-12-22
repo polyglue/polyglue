@@ -25,7 +25,7 @@ public final class PolyGlueStream<Element: Swift.Sendable>: Swift.AsyncSequence,
 
     deinit {
         if case .native(let source, _) = origin {
-            precondition(polyglue_stream_release(source) == POLYGLUE_OK)
+            precondition(polyglue_stream_release(source, nil) == POLYGLUE_OK)
         }
     }
 
@@ -33,7 +33,7 @@ public final class PolyGlueStream<Element: Swift.Sendable>: Swift.AsyncSequence,
     public func makeAsyncIterator() -> PolyGlueStreamIterator<Element> {
         switch consume() {
         case .native(let source, let take):
-            defer { precondition(polyglue_stream_release(source) == POLYGLUE_OK) }
+            defer { precondition(polyglue_stream_release(source, nil) == POLYGLUE_OK) }
 
             do {
                 let subscription = try PolyGlueSupport.StreamSubscription(source: source, take: take)

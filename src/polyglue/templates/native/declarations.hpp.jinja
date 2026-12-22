@@ -690,11 +690,8 @@ inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> Bridg
 {% endfor %}
 {% endfor %}
 
-    const auto left = static_cast<::polyglue::Status>(polyglue_provider_leave(call.pin));
-
-    if (left != ::polyglue::Status::Ok) {
-        throw ::polyglue::RuntimeError(left);
-    }
+    ::polyglue::detail::RuntimeCall runtime;
+    runtime.require(polyglue_provider_leave(call.pin, runtime.details()));
 
     if (local) {
         return local;
@@ -759,15 +756,12 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::wra
     try {
         reference = ::std::make_shared<detail::{{ interface.cpp_name }}Proxy>(owner);
     } catch (...) {
-        (void)polyglue_provider_release(owner);
+        (void)polyglue_provider_release(owner, nullptr);
         throw;
     }
 
-    const auto released = static_cast<::polyglue::Status>(polyglue_provider_release(owner));
-
-    if (released != ::polyglue::Status::Ok) {
-        throw ::polyglue::RuntimeError(released);
-    }
+    ::polyglue::detail::RuntimeCall runtime;
+    runtime.require(polyglue_provider_release(owner, runtime.details()));
 
     return reference;
 }
@@ -790,7 +784,7 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::cas
         return nullptr;
     }
 
-    const auto status = static_cast<::polyglue::Status>(polyglue_provider_supports(proxy->token(), {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table)));
+    const auto status = static_cast<::polyglue::Status>(polyglue_provider_supports(proxy->token(), {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), nullptr));
 
     if (status == ::polyglue::Status::IncompatibleContract) {
         return nullptr;
@@ -850,11 +844,8 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
         // The slot binds the value as a call does: a proxy keeps its provider, and an implementation of a derived interface binds with its own table.
         ProviderScope providers(scope);
         const auto bound = ::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::{{ "provide" if interface.has_async else "toOwner" }}(providers, implementation);
-        const auto retained = static_cast<::polyglue::Status>(polyglue_provider_retain(bound, &owner));
-
-        if (retained != ::polyglue::Status::Ok) {
-            throw RuntimeError(retained);
-        }
+        ::polyglue::detail::RuntimeCall runtime;
+        runtime.require(polyglue_provider_retain(bound, &owner, runtime.details()));
 
         return owner;
     }

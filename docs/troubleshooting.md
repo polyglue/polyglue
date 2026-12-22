@@ -122,10 +122,10 @@ An async call from C fails at the start with `POLYGLUE_INVALID_ORIGIN`. The obje
 polyglue_token context = POLYGLUE_TOKEN_INIT;
 polyglue_token repository = POLYGLUE_TOKEN_INIT;
 
-polyglue_runtime_context(&context);
+polyglue_runtime_context(&context, NULL);
 repository_user_repository_shared(&repository, NULL);
 repository_user_repository_count_start_completion(context, repository, counted, &outcome);
-polyglue_provider_release(repository);
+polyglue_provider_release(repository, NULL);
 ```
 
 An object you bind yourself with a `_bind` function belongs to the context you pass to that function. Start its async calls in the same context.

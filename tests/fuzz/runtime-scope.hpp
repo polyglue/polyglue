@@ -18,7 +18,7 @@ class RuntimeScope {
    private:
     static polyglue_token open() {
         polyglue_token scope{};
-        FuzzInput::require(polyglue_runtime_context(&scope) == POLYGLUE_OK, "the process runtime opens");
+        FuzzInput::require(polyglue_runtime_context(&scope, nullptr) == POLYGLUE_OK, "the process runtime opens");
         return scope;
     }
 };

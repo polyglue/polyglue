@@ -9,6 +9,7 @@
 #include <span>
 
 #include "abi-boundary.hpp"
+#include "core-functions.hpp"
 #include "value-validation.hpp"
 
 struct polyglue_list_access {
@@ -85,7 +86,7 @@ class ListAbi {
 
         for (std::uint64_t index = 0; index < view.count; ++index) {
             const auto item = view.elements[index];
-            const auto status = static_cast<Status>(polyglue_value_validate(abi::valueBytes, item));
+            const auto status = static_cast<Status>(CoreFunctions::valueValidate(abi::valueBytes, item));
 
             if (status != Status::Ok) {
                 return status;
@@ -144,7 +145,7 @@ class ListAbi {
 
 using polyglue::ListAbi;
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_list_payload_limit(std::uint64_t count, std::uint64_t* limit) {
+polyglue::abi::Status polyglue::CoreFunctions::listPayloadLimit(std::uint64_t count, std::uint64_t* limit) {
     if (!polyglue::AbiBoundary::aligned(limit)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -159,13 +160,13 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_payload_limit(std::uint64
     return polyglue::Status::Ok;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_list_validate(polyglue_list_kind kind, polyglue_list_view view) {
+polyglue::abi::Status polyglue::CoreFunctions::listValidate(polyglue::abi::ListKind kind, polyglue::abi::ListView view) {
     const auto element = ListAbi::elementKind(kind);
     std::uint64_t size = 0;
     return element == 0 ? polyglue::Status::InvalidArgument : ListAbi::measure(view, element, nullptr, size);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_list_copy(polyglue_token scope, polyglue_list_kind kind, polyglue_list_view view, polyglue_token* owner) {
+polyglue::abi::Status polyglue::CoreFunctions::listCopy(polyglue::abi::Token scope, polyglue::abi::ListKind kind, polyglue::abi::ListView view, polyglue::abi::Token* owner) {
     const auto element = ListAbi::elementKind(kind);
 
     if (element == 0 || !polyglue::AbiBoundary::emptyTokenOutput(owner)) {
@@ -193,7 +194,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_copy(polyglue_token scope
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::captureValue, scope, kind, size, capture, &input, *owner);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read(polyglue_token owner, polyglue_list_kind kind, polyglue_list_reader reader, void* cookie) {
+polyglue::abi::Status polyglue::CoreFunctions::listRead(polyglue::abi::Token owner, polyglue::abi::ListKind kind, polyglue::abi::ListReader reader, void* cookie) {
     if (reader == nullptr) {
         return polyglue::Status::InvalidArgument;
     }
@@ -210,10 +211,10 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read(polyglue_token owner
         return read(cookie, &access);
     };
 
-    return polyglue_list_read_packed(owner, kind, scoped, &readerState);
+    return polyglue::CoreFunctions::listReadPacked(owner, kind, scoped, &readerState);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read_packed(polyglue_token owner, polyglue_list_kind kind, polyglue_value_reader reader, void* cookie) {
+polyglue::abi::Status polyglue::CoreFunctions::listReadPacked(polyglue::abi::Token owner, polyglue::abi::ListKind kind, polyglue::abi::ValueReader reader, void* cookie) {
     if (reader == nullptr || ListAbi::elementKind(kind) == 0) {
         return polyglue::Status::InvalidArgument;
     }
@@ -221,7 +222,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read_packed(polyglue_toke
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::readValue, owner, kind, reader, cookie);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_list_pack(polyglue_list_kind kind, polyglue_list_view view, polyglue_list_packed_allocator allocate, void* cookie) {
+polyglue::abi::Status polyglue::CoreFunctions::listPack(polyglue::abi::ListKind kind, polyglue::abi::ListView view, polyglue::abi::ListPackedAllocator allocate, void* cookie) {
     const auto element = ListAbi::elementKind(kind);
 
     if (element == 0 || allocate == nullptr) {
@@ -245,10 +246,10 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_pack(polyglue_list_kind k
     return output == nullptr ? polyglue::Status::InvalidArgument : ListAbi::pack(view, element, {output, static_cast<std::size_t>(size)});
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_list_unpack(polyglue_list_kind kind, polyglue_bytes_view bytes, polyglue_list_reader reader, void* cookie) {
+polyglue::abi::Status polyglue::CoreFunctions::listUnpack(polyglue::abi::ListKind kind, polyglue::abi::BytesView bytes, polyglue::abi::ListReader reader, void* cookie) {
     const auto element = ListAbi::elementKind(kind);
 
-    if (reader == nullptr || element == 0 || bytes.size < ListAbi::word || polyglue_value_validate(polyglue::abi::valueBytes, bytes) != polyglue::Status::Ok) {
+    if (reader == nullptr || element == 0 || bytes.size < ListAbi::word || polyglue::CoreFunctions::valueValidate(polyglue::abi::valueBytes, bytes) != polyglue::Status::Ok) {
         return polyglue::Status::InvalidArgument;
     }
 
@@ -289,7 +290,7 @@ extern "C" std::uint64_t POLYGLUE_CALL polyglue_list_count(const polyglue_list_a
     return access == nullptr ? 0 : access->count;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_list_get(const polyglue_list_access* access, std::uint64_t index, polyglue_bytes_view* item) {
+polyglue::abi::Status polyglue::CoreFunctions::listGet(const polyglue::abi::ListAccess* access, std::uint64_t index, polyglue::abi::BytesView* item) {
     if (access == nullptr || index >= access->count || !polyglue::AbiBoundary::aligned(item)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -307,7 +308,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_get(const polyglue_list_a
     return polyglue::Status::Ok;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_list_measure(polyglue_list_kind kind, polyglue_list_view view, std::uint64_t* total) {
+polyglue::abi::Status polyglue::CoreFunctions::listMeasure(polyglue::abi::ListKind kind, polyglue::abi::ListView view, std::uint64_t* total) {
     const auto element = ListAbi::elementKind(kind);
 
     if (element == 0) {

@@ -2,17 +2,18 @@
 
 #include "abi-boundary.hpp"
 #include "async-status.hpp"
+#include "core-functions.hpp"
 #include "failure-details.hpp"
 
 using polyglue::AbiBoundary;
 using polyglue::Runtime;
 using polyglue::TicketKind;
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_binding_validate(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, std::uint32_t tableSize) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncBindingValidate(polyglue::abi::Token control, polyglue::abi::Token provider, polyglue::abi::ContractId contract, std::uint32_t tableSize) {
     return AbiBoundary::callRuntime(&Runtime::validateAsyncBinding, control, provider, contract, tableSize);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_prepare(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_contract_id operationContract, polyglue_async_entry entry, polyglue_async_payload* arguments, polyglue_token* prepared) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncPrepare(polyglue::abi::Token control, polyglue::abi::Token provider, polyglue::abi::ContractId contract, std::uint32_t tableSize, polyglue::abi::ContractId operationContract, polyglue::abi::AsyncEntry entry, polyglue::abi::AsyncPayload* arguments, polyglue::abi::Token* prepared) {
     if (!AbiBoundary::aligned(prepared) || AbiBoundary::overlaps(prepared, sizeof(*prepared), arguments, sizeof(*arguments)) || !AbiBoundary::emptyToken(*prepared)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -24,7 +25,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_prepare(polyglue_token c
     return AbiBoundary::callRuntime(&Runtime::prepare, control, provider, contract, tableSize, operationContract, entry, *arguments, *prepared);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_start(polyglue_token prepared, polyglue_token* operation) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncStart(polyglue::abi::Token prepared, polyglue::abi::Token* operation) {
     if (!AbiBoundary::emptyTokenOutput(operation)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -32,7 +33,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_start(polyglue_token pre
     return AbiBoundary::callRuntime(&Runtime::start, prepared, nullptr, *operation);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_start_observing(polyglue_token prepared, polyglue_token cancellation, polyglue_token* operation) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncStartObserving(polyglue::abi::Token prepared, polyglue::abi::Token cancellation, polyglue::abi::Token* operation) {
     if (!AbiBoundary::emptyTokenOutput(operation)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -41,15 +42,15 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_start_observing(polyglue
     return AbiBoundary::callRuntime(&Runtime::start, prepared, &token, *operation);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_prepared_release(polyglue_token prepared) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncPreparedRelease(polyglue::abi::Token prepared) {
     return AbiBoundary::callRuntime(&Runtime::asyncRelease, prepared, TicketKind::prepared);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_cancel(polyglue_token operation) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncCancel(polyglue::abi::Token operation) {
     return AbiBoundary::callRuntime(&Runtime::cancel, operation);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_observe(polyglue_token operation, polyglue_status* terminal) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncObserve(polyglue::abi::Token operation, polyglue::abi::Status* terminal) {
     if (!AbiBoundary::aligned(terminal)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -61,7 +62,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_observe(polyglue_token o
     return status;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_watch(polyglue_token operation, polyglue_notification* notification) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncWatch(polyglue::abi::Token operation, polyglue::abi::Notification* notification) {
     if (!AbiBoundary::validNotification(notification)) {
         return polyglue::Status::InvalidDescriptor;
     }
@@ -69,11 +70,11 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_watch(polyglue_token ope
     return AbiBoundary::callRuntime(&Runtime::watch, operation, *notification);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_operation_release(polyglue_token operation) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncOperationRelease(polyglue::abi::Token operation) {
     return AbiBoundary::callRuntime(&Runtime::asyncRelease, operation, TicketKind::operation);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_complete(polyglue_token completion, polyglue_contract_id operationContract, polyglue_status status, polyglue_async_payload* payload) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncComplete(polyglue::abi::Token completion, polyglue::abi::ContractId operationContract, polyglue::abi::Status status, polyglue::abi::AsyncPayload* payload) {
     if (!AbiBoundary::validPayload(payload) || (status != polyglue::Status::Ok && payload->data != nullptr)) {
         return polyglue::Status::InvalidDescriptor;
     }
@@ -85,7 +86,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_complete(polyglue_token 
     return AbiBoundary::callRuntime(&Runtime::complete, completion, operationContract, static_cast<polyglue::Status>(status), *payload);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_fail(polyglue_token completion, polyglue_contract_id operationContract, polyglue_error_details* details) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncFail(polyglue::abi::Token completion, polyglue::abi::ContractId operationContract, polyglue::abi::ErrorDetails* details) {
     polyglue::abi::AsyncPayload payload{details, polyglue::FailureDetails::destroy};
 
     if (details == nullptr) {
@@ -108,7 +109,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_fail(polyglue_token comp
     return completed;
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_completion_retain(polyglue_token completion, polyglue_token* retained) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncCompletionRetain(polyglue::abi::Token completion, polyglue::abi::Token* retained) {
     if (!AbiBoundary::aligned(retained) || !AbiBoundary::emptyToken(*retained)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -116,11 +117,11 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_completion_retain(polygl
     return AbiBoundary::callRuntime(&Runtime::retainCompletion, completion, *retained);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_completion_release(polyglue_token completion) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncCompletionRelease(polyglue::abi::Token completion) {
     return AbiBoundary::callRuntime(&Runtime::asyncRelease, completion, TicketKind::completion);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_execution_cancelled(polyglue_token execution, std::uint8_t* cancelled) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncExecutionCancelled(polyglue::abi::Token execution, std::uint8_t* cancelled) {
     if (!AbiBoundary::aligned(cancelled)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -129,11 +130,11 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_execution_cancelled(poly
     return AbiBoundary::callRuntime(&Runtime::executionCancelled, execution, *cancelled);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_execution_end(polyglue_token execution) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncExecutionEnd(polyglue::abi::Token execution) {
     return AbiBoundary::callRuntime(&Runtime::executionEnd, execution);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_execution_watch(polyglue_token execution, polyglue_notification* notification) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncExecutionWatch(polyglue::abi::Token execution, polyglue::abi::Notification* notification) {
     if (!AbiBoundary::validNotification(notification)) {
         return polyglue::Status::InvalidDescriptor;
     }
@@ -141,11 +142,11 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_execution_watch(polyglue
     return AbiBoundary::callRuntime(&Runtime::watchExecution, execution, *notification);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_execution_release(polyglue_token execution) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncExecutionRelease(polyglue::abi::Token execution) {
     return AbiBoundary::callRuntime(&Runtime::asyncRelease, execution, TicketKind::execution);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_delivery_claim(polyglue_token operation, polyglue_contract_id operationContract, polyglue_async_delivery* delivery) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncDeliveryClaim(polyglue::abi::Token operation, polyglue::abi::ContractId operationContract, polyglue::abi::AsyncDelivery* delivery) {
     if (!AbiBoundary::aligned(delivery) || !AbiBoundary::emptyToken(delivery->owner) || delivery->data != nullptr) {
         return polyglue::Status::InvalidArgument;
     }
@@ -154,7 +155,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_delivery_claim(polyglue_
     return AbiBoundary::callRuntime(&Runtime::claimDelivery, operation, operationContract, *delivery);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_delivery_commit(polyglue_token delivery, polyglue_status materialized) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncDeliveryCommit(polyglue::abi::Token delivery, polyglue::abi::Status materialized) {
     if (!polyglue::AsyncStatus::validOutcome(materialized)) {
         return polyglue::Status::InvalidArgument;
     }
@@ -162,6 +163,6 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_delivery_commit(polyglue
     return AbiBoundary::callRuntime(&Runtime::commitDelivery, delivery, static_cast<polyglue::Status>(materialized));
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_async_delivery_release(polyglue_token delivery) {
+polyglue::abi::Status polyglue::CoreFunctions::asyncDeliveryRelease(polyglue::abi::Token delivery) {
     return AbiBoundary::callRuntime(&Runtime::asyncRelease, delivery, TicketKind::delivery);
 }

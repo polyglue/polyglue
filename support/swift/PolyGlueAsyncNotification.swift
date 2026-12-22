@@ -12,7 +12,7 @@ extension PolyGlueSupport {
             try await Swift.withCheckedThrowingContinuation { continuation in
                 let root = Swift.Unmanaged.passRetained(PolyGlueSupport.AsyncNotification {
                     let result = Swift.Result { try read(operation) }
-                    let released = polyglue_async_operation_release(operation)
+                    let released = polyglue_async_operation_release(operation, nil)
 
                     // A cancellation handler can notify inline while holding Swift task locks.
                     Swift.Task {
@@ -34,11 +34,11 @@ extension PolyGlueSupport {
                     }
                 }
                 var notification = polyglue_notification(data: root.toOpaque(), notify: notify, destroy: destroy)
-                let status = polyglue_async_watch(operation, &notification)
+                let status = polyglue_async_watch(operation, &notification, nil)
 
                 if status != POLYGLUE_OK {
                     root.release()
-                    _ = polyglue_async_operation_release(operation)
+                    _ = polyglue_async_operation_release(operation, nil)
                     continuation.resume(throwing: PolyGlueRuntimeError(code: status))
                 }
             }

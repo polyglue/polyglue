@@ -36,7 +36,7 @@ static const arithmetic_probe_table nativeTable = {{POLYGLUE_ABI_VERSION, sizeof
 polyglue_status arithmetic_providers_set_service(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    polyglue_status status = polyglue_runtime_context(&context);
+    polyglue_status status = polyglue_runtime_context(&context, NULL);
 
     if (status == POLYGLUE_OK) {
         status = arithmetic_probe_bind(context, &nativeTable, NULL, arithmetic_providers_destroy, &owner);
@@ -46,8 +46,8 @@ polyglue_status arithmetic_providers_set_service(void) {
         return status;
     }
 
-    status = polyglue_service_set(arithmetic_probe_service_key(), owner);
-    const polyglue_status released = polyglue_provider_release(owner);
+    status = polyglue_service_set(arithmetic_probe_service_key(), owner, NULL);
+    const polyglue_status released = polyglue_provider_release(owner, NULL);
     return status != POLYGLUE_OK ? status : released;
 }
 
@@ -76,24 +76,24 @@ static polyglue_status arithmetic_providers_verify(polyglue_token owner) {
 
 polyglue_status arithmetic_providers_verify_service(void) {
     polyglue_token service = POLYGLUE_TOKEN_INIT;
-    const polyglue_status found = polyglue_service_get(arithmetic_probe_service_key(), &service);
+    const polyglue_status found = polyglue_service_get(arithmetic_probe_service_key(), &service, NULL);
 
     if (found != POLYGLUE_OK) {
         return found;
     }
 
     const polyglue_status status = arithmetic_providers_verify(service);
-    const polyglue_status released = polyglue_provider_release(service);
+    const polyglue_status released = polyglue_provider_release(service, NULL);
     return status != POLYGLUE_OK ? status : released;
 }
 
 polyglue_status arithmetic_providers_reset_service(void) {
     polyglue_token service = POLYGLUE_TOKEN_INIT;
-    polyglue_status status = polyglue_service_get(arithmetic_probe_service_key(), &service);
+    polyglue_status status = polyglue_service_get(arithmetic_probe_service_key(), &service, NULL);
 
     if (status == POLYGLUE_OK) {
         status = arithmetic_probe_reset(service, NULL);
-        (void)polyglue_provider_release(service);
+        (void)polyglue_provider_release(service, NULL);
     }
 
     return status;

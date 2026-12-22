@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
-#include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/status.hpp>
 #include <string>
 #include <vector>
@@ -53,11 +53,8 @@ class Value {
                 return Status::InvalidDescriptor;
             }
         };
-        const auto status = static_cast<Status>(polyglue_value_read(owner, Kind, reader, &result));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_value_read(owner, Kind, reader, &result, runtime.details()));
 
         return result;
     }

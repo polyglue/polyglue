@@ -13,10 +13,10 @@
 + (polyglue::Status)pump:(PolyGlueObjcStream *)stream offer:(polyglue::ObjcStreamOffer)offer source:(polyglue::abi::Token *)source {
     polyglue::abi::Token context{};
     polyglue::abi::Token producer{};
-    auto status = static_cast<polyglue::Status>(polyglue_runtime_context(&context));
+    auto status = static_cast<polyglue::Status>(polyglue_runtime_context(&context, nullptr));
 
     if (status == polyglue::Status::Ok) {
-        status = static_cast<polyglue::Status>(polyglue_stream_create(context, polyglue::abi::streamDefaultCapacity, &producer, source));
+        status = static_cast<polyglue::Status>(polyglue_stream_create(context, polyglue::abi::streamDefaultCapacity, &producer, source, nullptr));
     }
 
     if (status != polyglue::Status::Ok) {
@@ -60,7 +60,7 @@
     if (status == polyglue::Status::NotReady) {
         void *cookie = (__bridge_retained void *)self;
         polyglue::abi::Notification notification{cookie, [](void *data) { [PolyGlueObjcStreamPump signal:data]; }, [](void *data) { [PolyGlueObjcStreamPump destroy:data]; }};
-        const auto watched = static_cast<polyglue::Status>(polyglue_stream_producer_watch(storedProducer, &notification));
+        const auto watched = static_cast<polyglue::Status>(polyglue_stream_producer_watch(storedProducer, &notification, nullptr));
 
         if (watched != polyglue::Status::Ok) {
             [PolyGlueObjcStreamPump destroy:cookie];
@@ -97,15 +97,15 @@
         return;
     }
 
-    (void)polyglue_stream_fail(storedProducer, details);
-    (void)polyglue_stream_release(storedProducer);
+    (void)polyglue_stream_fail(storedProducer, details, nullptr);
+    (void)polyglue_stream_release(storedProducer, nullptr);
     storedProducer = {};
 }
 
 // A reader that cancelled has already ended the stream, so only the producer's own outcome is reported.
 - (void)end:(polyglue::Status)status {
-    (void)polyglue_stream_end(storedProducer, status);
-    (void)polyglue_stream_release(storedProducer);
+    (void)polyglue_stream_end(storedProducer, status, nullptr);
+    (void)polyglue_stream_release(storedProducer, nullptr);
     storedProducer = {};
 }
 

@@ -135,35 +135,35 @@ class FaultSweep {
     }
 
     static void open(Fixture& fixture) {
-        CHECK(polyglue_context_open(nullptr, &fixture.context) == Status::Ok);
+        CHECK(polyglue_context_open(nullptr, &fixture.context, nullptr) == Status::Ok);
     }
 
     static void openWithProvider(Fixture& fixture) {
         open(fixture);
         const auto created = descriptor(fixture);
-        CHECK(polyglue_provider_create(fixture.context, &created, &fixture.provider) == Status::Ok);
+        CHECK(polyglue_provider_create(fixture.context, &created, &fixture.provider, nullptr) == Status::Ok);
     }
 
     static void openWithSource(Fixture& fixture) {
         open(fixture);
-        CHECK(polyglue_cancel_source_create(fixture.context, &fixture.provider) == Status::Ok);
+        CHECK(polyglue_cancel_source_create(fixture.context, &fixture.provider, nullptr) == Status::Ok);
     }
 
     static void openWithToken(Fixture& fixture) {
         openWithSource(fixture);
-        CHECK(polyglue_cancel_source_token(fixture.provider, &fixture.second) == Status::Ok);
+        CHECK(polyglue_cancel_source_token(fixture.provider, &fixture.second, nullptr) == Status::Ok);
         fixture.notification = {&fixture, signal, count};
     }
 
     static void openWithStream(Fixture& fixture) {
         open(fixture);
-        CHECK(polyglue_stream_create(fixture.context, 2, &fixture.provider, &fixture.second) == Status::Ok);
+        CHECK(polyglue_stream_create(fixture.context, 2, &fixture.provider, &fixture.second, nullptr) == Status::Ok);
     }
 
     static void openWithPrepared(Fixture& fixture) {
         openWithProvider(fixture);
         fixture.payload = {&fixture, count};
-        CHECK(polyglue_async_prepare(fixture.context, fixture.provider, contract, sizeof(table), contract, enter, &fixture.payload, &fixture.prepared) == Status::Ok);
+        CHECK(polyglue_async_prepare(fixture.context, fixture.provider, contract, sizeof(table), contract, enter, &fixture.payload, &fixture.prepared, nullptr) == Status::Ok);
     }
 
     static std::uint8_t POLYGLUE_CALL current(void*) {
@@ -181,18 +181,18 @@ class FaultSweep {
 
     static void openWithRuntimeProvider(Fixture& fixture) {
         open(fixture);
-        CHECK(polyglue_runtime_context(&fixture.runtime) == Status::Ok);
+        CHECK(polyglue_runtime_context(&fixture.runtime, nullptr) == Status::Ok);
         const auto created = descriptor(fixture);
-        CHECK(polyglue_provider_create(fixture.runtime, &created, &fixture.provider) == Status::Ok);
+        CHECK(polyglue_provider_create(fixture.runtime, &created, &fixture.provider, nullptr) == Status::Ok);
     }
 
     // A service slot holds only implementations of the process runtime, and its observations belong to that runtime too.
     static void openWithService(Fixture& fixture) {
         open(fixture);
-        CHECK(polyglue_runtime_context(&fixture.runtime) == Status::Ok);
+        CHECK(polyglue_runtime_context(&fixture.runtime, nullptr) == Status::Ok);
         const auto created = descriptor(fixture);
-        CHECK(polyglue_provider_create(fixture.runtime, &created, &fixture.provider) == Status::Ok);
-        CHECK(polyglue_service_set(key(), fixture.provider) == Status::Ok);
+        CHECK(polyglue_provider_create(fixture.runtime, &created, &fixture.provider, nullptr) == Status::Ok);
+        CHECK(polyglue_service_set(key(), fixture.provider, nullptr) == Status::Ok);
         fixture.notification = {&fixture, signal, count};
     }
 
@@ -200,22 +200,22 @@ class FaultSweep {
     static void openWithDestination(Fixture& fixture) {
         openWithProvider(fixture);
         const auto owner = executor(fixture);
-        CHECK(polyglue_context_attach(fixture.context, &owner, abi::entryOwnerThread, &fixture.attachment) == Status::Ok);
+        CHECK(polyglue_context_attach(fixture.context, &owner, abi::entryOwnerThread, &fixture.attachment, nullptr) == Status::Ok);
     }
 
     static void openWithTransfer(Fixture& fixture) {
         openWithDestination(fixture);
-        CHECK(polyglue_transfer_create(fixture.provider, fixture.attachment, &fixture.transfer) == Status::Ok);
+        CHECK(polyglue_transfer_create(fixture.provider, fixture.attachment, &fixture.transfer, nullptr) == Status::Ok);
     }
 
     // A rejected claim leaves the transfer available, so its holder abandons it, and a successful claim retired it.
     static void releaseTransfer(Fixture& fixture) {
-        const auto abandoned = polyglue_transfer_abandon(fixture.transfer);
+        const auto abandoned = polyglue_transfer_abandon(fixture.transfer, nullptr);
         CHECK(abandoned == (fixture.first.ticket == 0 ? Status::Ok : Status::StaleHandle));
         fixture.transfer = {};
         releaseToken(fixture.first, polyglue_provider_release);
         releaseToken(fixture.provider, polyglue_provider_release);
-        CHECK(polyglue_attachment_close(fixture.attachment) == Status::Ok);
+        CHECK(polyglue_attachment_close(fixture.attachment, nullptr) == Status::Ok);
         releaseToken(fixture.attachment, polyglue_attachment_release);
     }
 
@@ -226,9 +226,9 @@ class FaultSweep {
         return options;
     }
 
-    static void releaseToken(abi::Token& token, abi::Status (*release)(abi::Token)) {
+    static void releaseToken(abi::Token& token, abi::Status (*release)(abi::Token, abi::ErrorDetails**)) {
         if (token.ticket != 0) {
-            CHECK(release(token) == Status::Ok);
+            CHECK(release(token, nullptr) == Status::Ok);
             token = {};
         }
     }
@@ -237,8 +237,8 @@ class FaultSweep {
         releaseToken(fixture.prepared, polyglue_async_prepared_release);
 
         if (fixture.context.ticket != 0) {
-            CHECK(polyglue_context_close(fixture.context) == Status::Ok);
-            CHECK(polyglue_context_release(fixture.context) == Status::Ok);
+            CHECK(polyglue_context_close(fixture.context, nullptr) == Status::Ok);
+            CHECK(polyglue_context_release(fixture.context, nullptr) == Status::Ok);
         }
     }
 
@@ -261,30 +261,30 @@ class FaultSweep {
     static const Scenario* scenarios(std::size_t& size) {
         // clang-format off
         static const Scenario all[] = {
-            {"context open", [](Fixture&) {}, [](Fixture& f) { return polyglue_context_open(nullptr, &f.context); }, [](Fixture& f) { CHECK(f.context.ticket == 0); }, [](Fixture&) {}},
-            {"traced context open", [](Fixture&) {}, [](Fixture& f) { const auto options = traced(); return polyglue_context_open(&options, &f.context); }, [](Fixture& f) { CHECK(f.context.ticket == 0); }, [](Fixture&) {}},
-            {"provider create", open, [](Fixture& f) { const auto created = descriptor(f); return polyglue_provider_create(f.context, &created, &f.first); }, providerKept, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); }},
-            {"provider retain", openWithProvider, [](Fixture& f) { return polyglue_provider_retain(f.provider, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); releaseToken(f.provider, polyglue_provider_release); }},
-            {"provider weaken", openWithProvider, [](Fixture& f) { return polyglue_provider_weaken(f.provider, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_weak_release); releaseToken(f.provider, polyglue_provider_release); }},
-            {"bytes value copy", open, [](Fixture& f) { return polyglue_value_copy(f.context, abi::valueBytes, {bytes, sizeof(bytes)}, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_value_release); }},
-            {"text value copy", open, [](Fixture& f) { return polyglue_value_copy(f.context, abi::valueUtf8, {reinterpret_cast<const std::uint8_t*>(text), sizeof(text) - 1}, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_value_release); }},
-            {"array copy", open, [](Fixture& f) { return polyglue_array_copy(f.context, abi::scalarI32, {numbers, 4}, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_value_release); }},
-            {"text list copy", open, [](Fixture& f) { const abi::BytesView items[] = {{reinterpret_cast<const std::uint8_t*>(text), 5}, {nullptr, 0}, {reinterpret_cast<const std::uint8_t*>(text), sizeof(text) - 1}}; return polyglue_list_copy(f.context, abi::listUtf8, {items, 3}, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_value_release); }},
-            {"data allocate", open, [](Fixture& f) { return polyglue_data_allocate(f.context, 64, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_data_release); }},
-            {"data copy", open, [](Fixture& f) { return polyglue_data_copy(f.context, {bytes, sizeof(bytes)}, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_data_release); }},
-            {"cancellation source create", open, [](Fixture& f) { return polyglue_cancel_source_create(f.context, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_source_release); }},
-            {"cancellation token", openWithSource, [](Fixture& f) { return polyglue_cancel_source_token(f.provider, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_token_release); releaseToken(f.provider, polyglue_cancel_source_release); }},
-            {"cancellation subscribe", openWithToken, [](Fixture& f) { return polyglue_cancel_token_subscribe(f.second, &f.notification, &f.first); }, notificationKept, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_observer_release); releaseToken(f.second, polyglue_cancel_token_release); releaseToken(f.provider, polyglue_cancel_source_release); }},
-            {"stream create", open, [](Fixture& f) { return polyglue_stream_create(f.context, 4, &f.first, &f.second); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_stream_release); releaseToken(f.second, polyglue_stream_release); }},
-            {"stream subscribe", openWithStream, [](Fixture& f) { return polyglue_stream_subscribe(f.second, &f.first); }, [](Fixture& f) { CHECK(f.first.ticket == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_stream_release); releaseToken(f.second, polyglue_stream_release); releaseToken(f.provider, polyglue_stream_release); }},
-            {"async prepare", openWithProvider, [](Fixture& f) { f.payload = {&f, count}; return polyglue_async_prepare(f.context, f.provider, contract, sizeof(table), contract, enter, &f.payload, &f.first); }, [](Fixture& f) { CHECK(f.first.ticket == 0 && f.payload.data == &f && f.destroys == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_async_prepared_release); releaseToken(f.provider, polyglue_provider_release); }},
-            {"async start", openWithPrepared, [](Fixture& f) { return polyglue_async_start(f.prepared, &f.first); }, payloadKept, [](Fixture& f) { completeStarted(f); releaseToken(f.provider, polyglue_provider_release); }},
-            {"transfer create", openWithDestination, [](Fixture& f) { return polyglue_transfer_create(f.provider, f.attachment, &f.transfer); }, [](Fixture& f) { CHECK(f.transfer.ticket == 0 && f.destroys == 0); }, [](Fixture& f) { if (f.transfer.ticket != 0) { CHECK(polyglue_transfer_abandon(f.transfer) == Status::Ok); f.transfer = {}; } releaseToken(f.provider, polyglue_provider_release); CHECK(polyglue_attachment_close(f.attachment) == Status::Ok); releaseToken(f.attachment, polyglue_attachment_release); }},
-            {"transfer claim", openWithTransfer, [](Fixture& f) { return polyglue_transfer_claim(f.transfer, f.attachment, &f.first); }, providerKept, releaseTransfer},
-            {"context attach", open, [](Fixture& f) { const auto owner = executor(f); return polyglue_context_attach(f.context, &owner, abi::entryOwnerThread, &f.first); }, providerKept, [](Fixture& f) { if (f.first.ticket != 0) { CHECK(polyglue_attachment_close(f.first) == Status::Ok); releaseToken(f.first, polyglue_attachment_release); } }},
-            {"service set", openWithRuntimeProvider, [](Fixture& f) { return polyglue_service_set(key(), f.provider); }, [](Fixture& f) { uint8_t present = 1; CHECK(polyglue_service_contains(key(), &present) == Status::Ok && present == 0 && f.destroys == 0); }, [](Fixture& f) { CHECK(polyglue_service_clear(key()) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
-            {"service get", openWithService, [](Fixture& f) { return polyglue_service_get(key(), &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); CHECK(polyglue_service_clear(key()) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
-            {"service observe", openWithService, [](Fixture& f) { return polyglue_service_observe(f.runtime, key(), &f.notification, &f.first); }, notificationKept, [](Fixture& f) { releaseToken(f.first, polyglue_service_observation_close); CHECK(polyglue_service_clear(key()) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
+            {"context open", [](Fixture&) {}, [](Fixture& f) { return polyglue_context_open(nullptr, &f.context, nullptr); }, [](Fixture& f) { CHECK(f.context.ticket == 0); }, [](Fixture&) {}},
+            {"traced context open", [](Fixture&) {}, [](Fixture& f) { const auto options = traced(); return polyglue_context_open(&options, &f.context, nullptr); }, [](Fixture& f) { CHECK(f.context.ticket == 0); }, [](Fixture&) {}},
+            {"provider create", open, [](Fixture& f) { const auto created = descriptor(f); return polyglue_provider_create(f.context, &created, &f.first, nullptr); }, providerKept, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); }},
+            {"provider retain", openWithProvider, [](Fixture& f) { return polyglue_provider_retain(f.provider, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); releaseToken(f.provider, polyglue_provider_release); }},
+            {"provider weaken", openWithProvider, [](Fixture& f) { return polyglue_provider_weaken(f.provider, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_weak_release); releaseToken(f.provider, polyglue_provider_release); }},
+            {"bytes value copy", open, [](Fixture& f) { return polyglue_value_copy(f.context, abi::valueBytes, {bytes, sizeof(bytes)}, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_value_release); }},
+            {"text value copy", open, [](Fixture& f) { return polyglue_value_copy(f.context, abi::valueUtf8, {reinterpret_cast<const std::uint8_t*>(text), sizeof(text) - 1}, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_value_release); }},
+            {"array copy", open, [](Fixture& f) { return polyglue_array_copy(f.context, abi::scalarI32, {numbers, 4}, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_value_release); }},
+            {"text list copy", open, [](Fixture& f) { const abi::BytesView items[] = {{reinterpret_cast<const std::uint8_t*>(text), 5}, {nullptr, 0}, {reinterpret_cast<const std::uint8_t*>(text), sizeof(text) - 1}}; return polyglue_list_copy(f.context, abi::listUtf8, {items, 3}, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_value_release); }},
+            {"data allocate", open, [](Fixture& f) { return polyglue_data_allocate(f.context, 64, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_data_release); }},
+            {"data copy", open, [](Fixture& f) { return polyglue_data_copy(f.context, {bytes, sizeof(bytes)}, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_data_release); }},
+            {"cancellation source create", open, [](Fixture& f) { return polyglue_cancel_source_create(f.context, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_source_release); }},
+            {"cancellation token", openWithSource, [](Fixture& f) { return polyglue_cancel_source_token(f.provider, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_token_release); releaseToken(f.provider, polyglue_cancel_source_release); }},
+            {"cancellation subscribe", openWithToken, [](Fixture& f) { return polyglue_cancel_token_subscribe(f.second, &f.notification, &f.first, nullptr); }, notificationKept, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_observer_release); releaseToken(f.second, polyglue_cancel_token_release); releaseToken(f.provider, polyglue_cancel_source_release); }},
+            {"stream create", open, [](Fixture& f) { return polyglue_stream_create(f.context, 4, &f.first, &f.second, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_stream_release); releaseToken(f.second, polyglue_stream_release); }},
+            {"stream subscribe", openWithStream, [](Fixture& f) { return polyglue_stream_subscribe(f.second, &f.first, nullptr); }, [](Fixture& f) { CHECK(f.first.ticket == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_stream_release); releaseToken(f.second, polyglue_stream_release); releaseToken(f.provider, polyglue_stream_release); }},
+            {"async prepare", openWithProvider, [](Fixture& f) { f.payload = {&f, count}; return polyglue_async_prepare(f.context, f.provider, contract, sizeof(table), contract, enter, &f.payload, &f.first, nullptr); }, [](Fixture& f) { CHECK(f.first.ticket == 0 && f.payload.data == &f && f.destroys == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_async_prepared_release); releaseToken(f.provider, polyglue_provider_release); }},
+            {"async start", openWithPrepared, [](Fixture& f) { return polyglue_async_start(f.prepared, &f.first, nullptr); }, payloadKept, [](Fixture& f) { completeStarted(f); releaseToken(f.provider, polyglue_provider_release); }},
+            {"transfer create", openWithDestination, [](Fixture& f) { return polyglue_transfer_create(f.provider, f.attachment, &f.transfer, nullptr); }, [](Fixture& f) { CHECK(f.transfer.ticket == 0 && f.destroys == 0); }, [](Fixture& f) { if (f.transfer.ticket != 0) { CHECK(polyglue_transfer_abandon(f.transfer, nullptr) == Status::Ok); f.transfer = {}; } releaseToken(f.provider, polyglue_provider_release); CHECK(polyglue_attachment_close(f.attachment, nullptr) == Status::Ok); releaseToken(f.attachment, polyglue_attachment_release); }},
+            {"transfer claim", openWithTransfer, [](Fixture& f) { return polyglue_transfer_claim(f.transfer, f.attachment, &f.first, nullptr); }, providerKept, releaseTransfer},
+            {"context attach", open, [](Fixture& f) { const auto owner = executor(f); return polyglue_context_attach(f.context, &owner, abi::entryOwnerThread, &f.first, nullptr); }, providerKept, [](Fixture& f) { if (f.first.ticket != 0) { CHECK(polyglue_attachment_close(f.first, nullptr) == Status::Ok); releaseToken(f.first, polyglue_attachment_release); } }},
+            {"service set", openWithRuntimeProvider, [](Fixture& f) { return polyglue_service_set(key(), f.provider, nullptr); }, [](Fixture& f) { uint8_t present = 1; CHECK(polyglue_service_contains(key(), &present, nullptr) == Status::Ok && present == 0 && f.destroys == 0); }, [](Fixture& f) { CHECK(polyglue_service_clear(key(), nullptr) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
+            {"service get", openWithService, [](Fixture& f) { return polyglue_service_get(key(), &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); CHECK(polyglue_service_clear(key(), nullptr) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
+            {"service observe", openWithService, [](Fixture& f) { return polyglue_service_observe(f.runtime, key(), &f.notification, &f.first, nullptr); }, notificationKept, [](Fixture& f) { releaseToken(f.first, polyglue_service_observation_close); CHECK(polyglue_service_clear(key(), nullptr) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
         };
         // clang-format on
 
@@ -300,13 +300,13 @@ class FaultSweep {
 
         if (fixture.entries != 0) {
             abi::AsyncPayload result{&fixture, keep};
-            CHECK(polyglue_async_complete(fixture.invocation.completion, contract, Status::Ok, &result) == Status::Ok);
-            CHECK(polyglue_async_execution_end(fixture.invocation.execution) == Status::Ok);
-            CHECK(polyglue_async_execution_release(fixture.invocation.execution) == Status::Ok);
-            CHECK(polyglue_async_completion_release(fixture.invocation.completion) == Status::Ok);
+            CHECK(polyglue_async_complete(fixture.invocation.completion, contract, Status::Ok, &result, nullptr) == Status::Ok);
+            CHECK(polyglue_async_execution_end(fixture.invocation.execution, nullptr) == Status::Ok);
+            CHECK(polyglue_async_execution_release(fixture.invocation.execution, nullptr) == Status::Ok);
+            CHECK(polyglue_async_completion_release(fixture.invocation.completion, nullptr) == Status::Ok);
             abi::AsyncDelivery delivery{};
-            CHECK(polyglue_async_delivery_claim(fixture.first, contract, &delivery) == Status::Ok);
-            CHECK(polyglue_async_delivery_release(delivery.owner) == Status::Ok);
+            CHECK(polyglue_async_delivery_claim(fixture.first, contract, &delivery, nullptr) == Status::Ok);
+            CHECK(polyglue_async_delivery_release(delivery.owner, nullptr) == Status::Ok);
         }
 
         releaseToken(fixture.first, polyglue_async_operation_release);

@@ -36,7 +36,7 @@ class ServiceObservation {
             return;
         }
 
-        const auto status = static_cast<Status>(polyglue_service_observation_close(std::exchange(storedHandle, abi::Token{})));
+        const auto status = static_cast<Status>(polyglue_service_observation_close(std::exchange(storedHandle, abi::Token{}), nullptr));
 
         if (status != Status::Ok) {
             std::terminate();

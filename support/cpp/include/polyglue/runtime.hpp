@@ -3,7 +3,7 @@
 
 #include <polyglue/service.h>
 
-#include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/status.hpp>
 
 namespace polyglue::detail {
@@ -15,11 +15,8 @@ class Runtime {
 
     static abi::Token context() {
         abi::Token token{};
-        const auto status = static_cast<Status>(polyglue_runtime_context(&token));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_runtime_context(&token, runtime.details()));
 
         return token;
     }

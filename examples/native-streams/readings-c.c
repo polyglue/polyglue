@@ -14,14 +14,14 @@ int check_c_unit_offer(void) {
     polyglue_token producer = POLYGLUE_TOKEN_INIT;
     polyglue_token source = POLYGLUE_TOKEN_INIT;
 
-    if (polyglue_runtime_context(&context) != POLYGLUE_OK || polyglue_stream_create(context, 1, &producer, &source) != POLYGLUE_OK) {
+    if (polyglue_runtime_context(&context, NULL) != POLYGLUE_OK || polyglue_stream_create(context, 1, &producer, &source, NULL) != POLYGLUE_OK) {
         return 1;
     }
 
     int failures = 0;
     failures += telemetry_stream_unit_offer(producer, 9) != POLYGLUE_INVALID_ARGUMENT;
-    failures += polyglue_stream_release(producer) != POLYGLUE_OK;
-    failures += polyglue_stream_release(source) != POLYGLUE_OK;
+    failures += polyglue_stream_release(producer, NULL) != POLYGLUE_OK;
+    failures += polyglue_stream_release(source, NULL) != POLYGLUE_OK;
     return failures == 0 ? 0 : 1;
 }
 
@@ -57,7 +57,7 @@ static void POLYGLUE_CALL read_readings(void *data) {
 
     polyglue_notification wake = {subscription, read_readings, forget_readings};
 
-    if (polyglue_stream_watch(*subscription, &wake) != POLYGLUE_OK) {
+    if (polyglue_stream_watch(*subscription, &wake, NULL) != POLYGLUE_OK) {
         polyglue_stream_clear(subscription);
         atomic_store(&readingsResult, 1);
     }
@@ -67,21 +67,21 @@ int check_c_readings_start(void) {
     polyglue_token sensor = POLYGLUE_TOKEN_INIT;
     polyglue_token source = POLYGLUE_TOKEN_INIT;
 
-    if (polyglue_service_get(telemetry_sensor_service_key(), &sensor) != POLYGLUE_OK) {
+    if (polyglue_service_get(telemetry_sensor_service_key(), &sensor, NULL) != POLYGLUE_OK) {
         return 1;
     }
 
     const polyglue_status called = telemetry_sensor_readings(sensor, 5, &source, NULL);
     polyglue_provider_clear(&sensor);
 
-    if (called != POLYGLUE_OK || polyglue_stream_subscribe(source, &readings) != POLYGLUE_OK) {
+    if (called != POLYGLUE_OK || polyglue_stream_subscribe(source, &readings, NULL) != POLYGLUE_OK) {
         polyglue_stream_clear(&source);
         return 1;
     }
 
     polyglue_stream_clear(&source);
 
-    if (polyglue_stream_request(readings, 5) != POLYGLUE_OK) {
+    if (polyglue_stream_request(readings, 5, NULL) != POLYGLUE_OK) {
         polyglue_stream_clear(&readings);
         return 1;
     }
@@ -100,13 +100,13 @@ int check_c_broken(void) {
     polyglue_token subscription = POLYGLUE_TOKEN_INIT;
     telemetry_stream_unit_event event;
 
-    if (polyglue_service_get(telemetry_sensor_service_key(), &sensor) != POLYGLUE_OK) {
+    if (polyglue_service_get(telemetry_sensor_service_key(), &sensor, NULL) != POLYGLUE_OK) {
         return 1;
     }
 
     const polyglue_status called = telemetry_sensor_broken(sensor, &source, NULL);
     polyglue_provider_clear(&sensor);
-    const polyglue_status subscribed = called == POLYGLUE_OK ? polyglue_stream_subscribe(source, &subscription) : called;
+    const polyglue_status subscribed = called == POLYGLUE_OK ? polyglue_stream_subscribe(source, &subscription, NULL) : called;
     polyglue_stream_clear(&source);
 
     if (subscribed != POLYGLUE_OK || telemetry_stream_unit_take(subscription, &event) != POLYGLUE_OK) {

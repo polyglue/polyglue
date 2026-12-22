@@ -24,7 +24,7 @@ extension PolyGlueSupport {
             }
             var notification = polyglue_notification(data: root.toOpaque(), notify: notify, destroy: destroy)
             var observation = polyglue_token()
-            let status = polyglue_service_observe(context, key, &notification, &observation)
+            let status = polyglue_service_observe(context, key, &notification, &observation, nil)
 
             guard status == POLYGLUE_OK else {
                 root.release()
@@ -35,7 +35,7 @@ extension PolyGlueSupport {
             // Ending the iteration closes the observation, so a task that stops listening releases it.
             let handle = observation
             continuation.onTermination = { _ in
-                precondition(polyglue_service_observation_close(handle) == POLYGLUE_OK)
+                precondition(polyglue_service_observation_close(handle, nil) == POLYGLUE_OK)
             }
 
             continuation.yield()

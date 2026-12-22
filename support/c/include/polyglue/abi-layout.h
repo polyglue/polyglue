@@ -26,7 +26,7 @@
 #define POLYGLUE_ALIGNOF(type) _Alignof(type)
 #endif
 
-POLYGLUE_LAYOUT(POLYGLUE_ABI_VERSION == 2u);
+POLYGLUE_LAYOUT(POLYGLUE_ABI_VERSION == 3u);
 
 #if UINTPTR_MAX == UINT64_MAX
 POLYGLUE_LAYOUT(sizeof(polyglue_abi_header) == 8 && POLYGLUE_ALIGNOF(polyglue_abi_header) == 4);

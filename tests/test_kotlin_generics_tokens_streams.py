@@ -61,7 +61,7 @@ def test_kotlin_collects_streams_as_flows(tmp_path):
     assert "internal fun flow0(source: kotlin.LongArray): kotlinx.coroutines.flow.Flow<Visit> = polyglue.support.kotlin.StreamFlow.flow(source) { subscription ->" in streams
     assert "if (status == 0 && event[0] == 1) polyglueReadVisit(words, 0, bytes) else null" in streams
     assert "Java_app_zoo_PolyGlueStreams_nativeTake1" in glue and "zoo_stream_int32_event_clear" in glue
-    assert "polyglue_stream_release(nativeResult);" in glue
+    assert "polyglue_stream_release(nativeResult, nullptr);" in glue
     assert "suspend fun `later`(): kotlinx.coroutines.flow.Flow<kotlin.Int>" in (directory / "Shelter.kt").read_text(encoding="utf-8")
 
 
@@ -75,7 +75,7 @@ def test_kotlin_streams_carry_interface_references(tmp_path):
 
     assert "ProbeBinding.read(words, 0, polyglue.support.PolyGlueExchange.caller())" in streams
     assert "ProbeBinding.write(item, polyglueExchange).copyInto(words, 0)" in streams and "polyglueExchange.release()" in streams
-    assert "polyglue_provider_retain(taken.value, &retained)" in glue
+    assert "polyglue_provider_retain(taken.value, &retained, nullptr)" in glue
 
 
 # A Kotlin implementation returns a Flow, which a pump offers to a new native stream one item at a time.

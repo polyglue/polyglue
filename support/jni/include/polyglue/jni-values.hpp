@@ -79,7 +79,7 @@ class Values {
             return Status::Ok;
         }
 
-        polyglue_provider_release(owner);
+        polyglue_provider_release(owner, nullptr);
         return Status::InvalidArgument;
     }
 };

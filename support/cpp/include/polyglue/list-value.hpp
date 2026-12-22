@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <memory>
 #include <new>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/status.hpp>
 #include <polyglue/value.hpp>
 #include <string>
@@ -82,11 +83,8 @@ class ListValue {
 
     template <typename Storage, typename Element, auto Decode>
     static std::vector<Element> copyNominal(abi::ArrayView view, abi::ScalarKind kind) {
-        const auto status = static_cast<Status>(polyglue_array_validate(kind, view));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_array_validate(kind, view, runtime.details()));
 
         return materializeNominal<Storage, Element, Decode>(view);
     }
@@ -106,22 +104,16 @@ class ListValue {
                 return Status::InternalError;
             }
         };
-        const auto status = static_cast<Status>(polyglue_array_read(owner, kind, reader, &result));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_array_read(owner, kind, reader, &result, runtime.details()));
 
         return result;
     }
 
     template <typename Element>
     static std::vector<Element> copy(abi::ListView view) {
-        const auto status = static_cast<Status>(polyglue_list_validate(kind<Element>(), view));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_list_validate(kind<Element>(), view, runtime.details()));
 
         std::vector<Element> result;
         result.reserve(static_cast<std::size_t>(view.count));
@@ -144,7 +136,7 @@ class ListValue {
 
                 for (std::uint64_t index = 0; index < count; ++index) {
                     abi::BytesView item{};
-                    const auto status = static_cast<Status>(polyglue_list_get(access, index, &item));
+                    const auto status = static_cast<Status>(polyglue_list_get(access, index, &item, nullptr));
 
                     if (status != Status::Ok) {
                         return status;
@@ -160,11 +152,8 @@ class ListValue {
                 return Status::InvalidDescriptor;
             }
         };
-        const auto status = static_cast<Status>(polyglue_list_read(owner, kind<Element>(), read, &result));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_list_read(owner, kind<Element>(), read, &result, runtime.details()));
 
         return result;
     }

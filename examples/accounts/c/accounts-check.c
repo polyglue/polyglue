@@ -39,7 +39,7 @@ static polyglue_status POLYGLUE_CALL compare_text(void *cookie, polyglue_bytes_v
 
 static int text_equals(polyglue_token owner, const char *expected) {
     TextMatch match = {expected, 0};
-    CHECK(polyglue_value_read(owner, POLYGLUE_VALUE_UTF8, compare_text, &match) == POLYGLUE_OK);
+    CHECK(polyglue_value_read(owner, POLYGLUE_VALUE_UTF8, compare_text, &match, NULL) == POLYGLUE_OK);
     return match.equal;
 }
 
@@ -166,7 +166,7 @@ int main(void) {
     polyglue_token auth = POLYGLUE_TOKEN_INIT;
     polyglue_token repository = POLYGLUE_TOKEN_INIT;
     /* Static operations return objects of the process runtime, so their async calls start in that context, which the process owns. */
-    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
+    CHECK(polyglue_runtime_context(&context, NULL) == POLYGLUE_OK);
     CHECK(repository_auth_create(&auth, NULL) == POLYGLUE_OK);
 
     Outcome signedIn = {0};
@@ -240,8 +240,8 @@ int main(void) {
     CHECK(pthread_join(thread, NULL) == 0);
     CHECK(worker.counted == 0);
 
-    CHECK(polyglue_provider_release(repository) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(auth) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(repository, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(auth, NULL) == POLYGLUE_OK);
     puts("C accounts passed");
     return 0;
 }

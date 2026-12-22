@@ -6,5 +6,5 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_ServiceRegistry_nativeCo
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_ServiceChanges_nativeClose(JNIEnv* env, jclass, jlongArray observation) {
     polyglue::abi::Token token{};
-    return polyglue::jni::Values::readToken(env, observation, token) ? polyglue::jni::Values::statusWord(polyglue_service_observation_close(token)) : polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    return polyglue::jni::Values::readToken(env, observation, token) ? polyglue::jni::Values::statusWord(polyglue_service_observation_close(token, nullptr)) : polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
 }

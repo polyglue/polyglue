@@ -12,7 +12,7 @@ extension PolyGlueSupport {
         }
 
         package static func copy<Element>(_ view: polyglue_list_view, kind: polyglue_list_kind, decode: (polyglue_bytes_view) throws -> Element) throws -> [Element] {
-            try PolyGlueSupport.Provider.check(polyglue_list_validate(kind, view))
+            try PolyGlueSupport.Provider.check(polyglue_list_validate(kind, view, nil))
             let elements = Swift.UnsafeBufferPointer(start: view.elements, count: Swift.Int(view.count))
             return try elements.map(decode)
         }
@@ -20,7 +20,7 @@ extension PolyGlueSupport {
         package static func read<Element>(_ owner: polyglue_token, kind: polyglue_list_kind, reader: polyglue_list_reader) throws -> [Element] {
             var result: [Element]?
             let status = Swift.withUnsafeMutablePointer(to: &result) { pointer in
-                polyglue_list_read(owner, kind, reader, pointer)
+                polyglue_list_read(owner, kind, reader, pointer, nil)
             }
             try PolyGlueSupport.Provider.check(status)
 
@@ -43,7 +43,7 @@ extension PolyGlueSupport {
 
                 for index in 0..<count {
                     var view = polyglue_bytes_view()
-                    try PolyGlueSupport.Provider.check(polyglue_list_get(access, index, &view))
+                    try PolyGlueSupport.Provider.check(polyglue_list_get(access, index, &view, nil))
                     result.append(try decode(view))
                 }
 
@@ -59,7 +59,7 @@ extension PolyGlueSupport {
         private static func withView<Element, Bytes: Swift.Collection, Output>(_ values: [Element], bytes: (Element) -> Bytes, _ body: (polyglue_list_view) throws -> Output) throws -> Output where Bytes.Element == Swift.UInt8 {
             var limit: Swift.UInt64 = 0
             let count = Swift.UInt64(values.count)
-            try PolyGlueSupport.Provider.check(polyglue_list_payload_limit(count, &limit))
+            try PolyGlueSupport.Provider.check(polyglue_list_payload_limit(count, &limit, nil))
             var size = 0
 
             for value in values {

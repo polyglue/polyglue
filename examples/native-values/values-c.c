@@ -4,7 +4,7 @@ int main(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     value_fixture fixture = {0};
-    REQUIRE(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    REQUIRE(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     REQUIRE(bind_c_store(context, &fixture, &owner) == POLYGLUE_OK);
     check_c_values(owner);
 
@@ -44,11 +44,11 @@ int main(void) {
 
     fixture.availability = 0;
     REQUIRE(messages_store_echo(owner, letter, &result, NULL) == POLYGLUE_OK);
-    REQUIRE(polyglue_provider_release(owner) == POLYGLUE_OK);
+    REQUIRE(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
     REQUIRE(fixture.destructions == 1);
-    REQUIRE(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-    REQUIRE(polyglue_context_release(context) == POLYGLUE_DRAIN_PENDING);
+    REQUIRE(polyglue_context_close(context, NULL) == POLYGLUE_DRAIN_PENDING);
+    REQUIRE(polyglue_context_release(context, NULL) == POLYGLUE_DRAIN_PENDING);
     check_bytes(result.envelope.text, POLYGLUE_VALUE_UTF8, empty);
     messages_letter_owned_clear(&result);
-    REQUIRE(polyglue_context_release(context) == POLYGLUE_OK);
+    REQUIRE(polyglue_context_release(context, NULL) == POLYGLUE_OK);
 }

@@ -35,20 +35,20 @@ class ContextLimitsTest {
 
     static abi::Token open(const abi::ContextOptions& options) {
         abi::Token context{};
-        require(polyglue_context_open(&options, &context) == Status::Ok);
+        require(polyglue_context_open(&options, &context, nullptr) == Status::Ok);
         return context;
     }
 
     static void close(abi::Token context) {
-        require(polyglue_context_close(context) == Status::Ok);
-        require(polyglue_context_await_closed(context, 1000) == Status::Ok);
-        require(polyglue_context_release(context) == Status::Ok);
+        require(polyglue_context_close(context, nullptr) == Status::Ok);
+        require(polyglue_context_await_closed(context, 1000, nullptr) == Status::Ok);
+        require(polyglue_context_release(context, nullptr) == Status::Ok);
     }
 
     static abi::ContextCounts counts(abi::Token context) {
         abi::ContextCounts counts{};
         counts.header = {abi::abiVersion, sizeof(abi::ContextCounts)};
-        require(polyglue_context_counts_read(context, &counts) == Status::Ok);
+        require(polyglue_context_counts_read(context, &counts, nullptr) == Status::Ok);
         return counts;
     }
 
@@ -59,13 +59,13 @@ class ContextLimitsTest {
         std::vector<abi::Token> sources(3);
 
         for (auto& source : sources) {
-            require(polyglue_cancel_source_create(context, &source) == Status::Ok);
+            require(polyglue_cancel_source_create(context, &source, nullptr) == Status::Ok);
         }
 
         require(counts(context).cancellations == 3);
 
         for (const auto& source : sources) {
-            require(polyglue_cancel_source_release(source) == Status::Ok);
+            require(polyglue_cancel_source_release(source, nullptr) == Status::Ok);
         }
 
         const auto released = counts(context);
@@ -73,12 +73,12 @@ class ContextLimitsTest {
 
         abi::ContextCounts malformed{};
         malformed.header = {abi::abiVersion, sizeof(abi::ContextCounts) - 8};
-        require(polyglue_context_counts_read(context, &malformed) == Status::InvalidDescriptor);
+        require(polyglue_context_counts_read(context, &malformed, nullptr) == Status::InvalidDescriptor);
         malformed.header = {abi::abiVersion + 1, sizeof(abi::ContextCounts)};
-        require(polyglue_context_counts_read(context, &malformed) == Status::IncompatibleAbi);
-        require(polyglue_context_counts_read(context, nullptr) == Status::InvalidArgument);
+        require(polyglue_context_counts_read(context, &malformed, nullptr) == Status::IncompatibleAbi);
+        require(polyglue_context_counts_read(context, nullptr, nullptr) == Status::InvalidArgument);
         malformed.header = {abi::abiVersion, sizeof(abi::ContextCounts)};
-        require(polyglue_context_counts_read(abi::Token{}, &malformed) != Status::Ok);
+        require(polyglue_context_counts_read(abi::Token{}, &malformed, nullptr) != Status::Ok);
         close(context);
     }
 
@@ -87,29 +87,29 @@ class ContextLimitsTest {
         abi::Token context{};
         auto options = ContextLimitsTest::options();
         options.providers.isSet = 2;
-        require(polyglue_context_open(&options, &context) == Status::InvalidDescriptor && context.ticket == 0);
+        require(polyglue_context_open(&options, &context, nullptr) == Status::InvalidDescriptor && context.ticket == 0);
 
         options = ContextLimitsTest::options();
         options.values.reserved = 1;
-        require(polyglue_context_open(&options, &context) == Status::InvalidDescriptor);
+        require(polyglue_context_open(&options, &context, nullptr) == Status::InvalidDescriptor);
 
         options = ContextLimitsTest::options();
         options.header.structSize -= 8;
-        require(polyglue_context_open(&options, &context) == Status::InvalidDescriptor);
+        require(polyglue_context_open(&options, &context, nullptr) == Status::InvalidDescriptor);
 
         options = ContextLimitsTest::options();
         options.header.abiVersion += 1;
-        require(polyglue_context_open(&options, &context) == Status::IncompatibleAbi);
+        require(polyglue_context_open(&options, &context, nullptr) == Status::IncompatibleAbi);
 
-        require(polyglue_context_open(nullptr, &context) == Status::Ok);
+        require(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
         std::vector<abi::Token> sources(64);
 
         for (auto& source : sources) {
-            require(polyglue_cancel_source_create(context, &source) == Status::Ok);
+            require(polyglue_cancel_source_create(context, &source, nullptr) == Status::Ok);
         }
 
         for (const auto& source : sources) {
-            require(polyglue_cancel_source_release(source) == Status::Ok);
+            require(polyglue_cancel_source_release(source, nullptr) == Status::Ok);
         }
 
         close(context);
@@ -120,21 +120,21 @@ class ContextLimitsTest {
         abi::Token context{};
         auto options = ContextLimitsTest::options();
         options.cancellations = {1, 0, 0};
-        require(polyglue_context_open(&options, &context) == Status::InvalidDescriptor && context.ticket == 0);
+        require(polyglue_context_open(&options, &context, nullptr) == Status::InvalidDescriptor && context.ticket == 0);
 
         options.cancellations = {1, 0, 1};
         context = open(options);
         abi::Token first{};
         abi::Token second{};
-        require(polyglue_cancel_source_create(context, &first) == Status::Ok);
-        require(polyglue_cancel_source_create(context, &second) == Status::ResourceExhausted && second.ticket == 0);
-        require(polyglue_cancel_source_release(first) == Status::Ok);
-        require(polyglue_cancel_source_create(context, &second) == Status::Ok);
-        require(polyglue_cancel_source_release(second) == Status::Ok);
+        require(polyglue_cancel_source_create(context, &first, nullptr) == Status::Ok);
+        require(polyglue_cancel_source_create(context, &second, nullptr) == Status::ResourceExhausted && second.ticket == 0);
+        require(polyglue_cancel_source_release(first, nullptr) == Status::Ok);
+        require(polyglue_cancel_source_create(context, &second, nullptr) == Status::Ok);
+        require(polyglue_cancel_source_release(second, nullptr) == Status::Ok);
 
         abi::Token reference{};
-        require(polyglue_context_reference(context, &reference) == Status::Ok);
-        require(polyglue_context_reference_release(reference) == Status::Ok);
+        require(polyglue_context_reference(context, &reference, nullptr) == Status::Ok);
+        require(polyglue_context_reference_release(reference, nullptr) == Status::Ok);
         close(context);
     }
 
@@ -160,7 +160,7 @@ class ContextLimitsTest {
                 for (int attempt = 0; attempt < attempts; ++attempt) {
                     const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table.header, &destructions, destroy, 0, nullptr};
                     abi::Token owner{};
-                    const auto status = polyglue_provider_create(context, &descriptor, &owner);
+                    const auto status = polyglue_provider_create(context, &descriptor, &owner, nullptr);
 
                     if (status == Status::ResourceExhausted) {
                         exhausted.fetch_add(1);
@@ -175,7 +175,7 @@ class ContextLimitsTest {
                     }
 
                     live.fetch_sub(1);
-                    require(polyglue_provider_release(owner) == Status::Ok);
+                    require(polyglue_provider_release(owner, nullptr) == Status::Ok);
                 }
             });
             // clang-format on
@@ -192,14 +192,14 @@ class ContextLimitsTest {
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table.header, &destructions, destroy, 0, nullptr};
 
         for (auto& owner : owners) {
-            require(polyglue_provider_create(context, &descriptor, &owner) == Status::Ok);
+            require(polyglue_provider_create(context, &descriptor, &owner, nullptr) == Status::Ok);
         }
 
         abi::Token extra{};
-        require(polyglue_provider_create(context, &descriptor, &extra) == Status::ResourceExhausted && extra.ticket == 0);
+        require(polyglue_provider_create(context, &descriptor, &extra, nullptr) == Status::ResourceExhausted && extra.ticket == 0);
 
         for (const auto& owner : owners) {
-            require(polyglue_provider_release(owner) == Status::Ok);
+            require(polyglue_provider_release(owner, nullptr) == Status::Ok);
         }
 
         close(context);

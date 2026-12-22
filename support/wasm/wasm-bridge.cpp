@@ -23,15 +23,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_bind_creators() {
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_provider_release(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
-    return polyglue_provider_release({{originLow, originHigh}, context, ticket});
+    return polyglue_provider_release({{originLow, originHigh}, context, ticket}, nullptr);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_provider_retain(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket, polyglue_token* retained) {
-    return retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_retain({{originLow, originHigh}, context, ticket}, retained);
+    return retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_retain({{originLow, originHigh}, context, ticket}, retained, nullptr);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observation_close(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
-    return polyglue_service_observation_close({{originLow, originHigh}, context, ticket});
+    return polyglue_service_observation_close({{originLow, originHigh}, context, ticket}, nullptr);
 }
 
 // The address of the operation (0), phase (1) or message (2) text of the details a failed call published.

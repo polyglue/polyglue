@@ -62,7 +62,7 @@ __attribute__((objc_subclassing_restricted))
 + (instancetype)observeService:(polyglue::abi::ServiceKey)key queue:(dispatch_queue_t)queue handler:(void (^)(void))handler error:(NSError **)error {
     polyglue::abi::Token context{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context, nullptr), error)) {
         return nil;
     }
 
@@ -71,7 +71,7 @@ __attribute__((objc_subclassing_restricted))
     polyglue::abi::Notification notification{cookie, [](void *data) { [PolyGlueObjcServiceSignal dispatch:data]; }, [](void *data) { [PolyGlueObjcServiceSignal destroy:data]; }};
     polyglue::abi::Token token{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_service_observe(context, key, &notification, &token), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_service_observe(context, key, &notification, &token, nullptr), error)) {
         [PolyGlueObjcServiceSignal destroy:cookie];
         return nil;
     }
@@ -87,7 +87,7 @@ __attribute__((objc_subclassing_restricted))
         storedObservation = {};
     }
 
-    if (observation.ticket != 0 && polyglue_service_observation_close(observation) != polyglue::Status::Ok) {
+    if (observation.ticket != 0 && polyglue_service_observation_close(observation, nullptr) != polyglue::Status::Ok) {
         std::abort();
     }
 }

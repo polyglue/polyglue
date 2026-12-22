@@ -83,7 +83,7 @@ int main(void) {
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     overloads_user_owned user = {0, POLYGLUE_TOKEN_INIT};
     int32_t count = 0;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(overloads_directory_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     CHECK(overloads_directory_find_uint64(owner, 7, &user, NULL) == POLYGLUE_OK && user.id == 7);
@@ -97,8 +97,8 @@ int main(void) {
     CHECK(overloads_directory_count_bool(owner, 1, &count, NULL) == POLYGLUE_OK && count == 10);
     CHECK(overloads_directory_count_bool_int32(owner, 1, 4, &count, NULL) == POLYGLUE_OK && count == 4);
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK && polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C overloads passed");
     return 0;
 }

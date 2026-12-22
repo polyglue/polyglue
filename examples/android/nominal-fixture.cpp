@@ -27,7 +27,7 @@ class RejectedNominalWords {
         }
 
         const auto checked = check(env, token, owner, input, output);
-        const auto released = polyglue_provider_release(token);
+        const auto released = polyglue_provider_release(token, nullptr);
         return polyglue::jni::Values::statusWord(checked == Status::Ok ? released : checked);
     }
 

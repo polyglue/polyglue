@@ -4,7 +4,7 @@
 #include <polyglue/abi.h>
 
 #include <exception>
-#include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/status.hpp>
 
 namespace polyglue::detail {
@@ -12,15 +12,12 @@ namespace polyglue::detail {
 class ContextReference {
    public:
     explicit ContextReference(abi::Token ticket) {
-        const auto status = static_cast<Status>(polyglue_context_reference(ticket, &storedOwned));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_context_reference(ticket, &storedOwned, runtime.details()));
     }
 
     ~ContextReference() {
-        if (polyglue_context_reference_release(storedOwned) != Status::Ok) {
+        if (polyglue_context_reference_release(storedOwned, nullptr) != Status::Ok) {
             std::terminate();
         }
     }

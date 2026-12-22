@@ -25,7 +25,7 @@ class StreamProducer {
 
     ~StreamProducer() {
         if (!polyglue_provider_is_empty(storedProducer)) {
-            (void)polyglue_stream_release(storedProducer);
+            (void)polyglue_stream_release(storedProducer, nullptr);
         }
     }
 
@@ -48,7 +48,7 @@ class StreamProducer {
     Status watch(std::function<void()> ready) {
         auto owned = std::make_unique<std::function<void()>>(std::move(ready));
         abi::Notification notification{owned.get(), StreamProducer::notify, StreamProducer::forget};
-        const auto status = static_cast<Status>(polyglue_stream_producer_watch(storedProducer, &notification));
+        const auto status = static_cast<Status>(polyglue_stream_producer_watch(storedProducer, &notification, nullptr));
 
         if (status == Status::Ok) {
             (void)owned.release();
@@ -57,7 +57,7 @@ class StreamProducer {
         return status;
     }
 
-    Status end(Status status = Status::Ok) noexcept { return static_cast<Status>(polyglue_stream_end(storedProducer, status)); }
+    Status end(Status status = Status::Ok) noexcept { return static_cast<Status>(polyglue_stream_end(storedProducer, status, nullptr)); }
 
     // Ends the stream with a failure the reader receives with this safe message. Without memory for the message it still ends with the status.
     Status fail(Status status, std::string_view message) noexcept {
@@ -68,7 +68,7 @@ class StreamProducer {
             return end(status);
         }
 
-        return static_cast<Status>(polyglue_stream_fail(storedProducer, details));
+        return static_cast<Status>(polyglue_stream_fail(storedProducer, details, nullptr));
     }
 
    private:

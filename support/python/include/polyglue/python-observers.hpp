@@ -22,7 +22,7 @@ class Observers {
 
         abi::Token context{};
         abi::Token observation{};
-        auto status = polyglue_runtime_context(&context);
+        auto status = polyglue_runtime_context(&context, nullptr);
 
         if (status != Status::Ok) {
             return Observers::tokenResult(status, observation);
@@ -30,7 +30,7 @@ class Observers {
 
         Py_INCREF(callback);
         abi::Notification notification{callback, Observers::signal, Observers::forget};
-        status = polyglue_service_observe(context, key, &notification, &observation);
+        status = polyglue_service_observe(context, key, &notification, &observation, nullptr);
 
         if (status != Status::Ok) {
             Py_DECREF(callback);
@@ -46,7 +46,7 @@ class Observers {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_service_observation_close(observation));
+        return PyLong_FromUnsignedLong(polyglue_service_observation_close(observation, nullptr));
     }
 
    private:

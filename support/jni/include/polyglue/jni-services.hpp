@@ -19,7 +19,7 @@ class Services {
         }
 
         abi::Token token{};
-        const auto status = static_cast<Status>(polyglue_runtime_context(&token));
+        const auto status = static_cast<Status>(polyglue_runtime_context(&token, nullptr));
 
         if (status != Status::Ok) {
             return status;
@@ -30,7 +30,7 @@ class Services {
 
     static Status set(JNIEnv* env, abi::ServiceKey key, jlongArray owner) noexcept {
         abi::Token provider{};
-        return Values::readToken(env, owner, provider) ? static_cast<Status>(polyglue_service_set(key, provider)) : Status::InvalidArgument;
+        return Values::readToken(env, owner, provider) ? static_cast<Status>(polyglue_service_set(key, provider, nullptr)) : Status::InvalidArgument;
     }
 
     static Status get(JNIEnv* env, abi::ServiceKey key, jlongArray owner) noexcept {
@@ -39,7 +39,7 @@ class Services {
         }
 
         abi::Token token{};
-        const auto status = static_cast<Status>(polyglue_service_get(key, &token));
+        const auto status = static_cast<Status>(polyglue_service_get(key, &token, nullptr));
         return status == Status::Ok ? Values::publishOwner(env, owner, token) : status;
     }
 
@@ -49,7 +49,7 @@ class Services {
         }
 
         std::uint8_t found = 0;
-        const auto status = static_cast<Status>(polyglue_service_contains(key, &found));
+        const auto status = static_cast<Status>(polyglue_service_contains(key, &found, nullptr));
 
         if (status != Status::Ok) {
             return status;
@@ -67,7 +67,7 @@ class Services {
             return Status::InvalidArgument;
         }
 
-        auto status = static_cast<Status>(polyglue_runtime_context(&scope));
+        auto status = static_cast<Status>(polyglue_runtime_context(&scope, nullptr));
 
         if (status != Status::Ok) {
             return status;
@@ -81,7 +81,7 @@ class Services {
         }
 
         abi::Token token{};
-        status = static_cast<Status>(polyglue_service_observe(scope, key, &notification, &token));
+        status = static_cast<Status>(polyglue_service_observe(scope, key, &notification, &token, nullptr));
 
         if (status != Status::Ok) {
             ServiceObserver::discard(notification);
@@ -89,7 +89,7 @@ class Services {
         }
 
         if (!Values::writeToken(env, observation, token)) {
-            (void)polyglue_service_observation_close(token);
+            (void)polyglue_service_observation_close(token, nullptr);
             return Status::InvalidArgument;
         }
 

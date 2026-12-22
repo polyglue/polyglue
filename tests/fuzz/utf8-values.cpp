@@ -14,11 +14,11 @@ class Utf8Values {
    public:
     static void check(const std::uint8_t* data, std::size_t size) {
         const polyglue_bytes_view view{data, size};
-        const auto accepted = polyglue_value_validate(POLYGLUE_VALUE_UTF8, view) == POLYGLUE_OK;
+        const auto accepted = polyglue_value_validate(POLYGLUE_VALUE_UTF8, view, nullptr) == POLYGLUE_OK;
         FuzzInput::require(accepted == valid(data, size), "the UTF-8 check matches the strict decoder");
 
         polyglue_token owner{};
-        const auto copied = polyglue_value_copy(RuntimeScope::context(), POLYGLUE_VALUE_UTF8, view, &owner);
+        const auto copied = polyglue_value_copy(RuntimeScope::context(), POLYGLUE_VALUE_UTF8, view, &owner, nullptr);
         FuzzInput::require((copied == POLYGLUE_OK) == accepted, "only valid text becomes a value");
 
         if (copied != POLYGLUE_OK) {
@@ -27,8 +27,8 @@ class Utf8Values {
         }
 
         Expected expected{data, size, false};
-        FuzzInput::require(polyglue_value_read(owner, POLYGLUE_VALUE_UTF8, compare, &expected) == POLYGLUE_OK && expected.matched, "the value reads back unchanged");
-        FuzzInput::require(polyglue_value_release(owner) == POLYGLUE_OK, "the value releases once");
+        FuzzInput::require(polyglue_value_read(owner, POLYGLUE_VALUE_UTF8, compare, &expected, nullptr) == POLYGLUE_OK && expected.matched, "the value reads back unchanged");
+        FuzzInput::require(polyglue_value_release(owner, nullptr) == POLYGLUE_OK, "the value releases once");
     }
 
    private:

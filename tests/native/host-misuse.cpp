@@ -59,25 +59,25 @@ class HostMisuseTest {
 
     static abi::Token open() {
         abi::Token context{};
-        CHECK_STATUS(polyglue_context_open(nullptr, &context), Status::Ok);
+        CHECK_STATUS(polyglue_context_open(nullptr, &context, nullptr), Status::Ok);
         return context;
     }
 
     static void close(abi::Token context) {
-        CHECK_STATUS(polyglue_context_close(context), Status::Ok);
-        CHECK_STATUS(polyglue_context_release(context), Status::Ok);
+        CHECK_STATUS(polyglue_context_close(context, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_context_release(context, nullptr), Status::Ok);
     }
 
     static abi::Token provider(abi::Token scope) {
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, nullptr, keep, 0, nullptr};
         abi::Token owner{};
-        CHECK_STATUS(polyglue_provider_create(scope, &descriptor, &owner), Status::Ok);
+        CHECK_STATUS(polyglue_provider_create(scope, &descriptor, &owner, nullptr), Status::Ok);
         return owner;
     }
 
     static abi::Token value(abi::Token scope) {
         abi::Token owner{};
-        CHECK_STATUS(polyglue_value_copy(scope, abi::valueBytes, {bytes, sizeof(bytes)}, &owner), Status::Ok);
+        CHECK_STATUS(polyglue_value_copy(scope, abi::valueBytes, {bytes, sizeof(bytes)}, &owner, nullptr), Status::Ok);
         return owner;
     }
 
@@ -89,26 +89,26 @@ class HostMisuseTest {
         abi::Token source{};
         abi::Token producer{};
         abi::Token stream{};
-        CHECK_STATUS(polyglue_data_copy(context, {bytes, sizeof(bytes)}, &data), Status::Ok);
-        CHECK_STATUS(polyglue_cancel_source_create(context, &source), Status::Ok);
-        CHECK_STATUS(polyglue_stream_create(context, 1, &producer, &stream), Status::Ok);
+        CHECK_STATUS(polyglue_data_copy(context, {bytes, sizeof(bytes)}, &data, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_cancel_source_create(context, &source, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_stream_create(context, 1, &producer, &stream, nullptr), Status::Ok);
 
-        CHECK_STATUS(polyglue_provider_release(owner), Status::Ok);
-        CHECK_STATUS(polyglue_provider_release(owner), Status::StaleHandle);
+        CHECK_STATUS(polyglue_provider_release(owner, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_provider_release(owner, nullptr), Status::StaleHandle);
         abi::ProviderCall call{};
         CHECK_STATUS(polyglue_provider_enter(owner, contract, sizeof(table), &call, nullptr), Status::StaleHandle);
-        CHECK_STATUS(polyglue_value_release(bytesOwner), Status::Ok);
-        CHECK_STATUS(polyglue_value_release(bytesOwner), Status::StaleHandle);
-        CHECK_STATUS(polyglue_data_release(data), Status::Ok);
-        CHECK_STATUS(polyglue_data_release(data), Status::StaleHandle);
-        CHECK_STATUS(polyglue_cancel_source_release(source), Status::Ok);
-        CHECK_STATUS(polyglue_cancel_source_release(source), Status::StaleHandle);
-        CHECK_STATUS(polyglue_stream_release(stream), Status::Ok);
-        CHECK_STATUS(polyglue_stream_release(stream), Status::StaleHandle);
-        CHECK_STATUS(polyglue_stream_release(producer), Status::Ok);
+        CHECK_STATUS(polyglue_value_release(bytesOwner, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_value_release(bytesOwner, nullptr), Status::StaleHandle);
+        CHECK_STATUS(polyglue_data_release(data, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_data_release(data, nullptr), Status::StaleHandle);
+        CHECK_STATUS(polyglue_cancel_source_release(source, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_cancel_source_release(source, nullptr), Status::StaleHandle);
+        CHECK_STATUS(polyglue_stream_release(stream, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_stream_release(stream, nullptr), Status::StaleHandle);
+        CHECK_STATUS(polyglue_stream_release(producer, nullptr), Status::Ok);
 
         close(context);
-        CHECK_STATUS(polyglue_context_release(context), Status::StaleHandle);
+        CHECK_STATUS(polyglue_context_release(context, nullptr), Status::StaleHandle);
     }
 
     static void testTicketsOfAnotherKindAreRejected() {
@@ -116,14 +116,14 @@ class HostMisuseTest {
         const auto owner = provider(context);
         const auto bytesOwner = value(context);
 
-        CHECK_STATUS(polyglue_provider_release(bytesOwner), Status::WrongHandleKind);
-        CHECK_STATUS(polyglue_value_release(owner), Status::WrongHandleKind);
-        CHECK_STATUS(polyglue_data_release(owner), Status::WrongHandleKind);
-        CHECK_STATUS(polyglue_cancel_source_release(bytesOwner), Status::WrongHandleKind);
-        CHECK_STATUS(polyglue_provider_release(context), Status::WrongHandleKind);
+        CHECK_STATUS(polyglue_provider_release(bytesOwner, nullptr), Status::WrongHandleKind);
+        CHECK_STATUS(polyglue_value_release(owner, nullptr), Status::WrongHandleKind);
+        CHECK_STATUS(polyglue_data_release(owner, nullptr), Status::WrongHandleKind);
+        CHECK_STATUS(polyglue_cancel_source_release(bytesOwner, nullptr), Status::WrongHandleKind);
+        CHECK_STATUS(polyglue_provider_release(context, nullptr), Status::WrongHandleKind);
 
-        CHECK_STATUS(polyglue_provider_release(owner), Status::Ok);
-        CHECK_STATUS(polyglue_value_release(bytesOwner), Status::Ok);
+        CHECK_STATUS(polyglue_provider_release(owner, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_value_release(bytesOwner, nullptr), Status::Ok);
         close(context);
     }
 
@@ -136,42 +136,42 @@ class HostMisuseTest {
         auto forgedContext = context;
         forgedContext.origin[1] ^= 1;
 
-        CHECK_STATUS(polyglue_provider_release(forged), Status::InvalidOrigin);
+        CHECK_STATUS(polyglue_provider_release(forged, nullptr), Status::InvalidOrigin);
         abi::Token copy{};
-        CHECK_STATUS(polyglue_value_copy(forgedContext, abi::valueBytes, {bytes, sizeof(bytes)}, &copy), Status::InvalidOrigin);
-        CHECK_STATUS(polyglue_context_close(forgedContext), Status::InvalidOrigin);
+        CHECK_STATUS(polyglue_value_copy(forgedContext, abi::valueBytes, {bytes, sizeof(bytes)}, &copy, nullptr), Status::InvalidOrigin);
+        CHECK_STATUS(polyglue_context_close(forgedContext, nullptr), Status::InvalidOrigin);
 
-        CHECK_STATUS(polyglue_provider_release(owner), Status::Ok);
+        CHECK_STATUS(polyglue_provider_release(owner, nullptr), Status::Ok);
         close(context);
     }
 
     static void testClosedContextsRejectNewObjects() {
         const auto context = open();
-        CHECK_STATUS(polyglue_context_close(context), Status::Ok);
+        CHECK_STATUS(polyglue_context_close(context, nullptr), Status::Ok);
 
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, nullptr, keep, 0, nullptr};
         abi::Token owner{};
-        CHECK_STATUS(polyglue_provider_create(context, &descriptor, &owner), Status::ClosedContext);
-        CHECK_STATUS(polyglue_value_copy(context, abi::valueBytes, {bytes, sizeof(bytes)}, &owner), Status::ClosedContext);
-        CHECK_STATUS(polyglue_cancel_source_create(context, &owner), Status::ClosedContext);
+        CHECK_STATUS(polyglue_provider_create(context, &descriptor, &owner, nullptr), Status::ClosedContext);
+        CHECK_STATUS(polyglue_value_copy(context, abi::valueBytes, {bytes, sizeof(bytes)}, &owner, nullptr), Status::ClosedContext);
+        CHECK_STATUS(polyglue_cancel_source_create(context, &owner, nullptr), Status::ClosedContext);
         CHECK(owner.ticket == 0);
 
-        CHECK_STATUS(polyglue_context_release(context), Status::Ok);
+        CHECK_STATUS(polyglue_context_release(context, nullptr), Status::Ok);
     }
 
     static void testClosedAttachmentsRejectNewProviders() {
         const auto context = open();
         const abi::Executor executor{{abi::abiVersion, sizeof(abi::Executor)}, nullptr, current, submit, keep};
         abi::Token attachment{};
-        CHECK_STATUS(polyglue_context_attach(context, &executor, abi::entryOwnerThread, &attachment), Status::Ok);
-        CHECK_STATUS(polyglue_attachment_close(attachment), Status::Ok);
+        CHECK_STATUS(polyglue_context_attach(context, &executor, abi::entryOwnerThread, &attachment, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_attachment_close(attachment, nullptr), Status::Ok);
 
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, nullptr, keep, 0, nullptr};
         abi::Token owner{};
-        CHECK_STATUS(polyglue_provider_create(attachment, &descriptor, &owner), Status::ClosedAttachment);
+        CHECK_STATUS(polyglue_provider_create(attachment, &descriptor, &owner, nullptr), Status::ClosedAttachment);
 
-        CHECK_STATUS(polyglue_attachment_release(attachment), Status::Ok);
-        CHECK_STATUS(polyglue_attachment_release(attachment), Status::StaleHandle);
+        CHECK_STATUS(polyglue_attachment_release(attachment, nullptr), Status::Ok);
+        CHECK_STATUS(polyglue_attachment_release(attachment, nullptr), Status::StaleHandle);
         close(context);
     }
 };

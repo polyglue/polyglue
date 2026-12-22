@@ -45,7 +45,7 @@ def test_dart_async_providers_complete_by_adopting_transferred_results_and_mark_
     bridge = (tmp_path / "dart/demo-dart.cpp").read_text(encoding="utf-8")
 
     assert "final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);\n                final value = await provider.open();\n                polyglueWriteTicket(polyglueExchange, value, output, 0);" in adapter
-    assert "return polyglue_private_demo_office_open_complete_owned(job.completion(), value);" in bridge and "polyglue_provider_release(value)" not in bridge
+    assert "return polyglue_private_demo_office_open_complete_owned(job.completion(), value);" in bridge and "polyglue_provider_release(value, nullptr)" not in bridge
     assert bridge.count("job->output()[0] = 2;") == 2
 
 

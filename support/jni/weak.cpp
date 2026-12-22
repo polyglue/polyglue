@@ -12,7 +12,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueWeakRef_nativeWe
     }
 
     polyglue::abi::Token weak{};
-    const auto status = polyglue_provider_weaken(strong, &weak);
+    const auto status = polyglue_provider_weaken(strong, &weak, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -31,7 +31,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueWeakRef_nativeUp
 
     polyglue::abi::Token strong{};
     std::uint32_t live = 0;
-    const auto status = polyglue_weak_upgrade(ticket, &strong, &live);
+    const auto status = polyglue_weak_upgrade(ticket, &strong, &live, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -42,7 +42,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueWeakRef_nativeUp
     }
 
     if (!polyglue::jni::Values::writeToken(env, owner, strong)) {
-        polyglue_provider_release(strong);
+        polyglue_provider_release(strong, nullptr);
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
@@ -59,7 +59,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueWeakRef_nativeRe
     }
 
     polyglue::abi::Token retained{};
-    const auto status = polyglue_weak_retain(ticket, &retained);
+    const auto status = polyglue_weak_retain(ticket, &retained, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return polyglue::jni::Values::statusWord(status);
@@ -75,5 +75,5 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueWeakRef_nativeRe
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue_weak_release(ticket));
+    return polyglue::jni::Values::statusWord(polyglue_weak_release(ticket, nullptr));
 }

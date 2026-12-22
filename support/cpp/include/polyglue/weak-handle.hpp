@@ -15,7 +15,7 @@ class WeakHandle {
     explicit WeakHandle(abi::Token weak) noexcept : storedWeak(weak) {}
 
     ~WeakHandle() {
-        if (polyglue_weak_release(storedWeak) != Status::Ok) {
+        if (polyglue_weak_release(storedWeak, nullptr) != Status::Ok) {
             std::terminate();
         }
     }

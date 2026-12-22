@@ -15,7 +15,7 @@
 
 // The completion releases the operation, so a cancel after it finds a stale handle and does nothing.
 - (void)cancel {
-    (void)polyglue_async_cancel(storedOperation);
+    (void)polyglue_async_cancel(storedOperation, nullptr);
 }
 
 @end

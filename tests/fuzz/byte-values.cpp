@@ -16,9 +16,9 @@ class ByteValues {
         FuzzInput input(data, size);
         const polyglue_value_kind kind = input.byte() % 5;
         const polyglue_bytes_view view{input.rest(), input.remaining()};
-        const auto validated = polyglue_value_validate(kind, view);
+        const auto validated = polyglue_value_validate(kind, view, nullptr);
         polyglue_token owner{};
-        const auto copied = polyglue_value_copy(RuntimeScope::context(), kind, view, &owner);
+        const auto copied = polyglue_value_copy(RuntimeScope::context(), kind, view, &owner, nullptr);
         FuzzInput::require(copied == validated, "a copy accepts exactly what validation accepts");
 
         if (copied != POLYGLUE_OK) {
@@ -28,11 +28,11 @@ class ByteValues {
 
         FuzzInput::require(kind == POLYGLUE_VALUE_BYTES || kind == POLYGLUE_VALUE_UTF8, "only declared kinds are copied");
         Expected expected{view, false};
-        FuzzInput::require(polyglue_value_read(owner, kind, compare, &expected) == POLYGLUE_OK && expected.matched, "the value reads back unchanged");
+        FuzzInput::require(polyglue_value_read(owner, kind, compare, &expected, nullptr) == POLYGLUE_OK && expected.matched, "the value reads back unchanged");
         const auto other = kind == POLYGLUE_VALUE_BYTES ? POLYGLUE_VALUE_UTF8 : POLYGLUE_VALUE_BYTES;
-        FuzzInput::require(polyglue_value_read(owner, other, compare, &expected) != POLYGLUE_OK, "a value is read only as its own kind");
-        FuzzInput::require(polyglue_value_release(owner) == POLYGLUE_OK, "the value releases once");
-        FuzzInput::require(polyglue_value_release(owner) != POLYGLUE_OK, "a released value is stale");
+        FuzzInput::require(polyglue_value_read(owner, other, compare, &expected, nullptr) != POLYGLUE_OK, "a value is read only as its own kind");
+        FuzzInput::require(polyglue_value_release(owner, nullptr) == POLYGLUE_OK, "the value releases once");
+        FuzzInput::require(polyglue_value_release(owner, nullptr) != POLYGLUE_OK, "a released value is stale");
     }
 
    private:

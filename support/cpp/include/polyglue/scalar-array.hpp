@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <new>
 #include <polyglue/bool-array.hpp>
-#include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime-call.hpp>
 #include <polyglue/status.hpp>
 #include <type_traits>
 #include <vector>
@@ -27,11 +27,8 @@ class ScalarArray {
 
     template <typename Element, bool List = false>
     static Value<Element, List> copy(abi::ArrayView source) {
-        const auto status = static_cast<Status>(polyglue_array_validate(sequenceKind<Element, List>(), source));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_array_validate(sequenceKind<Element, List>(), source, runtime.details()));
 
         return materialize<Element, List>(source);
     }
@@ -49,11 +46,8 @@ class ScalarArray {
                 return Status::InvalidDescriptor;
             }
         };
-        const auto status = static_cast<Status>(polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result));
-
-        if (status != Status::Ok) {
-            throw RuntimeError(status);
-        }
+        RuntimeCall runtime;
+        runtime.require(polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result, runtime.details()));
 
         return result;
     }

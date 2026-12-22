@@ -6,8 +6,8 @@
 {% set leased.positions = leased.positions + [loop.index] %}
 {% endif %}
 {% endfor %}
-{% macro revoke(arg, index) %}{% if arg.type.callback %}(void)polyglue_provider_revoke(callback{{ index }});{% else %}if (arg{{ index }}.present) {
-            (void)polyglue_provider_revoke(callback{{ index }}.value);
+{% macro revoke(arg, index) %}{% if arg.type.callback %}(void)polyglue_provider_revoke(callback{{ index }}, NULL);{% else %}if (arg{{ index }}.present) {
+            (void)polyglue_provider_revoke(callback{{ index }}.value, NULL);
         }{% endif %}{% endmacro %}
 {% set owned_result = operation.result.owned_name %}
 {% set result_type = owned_result or operation.result.c_name %}
@@ -40,7 +40,7 @@ static inline polyglue_status polyglue_private_{{ operation.function }}_call(pol
     uint8_t *snapshot = inputSize ? (uint8_t *)malloc((size_t)inputSize) : NULL;
 
     if (inputSize && !snapshot) {
-        (void)polyglue_provider_leave(call.pin);
+        (void)polyglue_provider_leave(call.pin, NULL);
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
@@ -61,11 +61,11 @@ static inline polyglue_status polyglue_private_{{ operation.function }}_call(pol
 {% set kind = "POLYGLUE_LEASE_ONE_SHOT" if arg.type.lifetime == "one-shot" else "POLYGLUE_LEASE_SCOPED" %}
 {% if arg.type.callback %}
     polyglue_token callback{{ position }} = {{ plan.guard }}_ZERO;
-    status = polyglue_provider_lease(arg{{ position }}, {{ kind }}, &callback{{ position }});
+    status = polyglue_provider_lease(arg{{ position }}, {{ kind }}, &callback{{ position }}, NULL);
 {% else %}
     // An absent optional callback crosses as it is, and a present one is leased like a direct callback.
     {{ arg.type.c_name }} callback{{ position }} = arg{{ position }};
-    status = arg{{ position }}.present ? polyglue_provider_lease(arg{{ position }}.value, {{ kind }}, &callback{{ position }}.value) : POLYGLUE_OK;
+    status = arg{{ position }}.present ? polyglue_provider_lease(arg{{ position }}.value, {{ kind }}, &callback{{ position }}.value, NULL) : POLYGLUE_OK;
 {% endif %}
 
     if (status != POLYGLUE_OK) {
@@ -77,7 +77,7 @@ static inline polyglue_status polyglue_private_{{ operation.function }}_call(pol
 {% if owned_arguments %}
         free(snapshot);
 {% endif %}
-        (void)polyglue_provider_leave(call.pin);
+        (void)polyglue_provider_leave(call.pin, NULL);
         return status;
     }
 
@@ -103,7 +103,7 @@ static inline polyglue_status polyglue_private_{{ operation.function }}_call(pol
 
 {% for arg in operation.arguments %}
 {% if loop.index in leased.positions %}
-    const polyglue_status revoked{{ loop.index }} = {{ "polyglue_provider_revoke(callback" ~ loop.index ~ ")" if arg.type.callback else "arg" ~ loop.index ~ ".present ? polyglue_provider_revoke(callback" ~ loop.index ~ ".value) : POLYGLUE_OK" }};
+    const polyglue_status revoked{{ loop.index }} = {{ "polyglue_provider_revoke(callback" ~ loop.index ~ ", NULL)" if arg.type.callback else "arg" ~ loop.index ~ ".present ? polyglue_provider_revoke(callback" ~ loop.index ~ ".value, NULL) : POLYGLUE_OK" }};
 
     if (status == POLYGLUE_OK) {
         status = revoked{{ loop.index }};
@@ -114,7 +114,7 @@ static inline polyglue_status polyglue_private_{{ operation.function }}_call(pol
 {% if owned_arguments %}
     free(snapshot);
 {% endif %}
-    const polyglue_status leaveStatus = polyglue_provider_leave(call.pin);
+    const polyglue_status leaveStatus = polyglue_provider_leave(call.pin, NULL);
 {% if owned_result %}
 
     if (status == POLYGLUE_OK) {

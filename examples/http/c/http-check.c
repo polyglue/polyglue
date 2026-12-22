@@ -121,9 +121,9 @@ static polyglue_status fetch(const Client* client, const char* path, const char*
     }
 
     polyglue_token data = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_data_copy(client->context, view_of(body), &data) == POLYGLUE_OK);
+    CHECK(polyglue_data_copy(client->context, view_of(body), &data, NULL) == POLYGLUE_OK);
     const polyglue_status status = http_http_client_send_start_completion(client->context, client->owner, request, data, finished, outcome);
-    CHECK(polyglue_data_release(data) == POLYGLUE_OK);
+    CHECK(polyglue_data_release(data, NULL) == POLYGLUE_OK);
     return status;
 }
 
@@ -137,8 +137,8 @@ static Text body_of(polyglue_token exchange) {
     Text text = {{0}, 0};
     polyglue_token body = POLYGLUE_TOKEN_INIT;
     CHECK(http_http_exchange_body(exchange, &body, NULL) == POLYGLUE_OK);
-    CHECK(polyglue_data_read(body, append_text, &text) == POLYGLUE_OK);
-    CHECK(polyglue_data_release(body) == POLYGLUE_OK);
+    CHECK(polyglue_data_read(body, append_text, &text, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_data_release(body, NULL) == POLYGLUE_OK);
     return text;
 }
 
@@ -150,7 +150,7 @@ static unsigned header_of(polyglue_token exchange, const char* name, Text* joine
 
     for (uint64_t index = 0; index < headers.count; ++index) {
         Text field = {{0}, 0};
-        CHECK(polyglue_value_read(headers.items[index].name, POLYGLUE_VALUE_UTF8, append_text, &field) == POLYGLUE_OK);
+        CHECK(polyglue_value_read(headers.items[index].name, POLYGLUE_VALUE_UTF8, append_text, &field, NULL) == POLYGLUE_OK);
 
         if (strcmp(field.data, name) != 0) {
             continue;
@@ -160,7 +160,7 @@ static unsigned header_of(polyglue_token exchange, const char* name, Text* joine
             CHECK(append_text(joined, view_of(",")) == POLYGLUE_OK);
         }
 
-        CHECK(polyglue_value_read(headers.items[index].value, POLYGLUE_VALUE_UTF8, append_text, joined) == POLYGLUE_OK);
+        CHECK(polyglue_value_read(headers.items[index].value, POLYGLUE_VALUE_UTF8, append_text, joined, NULL) == POLYGLUE_OK);
         found += 1;
     }
 
@@ -208,45 +208,45 @@ static void check_responses(const Client* client) {
     polyglue_token exchange = expect_response(client, "/hello", "GET", NULL, NULL);
     CHECK(status_of(exchange) == 200);
     CHECK(strcmp(body_of(exchange).data, "hello") == 0);
-    CHECK(polyglue_provider_release(exchange) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(exchange, NULL) == POLYGLUE_OK);
 
     unsigned beats = 0;
     exchange = expect_response(client, "/delay", "GET", NULL, &beats);
     CHECK(beats > 0 && strcmp(body_of(exchange).data, "late") == 0);
-    CHECK(polyglue_provider_release(exchange) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(exchange, NULL) == POLYGLUE_OK);
 
     exchange = expect_response(client, "/chunks", "GET", NULL, NULL);
     CHECK(strcmp(body_of(exchange).data, "hello, chunks") == 0);
-    CHECK(polyglue_provider_release(exchange) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(exchange, NULL) == POLYGLUE_OK);
 
     Text cookies = {{0}, 0};
     exchange = expect_response(client, "/cookies", "GET", NULL, NULL);
     CHECK(header_of(exchange, "Set-Cookie", &cookies) == 2 && strcmp(cookies.data, "a=1,b=2") == 0);
-    CHECK(polyglue_provider_release(exchange) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(exchange, NULL) == POLYGLUE_OK);
 
     exchange = expect_response(client, "/empty", "GET", NULL, NULL);
     CHECK(status_of(exchange) == 200 && body_of(exchange).size == 0);
-    CHECK(polyglue_provider_release(exchange) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(exchange, NULL) == POLYGLUE_OK);
 
     exchange = expect_response(client, "/missing", "GET", NULL, NULL);
     CHECK(status_of(exchange) == 404 && strcmp(body_of(exchange).data, "missing") == 0);
-    CHECK(polyglue_provider_release(exchange) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(exchange, NULL) == POLYGLUE_OK);
 }
 
 static void check_bodies(const Client* client) {
     Text presence = {{0}, 0};
     polyglue_token exchange = expect_response(client, "/echo", "POST", NULL, NULL);
     CHECK(header_of(exchange, "X-Body", &presence) == 1 && strcmp(presence.data, "absent") == 0);
-    CHECK(polyglue_provider_release(exchange) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(exchange, NULL) == POLYGLUE_OK);
 
     Text empty = {{0}, 0};
     exchange = expect_response(client, "/echo", "POST", "", NULL);
     CHECK(header_of(exchange, "X-Body", &empty) == 1 && strcmp(empty.data, "present") == 0 && body_of(exchange).size == 0);
-    CHECK(polyglue_provider_release(exchange) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(exchange, NULL) == POLYGLUE_OK);
 
     exchange = expect_response(client, "/echo", "PUT", "ping", NULL);
     CHECK(strcmp(body_of(exchange).data, "ping") == 0);
-    CHECK(polyglue_provider_release(exchange) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(exchange, NULL) == POLYGLUE_OK);
 }
 
 static void check_failures(const Client* client, polyglue_token context, const char* port) {
@@ -272,14 +272,14 @@ static void check_failures(const Client* client, polyglue_token context, const c
 
     Client hurried = client_of(context, port, 200 * MILLISECONDS);
     CHECK(expect_failure(&hurried, "/stall") == POLYGLUE_DEADLINE_EXCEEDED);
-    CHECK(polyglue_provider_release(hurried.owner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(hurried.owner, NULL) == POLYGLUE_OK);
 
     Outcome cancelled;
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
     url_of(client, "/stall", url, sizeof(url));
     outcome_init(&cancelled);
     CHECK(http_http_client_request_start_completion_tracked(client->context, client->owner, request_of(url, "GET", NULL, 0), finished, &cancelled, &operation) == POLYGLUE_OK);
-    CHECK(polyglue_async_cancel(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_cancel(operation, NULL) == POLYGLUE_OK);
     wait_for(&cancelled);
     CHECK(cancelled.status == POLYGLUE_CANCELLED);
     outcome_destroy(&cancelled);
@@ -292,7 +292,7 @@ int main(int argc, char** argv) {
     }
 
     polyglue_token context = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
+    CHECK(polyglue_runtime_context(&context, NULL) == POLYGLUE_OK);
     Client client = client_of(context, argv[1], 5000 * MILLISECONDS);
     CHECK(http_http_client_create(0, &(polyglue_token){0}, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
@@ -300,7 +300,7 @@ int main(int argc, char** argv) {
     check_bodies(&client);
     check_failures(&client, context, argv[1]);
 
-    CHECK(polyglue_provider_release(client.owner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(client.owner, NULL) == POLYGLUE_OK);
     puts("C HTTP client checks passed");
     return 0;
 }

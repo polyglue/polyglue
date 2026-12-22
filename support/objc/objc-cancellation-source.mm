@@ -15,14 +15,14 @@
 
     polyglue::abi::Token context{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error) || !polyglue::ObjcBridge::check(polyglue_cancel_source_create(context, &storedSource), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context, nullptr), error) || !polyglue::ObjcBridge::check(polyglue_cancel_source_create(context, &storedSource, nullptr), error)) {
         return nil;
     }
 
     polyglue::abi::Token token{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_cancel_source_token(storedSource, &token), error)) {
-        (void)polyglue_cancel_source_release(storedSource);
+    if (!polyglue::ObjcBridge::check(polyglue_cancel_source_token(storedSource, &token, nullptr), error)) {
+        (void)polyglue_cancel_source_release(storedSource, nullptr);
         storedSource = polyglue::abi::Token{};
         return nil;
     }
@@ -36,12 +36,12 @@
 }
 
 - (void)cancel {
-    (void)polyglue_cancel_source_request(storedSource);
+    (void)polyglue_cancel_source_request(storedSource, nullptr);
 }
 
 - (void)dealloc {
     if (storedToken != nil) {
-        (void)polyglue_cancel_source_release(storedSource);
+        (void)polyglue_cancel_source_release(storedSource, nullptr);
     }
 }
 

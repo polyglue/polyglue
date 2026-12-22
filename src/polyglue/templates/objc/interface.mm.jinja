@@ -69,7 +69,7 @@
         return nil;
     }
 
-    const auto supported = polyglue_provider_supports(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    const auto supported = polyglue_provider_supports(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), nullptr);
 
     if (supported == ::polyglue::Status::IncompatibleContract || !polyglue::ObjcBridge::check(supported, error)) {
         return nil;
@@ -201,7 +201,7 @@ struct ObjcAsync<{{ async_table }}> {
 
                 ::polyglue::abi::Token context{};
 
-                if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
+                if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context, nullptr), error)) {
                     return NO;
                 }
 {% if operation.arguments | selectattr("type.owned_name") | list %}
@@ -351,7 +351,7 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 
     ::polyglue::abi::Token context{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context, nullptr), error)) {
         return nil;
     }
 
@@ -377,7 +377,7 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 {{ object }}ObjcInterface<{{ interface.c_name }}_table>::retain(::polyglue::abi::Token owner) {
     ::polyglue::abi::Token retained{};
 
-    if (polyglue_provider_retain(owner, &retained) != ::polyglue::Status::Ok) {
+    if (polyglue_provider_retain(owner, &retained, nullptr) != ::polyglue::Status::Ok) {
         return nil;
     }
 
@@ -408,7 +408,7 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
         return NO;
     }
 
-    return polyglue::ObjcBridge::check(polyglue_service_set({{ interface.c_name }}_service_key(), token), error);
+    return polyglue::ObjcBridge::check(polyglue_service_set({{ interface.c_name }}_service_key(), token, nullptr), error);
 }
 {% if interface.ancestors %}
 
@@ -426,7 +426,7 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 + ({{ object | trim }})getWithError:(NSError **)error {
     ::polyglue::abi::Token token{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_service_get({{ interface.c_name }}_service_key(), &token), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_service_get({{ interface.c_name }}_service_key(), &token, nullptr), error)) {
         return nil;
     }
 
@@ -434,16 +434,16 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 }
 
 + (BOOL)clearWithError:(NSError **)error {
-    return polyglue::ObjcBridge::check(polyglue_service_clear({{ interface.c_name }}_service_key()), error);
+    return polyglue::ObjcBridge::check(polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr), error);
 }
 
 + (BOOL)containsWithError:(NSError **)error {
     uint8_t present = 0;
-    return polyglue::ObjcBridge::check(polyglue_service_contains({{ interface.c_name }}_service_key(), &present), error) && present != 0;
+    return polyglue::ObjcBridge::check(polyglue_service_contains({{ interface.c_name }}_service_key(), &present, nullptr), error) && present != 0;
 }
 
 + (BOOL)notifyWithError:(NSError **)error {
-    return polyglue::ObjcBridge::check(polyglue_service_notify({{ interface.c_name }}_service_key()), error);
+    return polyglue::ObjcBridge::check(polyglue_service_notify({{ interface.c_name }}_service_key(), nullptr), error);
 }
 
 + (PolyGlueObjcServiceObservation *)observeOnQueue:(dispatch_queue_t)queue handler:(void (^)(void))handler error:(NSError **)error {

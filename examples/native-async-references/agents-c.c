@@ -25,8 +25,8 @@ static polyglue_status POLYGLUE_CALL name(void* cookie, agents_agent_name_submit
 }
 
 static void finish(polyglue_token completion, polyglue_token execution) {
-    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK && polyglue_async_execution_release(execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(execution, NULL) == POLYGLUE_OK && polyglue_async_execution_release(execution, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(completion, NULL) == POLYGLUE_OK);
 }
 
 static polyglue_status POLYGLUE_CALL hire(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_bytes_view requested) {
@@ -86,14 +86,14 @@ int main(void) {
     polyglue_token broker = POLYGLUE_TOKEN_INIT;
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
     polyglue_token hired = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(agents_agent_bind(context, &agentTable, NULL, destroy_agent, &agent) == POLYGLUE_OK);
     CHECK(agents_broker_bind(context, &brokerTable, NULL, destroy, &broker) == POLYGLUE_OK);
 
     const polyglue_bytes_view ada = {(const uint8_t*)"Ada", 3};
     CHECK(agents_broker_hire(context, broker, ada, &operation) == POLYGLUE_OK);
     CHECK(agents_broker_hire_take(operation, &hired, NULL) == POLYGLUE_OK && !polyglue_provider_is_empty(hired));
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
     polyglue_provider_clear(&hired);
     const polyglue_token empty = POLYGLUE_TOKEN_INIT;
     operation = empty;
@@ -103,7 +103,7 @@ int main(void) {
     CHECK(agents_broker_introduce(context, broker, agent, hello, &operation) == POLYGLUE_OK);
     CHECK(agents_broker_introduce_take(operation, &greeting, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&greeting);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
     operation = empty;
 
     CHECK(agents_broker_introduce(context, broker, empty, hello, &operation) == POLYGLUE_INVALID_ARGUMENT);
@@ -117,17 +117,17 @@ int main(void) {
     CHECK(agents_agent_bind(context, &agentTable, NULL, destroy_agent, &scout) == POLYGLUE_OK);
     const agents_list_agent members = {&scout, 1};
     CHECK(agents_crew_gather(context, crew, members, &operation) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(scout) == POLYGLUE_OK && agentsDestroyed == 0);
+    CHECK(polyglue_provider_release(scout, NULL) == POLYGLUE_OK && agentsDestroyed == 0);
     answer_gather();
     CHECK(agents_crew_gather_take(operation, &gathered, NULL) == POLYGLUE_OK && gathered.count == 1 && agentsDestroyed == 0);
     agents_list_agent_owned_clear(&gathered);
-    CHECK(agentsDestroyed == 1 && polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(agentsDestroyed == 1 && polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
     operation = empty;
-    CHECK(polyglue_provider_release(crew) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(crew, NULL) == POLYGLUE_OK);
 
-    CHECK(polyglue_provider_release(agent) == POLYGLUE_OK && agentsDestroyed == 2);
-    CHECK(polyglue_provider_release(broker) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(agent, NULL) == POLYGLUE_OK && agentsDestroyed == 2);
+    CHECK(polyglue_provider_release(broker, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK && polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C async references passed");
     return 0;
 }

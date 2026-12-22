@@ -14,24 +14,24 @@ namespace polyglue::wasm {
 
 Status AsyncWatch::start(abi::Token operation, std::uint32_t pending, std::uint32_t key) noexcept {
     if (key == 0) {
-        (void)polyglue_async_operation_release(operation);
+        (void)polyglue_async_operation_release(operation, nullptr);
         return Status::InvalidArgument;
     }
 
     auto* watch = new (std::nothrow) AsyncWatch(key);
 
     if (watch == nullptr) {
-        (void)polyglue_async_operation_release(operation);
+        (void)polyglue_async_operation_release(operation, nullptr);
         return Status::ResourceExhausted;
     }
 
     Values::writeToken(pending, operation);
     abi::Notification notification{watch, AsyncWatch::notify, AsyncWatch::destroy};
-    const auto status = static_cast<Status>(polyglue_async_watch(operation, &notification));
+    const auto status = static_cast<Status>(polyglue_async_watch(operation, &notification, nullptr));
 
     if (status != Status::Ok) {
         delete watch;
-        (void)polyglue_async_operation_release(operation);
+        (void)polyglue_async_operation_release(operation, nullptr);
     }
 
     return status;
@@ -48,13 +48,13 @@ void POLYGLUE_CALL AsyncWatch::destroy(void* data) noexcept {
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_async_release(std::uint32_t operation) {
     polyglue::abi::Token token{};
-    return polyglue::wasm::Values::readToken(operation, token) ? polyglue_async_operation_release(token) : polyglue::Status::InvalidArgument;
+    return polyglue::wasm::Values::readToken(operation, token) ? polyglue_async_operation_release(token, nullptr) : polyglue::Status::InvalidArgument;
 }
 
 // A JavaScript caller cancels an operation it started through a cancellable start. Its promise still settles once.
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_async_cancel(std::uint32_t operation) {
     polyglue::abi::Token token{};
-    return polyglue::wasm::Values::readToken(operation, token) ? polyglue_async_cancel(token) : polyglue::Status::InvalidArgument;
+    return polyglue::wasm::Values::readToken(operation, token) ? polyglue_async_cancel(token, nullptr) : polyglue::Status::InvalidArgument;
 }
 
 // A JavaScript implementation asks whether its caller cancelled before it starts the work.
@@ -66,7 +66,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_execution_cancelle
         return polyglue::Status::InvalidArgument;
     }
 
-    const auto status = polyglue_async_execution_cancelled(token, &cancelled);
+    const auto status = polyglue_async_execution_cancelled(token, &cancelled, nullptr);
     *reinterpret_cast<std::uint8_t*>(output) = cancelled;
     return status;
 }

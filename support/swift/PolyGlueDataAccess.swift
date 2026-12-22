@@ -21,7 +21,7 @@ extension PolyGlueSupport {
                 let status = withExtendedLifetime(access) {
                     polyglue_data_read(owner, { cookie, view in
                         DataAccess.enter(cookie, polyglue_mutable_bytes_view(data: Swift.UnsafeMutablePointer(mutating: view.data), size: view.size))
-                    }, Swift.Unmanaged.passUnretained(access).toOpaque())
+                    }, Swift.Unmanaged.passUnretained(access).toOpaque(), nil)
                 }
 
                 return try access.finish(status, output)
@@ -39,7 +39,7 @@ extension PolyGlueSupport {
                 let status = withExtendedLifetime(access) {
                     polyglue_data_write(owner, { cookie, view in
                         DataAccess.enter(cookie, view)
-                    }, Swift.Unmanaged.passUnretained(access).toOpaque())
+                    }, Swift.Unmanaged.passUnretained(access).toOpaque(), nil)
                 }
 
                 return try access.finish(status, output)

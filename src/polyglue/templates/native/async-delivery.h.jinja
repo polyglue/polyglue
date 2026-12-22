@@ -3,7 +3,7 @@ typedef polyglue_status (POLYGLUE_CALL *{{ operation.async_prefix }}_materialize
 
 static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_deliver(polyglue_token operation, {{ operation.async_prefix }}_materialize materialize, void *cookie, polyglue_error_details **details) {
     polyglue_async_delivery delivery = {{ plan.guard }}_ZERO;
-    const polyglue_status claimed = polyglue_async_delivery_claim(operation, {{ operation.async_prefix }}_contract(), &delivery);
+    const polyglue_status claimed = polyglue_async_delivery_claim(operation, {{ operation.async_prefix }}_contract(), &delivery, details);
 
     if (claimed != POLYGLUE_OK) {
         return claimed;
@@ -58,8 +58,8 @@ static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_deli
         polyglue_error_details_copy((const polyglue_error_details *)delivery.data, details);
     }
 
-    const polyglue_status committed = polyglue_async_delivery_commit(delivery.owner, materialized);
-    polyglue_async_delivery_release(delivery.owner);
+    const polyglue_status committed = polyglue_async_delivery_commit(delivery.owner, materialized, NULL);
+    polyglue_async_delivery_release(delivery.owner, NULL);
 
     if (committed != POLYGLUE_OK) {
         return committed;

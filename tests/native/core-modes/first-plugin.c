@@ -14,29 +14,29 @@ static void POLYGLUE_CALL destroy_counter(void* cookie) {
 polyglue_status first_open(polyglue_token* context, polyglue_token* owner) {
     const polyglue_contract_id contract = {{11}};
     const polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table.header, (void*)&table, destroy_counter, 0, 0};
-    const polyglue_status opened = polyglue_context_open(0, context);
+    const polyglue_status opened = polyglue_context_open(0, context, NULL);
 
     if (opened != POLYGLUE_OK) {
         return opened;
     }
 
-    return polyglue_provider_create(*context, &descriptor, owner);
+    return polyglue_provider_create(*context, &descriptor, owner, NULL);
 }
 
 polyglue_status first_close(polyglue_token context, polyglue_token owner) {
-    const polyglue_status released = polyglue_provider_release(owner);
+    const polyglue_status released = polyglue_provider_release(owner, NULL);
 
     if (released != POLYGLUE_OK) {
         return released;
     }
 
-    const polyglue_status closed = polyglue_context_close(context);
+    const polyglue_status closed = polyglue_context_close(context, NULL);
 
     if (closed != POLYGLUE_OK) {
         return closed;
     }
 
-    return polyglue_context_release(context);
+    return polyglue_context_release(context, NULL);
 }
 
 #ifdef POLYGLUE_TEST_BORROWED

@@ -16,7 +16,7 @@ class WordReferences {
         }
 
         const abi::Token owner{{origin0, origin1}, context, ticket};
-        (void)polyglue_provider_release(owner);
+        (void)polyglue_provider_release(owner, nullptr);
     }
 
     // Releases a weak ticket the same way. Releasing it never affects the provider it names.
@@ -26,7 +26,7 @@ class WordReferences {
         }
 
         const abi::Token weak{{origin0, origin1}, context, ticket};
-        (void)polyglue_weak_release(weak);
+        (void)polyglue_weak_release(weak, nullptr);
     }
 };
 

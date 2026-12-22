@@ -17,7 +17,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_weak_weaken(std::u
         return polyglue::Status::InvalidArgument;
     }
 
-    const auto status = polyglue_provider_weaken({{originLow, originHigh}, context, ticket}, &weak);
+    const auto status = polyglue_provider_weaken({{originLow, originHigh}, context, ticket}, &weak, nullptr);
 
     if (status == polyglue::Status::Ok) {
         wasm::Values::writeToken(output, weak);
@@ -35,7 +35,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_weak_upgrade(std::
         return polyglue::Status::InvalidArgument;
     }
 
-    const auto status = polyglue_weak_upgrade({{originLow, originHigh}, context, ticket}, &owner, &present);
+    const auto status = polyglue_weak_upgrade({{originLow, originHigh}, context, ticket}, &owner, &present, nullptr);
 
     if (status != polyglue::Status::Ok) {
         return status;
@@ -54,7 +54,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_weak_retain(std::u
         return polyglue::Status::InvalidArgument;
     }
 
-    const auto status = polyglue_weak_retain({{originLow, originHigh}, context, ticket}, &retained);
+    const auto status = polyglue_weak_retain({{originLow, originHigh}, context, ticket}, &retained, nullptr);
 
     if (status == polyglue::Status::Ok) {
         wasm::Values::writeToken(output, retained);
@@ -64,5 +64,5 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_weak_retain(std::u
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_weak_release(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
-    return polyglue_weak_release({{originLow, originHigh}, context, ticket});
+    return polyglue_weak_release({{originLow, originHigh}, context, ticket}, nullptr);
 }

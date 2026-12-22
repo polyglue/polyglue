@@ -41,7 +41,7 @@ class Host {
         storedReady.store(ready, std::memory_order_release);
         storedSignal.store(signal, std::memory_order_release);
         storedCreate.store(create, std::memory_order_release);
-        return static_cast<Status>(polyglue_service_bind_creator(abi::serviceLanguageCsharp, nullptr, createImplementation));
+        return static_cast<Status>(polyglue_service_bind_creator(abi::serviceLanguageCsharp, nullptr, createImplementation, nullptr));
     }
 
     // C# finds the implementation by the service identity in the table its module initializers filled, so the name the binary declared only labels messages.
@@ -99,7 +99,7 @@ class Host {
 class Declaration {
    public:
     Declaration(abi::ServiceKey key, std::string_view implementation) noexcept {
-        polyglue_service_declare(key, abi::serviceLanguageCsharp, {reinterpret_cast<const std::uint8_t*>(implementation.data()), implementation.size()});
+        polyglue_service_declare(key, abi::serviceLanguageCsharp, {reinterpret_cast<const std::uint8_t*>(implementation.data()), implementation.size()}, nullptr);
     }
 };
 

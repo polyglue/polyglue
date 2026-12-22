@@ -37,7 +37,7 @@ int greetings_check_set_c_greeter(void) {
     static const greetings_greeter_table table = {{POLYGLUE_ABI_VERSION, sizeof(greetings_greeter_table)}, greetings_check_c_greet};
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    if (polyglue_runtime_context(&context) != POLYGLUE_OK) {
+    if (polyglue_runtime_context(&context, NULL) != POLYGLUE_OK) {
         return 1;
     }
 
@@ -45,8 +45,8 @@ int greetings_check_set_c_greeter(void) {
         return 1;
     }
 
-    const polyglue_status set = polyglue_service_set(greetings_greeter_service_key(), owner);
-    const polyglue_status released = polyglue_provider_release(owner);
+    const polyglue_status set = polyglue_service_set(greetings_greeter_service_key(), owner, NULL);
+    const polyglue_status released = polyglue_provider_release(owner, NULL);
     return set == POLYGLUE_OK && released == POLYGLUE_OK ? 0 : 1;
 }
 
@@ -59,7 +59,7 @@ int greetings_check_c_greeter_destroys(void) {
 }
 
 int greetings_check_c_caller_create(void) {
-    if (polyglue_service_get(greetings_registry_service_key(), &callerRegistry) != POLYGLUE_OK) {
+    if (polyglue_service_get(greetings_registry_service_key(), &callerRegistry, NULL) != POLYGLUE_OK) {
         return 1;
     }
 
@@ -78,5 +78,5 @@ int greetings_check_c_caller_create(void) {
 
 int greetings_check_c_caller_release(void) {
     polyglue_provider_clear(&callerRelayed);
-    return polyglue_provider_release(callerRegistry) == POLYGLUE_OK ? 0 : 1;
+    return polyglue_provider_release(callerRegistry, NULL) == POLYGLUE_OK ? 0 : 1;
 }

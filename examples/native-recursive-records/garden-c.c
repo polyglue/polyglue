@@ -79,7 +79,7 @@ int main(void) {
     const garden_garden_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, count, graft, plant};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
-    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
     CHECK(garden_garden_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     garden_branch leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
@@ -111,9 +111,9 @@ int main(void) {
     CHECK(planted.trees.items[0].groves.count == 1 && count_owned(&planted.trees.items[0].groves.items[0].trees.items[0].root) == 4);
     garden_forest_owned_clear(&planted);
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
     puts("C recursive records passed");
     return 0;
 }

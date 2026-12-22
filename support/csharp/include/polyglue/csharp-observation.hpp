@@ -21,7 +21,7 @@ class Observation {
         }
 
         abi::Token context{};
-        const auto runtime = polyglue_runtime_context(&context);
+        const auto runtime = polyglue_runtime_context(&context, nullptr);
 
         if (runtime != Status::Ok) {
             return runtime;
@@ -35,7 +35,7 @@ class Observation {
 
         abi::Notification notification{watch, Observation::notify, Observation::destroy};
         *observation = {};
-        const auto status = polyglue_service_observe(context, service, &notification, observation);
+        const auto status = polyglue_service_observe(context, service, &notification, observation, nullptr);
 
         if (status != Status::Ok) {
             delete watch;

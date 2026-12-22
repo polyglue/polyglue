@@ -38,7 +38,7 @@ static void POLYGLUE_CALL forecasted(void* user, polyglue_status status, polyglu
     outcome->status = status;
 
     if (result) {
-        CHECK(polyglue_value_read(*result, POLYGLUE_VALUE_UTF8, compare_text, "Porto: sunny for 2 days, update 1") == POLYGLUE_OK);
+        CHECK(polyglue_value_read(*result, POLYGLUE_VALUE_UTF8, compare_text, "Porto: sunny for 2 days, update 1", NULL) == POLYGLUE_OK);
         polyglue_value_clear(result);
     }
 }
@@ -61,7 +61,7 @@ int main(void) {
     CHECK(weather_weather_forecast_take(operation, &result, &details) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(details != NULL);
     polyglue_error_details_destroy(details);
-    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
 
     puts("C static async operations passed");
     return 0;

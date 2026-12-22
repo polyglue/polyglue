@@ -55,7 +55,7 @@ class StreamSignal {
         }
 
         abi::Notification notification{signal, notify, destroy};
-        const auto status = static_cast<Status>(watcher(ticket, &notification));
+        const auto status = static_cast<Status>(watcher(ticket, &notification, nullptr));
 
         if (status != Status::Ok) {
             GlobalReferences::release(env, root);

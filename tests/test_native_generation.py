@@ -1477,8 +1477,8 @@ def test_cancellation_tokens_are_checked_retained_and_observed(tmp_path):
 
     assert plan.uses_cancellation and [argument.type.cpp_name for argument in plan.interfaces[0].operations[1].arguments] == ["int32_t", "::polyglue::CancellationToken"]
     assert "#include <polyglue/cancellation.h>" in header and "    if (requested1) {\n        return POLYGLUE_CANCELLED;" in header
-    assert "polyglue_cancel_token_retain(arg2, &retained2)" in header and "demo_downloader_download_arguments_destroy(arguments);" in header
-    assert "polyglue_async_start_observing(prepared, cancellation ? *cancellation : arg2, operation)" in header
+    assert "polyglue_cancel_token_retain(arg2, &retained2, NULL)" in header and "demo_downloader_download_arguments_destroy(arguments);" in header
+    assert "polyglue_async_start_observing(prepared, cancellation ? *cancellation : arg2, operation, NULL)" in header
     assert "#include <polyglue/cancellation.hpp>" in cpp and "::polyglue::detail::CancellationAbi::retain(arg1)" in cpp
 
 
@@ -1523,7 +1523,7 @@ def test_data_refs_cross_optionals_results_lists_and_async_operations(tmp_path):
 
     assert [operation.result.c_name for operation in archive.operations] == ["demo_optional_data_ref", "demo_result_8_data_ref_failure", "demo_list_data_ref"]
     assert all(operation.result.captures_buffers for operation in archive.operations) and plan.uses_buffers
-    assert "polyglue_data_retain(arg1, &retained1)" in header and "polyglue_data_clear(&arguments->arg1);" in header
+    assert "polyglue_data_retain(arg1, &retained1, NULL)" in header and "polyglue_data_clear(&arguments->arg1);" in header
     assert "demo_loader_fetch_result_destroy" in header and "(void)cursor;" in header
 
 
@@ -1576,8 +1576,8 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
     header = read_header(output / "demo.h")
     cpp = read_header(output / "demo.hpp")
 
-    assert "polyglue_provider_retain(arg1, &retained1)" in header and "polyglue_provider_clear(&arguments->arg1);" in header
-    assert "demo_broker_hire_result_destroy" in header and "status = polyglue_provider_retain(result, &retained);" in header
+    assert "polyglue_provider_retain(arg1, &retained1, NULL)" in header and "polyglue_provider_clear(&arguments->arg1);" in header
+    assert "demo_broker_hire_result_destroy" in header and "status = polyglue_provider_retain(result, &retained, NULL);" in header
     assert "const ::polyglue::detail::ContextReference scope(ticket);" in cpp and "::polyglue::detail::ProviderScope providers(storedContext.token());" in cpp
 
 
@@ -1654,9 +1654,9 @@ def test_an_async_start_leases_a_one_shot_callback_until_execution_ends(tmp_path
     header = read_header(output / "demo.h")
 
     # The provider receives a one-shot lease of the retained owner, so a second call fails, and execution end revokes it before releasing the owner.
-    assert "polyglue_provider_lease(retained1, POLYGLUE_LEASE_ONE_SHOT, &lease1)" in header
+    assert "polyglue_provider_lease(retained1, POLYGLUE_LEASE_ONE_SHOT, &lease1, NULL)" in header
     assert ", arguments->lease1);" in header
-    assert header.index("(void)polyglue_provider_revoke(arguments->lease1);") < header.index("polyglue_provider_clear(&arguments->arg1);")
+    assert header.index("(void)polyglue_provider_revoke(arguments->lease1, NULL);") < header.index("polyglue_provider_clear(&arguments->arg1);")
 
 
 def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp_path):
@@ -1682,7 +1682,7 @@ def test_async_streams_move_sources_and_retain_reference_items(tmp_path):
     cpp = read_header(output / "demo.hpp")
 
     assert plan.uses_buffers and "demo_ticker_quotes_result_destroy" in header and "*(polyglue_token *)(uintptr_t)delivery.data = moved;" in header
-    assert "polyglue_data_retain(value, &*data)" in header and "polyglue_provider_retain(value, &*data)" in header
+    assert "polyglue_data_retain(value, &*data, NULL)" in header and "polyglue_provider_retain(value, &*data, NULL)" in header
     assert "const ::polyglue::detail::ContextReference scope(producer);" in cpp
 
 
