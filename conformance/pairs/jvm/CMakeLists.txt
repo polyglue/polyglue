@@ -18,4 +18,6 @@ if(MSVC)
     target_compile_options(pairs_native PRIVATE /W4 /WX /utf-8)
 else()
     target_compile_options(pairs_native PRIVATE -Wall -Wextra -Werror)
+    # Strict C11 hides the POSIX sleep and threads that the C host uses.
+    target_compile_definitions(pairs_native PRIVATE $<$<COMPILE_LANGUAGE:C>:_POSIX_C_SOURCE=200809L>)
 endif()
