@@ -3,7 +3,7 @@
 
 #include <polyglue/abi.h>
 
-#define POLYGLUE_PLUGIN_EXPORT __attribute__((visibility("default")))
+#include "plugin-export.h"
 
 POLYGLUE_PLUGIN_EXPORT polyglue_status first_open(polyglue_token* context, polyglue_token* owner);
 POLYGLUE_PLUGIN_EXPORT polyglue_status first_close(polyglue_token context, polyglue_token owner);

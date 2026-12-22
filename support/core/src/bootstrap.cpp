@@ -1,9 +1,11 @@
 #include <polyglue/abi-layout.h>
 #include <polyglue/bootstrap.h>
 
+#include "library-lease.hpp"
+
 namespace polyglue {
 
-// The table this core hands to the libraries that borrow it. It never changes, so it needs no lease.
+// The table this core hands to the libraries that borrow it. It never changes, and the core stays loaded once it hands the table out.
 class Bootstrap {
    public:
 #define POLYGLUE_ENTRY_STATUS(function, member, parameters, arguments) function,
@@ -28,6 +30,12 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_bootstrap(uint32_t abiVersion,
 
     if (abiVersion != polyglue::abi::abiVersion) {
         return polyglue::Status::IncompatibleAbi;
+    }
+
+    const auto kept = polyglue::LibraryLease::keepCore();
+
+    if (kept != polyglue::Status::Ok) {
+        return kept;
     }
 
     *table = &polyglue::Bootstrap::table;

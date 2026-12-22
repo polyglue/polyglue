@@ -7,6 +7,8 @@
 #include <random>
 #include <utility>
 
+#include "library-lease.hpp"
+
 namespace polyglue {
 
 std::array<std::uint64_t, 2> Runtime::newOrigin() {
@@ -182,6 +184,16 @@ Status Runtime::releaseReference(detail::Token reference) {
 }
 
 Status Runtime::attach(detail::Token scope, const abi::Executor& owner, bool anyThread, detail::Token& attachment) {
+    // The core and the library of the adapter stay loaded while the attachment lives. The binding outlives the lock, so a failure returns the lease outside it.
+    LibraryLease library;
+    const auto kept = LibraryLease::keepCore();
+    const auto leased = kept == Status::Ok ? LibraryLease::acquire(reinterpret_cast<const void*>(owner.isCurrent), library) : kept;
+
+    if (leased != Status::Ok) {
+        return leased;
+    }
+
+    const auto binding = std::make_shared<ExecutorBinding>(owner, std::move(library));
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     const auto status = findAdmission(scope, context);
@@ -201,7 +213,6 @@ Status Runtime::attach(detail::Token scope, const abi::Executor& owner, bool any
     }
 
     // Allocation and insertion finish before the counter, the executor ownership and the output change, so a failure publishes nothing.
-    auto binding = std::make_shared<ExecutorBinding>(owner);
     const auto created = std::make_shared<Attachment>(context, binding, anyThread);
     attachments.emplace(token.ticket, created);
 
@@ -217,6 +228,14 @@ Status Runtime::attach(detail::Token scope, const abi::Executor& owner, bool any
 }
 
 Status Runtime::bindExecutor(detail::Token token, const std::string& name, const abi::Executor& executor) {
+    LibraryLease library;
+    const auto leased = LibraryLease::acquire(reinterpret_cast<const void*>(executor.isCurrent), library);
+
+    if (leased != Status::Ok) {
+        return leased;
+    }
+
+    const auto binding = std::make_shared<ExecutorBinding>(executor, std::move(library));
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Attachment> attachment;
     const auto status = findAttachment(token, attachment);
@@ -233,7 +252,6 @@ Status Runtime::bindExecutor(detail::Token token, const std::string& name, const
         return Status::InvalidState;
     }
 
-    auto binding = std::make_shared<ExecutorBinding>(executor);
     attachment->named.emplace(name, binding);
     binding->accept();
     return Status::Ok;

@@ -33,7 +33,7 @@ Every job uploads an evidence record with `tools/ci-evidence.py`. It names the c
 | `wasm.yml` | Linux | Host, Browser | JavaScript and TypeScript in Node and headless Chromium, strict TypeScript checks and Dart Web. |
 | `python-bindings.yml` | Linux, Windows | Host | The Python bindings on every supported CPython, the accounts fixture and the fault sweep. |
 | `csharp.yml` | Linux, Windows | Host | The C# bindings on .NET, the HTTP fixtures, the accounts fixture and the fault sweep. |
-| `support.yml` | Linux, macOS, Windows | Host | The native tests of the support library on every platform, with AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanitizer and ThreadSanitizer, seeded faults the sanitizers must catch, a short fuzz run and the bridge baselines. |
+| `support.yml` | Linux, macOS, Windows | Host | The native tests of the support library on every platform, with AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanitizer and ThreadSanitizer, seeded faults the sanitizers must catch, a short fuzz run and the bridge baselines. Windows and macOS also share one core between two libraries, keep separate cores apart and unload a library early. |
 
 ## ▶️ Workflows You Start by Hand
 

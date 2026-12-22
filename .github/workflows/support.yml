@@ -57,6 +57,14 @@ jobs:
       - run: cmake -S tests/native -B build/native
       - run: cmake --build build/native --config Release --parallel
       - run: ctest --test-dir build/native --build-config Release --output-on-failure --output-junit junit.xml
+      - name: Share, separate and unload libraries in every core mode
+        shell: bash
+        run: |
+          for mode in embedded shared borrowed; do
+            cmake -S tests/native/core-modes -B "build/core-modes-$mode" -DPOLYGLUE_TEST_CORE_MODE="$mode"
+            cmake --build "build/core-modes-$mode" --config Release --parallel
+            ctest --test-dir "build/core-modes-$mode" --build-config Release --output-on-failure --output-junit junit.xml
+          done
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: python tools/ci-evidence.py --kind host --tool "cmake=cmake --version"
@@ -120,6 +128,15 @@ jobs:
           cmake --build build/bench --parallel
           mkdir -p build/evidence
           build/bench/bridge-bench build/evidence/bench-asan-ubsan.json 501
+      - name: Share, separate and unload frameworks in every core mode
+        if: ${{ matrix.sanitizers == 'thread' }}
+        shell: bash
+        run: |
+          for mode in embedded shared borrowed; do
+            cmake -S tests/native/core-modes -B "build/core-modes-$mode" -DPOLYGLUE_TEST_CORE_MODE="$mode" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build/core-modes-$mode" --parallel
+            ctest --test-dir "build/core-modes-$mode" --output-on-failure --output-junit junit.xml
+          done
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: python3 tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "clang=clang --version"

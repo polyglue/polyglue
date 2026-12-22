@@ -20,6 +20,7 @@ set(POLYGLUE_CORE_SOURCES
     core/src/core-exports.cpp
     core/src/data-runtime.cpp
     core/src/error-details.cpp
+    core/src/library-lease.cpp
     core/src/list-abi.cpp
     core/src/provider.cpp
     core/src/runtime.cpp
@@ -43,6 +44,7 @@ function(polyglue_add_core target type)
     target_compile_features(${target} PUBLIC c_std_11 PRIVATE cxx_std_20)
     set_target_properties(${target} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
     target_compile_definitions(${target} PRIVATE POLYGLUE_BUILDING_RUNTIME)
+    target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS})
 endfunction()
 
 # The borrowed mode makes polyglue-runtime the forwarders to the table of the core that owns the process, so every component links it unchanged and the image has no core.
