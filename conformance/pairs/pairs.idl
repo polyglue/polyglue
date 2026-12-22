@@ -43,6 +43,8 @@ interface Roster +cpp {
     static findModels(host: string): ModelPartner;
     static joinObjects(host: string, partner: ObjectPartner): void;
     static findObjects(host: string): ObjectPartner;
+    static joinFlows(host: string, partner: FlowPartner): void;
+    static findFlows(host: string): FlowPartner;
     static passed(caseId: string, usage: string, consumer: string, provider: string): void;
     /// Adds the partners that C and C++ implement.
     static joinNative(): void;
@@ -231,4 +233,41 @@ interface ObjectPartner {
     callFromThread(step: Step, value: int32): int32;
     /// Returns a function of this host that adds the amount to its argument.
     createStep(amount: int32): Step;
+}
+
+/// The partner of a host for async operations and streams.
+interface FlowPartner {
+    /// These answer with one more than the value, or with the rule of ModelPartner for the same type.
+    async answerCount(value: int32): int32;
+    async answerNames(value: list<string>): list<string>;
+    async answerPage(value: BuyerPage): BuyerPage;
+    async answerNote(value: optional<string>): optional<string>;
+    async answerOutcome(value: Result<string, Level>): Result<string, Level>;
+    /// Answers with a new counter that starts at zero.
+    async answerCounter(label: string): Counter;
+    /// Answers with a function that adds the amount to its argument.
+    async answerStep(amount: int32): Step;
+    async answerNothing(): void;
+    /// Answers with the value without waiting for anything.
+    async answerAtOnce(value: int32): int32;
+    /// Answers with the value after one call of open, which can also come first.
+    async answerWhenOpen(value: int32): int32;
+    open(): void;
+    /// Fails after it starts.
+    async fail(): int32;
+    /// Runs until the token is cancelled. Cancelling only the call ends it for the caller, and the work goes on.
+    async runEndlessly(token: CancellationToken): int32;
+    /// Reports whether the endless operation runs.
+    isRunning(): bool;
+
+    /// Streams the numbers from zero up to the count.
+    streamNumbers(count: int32): Stream<int32>;
+    /// Streams the numbers from zero until the reader cancels.
+    streamEndlessly(): Stream<int32>;
+    /// Reports whether the endless stream runs.
+    isStreaming(): bool;
+    /// Returns how many numbers the last endless stream handed over.
+    producedCount(): int32;
+    /// Streams zero and one and then fails. The failure drops the numbers that the reader has not taken yet.
+    streamAndFail(): Stream<int32>;
 }

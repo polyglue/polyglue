@@ -2,6 +2,8 @@
 #include <stdexcept>
 
 #include "cpp-consumer.hpp"
+#include "cpp-flow-consumer.hpp"
+#include "cpp-flow-partner.hpp"
 #include "cpp-model-consumer.hpp"
 #include "cpp-model-partner.hpp"
 #include "cpp-object-consumer.hpp"
@@ -51,15 +53,25 @@ std::shared_ptr<ObjectPartner> Roster::findObjects(std::string host) {
     return RosterBook::shared().findObjects(host);
 }
 
+void Roster::joinFlows(std::string host, std::shared_ptr<FlowPartner> partner) {
+    RosterBook::shared().joinFlows(host, std::move(partner));
+}
+
+std::shared_ptr<FlowPartner> Roster::findFlows(std::string host) {
+    return RosterBook::shared().findFlows(host);
+}
+
 void Roster::joinNative() {
     join("cpp", std::make_shared<CppPartner>());
     joinStamps("cpp", std::make_shared<CppStampPartner>());
     joinModels("cpp", std::make_shared<CppModelPartner>());
     joinObjects("cpp", std::make_shared<CppObjectPartner>());
+    joinFlows("cpp", FlowPartner::wrap(std::make_shared<CppFlowPartner>()));
     NativeC::join(c_host_partner, pairs_roster_join);
     NativeC::join(c_host_stamp_partner, pairs_roster_join_stamps);
     NativeC::join(c_host_model_partner, pairs_roster_join_models);
     NativeC::join(c_host_object_partner, pairs_roster_join_objects);
+    NativeC::join(c_host_flow_partner, pairs_roster_join_flows);
 }
 
 void Roster::verifyNative(std::string provider) {
@@ -68,6 +80,7 @@ void Roster::verifyNative(std::string provider) {
         CppStampConsumer(findStamps(provider), provider).verify();
         CppModelConsumer(findModels(provider), provider).verify();
         CppObjectConsumer(findObjects(provider), provider).verify();
+        CppFlowConsumer(findFlows(provider), provider).verify();
     }
 
     if (provider != "c") {
@@ -75,6 +88,7 @@ void Roster::verifyNative(std::string provider) {
         NativeC::verify(provider, pairs_roster_find_stamps, c_host_verify_stamps);
         NativeC::verify(provider, pairs_roster_find_models, c_host_verify_models);
         NativeC::verify(provider, pairs_roster_find_objects, c_host_verify_objects);
+        NativeC::verify(provider, pairs_roster_find_flows, c_host_verify_flows);
     }
 }
 

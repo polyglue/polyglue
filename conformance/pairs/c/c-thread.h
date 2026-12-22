@@ -19,6 +19,7 @@ static inline int c_thread_same(c_thread_id left, c_thread_id right) {
 }
 #else
 #include <pthread.h>
+#include <time.h>
 
 typedef pthread_t c_thread_id;
 
@@ -31,13 +32,47 @@ static inline int c_thread_same(c_thread_id left, c_thread_id right) {
 }
 #endif
 
+/* A lock that needs no setup, for the state that the calls of several threads share. */
+#ifdef _WIN32
+typedef SRWLOCK c_lock;
+#define C_LOCK_INIT SRWLOCK_INIT
+
+static inline void c_lock_enter(c_lock* lock) {
+    AcquireSRWLockExclusive(lock);
+}
+
+static inline void c_lock_leave(c_lock* lock) {
+    ReleaseSRWLockExclusive(lock);
+}
+
+static inline void c_thread_pause(void) {
+    Sleep(1);
+}
+#else
+typedef pthread_mutex_t c_lock;
+#define C_LOCK_INIT PTHREAD_MUTEX_INITIALIZER
+
+static inline void c_lock_enter(c_lock* lock) {
+    pthread_mutex_lock(lock);
+}
+
+static inline void c_lock_leave(c_lock* lock) {
+    pthread_mutex_unlock(lock);
+}
+
+static inline void c_thread_pause(void) {
+    const struct timespec pause = {0, 1000000};
+    nanosleep(&pause, NULL);
+}
+#endif
+
 typedef struct c_thread_work {
     void (*run)(void* argument);
     void* argument;
 } c_thread_work;
 
 #ifdef _WIN32
-static DWORD WINAPI c_thread_main(void* cookie) {
+static inline DWORD WINAPI c_thread_main(void* cookie) {
     const c_thread_work* const work = (const c_thread_work*)cookie;
     work->run(work->argument);
     return 0;
@@ -57,7 +92,7 @@ static inline int c_thread_run(void (*run)(void* argument), void* argument) {
     return 1;
 }
 #else
-static void* c_thread_main(void* cookie) {
+static inline void* c_thread_main(void* cookie) {
     const c_thread_work* const work = (const c_thread_work*)cookie;
     work->run(work->argument);
     return NULL;

@@ -44,7 +44,8 @@ class NativeC {
         }
 
         if (status != polyglue::Status::Ok) {
-            throw std::runtime_error(message.data());
+            const std::string failure = message.data();
+            throw std::runtime_error(failure.empty() ? "A call from c to " + provider + " ended with " + polyglue_status_name(status) : failure);
         }
     }
 };

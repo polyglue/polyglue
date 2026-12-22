@@ -9,6 +9,7 @@ public final class JavaHost {
         Roster.joinStamps("java", new JavaStampPartner());
         Roster.joinModels("java", new JavaModelPartner());
         Roster.joinObjects("java", new JavaObjectPartner());
+        Roster.joinFlows("java", new JavaFlowPartner());
     }
 
     public static void verify(String provider) {
@@ -16,5 +17,6 @@ public final class JavaHost {
         new JavaStampConsumer(Roster.findStamps(provider), provider).verify();
         new JavaModelConsumer(Roster.findModels(provider), provider).verify();
         new JavaObjectConsumer(Roster.findObjects(provider), provider).verify();
+        new JavaFlowConsumer(Roster.findFlows(provider), provider).verify();
     }
 }

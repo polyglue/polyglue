@@ -5,10 +5,10 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
+#include "cpp-model-equality.hpp"
 #include "cpp-model-partner.hpp"
 #include "cpp-recorder.hpp"
 #include "pairs.hpp"
@@ -59,7 +59,11 @@ class CppModelConsumer {
     void verifyOrders() const {
         const bool same = storedPartner->reversedOrders({storedPlain, storedFull, storedRepeated}) == std::vector<Order>{storedRepeated, storedFull, storedPlain};
 
-        for (const char* name : {"collections.array.empty", "collections.array.large", "collections.list.empty", "collections.list.large", "collections.list.duplicates", "collections.list.nested", "collections.set.empty", "collections.set.duplicates", "collections.map.empty", "collections.map.keys", "collections.map.nested", "named-types.record.nested", "named-types.record.defaults", "named-types.variant.payload", "named-types.variant.payload-free", "named-types.constant.value", "named-types.generic.instantiation"}) {
+        for (const char* name : {"collections.array.empty", "collections.array.large", "collections.list.empty", "collections.list.large", "collections.list.duplicates", "collections.list.nested", "collections.set.empty", "collections.set.duplicates", "collections.map.empty", "collections.map.keys", "collections.map.nested"}) {
+            storedRecorder.require(same, name, "record-and-collection");
+        }
+
+        for (const char* name : {"named-types.record.nested", "named-types.record.defaults", "named-types.variant.payload", "named-types.variant.payload-free", "named-types.constant.value", "named-types.generic.instantiation"}) {
             storedRecorder.require(same, name, "record-and-collection");
         }
     }
@@ -84,30 +88,8 @@ class CppModelConsumer {
     template <typename T>
     void run(const std::string& name, const T& value, T (ModelPartner::*next)(T), T (ModelPartner::*echo)(T)) const {
         CppModelPartner rules;
-        storedRecorder.require(same((storedPartner.get()->*next)(value), (rules.*next)(value)), name, "input-output");
-        storedRecorder.require(same((storedPartner.get()->*echo)(value), value), name, "round-trip");
-    }
-
-    template <typename T>
-    static bool same(const T& left, const T& right) {
-        return left == right;
-    }
-
-    template <typename T, typename E>
-    static bool same(const polyglue::Result<T, E>& left, const polyglue::Result<T, E>& right) {
-        if (left.isSuccess() != right.isSuccess()) {
-            return false;
-        }
-
-        if (!left.isSuccess()) {
-            return left.error() == right.error();
-        }
-
-        if constexpr (std::is_void_v<T>) {
-            return true;
-        } else {
-            return left.value() == right.value();
-        }
+        storedRecorder.require(CppModelEquality::same((storedPartner.get()->*next)(value), (rules.*next)(value)), name, "input-output");
+        storedRecorder.require(CppModelEquality::same((storedPartner.get()->*echo)(value), value), name, "round-trip");
     }
 
     static Order plainOrder() {

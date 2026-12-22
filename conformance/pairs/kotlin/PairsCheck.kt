@@ -10,6 +10,7 @@ public fun main(arguments: Array<String>) {
     Roster.joinStamps("kotlin", KotlinStampPartner())
     Roster.joinModels("kotlin", KotlinModelPartner())
     Roster.joinObjects("kotlin", KotlinObjectPartner())
+    Roster.joinFlows("kotlin", KotlinFlowPartner())
     val hosts = listOf("c", "cpp", "java", "kotlin")
 
     for (provider in hosts) {
@@ -24,6 +25,7 @@ public fun main(arguments: Array<String>) {
             KotlinStampConsumer(Roster.findStamps(provider), provider).verify()
             KotlinModelConsumer(Roster.findModels(provider), provider).verify()
             KotlinObjectConsumer(Roster.findObjects(provider), provider).verify()
+            KotlinFlowConsumer(Roster.findFlows(provider), provider).verify()
         }
     }
 
