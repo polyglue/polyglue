@@ -62,6 +62,27 @@ int main(void) {
     CHECK(geo_location_service_last_start_completion(context, service, located, &last) == POLYGLUE_OK);
     CHECK(last.calls == 1 && last.status == POLYGLUE_OK && last.point.latitude == 10.0);
 
+    /* A record and a variant carry the point through the same adapter. */
+    geo_stop_owned stop = {POLYGLUE_TOKEN_INIT, {0.0, 0.0}};
+    CHECK(geo_location_service_stop(service, (polyglue_bytes_view){(const uint8_t*)"home", 4}, &stop, NULL) == POLYGLUE_OK);
+    CHECK(stop.point.latitude == 10.0 && stop.point.longitude == 20.0);
+    geo_stop_owned_clear(&stop);
+
+    geo_found found;
+    const geo_stop south = {{(const uint8_t*)"port", 4}, {-10.0, 30.0}};
+    CHECK(geo_location_service_visit(service, south, &found, NULL) == POLYGLUE_OK);
+    CHECK(found.tag == GEO_FOUND_PLACE && found.payload.place.latitude == -10.0 && found.payload.place.longitude == 30.0);
+
+    const geo_stop north = {{(const uint8_t*)"hill", 4}, {10.0, 30.0}};
+    CHECK(geo_location_service_visit(service, north, &found, NULL) == POLYGLUE_OK);
+    CHECK(found.tag == GEO_FOUND_NOTHING);
+
+    /* The adapter rejects a point outside the map inside a record. */
+    const geo_stop lost = {{(const uint8_t*)"lost", 4}, {0.0, 181.0}};
+    details = NULL;
+    CHECK(geo_location_service_visit(service, lost, &found, &details) == POLYGLUE_CONVERSION_FAILED);
+    polyglue_error_details_destroy(details);
+
     CHECK(polyglue_provider_release(service) == POLYGLUE_OK);
     puts("geo external type check passed");
     return 0;

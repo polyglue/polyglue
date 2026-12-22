@@ -115,30 +115,31 @@ def test_a_resource_maps_to_an_interface_and_a_scalar_backed_value_exposes_its_r
     assert {name: (entry["representation"], entry["ownership"]) for name, entry in recorded.items()} == {"Celsius": ("float64", "value"), "TrackerHandle": ("geo.Tracker", "owned")}
 
 
-@pytest.mark.parametrize(
-    ("text", "code", "message"),
-    [
-        (descriptor(**{"schema_version: 1": "schema_version: 2"}), "CONFIG_VALUE", "schema_version must be 1"),
-        (descriptor(**{"schema_version: 1": "schema_version: true"}), "CONFIG_VALUE", "schema_version must be 1"),
-        (descriptor(**{"semantics: value\n": ""}), "CONFIG_VALUE", "needs semantics"),
-        (descriptor(**{"name: GeoPoint": "name: geoPoint"}), "CONFIG_VALUE", "PascalCase"),
-        (descriptor(**{'"1.0.0"': '"1.0"'}), "CONFIG_VALUE", "MAJOR.MINOR.PATCH"),
-        (descriptor(**{"semantics: value": "semantics: shared"}), "CONFIG_VALUE", "value or resource"),
-        (descriptor(**{"ownership: value": "ownership: owned"}), "CONFIG_VALUE", "ownership of a value type must be value"),
-        (descriptor(**{"schema_version: 1": "schema_version: 1\nhash: true"}), "CONFIG_UNKNOWN_KEY", "hash"),
-        (descriptor(**{"  cpp:\n    type: app::maps::GeoPoint": "  cpp:\n    expose_representation: true\n    type: app::maps::GeoPoint"}), "CONFIG_VALUE", "must be true and the only key"),
-        (descriptor(**{"  kotlin:\n": "  kotlin:\n    expose_representation: false\n"}), "CONFIG_VALUE", "must be true and the only key"),
-        (descriptor(**{"    type: app::maps::GeoPoint\n": ""}), "CONFIG_VALUE", "needs type and adapter"),
-        (descriptor(**{"      from_representation: fromRepresentation\n  kotlin": "  kotlin"}), "CONFIG_VALUE", "needs from_representation"),
-        (descriptor(**{"to_representation: toRepresentation\n      from_representation: fromRepresentation\n  kotlin": "to_representation: to-value\n      from_representation: fromRepresentation\n  kotlin"}), "CONFIG_VALUE", "not an identifier: to-value"),
-        (descriptor(**{"type: app::maps::GeoPoint": "type: app::maps::GeoPoint<int>"}), "CONFIG_VALUE", "plain identifiers"),
-        (descriptor(**{"includes: [app/maps/geo-point.hpp]": "includes: [../geo-point.hpp]"}), "CONFIG_VALUE", "../geo-point.hpp"),
-        (descriptor(**{"includes: [geo-point-adapter.hpp]": "includes: [/usr/include/geo.hpp]"}), "CONFIG_VALUE", "/usr/include/geo.hpp"),
-        (descriptor(**{"    imports: [com.app.maps.GeoPoint, com.app.maps.GeoPointAdapter]": "    includes: [geo.h]"}), "CONFIG_UNKNOWN_KEY", "includes"),
-        (descriptor(**{"  kotlin:": "  rust:"}), "CONFIG_UNKNOWN_KEY", "rust"),
-        (descriptor(**{"  kotlin:\n": "  kotlin_unused:\n"}), "CONFIG_UNKNOWN_KEY", "kotlin_unused"),
-    ],
-)
+# Each descriptor breaks one rule of schema 1.
+INVALID_DESCRIPTORS = [
+    (descriptor(**{"schema_version: 1": "schema_version: 2"}), "CONFIG_VALUE", "schema_version must be 1"),
+    (descriptor(**{"schema_version: 1": "schema_version: true"}), "CONFIG_VALUE", "schema_version must be 1"),
+    (descriptor(**{"semantics: value\n": ""}), "CONFIG_VALUE", "needs semantics"),
+    (descriptor(**{"name: GeoPoint": "name: geoPoint"}), "CONFIG_VALUE", "PascalCase"),
+    (descriptor(**{'"1.0.0"': '"1.0"'}), "CONFIG_VALUE", "MAJOR.MINOR.PATCH"),
+    (descriptor(**{"semantics: value": "semantics: shared"}), "CONFIG_VALUE", "value or resource"),
+    (descriptor(**{"ownership: value": "ownership: owned"}), "CONFIG_VALUE", "ownership of a value type must be value"),
+    (descriptor(**{"schema_version: 1": "schema_version: 1\nhash: true"}), "CONFIG_UNKNOWN_KEY", "hash"),
+    (descriptor(**{"  cpp:\n    type: app::maps::GeoPoint": "  cpp:\n    expose_representation: true\n    type: app::maps::GeoPoint"}), "CONFIG_VALUE", "must be true and the only key"),
+    (descriptor(**{"  kotlin:\n": "  kotlin:\n    expose_representation: false\n"}), "CONFIG_VALUE", "must be true and the only key"),
+    (descriptor(**{"    type: app::maps::GeoPoint\n": ""}), "CONFIG_VALUE", "needs type and adapter"),
+    (descriptor(**{"      from_representation: fromRepresentation\n  kotlin": "  kotlin"}), "CONFIG_VALUE", "needs from_representation"),
+    (descriptor(**{"to_representation: toRepresentation\n      from_representation: fromRepresentation\n  kotlin": "to_representation: to-value\n      from_representation: fromRepresentation\n  kotlin"}), "CONFIG_VALUE", "not an identifier: to-value"),
+    (descriptor(**{"type: app::maps::GeoPoint": "type: app::maps::GeoPoint<int>"}), "CONFIG_VALUE", "plain identifiers"),
+    (descriptor(**{"includes: [app/maps/geo-point.hpp]": "includes: [../geo-point.hpp]"}), "CONFIG_VALUE", "../geo-point.hpp"),
+    (descriptor(**{"includes: [geo-point-adapter.hpp]": "includes: [/usr/include/geo.hpp]"}), "CONFIG_VALUE", "/usr/include/geo.hpp"),
+    (descriptor(**{"    imports: [com.app.maps.GeoPoint, com.app.maps.GeoPointAdapter]": "    includes: [geo.h]"}), "CONFIG_UNKNOWN_KEY", "includes"),
+    (descriptor(**{"  kotlin:": "  rust:"}), "CONFIG_UNKNOWN_KEY", "rust"),
+    (descriptor(**{"  kotlin:\n": "  kotlin_unused:\n"}), "CONFIG_UNKNOWN_KEY", "kotlin_unused"),
+]
+
+
+@pytest.mark.parametrize(("text", "code", "message"), INVALID_DESCRIPTORS)
 def test_descriptor_schema_rejects_each_invalid_field(tmp_path, text, code, message):
     config = write_module(tmp_path / "geo", {"types/geo-point.yaml": text})
 
@@ -285,14 +286,12 @@ def test_a_cpp_adapter_converts_direct_arguments_and_results(tmp_path):
     assert header.index("#include <app/maps/geo-point.hpp>") < header.index("struct GeoPointValue {") < header.index("#include <geo-point-adapter.hpp>") < header.index("class Locations {")
 
 
-@pytest.mark.parametrize(
-    ("use", "line", "where"), [("record Visit {\n    point: GeoPoint;\n}\n", 16, "in a record field or variant case"), ("interface Visits +cpp {\n    static create(): Visits;\n    all(): list<GeoPoint>;\n}\n", 17, "inside another type"), ("callback Located(point: GeoPoint): void;\n", 15, "in a callback")]
-)
+@pytest.mark.parametrize(("use", "line", "where"), [("interface Visits +cpp {\n    static create(): Visits;\n    all(): list<GeoPoint>;\n}\n", 17, "inside another type"), ("callback Located(point: GeoPoint): void;\n", 15, "in a callback")])
 def test_a_cpp_adapter_rejects_other_positions_at_the_idl_location_before_any_write(tmp_path, use, line, where):
     config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
     (tmp_path / "geo/geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match=f"uses external type geo.GeoPoint {where}. A cpp adapter converts an external type only as a direct operation argument or result, so set targets.cpp.expose_representation in types/geo-point.yaml") as raised:
+    with pytest.raises(SemanticError, match=f"uses external type geo.GeoPoint {where}. A cpp adapter converts an external type only as a direct operation argument or result, a record field or a variant case, so set targets.cpp.expose_representation in types/geo-point.yaml") as raised:
         Compiler.from_file(config).generate("cpp", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
@@ -300,10 +299,36 @@ def test_a_cpp_adapter_rejects_other_positions_at_the_idl_location_before_any_wr
     assert not (tmp_path / "out").exists()
 
 
+def test_a_cpp_adapter_converts_record_fields_and_variant_cases_without_derived_equality(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord Visit {\n    name: string;\n    point: GeoPoint;\n}\n\nvariant Found {\n    Place: GeoPoint;\n    Nothing;\n}\n\nrecord Plain {\n    point: GeoPointValue;\n}\n", encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("cpp", output)
+    header = (output / "geo.hpp").read_text(encoding="utf-8")
+    visit = header[header.index("struct Visit {") : header.index("};", header.index("struct Visit {"))]
+    plain = header[header.index("struct Plain {") : header.index("};", header.index("struct Plain {"))]
+
+    assert "::app::maps::GeoPoint point;" in visit and "operator==" not in visit and "operator==" in plain
+    assert "static ::geo::Found fromNative(const geo_found& value) {" in header
+    assert "static ::geo::Plain fromNative(const geo_plain& value) noexcept {" in header and "static ::geo::Visit fromNative(const geo_visit& value) {" in header
+
+
+def test_a_cpp_adapter_in_a_field_needs_a_representation_without_storage(tmp_path):
+    label = DESCRIPTOR.replace("name: GeoPoint", "name: Label").replace("geo.GeoPointValue", "geo.LabelValue")
+    config = write_module(tmp_path / "geo", {"types/label.yaml": label})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord LabelValue {\n    text: string;\n}\n\nrecord Sign {\n    label: Label;\n}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="External type geo.Label is a field of geo.Sign, and its representation owns storage") as raised:
+        Compiler.from_file(config).generate("cpp", tmp_path / "out")
+
+    assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.line == 20
+
+
 def test_every_target_follows_the_cpp_adapter_and_a_managed_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
-    (tmp_path / "field/geo.idl").write_text(IDL + "\nrecord Visit {\n    point: GeoPoint;\n}\n", encoding="utf-8")
+    (tmp_path / "field/geo.idl").write_text(IDL + "\nrecord Visit {\n    points: list<GeoPoint>;\n}\n", encoding="utf-8")
 
     with pytest.raises(SemanticError, match="A cpp adapter converts an external type only as a direct operation argument or result"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")

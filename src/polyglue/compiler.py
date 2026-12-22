@@ -42,10 +42,10 @@ from polyglue.wasm_profile import WasmProfile
 
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
-# The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 # The positions where a target converts an external type through the adapter its descriptor names.
-ADAPTER_POSITIONS = {"cpp": frozenset({"operation"})}
+ADAPTER_POSITIONS = {"cpp": frozenset({"operation", "field"})}
 POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside another type"}
+# The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 BINARY_FILES = {
     "csharp": {"support/csharp/runtime/PolyGlueBinary.cs": "csharp-binary.cs.jinja"},
     "dart": {"dart-support/lib/polyglue_binary.dart": "dart-binary.dart.jinja"},
@@ -149,8 +149,18 @@ class Compiler:
                 converted = position in ADAPTER_POSITIONS.get(language, frozenset())
 
                 if module in reachable and external.targets[language].adapter is not None and not converted:
-                    limit = "converts an external type only as a direct operation argument or result" if language in ADAPTER_POSITIONS else "is not generated yet"
+                    limit = "converts an external type only as a direct operation argument or result, a record field or a variant case" if language in ADAPTER_POSITIONS else "is not generated yet"
                     raise SemanticError("NATIVE_UNSUPPORTED", f"Module {'.'.join(module)} uses external type {'.'.join(identity)} {POSITION_NAMES[position]}. A {language} adapter {limit}, so set targets.{language}.expose_representation in {external.descriptor} to use its representation on {language}.", span)
+
+    # A record or variant converts its fields into one C value, so a C++ adapter there returns a representation that owns no storage the C value could borrow, such as numbers, enums and records of them.
+    @staticmethod
+    def check_adapted_fields(analysis: SourceAnalysis, plan: NativePlan, manifest: SourceManifest) -> None:
+        for record in plan.records:
+            for field in record.fields:
+                if field.type.external in plan.cpp_adapters and field.type.owned_name:
+                    span = analysis.external_uses[(manifest.name, field.type.external, "field")]
+                    message = f"External type {'.'.join(field.type.external)} is a field of {'.'.join(record.type.identity)}, and its representation owns storage such as text, lists or references."
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"{message} A cpp adapter converts a field only when its representation holds numbers, enums and records of them.", span)
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()
@@ -175,6 +185,7 @@ class Compiler:
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
         naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming, dart_web=manifest.dart_web)
+        self.check_adapted_fields(analysis, plan, manifest)
 
         cache: dict[tuple[str, ...], NativeDependency] = {}
 

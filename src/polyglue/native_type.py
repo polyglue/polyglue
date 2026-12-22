@@ -27,7 +27,7 @@ class NativeType:
     captures_buffers: bool = False
     # A value that holds a weak reference at any depth. Word-based glue retains, transfers and releases its weak tickets like owners, and an async operation or stream does not take one yet because it would keep the weak ticket after the caller released it.
     captures_weak: bool = False
-    # A record that holds an interface, callback, DataRef, weak reference, stream or token at any depth keeps capability identity, so it gets no derived equality (section 5.8).
+    # A record that holds an interface, callback, DataRef, weak reference, stream or token at any depth keeps capability identity, and a record that holds an external type an adapter converts keeps the host equality, so neither gets derived equality (sections 5.8 and 5.13).
     holds_capability: bool = False
     # A record that holds a callback at any depth, which a target without async callbacks cannot pass through an async operation.
     holds_callbacks: bool = False

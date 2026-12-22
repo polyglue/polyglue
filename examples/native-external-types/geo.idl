@@ -4,10 +4,24 @@ record GeoPointValue {
     longitude: float64;
 }
 
+// One stop of a trip, which holds the app's GeoPoint in C++.
+record Stop {
+    name: string;
+    point: GeoPoint;
+}
+
+// Where a search ended: at a point, or nowhere.
+variant Found {
+    Place: GeoPoint;
+    Nothing;
+}
+
 // Tracks where the user is. GeoPoint is an external type, described in types/geo-point.yaml.
 interface LocationService +cpp {
     static create(): LocationService;
     current(): GeoPoint;
     move(point: GeoPoint, meters: float64): GeoPoint;
     async last(): GeoPoint;
+    stop(name: string): Stop;
+    visit(stop: Stop): Found;
 }

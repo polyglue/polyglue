@@ -321,6 +321,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         graph.add(enum_node(definition))
 
     record_order = tuple(TopologicalSorter(record_graph).static_order())
+    adapted = {identity for identity, external in analysis.external_types.items() if any(mapping.adapter is not None for mapping in external.targets.values())}
 
     for identity in record_order:
         record = records[identity]
@@ -340,7 +341,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             captures_weak = any(field.type.captures_weak for field in fields)
             types[identity] = replace(record.type, owned_name=owned_name(record.type.c_name), captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers, captures_weak=captures_weak)
 
-        if any(holds_capability(field.type) for field in fields):
+        # A host type keeps its own equality, which PolyGlue cannot see, so a record that holds an external type converted by an adapter on any target derives no equality on any target.
+        if any(holds_capability(field.type) or field.type.external in adapted for field in fields):
             types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields))
 
         lowered = NativeRecord(types[identity], fields)
