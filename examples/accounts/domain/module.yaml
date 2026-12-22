@@ -9,3 +9,6 @@ targets:
     package: accounts_domain
   csharp:
     namespace: Accounts.Domain
+  wasm:
+    include_prefix: accounts/domain
+    module: ../domain/domain.mjs

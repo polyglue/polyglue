@@ -11,3 +11,5 @@ targets:
     package: accounts_repository
   csharp:
     namespace: Accounts.Repository
+  wasm:
+    include_prefix: accounts/repository
