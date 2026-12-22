@@ -13,7 +13,8 @@ import polyglue.support.PolyGlueResult;
 /** Calls every operation of a model partner from Java and records each passed case. The Java partner computes the expected answers. */
 final class JavaModelConsumer {
     private static final int LARGE_COUNT = 5000;
-    private static final List<String> COLLECTION_CASES = List.of("collections.array.empty", "collections.array.large", "collections.list.empty", "collections.list.large", "collections.list.duplicates", "collections.list.nested", "collections.set.empty", "collections.set.duplicates", "collections.map.empty", "collections.map.keys", "collections.map.nested");
+    private static final List<String> LIST_CASES = List.of("collections.array.empty", "collections.array.large", "collections.list.empty", "collections.list.large", "collections.list.duplicates", "collections.list.nested");
+    private static final List<String> KEYED_CASES = List.of("collections.set.empty", "collections.set.duplicates", "collections.map.empty", "collections.map.keys", "collections.map.nested");
     private static final List<String> MODEL_CASES = List.of("named-types.record.nested", "named-types.record.defaults", "named-types.variant.payload", "named-types.variant.payload-free", "named-types.constant.value", "named-types.generic.instantiation");
 
     private final ModelPartner partner;
@@ -66,7 +67,7 @@ final class JavaModelConsumer {
     private void verifyOrders() {
         boolean same = partner.reversedOrders(List.of(plain, full, repeated)).equals(List.of(repeated, full, plain));
 
-        for (List<String> ids : List.of(COLLECTION_CASES, MODEL_CASES)) {
+        for (List<String> ids : List.of(LIST_CASES, KEYED_CASES, MODEL_CASES)) {
             ids.forEach(id -> recorder.require(same, id, "record-and-collection"));
         }
     }

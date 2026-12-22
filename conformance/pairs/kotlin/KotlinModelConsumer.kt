@@ -55,7 +55,7 @@ internal class KotlinModelConsumer(private val partner: ModelPartner, provider: 
     private fun verifyOrders() {
         val same = partner.reversedOrders(listOf(plain, full, repeated)) == listOf(repeated, full, plain)
 
-        for (id in COLLECTION_CASES + MODEL_CASES) {
+        for (id in LIST_CASES + KEYED_CASES + MODEL_CASES) {
             recorder.require(same, id, "record-and-collection")
         }
     }
@@ -101,7 +101,8 @@ internal class KotlinModelConsumer(private val partner: ModelPartner, provider: 
 
     private companion object {
         const val LARGE_COUNT = 5000
-        val COLLECTION_CASES = listOf("collections.array.empty", "collections.array.large", "collections.list.empty", "collections.list.large", "collections.list.duplicates", "collections.list.nested", "collections.set.empty", "collections.set.duplicates", "collections.map.empty", "collections.map.keys", "collections.map.nested")
+        val LIST_CASES = listOf("collections.array.empty", "collections.array.large", "collections.list.empty", "collections.list.large", "collections.list.duplicates", "collections.list.nested")
+        val KEYED_CASES = listOf("collections.set.empty", "collections.set.duplicates", "collections.map.empty", "collections.map.keys", "collections.map.nested")
         val MODEL_CASES = listOf("named-types.record.nested", "named-types.record.defaults", "named-types.variant.payload", "named-types.variant.payload-free", "named-types.constant.value", "named-types.generic.instantiation")
     }
 }
