@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (16 tasks) | DOING (1 task) | BLOCKED (1 task) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (211 tasks, 30 days) |
+| TODO (16 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (212 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 |
@@ -17,9 +17,10 @@
 | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
 | **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
 | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
-| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
+| — | — | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
 | — | — | — | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 |
 | — | — | — | — | — | **[KB-560 · Use the IDL parameter names in C and Swift signatures](#kb-560)**<br>🟠 high · `fix` · 5/10 |
 | — | — | — | — | — | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
@@ -2174,11 +2175,12 @@ IDL `CancellationToken` values were rejected (sections 5 and 13). This card cove
 ### KB-403
 
 - **Title:** Generate C and C++ adapters for external types
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** C++ uses the host type as a direct argument or result of synchronous and async operations and inside records, variants, optionals, lists of records, results and map values whose representation owns no storage. Its proxies, bridges, async completions and conversions call the adapter, and an adapter failure is `ConversionFailed`. `examples/native-external-types` passed locally under ASan and UBSan with every one of these positions, and in the C workflow (run 50985536088 on 890e1971) with arguments, results and an async result. The CI run of the latest example is pending. C uses the representation. The remaining C++ positions moved to [KB-564](#kb-564).
+- **Finished:** 2026-12-22
+- **Progress:** C++ uses the host type as a direct argument or result of synchronous and async operations and inside records, variants, optionals, lists of records, results and map values whose representation owns no storage. Its proxies, bridges, async completions and conversions call the adapter, and an adapter failure is `ConversionFailed`. `examples/native-external-types` passed locally under ASan and UBSan with every one of these positions, and in the C workflow on c475fe48 (run 50994230984) with every one of them. C uses the representation. The remaining C++ positions moved to [KB-564](#kb-564).
 
 #### Description
 
