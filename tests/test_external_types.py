@@ -772,3 +772,90 @@ def test_objc_holds_a_host_type_over_a_scalar_as_an_object_its_adapter_reads_fro
     assert "NSNumber *representation = [APPOpenAdapter to:value error:nil];" in conversions and "return capture.captureBoolean(representation);" in conversions
     assert "capture.captureNominal<geo_mode_value>(representation, polyglue_private_valid_geo_mode_value)" in conversions
     assert "- (nullable APPCelsius *)add:(APPCelsius *)" in calls
+
+
+SPAN = "record Span {\n    start: int32;\n    point: GeoPoint;\n}\n"
+ROADS = """import geo.Span;
+
+record Road {
+    lanes: int32;
+    span: Span;
+}
+
+interface Planner {
+    widen(road: Road): Road;
+    async later(road: Road): Road;
+}
+"""
+
+
+# The importing module names only a record of the other module, and the external type stands inside that record.
+def write_importer(root: Path, descriptor_text: str, target: str, settings: str) -> Path:
+    write_module(root / "geo", {"types/geo-point.yaml": descriptor_text}, targets=f"targets:\n  {target}: {settings}\n")
+    (root / "geo/geo.idl").write_text(IDL + "\n" + SPAN, encoding="utf-8")
+    roads = root / "roads"
+    roads.mkdir()
+    (roads / "roads.idl").write_text(ROADS, encoding="utf-8")
+    config = roads / "module.yaml"
+    config.write_text(f"module: {{name: roads}}\nsources: [roads.idl]\ndependencies:\n  geo: {{path: ../geo/module.yaml}}\ntargets:\n  {target}: {settings}\n", encoding="utf-8")
+    return config
+
+
+def test_a_cpp_conversion_that_reaches_an_adapter_through_another_record_can_throw(tmp_path):
+    config = write_importer(tmp_path, DESCRIPTOR, "cpp", "{include_prefix: x}")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("cpp", output)
+    header = read_header(output / "include/x/roads.hpp")
+
+    assert "static ::roads::Road fromNative(const roads_road& value) {" in header
+    assert "const auto start = [&](::polyglue::abi::Token* operation) {" in header
+    submit = header[header.index("const auto submit") : header.index("auto completionOwner")]
+    assert "} catch (...) {" in submit
+    assert "(void)completionOwner.fail(error.status(), error.what());" in header
+
+
+def test_a_record_that_holds_an_optional_host_type_derives_no_equality(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord Visit {\n    point: optional<GeoPoint>;\n}\n\nrecord Tree {\n    point: GeoPoint;\n    children: list<Tree>;\n}\n", encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("cpp", output)
+    header = read_header(output / "geo.hpp")
+
+    for name in ("Visit", "Tree"):
+        body = header[header.index(f"struct {name} {{") : header.index("};", header.index(f"struct {name} {{"))]
+        assert "operator==" not in body
+
+
+def test_the_java_codecs_of_an_importing_module_use_the_adapters_of_the_records_they_copy(tmp_path):
+    config = write_importer(tmp_path, DESCRIPTOR.replace("  kotlin:", "  java:"), "java", "{include_prefix: x}")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("java", output)
+    sources = (output / "java/roads/PolyGlueCodecs.java").read_text(encoding="utf-8")
+
+    assert "com.app.maps.GeoPointAdapter.fromRepresentation(" in sources and "com.app.maps.GeoPointAdapter.toRepresentation(" in sources
+
+
+def test_swift_conversions_of_an_importing_module_throw_when_a_record_reaches_an_adapter(tmp_path):
+    config = write_importer(tmp_path, DESCRIPTOR.replace("  kotlin:", "  swift:"), "swift", "{}")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("swift", output)
+    source = (output / "roads.swift").read_text(encoding="utf-8")
+
+    assert "package func polyglueToNative(_ value: Road) throws -> roads_road {" in source and "span: try polyglueToNative(value.span)" in source
+    assert "package func polyglueFromNative(_ value: roads_road) throws -> Road {" in source and "span: try polyglueFromNative(value.span)" in source
+
+
+def test_objc_calls_of_an_importing_module_catch_a_conversion_that_reaches_an_adapter(tmp_path):
+    descriptor_text = DESCRIPTOR.replace("  kotlin:", "  objc:").replace("imports: [com.app.maps.GeoPoint, com.app.maps.GeoPointAdapter]", "includes: [GeoPoint.h]").replace("com.app.maps.", "")
+    config = write_importer(tmp_path, descriptor_text, "objc", "{include_prefix: x}")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("objc", output)
+    source = (output / "objc/roads-planner.mm").read_text(encoding="utf-8")
+    widen = source[source.index("widen") :]
+
+    assert "} catch (const polyglue::RuntimeError& failure) {" in widen

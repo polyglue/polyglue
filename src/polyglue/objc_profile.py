@@ -68,7 +68,7 @@ class ObjcProfile:
         self.span = span
         # The external types whose Objective-C mapping names a host class and adapter, which the public API uses in place of the representation.
         self.adapters = plan.adapters
-        self.adapted_types = plan.adapted_types
+        self.plan = plan
         self.swift_names = swift_names or ObjcSwiftNames()
         self.naming = naming
         imports = imports or {}
@@ -625,7 +625,7 @@ class ObjcProfile:
     # A call whose arguments or result reach an adapted external type can fail to convert, so its body catches the failure.
     def converts_externally(self, operation: NativeOperation) -> bool:
         types = (*(argument.type for argument in operation.arguments), operation.result)
-        return any(inner.external in self.adapters or inner.c_name in self.adapted_types for native_type in types for inner in NativePlan.nested(native_type))
+        return any(self.plan.adapts(native_type, "objc") for native_type in types)
 
     # An adapter returns nil to reject a value, so a number, a boolean, an enum or a flags representation crosses it as an NSNumber.
     def adapter_type(self, representation: NativeType) -> str:

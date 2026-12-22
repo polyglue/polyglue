@@ -290,6 +290,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     for identity in sorted(recursive):
         types[identity] = replace(types[identity], owned_name=owned_name(types[identity].c_name), captures_list=True)
 
+    adapter_languages = {identity: frozenset(language for language, mapping in external.targets.items() if mapping.adapter is not None) for identity, external in analysis.external_types.items()}
     captures_changed = bool(recursive)
 
     while captures_changed:
@@ -302,11 +303,12 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             buffers = current.captures_buffers or any(item.captures_buffers for item in resolved)
             weak = current.captures_weak or any(item.captures_weak for item in resolved)
 
-            capability = current.holds_capability or any(holds_capability(item) for item in resolved)
+            adapted = current.adapted | adapted_languages(resolved, adapter_languages)
+            capability = current.holds_capability or bool(adapted) or any(holds_capability(item) for item in resolved)
             callbacks = current.holds_callbacks or any(holds_callbacks(item) for item in resolved)
 
-            if (providers, buffers, weak, capability, callbacks) != (current.captures_providers, current.captures_buffers, current.captures_weak, current.holds_capability, current.holds_callbacks):
-                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, captures_weak=weak, holds_capability=capability, holds_callbacks=callbacks)
+            if (providers, buffers, weak, capability, callbacks, adapted) != (current.captures_providers, current.captures_buffers, current.captures_weak, current.holds_capability, current.holds_callbacks, current.adapted):
+                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, captures_weak=weak, holds_capability=capability, holds_callbacks=callbacks, adapted=adapted)
                 captures_changed = True
 
     # A list inside a cycle needs only a forward declaration of its element, so the order ignores the edges within a cycle.
@@ -321,7 +323,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         graph.add(enum_node(definition))
 
     record_order = tuple(TopologicalSorter(record_graph).static_order())
-    adapted = {identity for identity, external in analysis.external_types.items() if any(mapping.adapter is not None for mapping in external.targets.values())}
 
     for identity in record_order:
         record = records[identity]
@@ -341,9 +342,11 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             captures_weak = any(field.type.captures_weak for field in fields)
             types[identity] = replace(record.type, owned_name=owned_name(record.type.c_name), captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers, captures_weak=captures_weak)
 
+        adapted = adapted_languages((field.type for field in fields), adapter_languages)
+
         # A host type keeps its own equality, which PolyGlue cannot see, so a record that holds an external type converted by an adapter on any target derives no equality on any target.
-        if any(holds_capability(field.type) or field.type.external in adapted for field in fields):
-            types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields))
+        if adapted or any(holds_capability(field.type) for field in fields):
+            types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields), adapted=adapted)
 
         lowered = NativeRecord(types[identity], fields)
         layouts[record.type.c_name] = lowered
@@ -726,6 +729,12 @@ def holds_capability(native_type: NativeType) -> bool:
 
     inner = (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value, *native_type.result_arguments)
     return any(holds_capability(item) for item in inner if item is not None)
+
+
+# The languages whose adapters convert an external type at any depth of the types, including the fields of the records they hold.
+def adapted_languages(native_types: Iterable[NativeType], languages: Mapping[tuple[str, ...], frozenset[str]]) -> frozenset[str]:
+    nested = (item for native_type in native_types for item in NativePlan.nested(native_type))
+    return frozenset().union(*(item.adapted | languages.get(item.external, frozenset()) for item in nested))
 
 
 # A callback at any depth of the type, including the fields of the records it holds.

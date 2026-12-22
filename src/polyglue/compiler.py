@@ -590,7 +590,7 @@ class Compiler:
             environment.globals["swift_closure"] = lambda invoke: swift_closure(invoke, call_only, external, callbacks)
             environment.filters["swift_parameter"] = swift_parameter
             environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_label=swift_label, swift_argument=swift_argument, swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable, adapters=plan.adapters))
-            adapted_types = plan.adapted_types
+            adapted_types = plan.adapted_types("swift")
             # The modules that declare the host types and adapters of the Swift mappings, which the generated file imports.
             adapter_imports = sorted({name for mapping in plan.adapters.values() for name in (*mapping.references, *(mapping.adapter.references if mapping.adapter is not None else ()))})
             environment.globals.update(adapted_types=adapted_types, external_representations=plan.external_representations, adapter_imports=adapter_imports)

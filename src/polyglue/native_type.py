@@ -31,6 +31,8 @@ class NativeType:
     holds_capability: bool = False
     # A record that holds a callback at any depth, which a target without async callbacks cannot pass through an async operation.
     holds_callbacks: bool = False
+    # The languages whose adapters convert an external type that a record holds at any depth, also inside the records of other modules, so converting the record on them can fail.
+    adapted: frozenset[str] = frozenset()
     record_element: "NativeType | None" = None
     variant: bool = False
     temporal: str = ""

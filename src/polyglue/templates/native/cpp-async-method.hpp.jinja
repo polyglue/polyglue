@@ -2,8 +2,9 @@
 {% set captures_lists = operation.arguments | selectattr("type.captures_list") | list %}
 {% set captures_providers = operation.arguments | selectattr("type.captures_providers") | list %}
 {# An adapter can fail while it converts an argument, so a start that converts one may throw. #}
-{% set adapts_arguments = operation.arguments | selectattr("type.external", "in", plan.cpp_adapters) | list %}
-        const auto start = [&](::polyglue::abi::Token* operation){% if not captures_lists and not captures_providers and not adapts_arguments %} noexcept{% endif %} {
+{% set adapts = namespace(argument=false) %}
+{% for arg in operation.arguments if plan.adapts(arg.type, "cpp") %}{% set adapts.argument = true %}{% endfor %}
+        const auto start = [&](::polyglue::abi::Token* operation){% if not captures_lists and not captures_providers and not adapts.argument %} noexcept{% endif %} {
 {% if captures_lists %}
             ::polyglue::detail::ListValue listValues;
 {% endif %}

@@ -37,8 +37,6 @@ class KotlinProfile:
         plan = InstanceNaming.plan(plan, self.instance_names())
         # The Java profile of the same module when Java owns its records, enums, flags and variants, so the Kotlin bindings use those classes and their codecs (section 9.5).
         self.models = models
-        # The external types whose Kotlin mapping names a host type and adapter, which the public API uses in place of the representation.
-        self.adapters = plan.adapters
         self.package = package if package is not None else plan.namespace.replace("::", ".")
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         # Kotlin code names this package with each part quoted, also when the profile names a Java package.
@@ -49,6 +47,8 @@ class KotlinProfile:
         self.header = header or module_file_stem(plan.module)
         self.constants = "".join(NAME_WORDS.resolve(part, "PascalCase") for part in plan.module) + "Constants"
         self.merged = self.merge(plan, self.imports)
+        # The external types whose mapping names a host type and adapter, which the public API uses in place of the representation, with those that the records of other modules hold.
+        self.adapters = self.merged.adapters
         self.callback_arities = {interface.c_name: len(interface.operations[0].arguments) for interface in plan.interfaces if interface.callback}
         self.unsigned_arrays = any(array.identity[0] == "array" and array.identity[1].startswith("uint") for array in self.merged.arrays)
         names = RESERVED_TYPES | ({self.constants} if plan.constants else set())

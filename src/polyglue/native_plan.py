@@ -130,23 +130,15 @@ class NativePlan:
         roots.extend(root for operation in self.operations for root in (operation.result, *(argument.type for argument in operation.arguments)))
         return tuple(item for root in roots for item in NativePlan.nested(root))
 
-    # The records, variants and containers that hold an external type the target's adapter converts, directly or through another value, so converting them can fail.
-    @property
-    def adapted_types(self) -> frozenset[str]:
-        held = self.held_types
-        adapted: set[str] = set()
+    # Converting this type in the language runs an adapter, at any depth and also inside the records of other modules, so it can fail.
+    def adapts(self, native_type: NativeType, language: str) -> bool:
+        adapters = self.cpp_adapters if language == "cpp" else self.adapters
+        return any(item.external in adapters or language in item.adapted for item in NativePlan.nested(native_type))
 
-        def holds(native_type: NativeType) -> bool:
-            return native_type.external in self.adapters or (native_type.c_name in adapted and not native_type.external)
-
-        while True:
-            found = {record.type.c_name for record in self.records if any(holds(item) for field in record.fields for item in NativePlan.nested(field.type))}
-            found.update(native_type.c_name for native_type in held if not native_type.external and any(holds(item) for item in NativePlan.nested(native_type)[1:]))
-
-            if found <= adapted:
-                return frozenset(adapted)
-
-            adapted |= found
+    # The records, variants and containers whose conversion on the target runs an adapter, by C name.
+    def adapted_types(self, language: str) -> frozenset[str]:
+        held = (*(record.type for record in self.records), *(replace(native_type, external=()) for native_type in self.held_types))
+        return frozenset(native_type.c_name for native_type in held if self.adapts(native_type, language))
 
     # The representation of each external type the target's adapter converts, which the adapter makes and reads.
     @property

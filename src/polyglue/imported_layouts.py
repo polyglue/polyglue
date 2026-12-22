@@ -24,7 +24,9 @@ class ImportedLayouts:
         layouts = unique(plan.value_layouts, [layout for other in imported for layout in other.value_layouts])
         results = unique(plan.results, [result for other in imported for result in other.results])
         arrays = unique(plan.arrays, [array for other in imported for array in other.arrays])
-        return replace(plan, value_layouts=layouts, results=results, arrays=arrays)
+        # An imported record converts its external types here too, through the adapters its own module names.
+        adapters = {identity: mapping for other in (*imported, plan) for identity, mapping in other.adapters.items()}
+        return replace(plan, value_layouts=layouts, results=results, arrays=arrays, adapters=adapters)
 
     @staticmethod
     def c_name(layout: NativeRecord | NativeType) -> str:
