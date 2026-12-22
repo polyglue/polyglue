@@ -67,6 +67,14 @@ jobs:
           cmake --build build/accounts-c --parallel
           ctest --test-dir build/accounts-c --output-on-failure --output-junit junit.xml
 
+      - name: External types
+        run: |
+          uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target c --output build/external-types-c
+          uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target cpp --output build/external-types-cpp
+          cmake -S examples/native-external-types -B build/external-types -DPOLYGLUE_C_BUNDLE="$PWD/build/external-types-c" -DPOLYGLUE_CPP_BUNDLE="$PWD/build/external-types-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/external-types --parallel
+          ctest --test-dir build/external-types --output-on-failure --output-junit junit.xml
+
       - name: Constants
         run: |
           uv run --locked polyglue generate --config examples/native-constants/module.yaml --target c --output build/generated-constants

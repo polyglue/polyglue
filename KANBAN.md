@@ -2178,7 +2178,7 @@ IDL `CancellationToken` values were rejected (sections 5 and 13). This card cove
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** External types are public symbols of their module: the IDL names them, other modules import them, also with an alias, and every use is checked as its representation. A target whose descriptor exposes the representation generates it in place, and the generated C++ compiles. A use on a target with an adapter fails with `NATIVE_UNSUPPORTED` at the IDL location. The C++ host types and adapter calls are next.
+- **Progress:** C++ uses the host type as a direct argument or result of synchronous and async operations, and its proxies, bridges and async completions convert through the adapter, with an adapter failure reported as `ConversionFailed`. `examples/native-external-types` passed locally, also under ASan and UBSan, and runs in the C workflow. C uses the representation. Adapters in record fields, variant cases, callbacks and containers are rejected with `NATIVE_UNSUPPORTED` and remain to be generated.
 
 #### Description
 
@@ -2186,8 +2186,9 @@ Convert external types through explicit C and C++ host adapters (section 5). Dep
 
 #### Acceptance criteria
 
-- [ ] A user descriptor and adapter generate and run in C and C++ from an installed generator.
-- [ ] Conversion failures surface as typed runtime errors.
+- [x] A user descriptor and adapter generate and run in C and C++ from an installed generator. The C check calls the C++ provider through the adapter in `examples/native-external-types`, built from the locked generator.
+- [x] Conversion failures surface as typed runtime errors. An adapter that rejects an argument, a result or an async result fails the call with `POLYGLUE_CONVERSION_FAILED`.
+- [ ] Record fields, variant cases, callbacks and containers convert through the C++ adapter.
 
 #### Attachments
 

@@ -7,7 +7,8 @@ extern "C" {% if not owner_class %}inline {% endif %}polyglue_status POLYGLUE_CA
     auto& provider = *static_cast<polyglue_holder_{{ interface.c_name }}*>(cookie)->provider;
 {% endif %}
     const auto submit = [](::polyglue::abi::Token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
-{% if operation.result.captures_list or operation.result.captures_providers %}
+{# An adapter that fails to convert the result fails the operation with its status instead of escaping the completion. #}
+{% if operation.result.captures_list or operation.result.captures_providers or operation.result.external in plan.cpp_adapters %}
         ::polyglue::abi::ErrorDetails* details = nullptr;
         ::polyglue::Status failure;
 

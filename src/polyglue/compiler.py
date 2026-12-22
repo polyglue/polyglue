@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 from dataclasses import replace
 from hashlib import sha256
 from importlib.metadata import version
@@ -44,6 +43,9 @@ from polyglue.wasm_profile import WasmProfile
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
+# The positions where a target converts an external type through the adapter its descriptor names.
+ADAPTER_POSITIONS = {"cpp": frozenset({"operation"})}
+POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside another type"}
 BINARY_FILES = {
     "csharp": {"support/csharp/runtime/PolyGlueBinary.cs": "csharp-binary.cs.jinja"},
     "dart": {"dart-support/lib/polyglue_binary.dart": "dart-binary.dart.jinja"},
@@ -134,16 +136,21 @@ class Compiler:
         if named and library is None:
             raise SemanticError("IMPLEMENTATION_LIBRARY", f"{', '.join(named)} name a {'JavaScript' if target == 'wasm' else 'Dart'} implementation, so set targets.{target}.implementations to the library that defines it", span)
 
-    # A target carries an external type as its canonical representation, so it generates one only where the descriptor exposes the representation on it.
+    # A target carries an external type through its adapter only where it generates the conversion, and everywhere as the representation the descriptor exposes on it.
     @staticmethod
-    def check_external_uses(analysis: SourceAnalysis, manifests: Mapping[tuple[str, ...], SourceManifest], manifest: SourceManifest, target: str) -> None:
+    def check_external_uses(analysis: SourceAnalysis, manifest: SourceManifest, target: str) -> None:
         reachable = {manifest.name}.union(*(scope.reachable for scope in analysis.scopes if scope.header.name == manifest.name))
 
-        for (module, identity), span in sorted(analysis.external_uses.items()):
-            external = next(item for item in manifests[identity[:-1]].external_types if item.name == identity[-1])
+        for (module, identity, position), span in sorted(analysis.external_uses.items()):
+            external = analysis.external_types[identity]
 
-            if module in reachable and external.targets[target].adapter is not None:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Module {'.'.join(module)} uses external type {'.'.join(identity)}, whose {target} adapter in {external.descriptor} is not generated yet. Set targets.{target}.expose_representation in the descriptor to use its representation on {target}.", span)
+            # Every target that holds C++ implementation code converts with the C++ adapter, so its positions apply to each of them.
+            for language in sorted({target, "cpp"} & external.targets.keys()):
+                converted = position in ADAPTER_POSITIONS.get(language, frozenset())
+
+                if module in reachable and external.targets[language].adapter is not None and not converted:
+                    limit = "converts an external type only as a direct operation argument or result" if language in ADAPTER_POSITIONS else "is not generated yet"
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"Module {'.'.join(module)} uses external type {'.'.join(identity)} {POSITION_NAMES[position]}. A {language} adapter {limit}, so set targets.{language}.expose_representation in {external.descriptor} to use its representation on {language}.", span)
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()
@@ -158,7 +165,7 @@ class Compiler:
         if unmapped:
             raise unmapped[0].document.error("EXTERNAL_TYPE_TARGET", f"External type {unmapped[0].name} has no mapping for the target {target}. Add targets.{target} to {unmapped[0].descriptor}.", "targets")
 
-        self.check_external_uses(analysis, manifests, manifest, target)
+        self.check_external_uses(analysis, manifest, target)
 
         header = self.native_header(manifest, target)
 

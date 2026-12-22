@@ -46,6 +46,8 @@ class NativeType:
     generic_arguments: "tuple[NativeType, ...]" = ()
     # The module that defines the generic record of an instance, whose C++ namespace holds the template the instance specializes.
     generic_module: tuple[str, ...] = ()
+    # The external type the IDL names where this type is its canonical representation.
+    external: tuple[str, ...] = ()
 
     # A stream codec is a private C++ type, named from the stream identity so that public stream types never show C names.
     @property

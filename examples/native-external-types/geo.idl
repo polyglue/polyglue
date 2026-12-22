@@ -1,0 +1,13 @@
+// A point on the map, which C++ code holds as its own app::maps::GeoPoint class.
+record GeoPointValue {
+    latitude: float64;
+    longitude: float64;
+}
+
+// Tracks where the user is. GeoPoint is an external type, described in types/geo-point.yaml.
+interface LocationService +cpp {
+    static create(): LocationService;
+    current(): GeoPoint;
+    move(point: GeoPoint, meters: float64): GeoPoint;
+    async last(): GeoPoint;
+}

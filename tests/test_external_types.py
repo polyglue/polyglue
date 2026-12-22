@@ -260,16 +260,72 @@ def test_another_module_imports_an_external_type_with_an_alias_and_names_it_qual
     assert "::geo::GeoPointValue start;" in header and "::geo::GeoPointValue end;" in header and "GeoPoint note;" in header
 
 
-def test_a_use_on_a_target_with_an_adapter_fails_at_the_idl_location_before_any_write(tmp_path):
-    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
-    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord Visit {\n    point: GeoPoint;\n}\n", encoding="utf-8")
+ADAPTED_USE = """
+interface Locations +cpp {
+    static create(): Locations;
+    current(): GeoPoint;
+    move(point: GeoPoint, meters: float64): GeoPoint;
+    async last(): GeoPoint;
+}
+"""
 
-    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint, whose cpp adapter in types/geo-point.yaml is not generated yet") as raised:
+
+def test_a_cpp_adapter_converts_direct_arguments_and_results(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "geo/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("cpp", output)
+    header = (output / "geo.hpp").read_text(encoding="utf-8")
+
+    assert "virtual ::app::maps::GeoPoint move(::app::maps::GeoPoint point, double meters) = 0;" in header
+    assert "virtual ::polyglue::Future<::app::maps::GeoPoint> last() = 0;" in header
+    assert "::polyglue::detail::ExternalConversion::run([&] { return ::app::maps::GeoPointAdapter::fromRepresentation(Conversion<geo_geo_point_value>::fromNative(arg1)); })" in header
+    assert "::polyglue::detail::ExternalConversion::run([&] { return ::app::maps::GeoPointAdapter::toRepresentation(value); })" in header
+    assert header.index("#include <app/maps/geo-point.hpp>") < header.index("struct GeoPointValue {") < header.index("#include <geo-point-adapter.hpp>") < header.index("class Locations {")
+
+
+@pytest.mark.parametrize(
+    ("use", "line", "where"), [("record Visit {\n    point: GeoPoint;\n}\n", 16, "in a record field or variant case"), ("interface Visits +cpp {\n    static create(): Visits;\n    all(): list<GeoPoint>;\n}\n", 17, "inside another type"), ("callback Located(point: GeoPoint): void;\n", 15, "in a callback")]
+)
+def test_a_cpp_adapter_rejects_other_positions_at_the_idl_location_before_any_write(tmp_path, use, line, where):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=f"uses external type geo.GeoPoint {where}. A cpp adapter converts an external type only as a direct operation argument or result, so set targets.cpp.expose_representation in types/geo-point.yaml") as raised:
         Compiler.from_file(config).generate("cpp", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
-    assert raised.value.span.source_name.endswith("geo.idl") and raised.value.span.line == 16
+    assert raised.value.span.source_name.endswith("geo.idl") and raised.value.span.line == line
     assert not (tmp_path / "out").exists()
+
+
+def test_every_target_follows_the_cpp_adapter_and_a_managed_adapter_is_not_generated(tmp_path):
+    exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
+    config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
+    (tmp_path / "field/geo.idl").write_text(IDL + "\nrecord Visit {\n    point: GeoPoint;\n}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="A cpp adapter converts an external type only as a direct operation argument or result"):
+        Compiler.from_file(config).generate("kotlin", tmp_path / "out")
+
+    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "managed/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A kotlin adapter is not generated yet") as raised:
+        Compiler.from_file(config).generate("kotlin", tmp_path / "out")
+
+    assert raised.value.code == "NATIVE_UNSUPPORTED"
+
+
+def test_an_interface_cannot_inherit_from_an_external_resource(tmp_path):
+    resource = descriptor(**{"name: GeoPoint": "name: TrackerHandle", "geo.GeoPointValue": "geo.Tracker", "semantics: value": "semantics: resource", "ownership: value": "ownership: owned"})
+    config = write_module(tmp_path / "geo", {"types/tracker.yaml": resource})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\ninterface Fleet : TrackerHandle {\n    size(): int32;\n}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError) as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "INVALID_BASE_TYPE"
 
 
 @pytest.mark.parametrize(("use", "code"), [("GeoPoint<int32>", "TYPE_ARITY"), ("array<GeoPoint>", "INVALID_ARRAY_ELEMENT"), ("Box<GeoPoint<int32>>", "TYPE_ARITY")])

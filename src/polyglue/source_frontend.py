@@ -79,7 +79,7 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
     references = bind_value_references(units, scopes)
     validate_reference_types(units, scopes, references, aliases)
     scalar_values, collection_values = evaluate_source_values(units, scopes, references, aliases)
-    return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values, operations, instances, external_uses)
+    return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values, operations, instances, external_uses, MappingProxyType(dict(externals)))
 
 
 # Limit diagnostics name the dependency path that brought a module into the invocation.

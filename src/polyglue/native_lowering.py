@@ -14,6 +14,7 @@ from polyglue.declaration import Declaration
 from polyglue.declaration_kind import DeclarationKind
 from polyglue.declared_availability import DeclaredAvailability
 from polyglue.enum_body import EnumBody
+from polyglue.external_target import ExternalTarget
 from polyglue.generic_instance import GenericInstance
 from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
@@ -449,6 +450,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         collect_notes(analysis, entries, types, records, enums, lowered_interfaces, lowered_constants),
         prefix,
         tuple((declaration.name, types[identity].instance, declaration.public) for identity, declaration, _ in specializations),
+        cpp_adapters(analysis, module),
     )
     declared.declare(plan, {identity: declaration.span for identity, (declaration, _) in entries.items()}, source_span)
     return plan
@@ -711,7 +713,7 @@ def resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], Na
         arguments = tuple(resolve_record_type(argument, types) for argument in native_type.result_arguments)
         return replace(native_type, result_arguments=arguments, captures_list=any(item.captures_list for item in arguments), captures_providers=any(item.captures_providers for item in arguments), captures_buffers=any(item.captures_buffers for item in arguments))
 
-    return types[native_type.identity] if native_type.record else native_type
+    return replace(types[native_type.identity], external=native_type.external) if native_type.record else native_type
 
 
 # A capability leaf keeps its identity instead of a value, at any depth of the type.
@@ -1111,6 +1113,10 @@ def lower_stream(node: TypeExpression, scope: SourceScope, types: dict[tuple[str
 
 
 def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, result: bool = False, parameter: bool = False) -> NativeType:
+    # An external type lowers as its representation, marked with the external type a target may convert it to.
+    if node.external:
+        return replace(lower_type(replace(node, external=()), scope, types, prefix, result=result, parameter=parameter), external=node.external)
+
     if node.builtin:
         if node.name == ("optional",):
             payload = lower_result(node.arguments[0], scope, types, prefix) if node.arguments[0].name == ("Result",) else lower_type(node.arguments[0], scope, types, prefix)
@@ -1204,6 +1210,13 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
         return types[types[identity].identity]
 
     raise unsupported(f"Native type is not implemented: {'.'.join(node.name)}", node.span)
+
+
+# The external types a module names whose C++ mapping converts through an adapter.
+def cpp_adapters(analysis: SourceAnalysis, module: tuple[str, ...]) -> dict[tuple[str, ...], ExternalTarget]:
+    used = sorted({identity for user, identity, _ in analysis.external_uses if user == module})
+    mappings = {identity: analysis.external_types[identity].targets.get("cpp") for identity in used}
+    return {identity: mapping for identity, mapping in mappings.items() if mapping is not None and mapping.adapter is not None}
 
 
 # Elements that need their own storage, such as optionals and inner lists, cross as an array of element values.

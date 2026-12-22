@@ -1,0 +1,8 @@
+module:
+  name: geo
+sources: [geo.idl]
+external_types:
+  - types/geo-point.yaml
+targets:
+  c: {}
+  cpp: {}

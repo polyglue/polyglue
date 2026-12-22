@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from polyglue.contract_fingerprint import ContractFingerprint
+from polyglue.external_target import ExternalTarget
 from polyglue.native_alias import NativeAlias
 from polyglue.native_enum import NativeEnum
 from polyglue.native_field import NativeField
@@ -36,6 +37,18 @@ class NativePlan:
     prefix: str = ""
     # Each specialize declaration of the module as its name, the generic instance it names and whether it is public, which the manifest records.
     specializations: tuple[tuple[str, str, bool], ...] = ()
+    # The external types whose C++ mapping names a host type and adapter, which every C++ signature uses in place of the representation.
+    cpp_adapters: Mapping[tuple[str, ...], ExternalTarget] = field(default_factory=dict)
+
+    # The headers of every host type the C++ signatures name, in a stable order.
+    @property
+    def cpp_host_headers(self) -> tuple[str, ...]:
+        return tuple(sorted({header for mapping in self.cpp_adapters.values() for header in mapping.references}))
+
+    # The headers of every adapter, which come after the representations they convert.
+    @property
+    def cpp_adapter_headers(self) -> tuple[str, ...]:
+        return tuple(sorted({header for mapping in self.cpp_adapters.values() for header in mapping.adapter.references}))
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:

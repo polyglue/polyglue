@@ -1,7 +1,9 @@
     {{ result_type(operation) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
 {% set captures_lists = operation.arguments | selectattr("type.captures_list") | list %}
 {% set captures_providers = operation.arguments | selectattr("type.captures_providers") | list %}
-        const auto start = [&](::polyglue::abi::Token* operation){% if not captures_lists and not captures_providers %} noexcept{% endif %} {
+{# An adapter can fail while it converts an argument, so a start that converts one may throw. #}
+{% set adapts_arguments = operation.arguments | selectattr("type.external", "in", plan.cpp_adapters) | list %}
+        const auto start = [&](::polyglue::abi::Token* operation){% if not captures_lists and not captures_providers and not adapts_arguments %} noexcept{% endif %} {
 {% if captures_lists %}
             ::polyglue::detail::ListValue listValues;
 {% endif %}

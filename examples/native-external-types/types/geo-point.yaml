@@ -1,0 +1,17 @@
+schema_version: 1
+name: GeoPoint
+version: "1.0.0"
+representation: geo.GeoPointValue
+semantics: value
+ownership: value
+targets:
+  c:
+    expose_representation: true
+  cpp:
+    type: app::maps::GeoPoint
+    includes: [app/maps/geo-point.hpp]
+    adapter:
+      type: app::maps::GeoPointAdapter
+      includes: [app/maps/geo-point-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from polyglue.collection_value import CollectionValue
 from polyglue.declaration import Declaration
+from polyglue.external_type import ExternalType
 from polyglue.generic_instance import GenericInstance
 from polyglue.resolved_operation import ResolvedOperation
 from polyglue.scalar_value import ScalarValue
@@ -22,5 +23,7 @@ class SourceAnalysis:
     collection_values: Mapping[SourceSpan, CollectionValue]
     operations: Mapping[tuple[str, ...], tuple[ResolvedOperation, ...]]
     instances: Mapping[str, GenericInstance]
-    # Where each module first names each external type it uses, keyed by the module and the external type.
-    external_uses: Mapping[tuple[tuple[str, ...], tuple[str, ...]], SourceSpan]
+    # Where each module first names each external type it uses in each position, keyed by the module, the external type and the position.
+    external_uses: Mapping[tuple[tuple[str, ...], tuple[str, ...], str], SourceSpan]
+    # The external types of every module, by identity.
+    external_types: Mapping[tuple[str, ...], ExternalType]
