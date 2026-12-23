@@ -128,6 +128,11 @@ int main() {
         CHECK(catalog->settle(polyglue::Result<std::vector<app::domain::Refund>, std::string>::success({{8}})) == 8);
         CHECK(catalog->notify([](int32_t code) { return code * 2; }) == 10 && catalog->notify(std::nullopt) == 0);
 
+        // A weak reference to a service names the implementation that its slot holds.
+        polyglue::ServiceRegistry::set<app::domain::Bell>(std::make_shared<Bell>());
+        CHECK(catalog->watch(polyglue::WeakRef<app::domain::Bell>(polyglue::ServiceRegistry::get<app::domain::Bell>())) == 4);
+        polyglue::ServiceRegistry::clear<app::domain::Bell>();
+
         const auto label = catalog->label();
         CHECK(label.shade == repository::DEFAULT_SHADE && label.accents.size() == 2 && label.accents[0] == app::domain::Shade::Light && label.text == "none");
         polyglue::ServiceRegistry::clear<repository::Catalog>();

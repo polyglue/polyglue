@@ -1,4 +1,4 @@
-#include <polyglue/value.h>
+#include <polyglue/value-capture.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -123,7 +123,19 @@ static void verify_admitted_conversion(void) {
     CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
 }
 
+static void verify_measures(void) {
+    uint64_t total = 1;
+    const polyglue_bytes_view text = {(const uint8_t*)"abc", 3};
+
+    CHECK(polyglue_value_measure(POLYGLUE_VALUE_UTF8, text, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_value_measure(POLYGLUE_VALUE_UTF8, text, &total) == POLYGLUE_OK && total == 4);
+    CHECK(polyglue_items_measure(&text, 1, 16, 8, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_items_measure(NULL, 1, 16, 8, &total) == POLYGLUE_INVALID_ARGUMENT && total == 4);
+    CHECK(polyglue_items_measure(&text, 1, 16, 8, &total) == POLYGLUE_OK && total == 28);
+}
+
 int main(void) {
+    verify_measures();
     verify_validation();
     verify_ownership();
     verify_admitted_conversion();

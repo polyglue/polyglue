@@ -8,6 +8,10 @@
 #define POLYGLUE_DEFAULT_MAX_CONTAINER_ELEMENTS UINT64_C(1048576)
 
 static inline polyglue_status polyglue_value_measure(polyglue_value_kind kind, polyglue_bytes_view view, uint64_t* total) {
+    if (!total) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
     const polyglue_status status = polyglue_value_validate(kind, view, NULL);
 
     if (status != POLYGLUE_OK) {
@@ -24,7 +28,7 @@ static inline polyglue_status polyglue_value_measure(polyglue_value_kind kind, p
 
 /* The aligned item array of one list, set or map counts against the same limit as the bytes its items own. */
 static inline polyglue_status polyglue_items_measure(const void* items, uint64_t count, uint64_t itemSize, uint64_t alignment, uint64_t* total) {
-    if (count != 0 && !items) {
+    if (!total || (count != 0 && !items)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
