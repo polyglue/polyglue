@@ -132,13 +132,16 @@ class Compiler:
         for part in output.relative_to(root).parts[:-1]:
             current = current / part
 
-            if current.is_symlink() or (current.exists() and not current.is_dir()):
-                raise SemanticError("OUTPUT_PATH", f"Configured output path component is not a plain directory: {current}", self.config_span())
-
             try:
-                current.mkdir(exist_ok=True)
+                blocked = current.is_symlink() or (current.exists() and not current.is_dir())
+
+                if not blocked:
+                    current.mkdir(exist_ok=True)
             except OSError as error:
                 raise SemanticError("OUTPUT_WRITE", f"Could not create the output folder {current}: {error.strerror}", self.config_span()) from error
+
+            if blocked:
+                raise SemanticError("OUTPUT_PATH", f"Configured output path component is not a plain directory: {current}", self.config_span())
 
         return output
 
