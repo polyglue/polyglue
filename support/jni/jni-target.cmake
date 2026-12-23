@@ -12,6 +12,12 @@ if(POLYGLUE_JNI_ON_LOAD)
     target_compile_definitions(polyglue-jni PRIVATE POLYGLUE_JNI_ON_LOAD)
 endif()
 
+# A JDK on Windows loads its own copy of the C++ runtime first, and many JDKs bring one older than 14.40, where the constant std::mutex of a newer compiler crashes. Every source of the app binary builds the mutex the older runtime knows.
+if(MSVC)
+    target_compile_definitions(polyglue-runtime PRIVATE _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
+    target_compile_definitions(polyglue-jni PUBLIC _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
+endif()
+
 if(NOT ANDROID)
     find_package(JNI REQUIRED OPTIONAL_COMPONENTS JVM)
     target_include_directories(polyglue-jni SYSTEM PUBLIC ${JNI_INCLUDE_DIRS})

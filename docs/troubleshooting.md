@@ -12,6 +12,7 @@ This page lists problems that show up when you build or run an app with PolyGlue
 - [🔤 A Name Is a Keyword in C or C++](#-a-name-is-a-keyword-in-c-or-c)
 - [🧩 An Imported Module Needs a Header Prefix](#-an-imported-module-needs-a-header-prefix)
 - [☕ Java and Kotlin Want the Same Package](#-java-and-kotlin-want-the-same-package)
+- [🪟 Java on Windows Crashes in msvcp140.dll](#-java-on-windows-crashes-in-msvcp140dll)
 - [🟪 A C# Type Matches Its Namespace](#-a-c-type-matches-its-namespace)
 
 ## 🚫 The First Call Fails With MissingBinary
@@ -177,6 +178,20 @@ targets:
     package: accounts.domain
   kotlin: {}
 ```
+
+## 🪟 Java on Windows Crashes in msvcp140.dll
+
+The JVM stops with `EXCEPTION_ACCESS_VIOLATION` and names `msvcp140.dll`, the C++ runtime. The JDK loads its own copy of that file first, and many JDKs bring a version older than 14.40. Code from a newer Visual Studio then crashes when it locks a `std::mutex`.
+
+The PolyGlue support and every target that links it already build for the older runtime. Another C++ library in your app needs the same definition:
+
+🧰 **CMake · Build a Library for the C++ Runtime of the JDK**
+
+```cmake
+target_compile_definitions(my_library PRIVATE _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
+```
+
+You can also use a newer JDK, such as Corretto 17.0.21, which brings a current runtime.
 
 ## 🟪 A C# Type Matches Its Namespace
 
