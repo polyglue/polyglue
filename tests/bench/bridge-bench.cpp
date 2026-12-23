@@ -6,6 +6,7 @@
 #include <polyglue/value.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -13,8 +14,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <latch>
 #include <new>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace polyglue::bench {
@@ -44,7 +47,7 @@ class AllocationCounter {
     }
 };
 
-// Times one bridge path many times and records the median and tail per operation, with allocations and data copies per operation. The numbers are evidence for later thresholds, never a pass or fail gate.
+// Times one bridge path many times and records the median and tail per operation, its throughput, its allocations and data copies per operation, the queue it keeps and what it leaves alive. The numbers are evidence for later thresholds, never a pass or fail gate.
 class BridgeBench {
    public:
     struct Case {
@@ -65,6 +68,7 @@ class BridgeBench {
             {"native virtual call", [] {}, [] { sink += native->call(7); }, [] {}},
             {"provider call through the C ABI", prepareProvider, [] { callProvider(); }, finishProvider},
             {"async start, inline completion and claim", prepareProvider, [] { asyncRoundTrip(); }, finishProvider},
+            {"async round trip behind 64 waiting calls", prepareQueue, [] { advanceQueue(); }, finishQueue},
             {"text value copy, 1 KiB", [] {}, [] { copyValue(POLYGLUE_VALUE_UTF8, 1024); }, [] {}},
             {"int32 array copy, 1024 elements", [] {}, [] { copyArray(); }, [] {}},
             {"text list copy, 16 elements", [] {}, [] { copyList(); }, [] {}},
@@ -81,7 +85,7 @@ class BridgeBench {
             first = false;
         }
 
-        json += "]}\n";
+        json += "," + measureConcurrentClose(samples) + "]}\n";
         CHECK(polyglue_context_close(context, nullptr) == POLYGLUE_OK);
         CHECK(polyglue_context_release(context, nullptr) == POLYGLUE_OK);
 
@@ -112,7 +116,26 @@ class BridgeBench {
         std::uint64_t(POLYGLUE_CALL* call)(void* cookie, std::uint64_t value);
     };
 
+    struct Measurement {
+        std::vector<double> timings;
+        double operations;
+        double elapsed;
+        std::uint64_t allocations;
+        std::uint64_t copies;
+        std::uint64_t waitingOperations;
+        std::uint64_t queuedBytes;
+        std::int64_t retainedObjects;
+        std::int64_t retainedBytes;
+    };
+
+    struct WaitingCall {
+        polyglue_async_invocation invocation;
+        polyglue_token operation;
+    };
+
     static constexpr polyglue_contract_id contract{{77}};
+    static constexpr std::size_t queueDepth = 64;
+    static constexpr std::size_t closingCallers = 4;
     static inline polyglue_token context{};
     static inline polyglue_token provider{};
     static inline polyglue_token data{};
@@ -121,6 +144,8 @@ class BridgeBench {
     static inline std::vector<std::uint8_t> payload = std::vector<std::uint8_t>(65536, 'a');
     static inline std::vector<std::int32_t> numbers = std::vector<std::int32_t>(1024, 7);
     static inline polyglue_async_invocation invocation{};
+    static inline std::array<WaitingCall, queueDepth> waiting{};
+    static inline std::size_t oldest = 0;
 
     static std::uint64_t POLYGLUE_CALL increment(void*, std::uint64_t value) {
         return value + 1;
@@ -135,9 +160,37 @@ class BridgeBench {
         return POLYGLUE_OK;
     }
 
-    static void prepareProvider() {
+    static polyglue_token createProvider(polyglue_token scope) {
         const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table.header, nullptr, keep, 0, nullptr};
-        CHECK(polyglue_provider_create(context, &descriptor, &provider, nullptr) == POLYGLUE_OK);
+        polyglue_token owner{};
+        CHECK(polyglue_provider_create(scope, &descriptor, &owner, nullptr) == POLYGLUE_OK);
+        return owner;
+    }
+
+    static polyglue_context_counts counts(polyglue_token scope) {
+        polyglue_context_counts counts{};
+        counts.header = {POLYGLUE_ABI_VERSION, sizeof(polyglue_context_counts)};
+        CHECK(polyglue_context_counts_read(scope, &counts, nullptr) == POLYGLUE_OK);
+        return counts;
+    }
+
+    static std::uint64_t dataCopies() {
+        std::uint64_t copies = 0;
+        std::uint64_t bytes = 0;
+        polyglue_data_copy_count(&copies, &bytes);
+        return copies;
+    }
+
+    static std::int64_t liveObjects(const polyglue_context_counts& counts) {
+        return static_cast<std::int64_t>(counts.providers + counts.operations + counts.cancellations + counts.values + counts.references + counts.attachments + counts.streams + counts.data + counts.accessLeases);
+    }
+
+    static std::int64_t liveBytes(const polyglue_context_counts& counts) {
+        return static_cast<std::int64_t>(counts.ownedBytes + counts.temporaryBytes + counts.queuedBytes);
+    }
+
+    static void prepareProvider() {
+        provider = createProvider(context);
     }
 
     static void finishProvider() {
@@ -151,22 +204,54 @@ class BridgeBench {
         CHECK(polyglue_provider_leave(call.pin, nullptr) == POLYGLUE_OK);
     }
 
-    static void asyncRoundTrip() {
+    static WaitingCall startCall() {
         polyglue_async_payload arguments{&invocation, keep, sizeof(invocation)};
         polyglue_token prepared{};
         polyglue_token operation{};
         CHECK(polyglue_async_prepare(context, provider, contract, sizeof(Table), contract, enter, &arguments, &prepared, nullptr) == POLYGLUE_OK);
         CHECK(polyglue_async_start(prepared, &operation, nullptr) == POLYGLUE_OK);
-        polyglue_async_payload result{&invocation, keep, sizeof(invocation)};
-        CHECK(polyglue_async_complete(invocation.completion, contract, POLYGLUE_OK, &result, nullptr) == POLYGLUE_OK);
-        CHECK(polyglue_async_execution_end(invocation.execution, nullptr) == POLYGLUE_OK);
-        CHECK(polyglue_async_execution_release(invocation.execution, nullptr) == POLYGLUE_OK);
-        CHECK(polyglue_async_completion_release(invocation.completion, nullptr) == POLYGLUE_OK);
-        polyglue_async_delivery delivery{};
-        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery, nullptr) == POLYGLUE_OK);
-        CHECK(polyglue_async_delivery_release(delivery.owner, nullptr) == POLYGLUE_OK);
-        CHECK(polyglue_async_operation_release(operation, nullptr) == POLYGLUE_OK);
         CHECK(polyglue_async_prepared_release(prepared, nullptr) == POLYGLUE_OK);
+        return {invocation, operation};
+    }
+
+    static void finishCall(const WaitingCall& call) {
+        polyglue_async_payload result{&invocation, keep, sizeof(invocation)};
+        CHECK(polyglue_async_complete(call.invocation.completion, contract, POLYGLUE_OK, &result, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_execution_end(call.invocation.execution, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_execution_release(call.invocation.execution, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_completion_release(call.invocation.completion, nullptr) == POLYGLUE_OK);
+        polyglue_async_delivery delivery{};
+        CHECK(polyglue_async_delivery_claim(call.operation, contract, &delivery, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_delivery_release(delivery.owner, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_async_operation_release(call.operation, nullptr) == POLYGLUE_OK);
+    }
+
+    static void asyncRoundTrip() {
+        finishCall(startCall());
+    }
+
+    static void prepareQueue() {
+        prepareProvider();
+        oldest = 0;
+
+        for (auto& call : waiting) {
+            call = startCall();
+        }
+    }
+
+    // Finishes the oldest waiting call and starts another, so the queue keeps its depth while it is measured.
+    static void advanceQueue() {
+        finishCall(waiting[oldest]);
+        waiting[oldest] = startCall();
+        oldest = (oldest + 1) % queueDepth;
+    }
+
+    static void finishQueue() {
+        for (const auto& call : waiting) {
+            finishCall(call);
+        }
+
+        finishProvider();
     }
 
     static void copyValue(polyglue_value_kind kind, std::size_t size) {
@@ -247,11 +332,10 @@ class BridgeBench {
             benchCase.operation();
         }
 
-        std::vector<double> timings;
-        timings.reserve(static_cast<std::size_t>(samples));
-        std::uint64_t copiesBefore = 0;
-        std::uint64_t bytesBefore = 0;
-        polyglue_data_copy_count(&copiesBefore, &bytesBefore);
+        Measurement result{};
+        result.timings.reserve(static_cast<std::size_t>(samples));
+        const auto countsBefore = counts(context);
+        const auto copiesBefore = dataCopies();
         const auto allocationsBefore = AllocationCounter::count.load();
 
         for (std::uint64_t sample = 0; sample < samples; ++sample) {
@@ -262,23 +346,103 @@ class BridgeBench {
             }
 
             const auto elapsed = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count();
-            timings.push_back(elapsed / batch);
+            result.elapsed += elapsed;
+            result.timings.push_back(elapsed / batch);
         }
 
-        const auto operations = static_cast<double>(samples) * batch;
-        const auto allocations = static_cast<double>(AllocationCounter::count.load() - allocationsBefore) / operations;
-        std::uint64_t copiesAfter = 0;
-        std::uint64_t bytesAfter = 0;
-        polyglue_data_copy_count(&copiesAfter, &bytesAfter);
+        result.operations = static_cast<double>(samples) * batch;
+        result.allocations = AllocationCounter::count.load() - allocationsBefore;
+        result.copies = dataCopies() - copiesBefore;
+        const auto countsAfter = counts(context);
+        result.waitingOperations = countsAfter.operations;
+        result.queuedBytes = countsAfter.queuedBytes;
+        result.retainedObjects = liveObjects(countsAfter) - liveObjects(countsBefore);
+        result.retainedBytes = liveBytes(countsAfter) - liveBytes(countsBefore);
         benchCase.finish();
+        return report(benchCase.name, result);
+    }
 
-        std::sort(timings.begin(), timings.end());
-        const auto at = [&timings](double fraction) { return timings[static_cast<std::size_t>(fraction * static_cast<double>(timings.size() - 1))]; };
-        const auto copies = static_cast<double>(copiesAfter - copiesBefore) / operations;
-        std::printf("%-44s median %10.1f  p95 %10.1f  p99 %10.1f  allocations %6.2f  data copies %4.2f\n", benchCase.name, at(0.5), at(0.95), at(0.99), allocations, copies);
+    // Calls the provider until the context closes, and then releases the owner this caller holds.
+    static void callUntilClosed(polyglue_token owner, std::latch& calling) {
+        polyglue_provider_call call{};
+        CHECK(polyglue_provider_enter(owner, contract, sizeof(Table), &call, nullptr) == POLYGLUE_OK);
+        CHECK(polyglue_provider_leave(call.pin, nullptr) == POLYGLUE_OK);
+        calling.count_down();
+        auto status = polyglue_provider_enter(owner, contract, sizeof(Table), &call, nullptr);
+
+        while (status == POLYGLUE_OK) {
+            CHECK(polyglue_provider_leave(call.pin, nullptr) == POLYGLUE_OK);
+            status = polyglue_provider_enter(owner, contract, sizeof(Table), &call, nullptr);
+        }
+
+        CHECK(status == POLYGLUE_CLOSED_CONTEXT);
+        CHECK(polyglue_provider_release(owner, nullptr) == POLYGLUE_OK);
+    }
+
+    // Times the close of a context while other threads call into it, from the close until the last caller released its owner. Each sample closes a context of its own.
+    static std::string measureConcurrentClose(std::uint64_t samples) {
+        Measurement result{};
+        result.timings.reserve(static_cast<std::size_t>(samples));
+        result.operations = static_cast<double>(samples);
+        const auto copiesBefore = dataCopies();
+
+        for (std::uint64_t sample = 0; sample < samples; ++sample) {
+            polyglue_token closing{};
+            CHECK(polyglue_context_open(nullptr, &closing, nullptr) == POLYGLUE_OK);
+            const auto owner = createProvider(closing);
+            std::latch calling{closingCallers};
+            std::vector<std::jthread> callers;
+            callers.reserve(closingCallers);
+
+            for (std::size_t index = 0; index < closingCallers; ++index) {
+                polyglue_token retained{};
+                CHECK(polyglue_provider_retain(owner, &retained, nullptr) == POLYGLUE_OK);
+
+                // clang-format off
+                callers.emplace_back([retained, &calling] { callUntilClosed(retained, calling); });
+                // clang-format on
+            }
+
+            CHECK(polyglue_provider_release(owner, nullptr) == POLYGLUE_OK);
+            calling.wait();
+            const auto allocationsBefore = AllocationCounter::count.load();
+            const auto start = std::chrono::steady_clock::now();
+            const auto closed = polyglue_context_close(closing, nullptr);
+            CHECK(closed == POLYGLUE_OK || closed == POLYGLUE_DRAIN_PENDING);
+            CHECK(polyglue_context_await_closed(closing, 10000, nullptr) == POLYGLUE_OK);
+            const auto elapsed = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count();
+            result.allocations += AllocationCounter::count.load() - allocationsBefore;
+            result.elapsed += elapsed;
+            result.timings.push_back(elapsed);
+            const auto left = counts(closing);
+            result.retainedObjects += liveObjects(left);
+            result.retainedBytes += liveBytes(left);
+            callers.clear();
+            CHECK(polyglue_context_release(closing, nullptr) == POLYGLUE_OK);
+        }
+
+        result.copies = dataCopies() - copiesBefore;
+        return report("context close during 4 calling threads", result);
+    }
+
+    static std::string report(const char* name, Measurement& result) {
+        std::sort(result.timings.begin(), result.timings.end());
+
+        // clang-format off
+        const auto at = [&result](double fraction) { return result.timings[static_cast<std::size_t>(fraction * static_cast<double>(result.timings.size() - 1))]; };
+        // clang-format on
+
+        const auto throughput = result.operations / result.elapsed * 1e9;
+        const auto allocations = static_cast<double>(result.allocations) / result.operations;
+        const auto copies = static_cast<double>(result.copies) / result.operations;
+        const auto waitingOperations = static_cast<unsigned long long>(result.waitingOperations);
+        const auto queuedBytes = static_cast<unsigned long long>(result.queuedBytes);
+        const auto retainedObjects = static_cast<long long>(result.retainedObjects);
+        const auto retainedBytes = static_cast<long long>(result.retainedBytes);
+        std::printf("%-44s median %10.1f  p95 %10.1f  p99 %10.1f  per second %12.0f  allocations %6.2f  data copies %4.2f  waiting %3llu (%llu bytes)  retained %lld (%lld bytes)\n", name, at(0.5), at(0.95), at(0.99), throughput, allocations, copies, waitingOperations, queuedBytes, retainedObjects, retainedBytes);
 
         char line[512];
-        std::snprintf(line, sizeof(line), "{\"name\":\"%s\",\"median\":%.1f,\"p95\":%.1f,\"p99\":%.1f,\"allocations\":%.2f,\"dataCopies\":%.2f}", benchCase.name, at(0.5), at(0.95), at(0.99), allocations, copies);
+        std::snprintf(line, sizeof(line), "{\"name\":\"%s\",\"median\":%.1f,\"p95\":%.1f,\"p99\":%.1f,\"operationsPerSecond\":%.0f,\"allocations\":%.2f,\"dataCopies\":%.2f,\"waitingOperations\":%llu,\"queuedBytes\":%llu,\"retainedObjects\":%lld,\"retainedBytes\":%lld}", name, at(0.5), at(0.95), at(0.99), throughput, allocations, copies, waitingOperations, queuedBytes, retainedObjects, retainedBytes);
         return line;
     }
 };

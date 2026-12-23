@@ -2,15 +2,17 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (1 task) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (1 task) | DONE (228 tasks, 30 days) |
+| TODO (0 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (230 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
-| — | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
+| — | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
+| — | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
+| — | — | — | — | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 |
 | — | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
 | — | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 |
 | — | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
@@ -1458,11 +1460,12 @@ Freeze layouts, handle encoding, status values and table sizes after the represe
 ### KB-374
 
 - **Title:** Execute every feasible ordered language pair against the inventory
-- **Status:** doing
+- **Status:** done
 - **Type:** test
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** `conformance/pairs` records 221 results for each ordered pair, which cover every category of the profile, and `interop.yml` requires all of them. Passed locally: macOS with ten hosts (90 pairs, 19890 results in four runs in a row), Windows 11 with eight hosts (56 pairs, 12376 results), the Android emulator with C, C++, Java, Kotlin, Dart and Flutter (30 pairs, 6630 results), the iOS simulator with C, C++, Objective-C, Swift, Dart and Flutter (30 pairs, 6630 results), the tvOS and visionOS simulators and Mac Catalyst with C, C++, Objective-C and Swift (12 pairs, 2652 results each), Node (2634 results) and Chromium with Dart and Flutter (6590 results). Passed in CI on `4047acd3`: Linux and Windows with Flutter, the Android emulator, Node and Chromium. The watchOS hosts compile locally, where no watchOS runtime is installed. Next: the first CI run of the macOS and Apple simulator jobs. The first Linux run found that the Flutter engine breaks C++ exceptions there, and the [troubleshooting guide](docs/troubleshooting.md) has the fix that the apps now use. Android XR stays with [KB-484](#kb-484), which needs an emulator with a GPU. The pairs found more than thirty defects, all fixed. The last two were in Dart: closing an isolate waited forever for a callback that only an uncollected reference owned (4 of 32 runs on Windows before, none of 282 after), and an isolate that waited for a call to another isolate never ran a callback that came back to it, which `tests/native/dart-crossing.cpp` now covers.
+- **Finished:** 2026-12-23
+- **Progress:** Interop run 51438409247 passed every job on `c7199562`, with 221 results for each ordered pair. Linux and Windows collected 12376 results each, macOS 19890, the Android emulator 6630, the iOS simulator 6630, the tvOS, watchOS and visionOS simulators and Mac Catalyst 2652 each, Node 2634 and Chromium 6590. The Interop job requires 77734 of the 80386 results of the inventory and fails when one is missing. The other 2652 belong to Android XR, which stays with [KB-484](#kb-484).
 
 #### Description
 
@@ -1470,8 +1473,8 @@ Run every supported type and usage path for each feasible ordered pair (section 
 
 #### Acceptance criteria
 
-- [ ] Each pair reports exact case IDs tied to the revision.
-- [ ] An `interop` aggregate CI job fails on any missing result.
+- [x] Each pair reports exact case IDs tied to the revision.
+- [x] An `interop` aggregate CI job fails on any missing result.
 
 #### Attachments
 
@@ -1506,11 +1509,11 @@ The Support workflow's Linux jobs generate every C and C++ example and run its f
 ### KB-376
 
 - **Title:** Pass every baseline workflow in hosted CI on the candidate revision
-- **Status:** todo
+- **Status:** doing
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** The run of `232030bc` ended with every job that got a machine passed. GitHub cancelled the macOS jobs of Dart, Support, Objective-C and Interop before their first step for lack of runners, and the Interop result job failed because the Apple pairs were missing. The final revision still needs its own run. `tools/evidence-report.py` lists the evidence of a revision by kind and fails for a missing one. No push may follow the final revision until its macOS jobs end.
+- **Progress:** All 17 workflows passed on `c7199562`, and `tools/evidence-report.py` found a record for every job: 47 on a host, 5 on Apple simulators, 3 on the Android emulator and 3 in a browser, with the watchOS checks running on a simulator. The revision that completes the performance baseline is the new candidate and needs its own run. No push may follow it until its macOS jobs end.
 
 #### Description
 
@@ -1558,7 +1561,7 @@ Source analysis validates every annotation against one catalog for every target:
 - **Type:** test
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** 2026-12-23: The ten line-by-line reviews of revision `232030bc` are done, one per area, and confirmed more than 130 findings. Every area has its fixes, each with a test that failed before. The last ones let a derived interface use the containers, streams and callbacks of an operation another module declares, on every target. On `3e38bdb7` the generator suite passes with exact 100% coverage, and these checks pass on macOS: the Java and Kotlin desktop workflows, the Swift workflow, eleven runs in a row of the ordered pairs with Objective-C and Swift, one of them with Flutter, and the Android instrumentation with CheckJNI on an arm64 emulator. Next: the other workflows on the same revision, Windows, and the section 20 gates in hosted CI.
+- **Progress:** 2026-12-23: The ten line-by-line reviews are done, one per area, and confirmed more than 130 findings, each fixed with a test that failed before. All 17 workflows passed on `c7199562`. Checking the section 20 gates one by one found that the performance baseline of section 17.11 did not record throughput, queue depth, what each case retains or a concurrent close. `tests/bench/bridge-bench.cpp` now records them, and it passes on macOS as a release build, with AddressSanitizer and UndefinedBehaviorSanitizer and with ThreadSanitizer, and with GCC on Linux. Next: the hosted run of that revision.
 
 #### Description
 
@@ -4001,11 +4004,12 @@ Derive the case inventory from the canonical types and host profiles (section 17
 ### KB-472
 
 - **Title:** Run the async, stream, executor and thread cases on every host
-- **Status:** testing
+- **Status:** done
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 8
-- **Progress:** 2026-12-22: Auditing the 28 section 17.7 cases per host by reading each check, because a text search undercounts them. `thread.external-direct` has a check with native thread identities in all nine native hosts (`examples/http/blocking`). New checks cover, where a host lacked them, a second read, an unread stream, exact demand, an already cancelled token, a callback that calls C++ again with a callback of its own, and an async call whose starting thread ends first. They found that C# threw `PolyGlueException` for a token that was already cancelled, and it now returns a cancelled task. The shared HTTP scenarios now cancel a fetch while the server holds its reply and tell an empty body from an absent one, which showed that the Java and Kotlin sample transports sent a body of zero bytes for an absent one. `executor.affinity`, `thread.transfer-control` and stream backpressure have native core checks. `thread.cancel-close-race` now runs in Swift, Objective-C, Kotlin and Java, which close while C++ is blocked in a call that holds their callback. A Dart isolate cannot close while its own thread is blocked, and Python and C# have no close. Object limits, cancellation during delivery and a close racing a start have native core checks. `http.provider-switch` runs in all eight managed hosts: a C++ transport takes the slot while a managed fetch is in flight, and Swift, Objective-C, Kotlin and Java also close in between. It found that a `static async` operation without a result generated Java that did not compile, which is fixed. `async.capture-boundary` runs in Objective-C, Kotlin, Java, Dart, JavaScript and C#, which change the body right after the call. Swift passes values. Python captures when the coroutine first runs, as the owner chose. Closing from inside an admitted call ends at its time limit in the core, Java, Kotlin, Swift and Objective-C. Setup failures roll back in the native fault sweep. The Java check of a declared token failed once on Windows (run on `22842874`): the implementation saw the token cancelled and completed before the request reached the source of the call, so the call succeeded. A 1 ms delay at that point reproduced it at once. Java, Kotlin and Python now end such a call with `Cancelled`, and the Java check repeats the race 2,000 times. Earlier finding: The compiled `buffers-check.exe` of `examples/dart/buffers` hung once on the macOS runner of the Dart workflow (run 50620303543 on `6ef9b27b`), after its JIT run passed in the same job. The same code passed every other CI run, and 104 local AOT runs, 64 of them eight at a time, all passed. A Windows journal run hung once before the isolate thread fix in `39f3b221`. Every Dart check in dart.yml now runs under `tools/watchdog.py`, which kills a check after 300 seconds and first prints the native stacks of its threads with `sample` on macOS and `gdb` on Linux, so a repeat names the waiting thread. The two HTTP checks keep the time limit of their fixture runner. The native tests cover `executor.borrowed-owner` in `executor-affinity.cpp` and `runtime.multi-context-core` in `service-slots.c` and `cancellation.cpp`, and [KB-449](#kb-449) added the missing `host.suspension-lifecycle` checks. The queue limits of [KB-566](#kb-566) cover `executor.queue-budget` in the native core. The owner chose that Python captures async arguments when the coroutine starts, as section 13.2 now states. 2026-12-23: The audit is complete. The last gap in the core was several threads starting one prepared operation, and `async-races.cpp` now proves that one start enters the provider and the others get `InvalidState`. The 36 native tests pass locally with ThreadSanitizer and with AddressSanitizer and UndefinedBehaviorSanitizer. Two stream defects were fixed: JavaScript did not end the app's iterator when an item could not be encoded, and Dart ended such a stream without the reason. Both have checks that ran locally, in Node and Chromium and in Dart JIT and AOT. The core stores a thread identity only while that thread runs a service creation, so a reused identity authorizes nothing. The threaded WebAssembly build is optional in the specification and does not exist. Still open: a CI run whose macOS jobs finish, because GitHub had no macOS runner for the last ones.
+- **Finished:** 2026-12-23
+- **Progress:** Every section 17.7 case has a check on each host that can run it, and all 17 workflows passed on `c7199562`, including Swift 51438409309, Objective-C 51438409266, Dart 51438409558, Flutter 51438409435 and the Support sanitizers 51438409235 on macOS. The checks use native thread identities in all nine native hosts, and a hung Dart check ends under `tools/watchdog.py` with its native stacks. The audit fixed a race between a cancelled token and its request in Java, Kotlin and Python, an already cancelled token in C#, two stream ends in JavaScript and Dart and an empty body in the Java and Kotlin sample transports. The threaded WebAssembly build is optional in the specification and does not exist.
 
 #### Description
 
@@ -4013,8 +4017,8 @@ Execution conformance is separate from the type pairs and the sanitizers (sectio
 
 #### Acceptance criteria
 
-- [ ] Every section 17 execution case passes with deterministic barriers on each implemented target.
-- [ ] No case passes by running everything on the main thread.
+- [x] Every section 17 execution case passes with deterministic barriers on each implemented target.
+- [x] No case passes by running everything on the main thread.
 
 #### Attachments
 
@@ -4159,7 +4163,7 @@ There is no fuzz target (sections 17 and 18).
 - **Priority:** medium
 - **Complexity:** 5
 - **Finished:** 2026-12-22
-- **Progress:** Done. `tests/bench/bridge-bench.cpp` records the native baseline, a provider call, async dispatch with inline completion, text, array, list and 64 KiB copies and a 64 KiB DataRef share with median, p95, p99, allocations and copies, as a release build on Linux and an ASan and UBSan build on macOS. The vault fixture records six release cases per host for Java, JavaScript in Node, Dart Native, Objective-C, Swift, Python and C#: a scalar call, text and a list of text, a record, a reverse callback, a service slot lookup and root churn. Each workflow writes `bench-<host>.json` next to the toolchain versions in its evidence. Hosted CI on `7844bf7` passed Support 50943710359, Java 50943710462, WASM 50943710410, Dart 50943710394, Objective-C 50943710463, Swift 50943710409, Python bindings 50943710436 and CSharp 50943710319. Concurrent close, throughput and queue depth stay under section 17.11 for later work.
+- **Progress:** Done. `tests/bench/bridge-bench.cpp` records the native baseline, a provider call, async dispatch with inline completion, text, array, list and 64 KiB copies and a 64 KiB DataRef share with median, p95, p99, allocations and copies, as a release build on Linux and an ASan and UBSan build on macOS. The vault fixture records six release cases per host for Java, JavaScript in Node, Dart Native, Objective-C, Swift, Python and C#: a scalar call, text and a list of text, a record, a reverse callback, a service slot lookup and root churn. Each workflow writes `bench-<host>.json` next to the toolchain versions in its evidence. Hosted CI on `7844bf7` passed Support 50943710359, Java 50943710462, WASM 50943710410, Dart 50943710394, Objective-C 50943710463, Swift 50943710409, Python bindings 50943710436 and CSharp 50943710319. The bridge benchmark also records throughput, waiting operations and their bytes, retained objects and bytes and a context close during four calling threads, added under [KB-378](#kb-378).
 
 #### Description
 
