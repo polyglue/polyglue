@@ -12,6 +12,10 @@
 #include "pairs.hpp"
 #include "python-runtime.hpp"
 
+#ifdef __APPLE__
+#include "swift-runtime.hpp"
+#endif
+
 namespace conformance::pairs {
 
 // One action of a host, such as join, verify, attach, detach, meet or miss, and the caller that waits for its answer.
@@ -44,6 +48,12 @@ class HostAction {
         if (storedHost == "csharp") {
             return CsharpRuntime::run(storedAction, storedOther);
         }
+
+#ifdef __APPLE__
+        if (storedHost == "swift") {
+            return SwiftRuntime::run(storedAction, storedOther);
+        }
+#endif
 
         return JvmRuntime::run(storedHost, storedAction, storedOther);
     }

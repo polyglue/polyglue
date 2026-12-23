@@ -52,3 +52,10 @@ targets:
       imports: [package:pairs_host/mark_adapter.dart]
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  swift:
+    type: Hosts.Mark
+    imports: [Hosts]
+    adapter:
+      type: MarkAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

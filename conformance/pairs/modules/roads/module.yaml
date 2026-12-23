@@ -21,3 +21,4 @@ targets:
   dart:
     package: conformance_roads
     include_prefix: conformance/roads
+  swift: {}

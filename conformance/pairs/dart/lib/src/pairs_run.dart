@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:conformance_pairs/conformance_pairs.dart';
 
 import 'dart_clerk_isolate.dart';
@@ -7,9 +9,9 @@ import 'dart_slot_consumer.dart';
 /// Runs every ordered pair of the hosts in this process. Dart starts the other hosts, because its VM only runs as the main program.
 abstract final class PairsRun {
   static const _native = ['c', 'cpp'];
-  static const _others = [..._native, 'java', 'kotlin', 'python', 'csharp'];
+  static final _others = [..._native, 'java', 'kotlin', 'python', 'csharp', if (Platform.isMacOS) 'swift'];
   static const _collected = ['java', 'python', 'csharp'];
-  static const hosts = [..._others, 'dart'];
+  static final hosts = [..._others, 'dart'];
 
   static Future<void> verify() async {
     for (final host in _others) {

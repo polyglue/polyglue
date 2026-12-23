@@ -35,6 +35,8 @@ __pycache__/
 /conformance/pairs/jvm/.kotlin/
 /conformance/pairs/jvm/build/
 /conformance/pairs/dart/.dart_tool/
+/conformance/pairs/swift/generated/
+/conformance/pairs/swift/.build/
 /conformance/pairs/generated/
 /conformance/pairs/modules/*/generated/
 /examples/java/.gradle/

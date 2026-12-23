@@ -27,6 +27,8 @@ jobs:
             os: ubuntu-latest
           - platform: windows
             os: windows-latest
+          - platform: macos
+            os: macos-latest
     defaults:
       run:
         shell: bash
@@ -61,7 +63,7 @@ jobs:
         with:
           sdk: "3.14.1"
       - run: uv sync --locked
-      - name: Execute every ordered pair of C, C++, Java, Kotlin, Python, C# and Dart in one process
+      - name: Execute every ordered pair of C, C++, Java, Kotlin, Python, C#, Dart and, on macOS, Swift in one process
         run: |
           # CMake, Gradle and Dart on Windows need drive paths, which pwd -W gives in Git Bash.
           root=$(pwd -W 2>/dev/null || pwd)
@@ -78,19 +80,32 @@ jobs:
             for target in cpp java kotlin python csharp; do
               uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "$work/$target-$module"
             done
+            if [ "$RUNNER_OS" = "macOS" ]; then
+              mkdir -p conformance/pairs/swift/generated
+              uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target swift --output "conformance/pairs/swift/generated/$module"
+            fi
           done
           # The Dart packages find each other through the output folder of each module, so they stay there.
           uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --target dart
-          cmake -S conformance/pairs/native -B "$work/native" -DPOLYGLUE_BUNDLES="$work" -DPython3_EXECUTABLE="$python" -DCMAKE_BUILD_TYPE=Release
+          cmake -S conformance/pairs/native -B "$work/native" -DPOLYGLUE_BUNDLES="$work" -DPython3_EXECUTABLE="$python" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
           cmake --build "$work/native" --config Release --parallel
+          # The Swift host links the functions of the modules from the app binary and goes beside it.
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            swift build --package-path conformance/pairs/swift --scratch-path "$work/swift" --configuration release -Xswiftc -warnings-as-errors -Xlinker "-L$work/native/lib"
+            cp "$work/swift/release/libPairsHost.dylib" "$work/native/lib/"
+          fi
           # The C# host goes beside the app binary, so C# opens the binary that Dart loaded.
           dotnet build conformance/pairs/csharp/PairsHost.csproj --configuration Release --artifacts-path "$work/dotnet" --output "$work/native/lib" -p:PolyGlueBundles="$work"
           examples/jvm/gradlew --no-daemon --project-dir conformance/pairs/jvm -PpolyglueBundles="$work" -PpolyglueJars="$work/native/java/lib" installJars
           dart format --page-width=320 conformance/pairs/dart && git diff --exit-code -- conformance/pairs/dart
           dart pub get --offline --enforce-lockfile --directory conformance/pairs/dart
           dart analyze --fatal-infos conformance/pairs/dart
-          # Dart opens the app binary by its name, which Windows finds through PATH and Linux through LD_LIBRARY_PATH.
-          if [ "$RUNNER_OS" = "Windows" ]; then export PATH="$(cygpath -u "$work/native/lib"):$PATH"; else export LD_LIBRARY_PATH="$work/native/lib"; fi
+          # Dart opens the app binary by its name, which Windows finds through PATH, Linux through LD_LIBRARY_PATH and macOS through DYLD_FRAMEWORK_PATH.
+          case "$RUNNER_OS" in
+            Windows) export PATH="$(cygpath -u "$work/native/lib"):$PATH" ;;
+            macOS) export DYLD_FRAMEWORK_PATH="$work/native/lib" ;;
+            *) export LD_LIBRARY_PATH="$work/native/lib" ;;
+          esac
           (cd conformance/pairs/dart && PYTHONHOME="$home" PYTHONPATH="$search" PYTHONDONTWRITEBYTECODE=1 dart run bin/pairs_check.dart "$work/passed.txt")
           uv run --locked python tools/conformance.py collect --platform ${{ matrix.platform }} --revision "$GITHUB_SHA" --fixture conformance/pairs/pairs.idl --abi-profile 64-bit-little-endian --output build/results/${{ matrix.platform }}.json "$work/passed.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -137,7 +152,7 @@ jobs:
         run: |
           uv run --locked python tools/conformance.py inventory --check
           # The scope grows with every host and category that runs. The first line of the report compares it with the whole inventory.
-          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --platform macos --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --host swift --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked python --version"
