@@ -617,6 +617,8 @@ wider = Studio.widen(Mat(width=3, tone=Tone.IVORY))
 
 An `async` operation of a C++ interface becomes an `async def` method. Await it in a coroutine on a running event loop. The thread that finishes the C++ work hands the result to that loop, so no thread is blocked while C++ works.
 
+As with every Python coroutine, calling the method does not start it. The arguments are copied when the coroutine starts, which is at its `await` or when its task first runs. If you change a list after you create a task, pass a copy of it.
+
 🐍 **Python · Await a Price**
 
 ```python

@@ -626,7 +626,7 @@ interface PagedUserRepository {
 }
 ```
 
-Concrete instantiations are collected automatically from reachable signatures. C uses concrete generated types such as `PageUser`, and targets with equivalent generics may expose native generics. The canonical identity is the qualified definition plus canonical type arguments, not the rendered name or consuming module. The optional `specialize common.Page<domain.User> as UserPage;` adds a public alias and, where needed, an explicit owner without creating a second record. Conflicting owners, incompatible aliases, unbound parameters and infinite expansions are rejected.
+Concrete instantiations are collected automatically from reachable signatures. Every target except C++ uses one concrete generated type per instance, such as `PageUser`, with the prefix or module name its language needs. C++ uses the template `Page<User>`. The canonical identity is the qualified definition plus canonical type arguments, not the rendered name or consuming module. The optional `specialize common.Page<domain.User> as UserPage;` adds a public alias and, where needed, an explicit owner without creating a second record. Conflicting owners, incompatible aliases, unbound parameters and infinite expansions are rejected.
 
 **Ownership.** Each reachable concrete identity has exactly one physical owner in the module dependency closure, resolved before target filtering and independent of generation order.
 
@@ -2970,10 +2970,10 @@ An accepted operation has exactly one caller-visible terminal outcome: success, 
 | --- | --- |
 | C and C++ futures, Java, Objective-C, Dart, C#, JS and TS | During the public call. C++ coroutines use an eager wrapper or by-value parameters, never references in a lazy frame |
 | Swift async, Kotlin suspend | When the async body is entered, before suspension |
-| Python | Def wrappers return a single-start, single-consumer cold Awaitable. Capture at call time, start at first await or explicit scheduling |
+| Python | When the coroutine of the `async def` method starts, at its first await or when its task first runs |
 
-- A Python cold awaitable can be closed without running its coroutine body, releasing captured owners. Applications schedule it once with asyncio.ensure_future or a documented helper and share the Task. create_task needs a coroutine and is not advertised. Further awaits fail. Providers may be async def.
-- An optional eager prepare helper may snapshot before scheduling. Mutable inputs need synchronization during capture. A lazy primitive is never turned into a blocking start.
+- A Python consumer method is an ordinary `async def` method, so `asyncio.create_task`, `asyncio.gather` and `asyncio.TaskGroup` accept its coroutine. The call alone captures nothing and starts nothing, and a coroutine that is closed before it starts holds no native owner. Code that changes a mutable argument between the call and the start of the coroutine passes a copy. Providers are `async def`.
+- Mutable inputs need synchronization during capture. A lazy primitive is never turned into a blocking start.
 
 **Prepared operations.** A prepared operation is a real owner registered with its consumer attachment, with budgets reserved and release domains recorded. Its states Prepared, Starting, Accepted, Revoked and Rejected are monotonic. The first start claims it atomically. Disposal or attachment close revokes the start right and releases captures, and a race with close either publishes a tracked owner or unwinds before the drain ends. Await after revocation fails with a lifecycle or cancellation status.
 
@@ -3809,7 +3809,7 @@ let users = try await repo.findAll()
 
 **Types and memory:** frozen dataclasses by default, Enum and IntFlag, typed collections, Result and variants, strict numeric range checks, Unicode and bytes. Handle cycles and interpreter shutdown. Own every new and borrowed PyObject reference correctly. DataRef keeps the `Py_buffer` exporter alive through the last owner and the last active access lease and releases on the correct interpreter and thread. A memoryview that escapes a borrowed scope cannot be safely invalidated, so use a checked scoped wrapper or an explicit owned copy.
 
-**Provider and consumer:** a plain `def` consumer returns an owning awaitable, providers use `async def`, the asyncio loop is captured under section 13, native threads schedule thread-safely, and callback roots, async iterators and cancellation are supported. Acquire the correct thread state before calling Python and never call Python after finalization. Respect the GIL or a supported free-threaded build. Use one proven CPython integration rather than selectable ctypes, CFFI or extension alternatives. Supported CPython versions are recorded. Subinterpreters and free-threaded builds are optional until proven and unsupported modes fail clearly.
+**Provider and consumer:** consumers and providers use `async def`, the asyncio loop is captured under section 13, native threads schedule thread-safely, and callback roots, async iterators and cancellation are supported. Acquire the correct thread state before calling Python and never call Python after finalization. Respect the GIL or a supported free-threaded build. Use one proven CPython integration rather than selectable ctypes, CFFI or extension alternatives. Supported CPython versions are recorded. Subinterpreters and free-threaded builds are optional until proven and unsupported modes fail clearly.
 
 ```python
 repo = ServiceRegistry.get(UserRepository)
@@ -4214,7 +4214,7 @@ All backends consume the same IDL fixtures and named cases. Each job generates f
 
 Evidence stages are planned, implemented, compiled and executed. Dispositions are passed, failed, blocked and unsupported. A passed runtime case requires real execution with independent assertions. A compiled-only case passes only a declared compile gate. Blocked means the environment, toolchain or device is unavailable and never waives required coverage. Unsupported needs a documented technical reason and negative validation and cannot hide a missing implementation. Each result is tied to the exact source revision, platform and runtime, fixture, ABI profile and logs, and is never reused from another build.
 
-Status: `conformance/profile.json` and the derived, checked-in `conformance/inventory.json` define the required results, and `tools/conformance.py verify` enforces these evidence rules for one revision. `uv run --locked python tools/conformance.py inventory --check` checks that the inventory matches the profile, and `uv run --locked python tools/conformance.py verify --revision <sha> results/*.json` checks the results a job recorded. `conformance/pairs` runs the ordered pairs of C, C++, Java, Kotlin and Python in one JVM process, which also runs CPython: each host implements the `Partner` interface with its own values, joins a roster and calls the partner of every other host. `collect` turns the cases the program recorded into results, and the `interop` job of `interop.yml` requires the scalar, string, date, time, uuid, collection, named type, optional value, business result, interface, callback, async, stream, buffer, service slot, external type and module cases of those pairs on Linux and Windows. The external type and module cases reach the types of three small modules, two of which use the third, through one app binary. The remaining categories, hosts and platforms are planned, and `verify` prints how much of the inventory its scope requires.
+Status: `conformance/profile.json` and the derived, checked-in `conformance/inventory.json` define the required results, and `tools/conformance.py verify` enforces these evidence rules for one revision. `uv run --locked python tools/conformance.py inventory --check` checks that the inventory matches the profile, and `uv run --locked python tools/conformance.py verify --revision <sha> results/*.json` checks the results a job recorded. `conformance/pairs` runs the ordered pairs of C, C++, Java, Kotlin, Python and C# in one JVM process, which also runs CPython and .NET: each host implements the `Partner` interface with its own values, joins a roster and calls the partner of every other host. `collect` turns the cases the program recorded into results, and the `interop` job of `interop.yml` requires the scalar, string, date, time, uuid, collection, named type, optional value, business result, interface, callback, async, stream, buffer, service slot, external type and module cases of those pairs on Linux and Windows. The external type and module cases reach the types of three small modules, two of which use the third, through one app binary. The remaining categories, hosts and platforms are planned, and `verify` prints how much of the inventory its scope requires.
 
 | Category | Required cases |
 | --- | --- |
@@ -4326,7 +4326,7 @@ Status:
 
 | Case ID | Required observation |
 | --- | --- |
-| async.capture-boundary | Arguments captured before publication, including Python prepared cold capture, suspend entry and inline completion |
+| async.capture-boundary | Arguments captured before publication, including the start of a Python coroutine, suspend entry and inline completion |
 | async.enqueue-race | Inline execution versus enqueue return or rejection and cancelled posted work give exactly one claim and cleanup |
 | async.prepared-start-once | The first valid start claims the right even on rejection, prepared owners count against budgets and attachment, a dynamic provider resolves at start |
 | async.accepted-rejection | Core acceptance is irrevocable and later provider or dispatch failure is a terminal completion |
