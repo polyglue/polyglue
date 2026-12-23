@@ -43,7 +43,7 @@ def test_kotlin_async_calls_observe_both_the_declared_token_and_the_coroutine(tm
 
     assert "polyglue.support.kotlin.SuspendConsumer.await(context, `cancellation`, {" in clinic
     assert "polyglue.support.kotlin.SuspendConsumer.await(context, null, {" in clinic
-    assert "nativeLink(declared.borrow(), source, observer)" in consumer
+    assert "nativeLink(storedDeclared.borrow(), source, observer)" in consumer and "final boolean cancelled = status == 0 && declaredCancelled();" in consumer
     assert "CancellationException" not in consumer
     assert "continuation.invokeOnCancellation { call.cancel() }" in coroutine
 

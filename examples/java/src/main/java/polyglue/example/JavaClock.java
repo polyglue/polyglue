@@ -142,8 +142,9 @@ public final class JavaClock implements Clock {
     // Idles on another thread until the caller cancels the token it declared, which stays valid until the returned future completes.
     @Override
     public CompletableFuture<Boolean> idle(CancellationToken token) {
-        IDLING.set(true);
         return CompletableFuture.supplyAsync(() -> {
+            IDLING.set(true);
+
             while (!token.isCancelled()) {
                 Thread.onSpinWait();
             }
@@ -151,6 +152,11 @@ public final class JavaClock implements Clock {
             IDLED.set(true);
             return true;
         });
+    }
+
+    static void resetIdling() {
+        IDLING.set(false);
+        IDLED.set(false);
     }
 
     // Whether a clock started idling, and whether it then saw its declared token cancelled.

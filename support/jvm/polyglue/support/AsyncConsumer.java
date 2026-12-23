@@ -47,6 +47,7 @@ public final class AsyncConsumer<T> {
     private final Outcome<T> storedOutcome;
     private final Call storedCall;
     private final long[] storedToken;
+    private CancellationToken storedDeclared;
     private long[] storedObserver;
     private T storedValue;
     private boolean storedMaterialized;
@@ -67,7 +68,7 @@ public final class AsyncConsumer<T> {
 
         if (declared != null) {
             long[] observer = new long[4];
-            int linked = nativeLink(declared.borrow(), source, observer);
+            int linked = consumer.link(declared, source, observer);
 
             if (linked != 0) {
                 consumer.complete(linked, null, null, null);
@@ -86,6 +87,16 @@ public final class AsyncConsumer<T> {
         return consumer.storedCall;
     }
 
+    // The call keeps its own reference to the declared token, because the application may release its own while the call runs.
+    private int link(CancellationToken declared, long[] source, long[] observer) {
+        try {
+            storedDeclared = declared.retain();
+            return nativeLink(storedDeclared.borrow(), source, observer);
+        } catch (PolyGlueRuntimeError error) {
+            return error.getStatus().getCode();
+        }
+    }
+
     int materialize(long[] words, byte[][] bytes) {
         try {
             storedValue = storedDecoder.decode(words, bytes);
@@ -102,12 +113,23 @@ public final class AsyncConsumer<T> {
 
     // Native code calls this once, after the operation ends, so the call releases its source and token before the outcome runs. A failure carries the operation, phase and message the failing side published, or null parts when it published none.
     void complete(int status, byte[] operation, byte[] phase, byte[] message) {
+        final boolean cancelled = status == 0 && declaredCancelled();
         storedCall.release(false);
         nativeReleaseToken(storedToken);
+
+        if (storedDeclared != null) {
+            storedDeclared.release();
+            storedDeclared = null;
+        }
 
         if (storedObserver != null) {
             nativeReleaseObserver(storedObserver);
             storedObserver = null;
+        }
+
+        if (cancelled) {
+            storedOutcome.fail(new PolyGlueRuntimeError(PolyGlueStatus.Cancelled));
+            return;
         }
 
         if (status != 0) {
@@ -122,6 +144,19 @@ public final class AsyncConsumer<T> {
         }
 
         storedOutcome.succeed(storedValue);
+    }
+
+    // The implementation can see the declared token cancelled and complete before the request reaches the source of the call, and that success never wins. A token of a closed context answers nothing, so the outcome stays as it is.
+    private boolean declaredCancelled() {
+        if (storedDeclared == null) {
+            return false;
+        }
+
+        try {
+            return storedDeclared.isCancelled();
+        } catch (PolyGlueRuntimeError error) {
+            return false;
+        }
     }
 
     private static native int nativeCancellation(long[] context, long[] source, long[] token);

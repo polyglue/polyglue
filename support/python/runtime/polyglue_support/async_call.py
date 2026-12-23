@@ -20,9 +20,11 @@ class AsyncCall[T]:
         self.source = CancellationSource()
         self.token = self.source.token()
         self.observer: Token | None = None
+        # The call keeps its own reference to the declared token, because the application may release its own while the call runs.
+        self.declared = declared.retain() if declared is not None else None
 
-        if declared is not None:
-            status, observer = NativeBinary.open().cancel_link(declared.polyglue_token, self.source.polyglue_token)
+        if self.declared is not None:
+            status, observer = NativeBinary.open().cancel_link(self.declared.polyglue_token, self.source.polyglue_token)
             PolyGlueError.check(status)
             self.observer = observer
 
@@ -35,8 +37,21 @@ class AsyncCall[T]:
 
         return PolyGlueStatus.OK
 
+    # The implementation can see the declared token cancelled and complete before the request reaches the source of the call, and that success never wins. A token released with its call answers nothing, so the outcome stays as it is.
+    def declared_cancelled(self) -> bool:
+        if self.declared is None:
+            return False
+
+        try:
+            return self.declared.is_cancelled
+        except PolyGlueError:
+            return False
+
     # A loop that closed has no coroutine left to resume, so its outcome is dropped.
     def complete(self, status: int, message: str | None) -> None:
+        if status == PolyGlueStatus.OK and self.declared_cancelled():
+            status = PolyGlueStatus.CANCELLED
+
         try:
             self.loop.call_soon_threadsafe(self.settle, status, message)
         except RuntimeError:
@@ -69,6 +84,9 @@ class AsyncCall[T]:
 
         if observer is not None:
             NativeBinary.open().cancel_observer_release(observer)
+
+        if self.declared is not None:
+            self.declared.release()
 
         self.token.release()
         self.source.release()

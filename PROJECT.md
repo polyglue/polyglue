@@ -3029,7 +3029,7 @@ CancellationSource owns the right to request sticky one-way cancellation. Cancel
 
 A blocking synchronous method has no operation handle. It uses an explicit timeout or a declared token, never a fabricated Future.cancel. Cancellation may be requested from another permitted thread without waiting. Thread termination is never a release strategy.
 
-Status: Swift maps a declared `CancellationToken` to `PolyGlueCancellationToken`, which only observes, and `PolyGlueCancellationSource` owns the right to cancel. A Swift async call is cancelled with its task, the declared token reaches the provider, and `PolyGlueCancellationSource.withTaskCancellation` maps the current task's cancellation onto a token.
+Status: Swift maps a declared `CancellationToken` to `PolyGlueCancellationToken`, which only observes, and `PolyGlueCancellationSource` owns the right to cancel. A Swift async call is cancelled with its task, the declared token reaches the provider, and `PolyGlueCancellationSource.withTaskCancellation` maps the current task's cancellation onto a token. In Java, Kotlin and Python a declared token of an async operation also cancels the call, which observes a source of its own that the declared token requests. The implementation can see the declared token cancelled and complete before that request arrives, so the call reads the declared token again when it completes, and a success that lost to the cancellation ends with `Cancelled`.
 
 ```mermaid
 flowchart TD
