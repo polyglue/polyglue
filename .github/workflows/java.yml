@@ -60,14 +60,14 @@ jobs:
           root=$(pwd -W 2>/dev/null || pwd)
           work="$root/build/java"
           mkdir -p "$work"
-          uv run --locked polyglue generate --target java --config examples/java/module.yaml --output "$work/java"
-          uv run --locked polyglue generate --target cpp --config examples/java/module.yaml --output "$work/cpp"
-          uv run --locked polyglue generate --target java --config examples/java/pantry/module.yaml --output "$work/pantry-java"
-          uv run --locked polyglue generate --target cpp --config examples/java/pantry/module.yaml --output "$work/pantry-cpp"
-          uv run --locked polyglue generate --target java --config examples/camera/module.yaml --output "$work/camera-java"
-          uv run --locked polyglue generate --target cpp --config examples/camera/module.yaml --output "$work/camera-cpp"
-          uv run --locked polyglue generate --target java --config examples/subscriptions/module.yaml --output "$work/subscriptions-java"
-          uv run --locked polyglue generate --target cpp --config examples/subscriptions/module.yaml --output "$work/subscriptions-cpp"
+          uv run --locked polyglue generate --target java --config examples/java/polyglue.yaml --module ledger --output "$work/java"
+          uv run --locked polyglue generate --target cpp --config examples/java/polyglue.yaml --module ledger --output "$work/cpp"
+          uv run --locked polyglue generate --target java --config examples/java/polyglue.yaml --module pantry --output "$work/pantry-java"
+          uv run --locked polyglue generate --target cpp --config examples/java/polyglue.yaml --module pantry --output "$work/pantry-cpp"
+          uv run --locked polyglue generate --target java --config examples/java/polyglue.yaml --module camera --output "$work/camera-java"
+          uv run --locked polyglue generate --target cpp --config examples/java/polyglue.yaml --module camera --output "$work/camera-cpp"
+          uv run --locked polyglue generate --target java --config examples/java/polyglue.yaml --module subscriptions --output "$work/subscriptions-java"
+          uv run --locked polyglue generate --target cpp --config examples/java/polyglue.yaml --module subscriptions --output "$work/subscriptions-cpp"
           cmake -S examples/java -B "$work/native" -DPOLYGLUE_LEDGER_JAVA_BUNDLE="$work/java" -DPOLYGLUE_LEDGER_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_PANTRY_JAVA_BUNDLE="$work/pantry-java" -DPOLYGLUE_PANTRY_CPP_BUNDLE="$work/pantry-cpp" -DPOLYGLUE_CAMERA_JAVA_BUNDLE="$work/camera-java" -DPOLYGLUE_CAMERA_CPP_BUNDLE="$work/camera-cpp" -DPOLYGLUE_SUBSCRIPTIONS_JAVA_BUNDLE="$work/subscriptions-java" -DPOLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE="$work/subscriptions-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           result=$(examples/java/gradlew --no-daemon --project-dir examples/java -PpolyglueLedgerJavaBundle="$work/java" -PpolygluePantryJavaBundle="$work/pantry-java" -PpolyglueCameraJavaBundle="$work/camera-java" -PpolyglueSubscriptionsJavaBundle="$work/subscriptions-java" -PpolyglueLibraryPath="$work/native/lib" run checkMissingBinary checkUnload)
@@ -111,8 +111,8 @@ jobs:
           work="$root/build/accounts-java"
           mkdir -p "$work"
           for module in domain repository; do
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target java --output "$work/$module-java"
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target java --output "$work/$module-java"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
           done
           cmake -S examples/accounts/java -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_JAVA_BUNDLE="$work/domain-java" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_JAVA_BUNDLE="$work/repository-java" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
@@ -124,8 +124,8 @@ jobs:
           root=$(pwd -W 2>/dev/null || pwd)
           work="$root/build/transport-java"
           mkdir -p "$work"
-          uv run --locked polyglue generate --target java --config examples/http/transport/module.yaml --output "$work/java"
-          uv run --locked polyglue generate --target cpp --config examples/http/transport/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target java --config examples/polyglue.yaml --module transport --output "$work/java"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module transport --output "$work/cpp"
           cmake -S examples/http/transport -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_JAVA_BUNDLE="$work/java" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           find "$work/java/java" "$work/java/support/jvm" "$work/java/support/java" examples/http/transport/java -name '*.java' > "$work/sources.txt"
@@ -136,8 +136,8 @@ jobs:
           root=$(pwd -W 2>/dev/null || pwd)
           work="$root/build/blocking-java"
           mkdir -p "$work"
-          uv run --locked polyglue generate --target java --config examples/http/blocking/module.yaml --output "$work/java"
-          uv run --locked polyglue generate --target cpp --config examples/http/blocking/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target java --config examples/polyglue.yaml --module blocking --output "$work/java"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module blocking --output "$work/cpp"
           cmake -S examples/http/blocking -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_JAVA_BUNDLE="$work/java" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           find "$work/java/java" "$work/java/support/jvm" "$work/java/support/java" examples/http/blocking/java -name '*.java' > "$work/sources.txt"

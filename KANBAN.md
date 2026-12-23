@@ -2,11 +2,12 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (3 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (1 task) | TESTING (0 tasks) | DONE (226 tasks, 30 days) |
+| TODO (2 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (1 task) | TESTING (0 tasks) | DONE (227 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
+| — | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
+| — | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
@@ -3797,19 +3798,21 @@ The Flutter examples were wired by hand (section 15). Depends on [KB-462](#kb-46
 ### KB-464
 
 - **Title:** Restructure the examples into shared modules
-- **Status:** todo
+- **Status:** done
 - **Type:** chore
 - **Priority:** medium
 - **Complexity:** 4
+- **Finished:** 2026-12-23
+- **Progress:** `examples/polyglue.yaml` is one project with the accounts domain and repository, the camera, the two HTTP contracts and the subscriptions, all in the app binary `samples_native`. The workflow of every language generates these modules from it or from the project of a larger app that lists them. Each scenario has one IDL and one C++ implementation. The 26 changed workflow steps of C, C++, C#, Java, Kotlin, Objective-C, Python, Swift and WASM and the six of Dart passed on macOS on 2026-12-23. Their CI runs on Linux and Windows follow the push.
 
 #### Description
 
-Each example carries its own IDL, while section 16 defines shared modules under one project YAML. Depends on [KB-357](#kb-357).
+The scenarios of section 16 are shared modules under one project YAML that every target directory uses. Depends on [KB-357](#kb-357).
 
 #### Acceptance criteria
 
-- [ ] `examples/polyglue.yaml` lists the shared modules consumed by every target directory.
-- [ ] Business logic is not replicated per language.
+- [x] `examples/polyglue.yaml` lists the shared modules consumed by every target directory.
+- [x] Business logic is not replicated per language.
 
 #### Attachments
 

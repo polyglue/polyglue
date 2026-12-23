@@ -12,8 +12,8 @@ The C++ implementation is in [cpp](cpp). `MemoryUserRepository` keeps users in m
 From the repository root, with CMake and a C++20 compiler:
 
 ```sh
-uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module domain --target cpp --output build/accounts-domain-cpp
-uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module repository --target cpp --output build/accounts-repository-cpp
+uv run --locked polyglue generate --config examples/polyglue.yaml --module domain --target cpp --output build/accounts-domain-cpp
+uv run --locked polyglue generate --config examples/polyglue.yaml --module repository --target cpp --output build/accounts-repository-cpp
 cmake -S examples/accounts/cpp -B build/accounts-consumer -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$PWD/build/accounts-domain-cpp" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$PWD/build/accounts-repository-cpp"
 cmake --build build/accounts-consumer --parallel
 ctest --test-dir build/accounts-consumer --output-on-failure

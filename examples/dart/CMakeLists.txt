@@ -168,8 +168,12 @@ if(MSVC)
 else()
     target_compile_options(${fixture} PRIVATE -Wall -Wextra -Werror)
 endif()
-# The app binary is named once in the module YAML, and the Dart support opens it by that name from the library search path.
-string(REPLACE "-" "_" fixture_binary "${fixture_module}_native")
+# The app binary is named once in the project or module YAML, and the Dart support opens it by that name from the library search path. The modules of examples/polyglue.yaml share one name.
+if(POLYGLUE_BLOCKING_SAMPLE OR POLYGLUE_CAMERA_SAMPLE OR POLYGLUE_SUBSCRIPTIONS_SAMPLE OR POLYGLUE_TRANSPORT_SAMPLE)
+    set(fixture_binary samples_native)
+else()
+    string(REPLACE "-" "_" fixture_binary "${fixture_module}_native")
+endif()
 set_target_properties(${fixture} PROPERTIES OUTPUT_NAME ${fixture_binary} C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF CXX_EXTENSIONS OFF)
 
 # On iOS and macOS the Dart support opens the app binary as a framework, the shape Flutter gives a plugin's native code.

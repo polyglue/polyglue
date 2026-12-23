@@ -380,22 +380,24 @@ jobs:
           "${watch[@]}" dart run bin/buffers_check.dart
           dart compile exe bin/buffers_check.dart -o buffers-check.exe
           "${watch[@]}" ./buffers-check.exe
+      - name: Generate the samples app
+        shell: bash
+        run: |
+          # The camera, HTTP, subscriptions and accounts checks below are apps over the shared modules of one project, whose Dart packages share one support package.
+          uv run --locked polyglue generate --config examples/polyglue.yaml --target dart
+          uv run --locked polyglue generate --config examples/polyglue.yaml --target cpp
       - name: Camera
         shell: bash
         run: |
           # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
           watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-camera"
-          mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/camera/module.yaml --output "$work/bundle"
-          uv run --locked polyglue generate --target cpp --config examples/camera/module.yaml --output "$work/cpp"
-          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CAMERA_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          sample="$PWD/examples/camera"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$sample/generated/dart" -DPOLYGLUE_CPP_BUNDLE="$sample/generated/cpp" -DPOLYGLUE_CAMERA_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          dart pub get --offline --directory "$work/bundle/dart"
-          dart analyze --fatal-infos "$work/bundle/dart/lib"
-          cp examples/camera/dart/pubspec.yaml examples/camera/dart/pubspec.lock "$work/app/"
-          cp examples/camera/dart/*.dart "$work/app/bin/"
-          cd "$work/app"
+          dart pub get --offline --directory "$sample/generated/dart/dart"
+          dart analyze --fatal-infos "$sample/generated/dart/dart/lib"
+          cd "$sample/dart"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
           native="$work/native"
@@ -407,16 +409,12 @@ jobs:
         run: |
           repo="$PWD"
           work="$PWD/build/dart-transport"
-          mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/http/transport/module.yaml --output "$work/bundle"
-          uv run --locked polyglue generate --target cpp --config examples/http/transport/module.yaml --output "$work/cpp"
-          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_TRANSPORT_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          sample="$PWD/examples/http/transport"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$sample/generated/dart" -DPOLYGLUE_CPP_BUNDLE="$sample/generated/cpp" -DPOLYGLUE_TRANSPORT_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          dart pub get --offline --directory "$work/bundle/dart"
-          dart analyze --fatal-infos "$work/bundle/dart/lib"
-          cp examples/http/transport/dart/pubspec.yaml examples/http/transport/dart/pubspec.lock "$work/app/"
-          cp examples/http/transport/dart/*.dart "$work/app/bin/"
-          cd "$work/app"
+          dart pub get --offline --directory "$sample/generated/dart/dart"
+          dart analyze --fatal-infos "$sample/generated/dart/dart/lib"
+          cd "$sample/dart"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
           native="$work/native"
@@ -428,16 +426,12 @@ jobs:
         run: |
           repo="$PWD"
           work="$PWD/build/dart-blocking"
-          mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/http/blocking/module.yaml --output "$work/bundle"
-          uv run --locked polyglue generate --target cpp --config examples/http/blocking/module.yaml --output "$work/cpp"
-          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_BLOCKING_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          sample="$PWD/examples/http/blocking"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$sample/generated/dart" -DPOLYGLUE_CPP_BUNDLE="$sample/generated/cpp" -DPOLYGLUE_BLOCKING_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          dart pub get --offline --directory "$work/bundle/dart"
-          dart analyze --fatal-infos "$work/bundle/dart/lib"
-          cp examples/http/blocking/dart/pubspec.yaml examples/http/blocking/dart/pubspec.lock "$work/app/"
-          cp examples/http/blocking/dart/*.dart "$work/app/bin/"
-          cd "$work/app"
+          dart pub get --offline --directory "$sample/generated/dart/dart"
+          dart analyze --fatal-infos "$sample/generated/dart/dart/lib"
+          cd "$sample/dart"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
           native="$work/native"
@@ -688,23 +682,19 @@ jobs:
           # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
           watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-subscriptions"
-          mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/subscriptions/module.yaml --output "$work/bundle"
-          uv run --locked polyglue generate --target cpp --config examples/subscriptions/module.yaml --output "$work/cpp"
-          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_SUBSCRIPTIONS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          sample="$PWD/examples/subscriptions"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$sample/generated/dart" -DPOLYGLUE_CPP_BUNDLE="$sample/generated/cpp" -DPOLYGLUE_SUBSCRIPTIONS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          dart pub get --offline --directory "$work/bundle/dart"
-          dart analyze --fatal-infos "$work/bundle/dart/lib"
-          cp examples/subscriptions/dart/pubspec.yaml examples/subscriptions/dart/pubspec.lock "$work/app/"
-          cp examples/subscriptions/dart/*.dart "$work/app/bin/"
-          cd "$work/app"
+          dart pub get --offline --directory "$sample/generated/dart/dart"
+          dart analyze --fatal-infos "$sample/generated/dart/dart/lib"
+          cd "$sample/dart"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          "${watch[@]}" dart run bin/subscriptions_check.dart | tee subscriptions.log
-          grep -q "Dart listeners and subscriptions passed" subscriptions.log
+          "${watch[@]}" dart run bin/subscriptions_check.dart | tee "$work/subscriptions.log"
+          grep -q "Dart listeners and subscriptions passed" "$work/subscriptions.log"
       - name: Async references and shared instances
         shell: bash
         run: |
@@ -759,8 +749,6 @@ jobs:
           watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-accounts"
           accounts="$PWD/examples/accounts"
-          uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --target dart
-          uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --target cpp
           cmake -S examples/accounts/dart -B "$work/native" -DPOLYGLUE_DOMAIN_DART_BUNDLE="$accounts/domain/generated/dart" -DPOLYGLUE_REPOSITORY_DART_BUNDLE="$accounts/repository/generated/dart" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$accounts/domain/generated/cpp" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$accounts/repository/generated/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           cd "$accounts/dart"

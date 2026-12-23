@@ -4,14 +4,14 @@ packages:
   polyglue_support:
     dependency: transitive
     description:
-      path: "../bundle/dart-support"
+      path: "../../http/blocking/generated/dart/dart-support"
       relative: true
     source: path
     version: "0.0.1"
   subscriptions:
     dependency: "direct main"
     description:
-      path: "../bundle/dart"
+      path: "../generated/dart/dart"
       relative: true
     source: path
     version: "0.0.0"

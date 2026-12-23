@@ -1,0 +1,10 @@
+# The samples app: the modules every language directory calls and implements. They compile into one app binary, samples_native, and each check links only the modules it uses.
+project:
+  name: samples
+modules:
+  - accounts/domain/module.yaml
+  - accounts/repository/module.yaml
+  - camera/module.yaml
+  - http/blocking/module.yaml
+  - http/transport/module.yaml
+  - subscriptions/module.yaml

@@ -7,7 +7,7 @@ A C program hands camera frames to a grayscale converter written in C++. Each pi
 From the repository root, with CMake and a C++20 compiler:
 
 ```sh
-uv run --locked polyglue generate --config examples/camera/module.yaml --target cpp --output build/generated-camera
+uv run --locked polyglue generate --config examples/polyglue.yaml --module camera --target cpp --output build/generated-camera
 cmake -S examples/camera -B build/camera-check -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-camera"
 cmake --build build/camera-check --parallel
 ctest --test-dir build/camera-check --output-on-failure
@@ -31,7 +31,7 @@ The same fixtures and copy counts run from eight managed languages:
 - [java/polyglue/example/CameraChecks.java](java/polyglue/example/CameraChecks.java) does the same from Java. `java.yml` runs it with CheckJNI in the app binary of [examples/java](../java).
 - [python/camera_checks.py](python/camera_checks.py) passes `PolyGlueData` owners from Python and checks that the collector and `release()` free a slice. `python-bindings.yml` runs it in the extension module of [examples/python](../python).
 - [csharp/CameraChecks.cs](csharp/CameraChecks.cs) passes `PolyGlueData` owners from C# and checks that the collector and `Dispose()` free a slice. `csharp.yml` runs it in the app binary of [examples/csharp](../csharp).
-- [dart/camera_check.dart](dart/camera_check.dart) passes `PolyGlueData` owners from Dart and checks that `release()` frees a slice. The `Camera` step of `dart.yml` runs it.
+- [dart/bin/camera_check.dart](dart/bin/camera_check.dart) passes `PolyGlueData` owners from Dart and checks that `release()` frees a slice. The `Camera` step of `dart.yml` runs it.
 - [javascript/camera-check.mjs](javascript/camera-check.mjs) passes `PolyGlueData` owners from JavaScript and checks that `release()` frees a slice. The `Camera` step of `wasm.yml` runs it in Node and Chromium.
 
 ## What is not covered

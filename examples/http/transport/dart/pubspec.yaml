@@ -4,4 +4,4 @@ environment:
   sdk: ">=3.14.1 <4.0.0"
 dependencies:
   transport:
-    path: ../bundle/dart
+    path: ../generated/dart/dart

@@ -97,8 +97,8 @@ jobs:
         run: |
           work="$PWD/build/objc-camera"
           mkdir -p "$work"
-          uv run --locked polyglue generate --target objc --config examples/camera/module.yaml --output "$work/objc"
-          uv run --locked polyglue generate --target cpp --config examples/camera/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target objc --config examples/polyglue.yaml --module camera --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module camera --output "$work/cpp"
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CAMERA_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
@@ -106,8 +106,8 @@ jobs:
         run: |
           work="$PWD/build/objc-blocking"
           mkdir -p "$work"
-          uv run --locked polyglue generate --target objc --config examples/http/blocking/module.yaml --output "$work/objc"
-          uv run --locked polyglue generate --target cpp --config examples/http/blocking/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target objc --config examples/polyglue.yaml --module blocking --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module blocking --output "$work/cpp"
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_BLOCKING_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           uv run --locked python examples/http/run-check.py "$work/native/objc-check" | grep -F "Objective-C blocking worker passed"
@@ -115,8 +115,8 @@ jobs:
         run: |
           work="$PWD/build/objc-transport"
           mkdir -p "$work"
-          uv run --locked polyglue generate --target objc --config examples/http/transport/module.yaml --output "$work/objc"
-          uv run --locked polyglue generate --target cpp --config examples/http/transport/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target objc --config examples/polyglue.yaml --module transport --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module transport --output "$work/cpp"
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_TRANSPORT_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           uv run --locked python examples/http/run-check.py "$work/native/objc-check" | grep -F "Objective-C HTTP transport passed"
@@ -182,8 +182,8 @@ jobs:
           work="$PWD/build/objc-accounts"
           mkdir -p "$work"
           for module in domain repository; do
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target objc --output "$work/$module-objc"
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target objc --output "$work/$module-objc"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
           done
           cmake -S examples/accounts/objc -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_OBJC_BUNDLE="$work/domain-objc" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_OBJC_BUNDLE="$work/repository-objc" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
@@ -266,8 +266,8 @@ jobs:
           cmake -S examples/greetings/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
-          uv run --locked polyglue generate --target objc --config examples/subscriptions/module.yaml --output "$work/subscriptions-objc"
-          uv run --locked polyglue generate --target cpp --config examples/subscriptions/module.yaml --output "$work/subscriptions-cpp"
+          uv run --locked polyglue generate --target objc --config examples/polyglue.yaml --module subscriptions --output "$work/subscriptions-objc"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module subscriptions --output "$work/subscriptions-cpp"
           cmake -S examples/subscriptions/objc -B "$work/subscriptions-native" -DPOLYGLUE_OBJC_BUNDLE="$work/subscriptions-objc" -DPOLYGLUE_CPP_BUNDLE="$work/subscriptions-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/subscriptions-native" --parallel
           ctest --test-dir "$work/subscriptions-native" --output-on-failure --output-junit junit.xml

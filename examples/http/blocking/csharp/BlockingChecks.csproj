@@ -16,7 +16,7 @@
   <ItemGroup>
     <Compile Include="$(PolyGlueBundle)/csharp/**/*.cs" />
     <Compile Include="$(PolyGlueBundle)/support/csharp/runtime/*.cs" />
-    <None Include="$(PolyGlueNative)/**/libblocking_native.so;$(PolyGlueNative)/**/libblocking_native.dylib;$(PolyGlueNative)/**/blocking_native.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
+    <None Include="$(PolyGlueNative)/**/libsamples_native.so;$(PolyGlueNative)/**/libsamples_native.dylib;$(PolyGlueNative)/**/samples_native.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
 
 </Project>

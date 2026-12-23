@@ -62,6 +62,14 @@ __pycache__/
 /examples/dart/linked/app/.dart_tool/
 /examples/accounts/*/generated/
 /examples/accounts/dart/.dart_tool/
+/examples/camera/generated/
+/examples/camera/dart/.dart_tool/
+/examples/http/blocking/generated/
+/examples/http/blocking/dart/.dart_tool/
+/examples/http/transport/generated/
+/examples/http/transport/dart/.dart_tool/
+/examples/subscriptions/generated/
+/examples/subscriptions/dart/.dart_tool/
 /examples/dart/web/generated/
 /examples/wasm/modules/*/generated/
 /examples/wasm/modules/app/node_modules/

@@ -157,8 +157,8 @@ jobs:
           POLYGLUE_SWIFT_BUNDLE="$bundle" POLYGLUE_NATIVE_LIBRARIES="$work/greetings-native" swift build --package-path examples/greetings/swift --scratch-path "$work/greetings-package" -c release -Xswiftc -warnings-as-errors
           "$work/greetings-package/release/GreetingsCheck" | grep -Fq "Swift direct calls passed"
           subscriptions="$work/subscriptions-swift"
-          uv run --locked polyglue generate --target swift --config examples/subscriptions/module.yaml --output "$subscriptions"
-          uv run --locked polyglue generate --target cpp --config examples/subscriptions/module.yaml --output "$work/subscriptions-cpp"
+          uv run --locked polyglue generate --target swift --config examples/polyglue.yaml --module subscriptions --output "$subscriptions"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module subscriptions --output "$work/subscriptions-cpp"
           cmake -S examples/subscriptions/cpp -B "$work/subscriptions-native" -DPOLYGLUE_GENERATED_DIR="$work/subscriptions-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/subscriptions-native" --parallel --target subscriptions-core
           sh examples/apple/swift-module.sh "$subscriptions" "$work/modules"
@@ -200,8 +200,8 @@ jobs:
           work="$PWD/build/apple-accounts"
           mkdir -p "$work"
           for module in domain repository; do
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target swift --output "$work/$module-swift"
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target swift --output "$work/$module-swift"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
           done
           cmake -S examples/accounts/swift -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel --target accounts-core
@@ -267,8 +267,8 @@ jobs:
       - name: Buffers
         run: |
           work="$PWD/build/apple"
-          uv run --locked polyglue generate --target swift --config examples/camera/module.yaml --output "$work/camera-swift"
-          uv run --locked polyglue generate --target cpp --config examples/camera/module.yaml --output "$work/camera-cpp"
+          uv run --locked polyglue generate --target swift --config examples/polyglue.yaml --module camera --output "$work/camera-swift"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module camera --output "$work/camera-cpp"
           cmake -S examples/camera -B "$work/camera-native" -DPOLYGLUE_GENERATED_DIR="$work/camera-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/camera-native" --parallel --target camera-core
           sh examples/apple/swift-module.sh "$work/camera-swift" "$work/modules"
@@ -281,8 +281,8 @@ jobs:
           sh examples/apple/swift-module.sh "$work/http-swift" "$work/modules"
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/http-swift/native-abi" -I "$work/modules" -Xcc "-I$work/http-swift/support/c/include" examples/http/swift/HttpCheck.swift "$work/modules/libHttp.a" "$work/modules/libPolyGlue.a" "$work/http-native/libhttp-core.a" "$work/http-native/support/libpolyglue-runtime.a" -lc++ -o "$work/http"
           uv run --locked python examples/http/run-check.py "$work/http" | grep -Fq "Swift HTTP client passed"
-          uv run --locked polyglue generate --target swift --config examples/http/transport/module.yaml --output "$work/transport-swift"
-          uv run --locked polyglue generate --target cpp --config examples/http/transport/module.yaml --output "$work/transport-cpp"
+          uv run --locked polyglue generate --target swift --config examples/polyglue.yaml --module transport --output "$work/transport-swift"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module transport --output "$work/transport-cpp"
           cmake -S examples/http/transport -B "$work/transport-native" -DPOLYGLUE_GENERATED_DIR="$work/transport-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/transport-native" --parallel --target transport-core
           sh examples/apple/swift-module.sh "$work/transport-swift" "$work/modules"
@@ -293,8 +293,8 @@ jobs:
         run: |
           work="$PWD/build/apple"
           bundle="$work/blocking-swift"
-          uv run --locked polyglue generate --target swift --config examples/http/blocking/module.yaml --output "$bundle"
-          uv run --locked polyglue generate --target cpp --config examples/http/blocking/module.yaml --output "$work/blocking-cpp"
+          uv run --locked polyglue generate --target swift --config examples/polyglue.yaml --module blocking --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/polyglue.yaml --module blocking --output "$work/blocking-cpp"
           cmake -S examples/http/blocking -B "$work/blocking-native" -DPOLYGLUE_GENERATED_DIR="$work/blocking-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/blocking-native" --parallel --target blocking-core
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"

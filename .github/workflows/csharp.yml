@@ -66,8 +66,8 @@ jobs:
         run: |
           work="$PWD/build/transport-csharp"
           mkdir -p "$work"
-          uv run --locked polyglue generate --config examples/http/transport/module.yaml --target cpp --output "$work/cpp"
-          uv run --locked polyglue generate --config examples/http/transport/module.yaml --target csharp --output "$work/csharp"
+          uv run --locked polyglue generate --config examples/polyglue.yaml --module transport --target cpp --output "$work/cpp"
+          uv run --locked polyglue generate --config examples/polyglue.yaml --module transport --target csharp --output "$work/csharp"
           cmake -S examples/http/transport -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_CSHARP_BUNDLE="$work/csharp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dotnet build examples/http/transport/csharp/TransportChecks.csproj --configuration Release
@@ -76,10 +76,10 @@ jobs:
         run: |
           work="$PWD/build/blocking-csharp"
           mkdir -p "$work"
-          uv run --locked polyglue generate --config examples/http/blocking/module.yaml --target cpp --output "$work/cpp"
-          uv run --locked polyglue generate --config examples/http/blocking/module.yaml --target csharp --output "$work/csharp"
+          uv run --locked polyglue generate --config examples/polyglue.yaml --module blocking --target cpp --output "$work/cpp"
+          uv run --locked polyglue generate --config examples/polyglue.yaml --module blocking --target csharp --output "$work/csharp"
           cmake -S examples/http/blocking -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_CSHARP_BUNDLE="$work/csharp" -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$work/native" --config Release --parallel --target blocking_native
+          cmake --build "$work/native" --config Release --parallel --target samples_native
           dotnet build examples/http/blocking/csharp/BlockingChecks.csproj --configuration Release
           uv run --locked python examples/http/run-check.py dotnet examples/http/blocking/csharp/bin/Release/net11.0/BlockingChecks.dll | grep -F "C# blocking worker passed"
       - name: Accounts
@@ -87,8 +87,8 @@ jobs:
           work="$PWD/build/csharp-accounts"
           mkdir -p "$work"
           for module in domain repository; do
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target csharp --output "$work/$module-csharp"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target csharp --output "$work/$module-csharp"
           done
           cmake -S examples/accounts/csharp -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_CSHARP_BUNDLE="$work/domain-csharp" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_CSHARP_BUNDLE="$work/repository-csharp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel

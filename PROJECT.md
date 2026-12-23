@@ -4042,16 +4042,23 @@ Status: every C, C++, Objective-C, Kotlin, Dart and WASM bundle has a `polyglue-
 ```text
 examples/
 ├── polyglue.yaml
-├── modules/
+├── accounts/
 │   ├── domain/
 │   ├── repository/
-│   ├── auth/
-│   ├── network/
-│   └── media/
+│   └── <one directory per language>
+├── camera/
+├── http/
+│   ├── blocking/
+│   └── transport/
+├── subscriptions/
 └── <one directory per target or platform>
 ```
 
+The project `examples/polyglue.yaml` lists the shared modules: the user domain and its repository with the sign-in, the camera filter, the two HTTP contracts and the subscriptions. Each scenario folder holds its IDL, its one implementation and a small app per language that calls or implements it.
+
 Every target has runnable provider and consumer examples, with simple UI on relevant platforms and CLI equivalents on headless targets. All bridges come from the generator and business logic is handwritten. The HTTP, camera/grayscale and login scenarios share IDL, deterministic fixtures, domain data and assertions. Platform UI, transport and device access stay native where needed. Business logic is not replicated in every language. Each language still acts as both consumer and provider where supported, through small native providers. The conformance suite, not the UI demos, covers the full type and pair matrix.
+
+Status: `examples/polyglue.yaml` lists six shared modules that compile into one app binary, `samples_native`. The workflow of every language generates the accounts from it. The camera, HTTP and subscriptions checks generate from it too, or from the project of a larger app that lists them beside modules of its own, such as `examples/python/polyglue.yaml`. The C++ side of each scenario exists once, and a language directory holds only calls, checks and the providers that language is meant to implement. The other example modules are fixtures of one generator feature or one platform and stay beside their checks.
 
 ### 16.2 HTTP client
 

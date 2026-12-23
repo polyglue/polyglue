@@ -1,6 +1,0 @@
-# The accounts app: the domain module with the user, and the repository module with the user store and the sign-in, which compile into one app binary.
-project:
-  name: accounts
-modules:
-  - domain/module.yaml
-  - repository/module.yaml

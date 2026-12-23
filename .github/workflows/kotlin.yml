@@ -198,9 +198,9 @@ jobs:
           mkdir -p "$work"
           # Both modules declare Java and Kotlin, so Kotlin uses the models of their Java bundles.
           for module in domain repository; do
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target kotlin --output "$work/$module-kotlin"
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target java --output "$work/$module-java"
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target kotlin --output "$work/$module-kotlin"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target java --output "$work/$module-java"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
           done
           cmake -S examples/accounts/kotlin -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_KOTLIN_BUNDLE="$work/domain-kotlin" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_KOTLIN_BUNDLE="$work/repository-kotlin" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel

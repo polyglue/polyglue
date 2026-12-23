@@ -4,12 +4,25 @@ This page lists every folder under [examples](../examples). Each example is a re
 
 ## 🗺️ Contents
 
+- [🧱 One Project for Every Language](#-one-project-for-every-language)
 - [🚀 Start Here](#-start-here)
 - [📱 Apps and Hosts](#-apps-and-hosts)
 - [🧩 One Example per Language](#-one-example-per-language)
 - [🛠️ Real Tasks](#-real-tasks)
 - [🔬 Features on the Native Targets](#-features-on-the-native-targets)
 - [🤖 Kotlin and Android Modules](#-kotlin-and-android-modules)
+
+## 🧱 One Project for Every Language
+
+The file [examples/polyglue.yaml](../examples/polyglue.yaml) is a project YAML with the modules that all languages share: the accounts, the camera, the HTTP client and the subscriptions. Each one has a single IDL and a single C++ implementation, and every language folder only calls it or implements its interfaces.
+
+💻 **Shell · Generate One Shared Module for Swift**
+
+```sh
+uv run --locked polyglue generate --config examples/polyglue.yaml --module camera --target swift --output build/camera-swift
+```
+
+Without `--module`, the command generates every shared module beside its YAML file. All modules of the project name the same app binary, `samples_native`. An app that adds modules of its own, such as [examples/python](../examples/python), lists them together with the shared ones in its own project YAML.
 
 ## 🚀 Start Here
 

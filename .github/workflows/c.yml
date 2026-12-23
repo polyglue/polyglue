@@ -60,8 +60,8 @@ jobs:
       - name: Accounts
         run: |
           for module in domain repository; do
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target c --output "build/accounts-$module-c"
-            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "build/accounts-$module-cpp"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target c --output "build/accounts-$module-c"
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target cpp --output "build/accounts-$module-cpp"
           done
           cmake -S examples/accounts/c -B build/accounts-c -DPOLYGLUE_DOMAIN_C_BUNDLE="$PWD/build/accounts-domain-c" -DPOLYGLUE_REPOSITORY_C_BUNDLE="$PWD/build/accounts-repository-c" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$PWD/build/accounts-domain-cpp" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$PWD/build/accounts-repository-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/accounts-c --parallel

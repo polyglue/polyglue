@@ -29,7 +29,7 @@ A Swift caller in [swift/HttpCheck.swift](swift/HttpCheck.swift) awaits the same
 | Objective-C | `NSURLSession` with a completion block | [objc/transport-check.m](transport/objc/transport-check.m) |
 | Kotlin | `java.net.http.HttpClient` with `await` | [kotlin/TransportCheck.kt](transport/kotlin/TransportCheck.kt) |
 | Java | `java.net.http.HttpClient` with `CompletableFuture` | [java/polyglue/example/TransportCheck.java](transport/java/polyglue/example/TransportCheck.java) |
-| Dart | `dart:io` `HttpClient` | [dart/transport_check.dart](transport/dart/transport_check.dart) |
+| Dart | `dart:io` `HttpClient` | [dart/transport_check.dart](transport/dart/bin/transport_check.dart) |
 | JS/TS | `fetch` in Node | [javascript/transport-check.mjs](transport/javascript/transport-check.mjs) |
 | C# | `HttpClient` | [csharp/Program.cs](transport/csharp/Program.cs) |
 | Python | `asyncio` streams with `async def` | [python/transport_check.py](transport/python/transport_check.py) |
@@ -53,7 +53,7 @@ The Swift, Objective-C, Kotlin and Java checks also close their language while a
 | Kotlin | `withContext` on an injected single-thread dispatcher | [kotlin/BlockingCheck.kt](blocking/kotlin/BlockingCheck.kt) |
 | Java | An `ExecutorService` | [java/polyglue/example/BlockingCheck.java](blocking/java/polyglue/example/BlockingCheck.java) |
 | Python | A `threading.Thread`, while the call releases the interpreter | [python/blocking_check.py](blocking/python/blocking_check.py) |
-| Dart | `Isolate.run` with its own client | [dart/blocking_check.dart](blocking/dart/blocking_check.dart) |
+| Dart | `Isolate.run` with its own client | [dart/blocking_check.dart](blocking/dart/bin/blocking_check.dart) |
 | C# | A `Thread` | [csharp/Program.cs](blocking/csharp/Program.cs) |
 
 JavaScript has no blocking client, because a blocking call would stop the browser or Node event loop, so the module declares no `wasm` target. The `Blocking HTTP worker` steps of `cxx.yml`, `swift.yml` and `objective-c.yml`, the JVM step of `kotlin.yml`, the `Python` workflow, `Execute the Java blocking worker with CheckJNI` in `java.yml`, `Blocking worker isolate` in `dart.yml` and `Generate, build and run the C# blocking worker` in `csharp.yml` run the checks with `run-check.py`.
