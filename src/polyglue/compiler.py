@@ -249,6 +249,10 @@ class Compiler:
         for (module, identity, position), span in sorted(analysis.external_uses.items()):
             external = analysis.external_types[identity]
 
+            # The element of a container is also recorded in the position of its container.
+            if position not in POSITION_NAMES:
+                continue
+
             # Every target that holds C++ implementation code converts with the C++ adapter, so its positions apply to each of them.
             for language in sorted({target, "cpp"} & external.targets.keys()):
                 converted = language in ADAPTER_TARGETS and (position in CONVERTED_POSITIONS or (position == "callback" and language in CALLBACK_ADAPTERS))
@@ -268,16 +272,17 @@ class Compiler:
             reference = target in VALUE_ADAPTERS and native_type.external in plan.adapters and native_type.interface
 
             if element is not None:
-                external, reason = element.external, "an element of a list of numbers or text, a set key or a weak reference target"
+                external, holder, reason = element.external, "element", "an element of a list of numbers or text, a set key or a weak reference target"
             elif target != "cpp" and streamed is not None and streamed.external in plan.adapters:
-                external, reason = streamed.external, f"an element of a stream, which no {target} adapter converts"
+                external, holder, reason = streamed.external, "stream", f"an element of a stream, which no {target} adapter converts"
             elif reference:
-                external, reason = native_type.external, f"a resource, whose reference no {target} adapter converts"
+                external, holder, reason = native_type.external, "operation", f"a resource, whose reference no {target} adapter converts"
             else:
                 continue
 
             language = target if external in plan.adapters else "cpp"
-            span = next(span for (module, identity, _), span in sorted(analysis.external_uses.items()) if module == manifest.name and identity == external)
+            uses = {position: span for (module, identity, position), span in sorted(analysis.external_uses.items()) if module == manifest.name and identity == external}
+            span = uses.get(holder, next(iter(uses.values())))
             raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. Set targets.{language}.expose_representation in its descriptor to use the representation there.", span)
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | EsmPackage | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:

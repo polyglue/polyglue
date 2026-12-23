@@ -369,7 +369,7 @@ def test_a_cpp_adapter_converts_stream_elements_with_a_codec_of_their_own(tmp_pa
     assert "struct StreamGeoGeoPointCodec {" in header and "struct StreamGeoGeoPointValueCodec {" in header
 
 
-@pytest.mark.parametrize("use", ["interface Gauges +cpp {\n    static create(): Gauges;\n    read(): list<Celsius>;\n}\n", "callback Read(values: list<Celsius>): void;\n"])
+@pytest.mark.parametrize("use", ["interface Gauges +cpp {\n    static create(): Gauges;\n    last(): Celsius;\n    read(): list<Celsius>;\n}\n", "callback Read(values: list<Celsius>): void;\n"])
 def test_a_cpp_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path, use):
     config = write_module(tmp_path / "geo", {"types/celsius.yaml": CELSIUS})
     (tmp_path / "geo/geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
@@ -378,6 +378,7 @@ def test_a_cpp_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path
         Compiler.from_file(config).generate("cpp", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
+    assert "list<Celsius>" in (IDL + "\n" + use).splitlines()[raised.value.span.line - 1]
 
 
 def test_a_kotlin_adapter_converts_neither_callbacks_nor_stream_elements(tmp_path):
@@ -385,7 +386,7 @@ def test_a_kotlin_adapter_converts_neither_callbacks_nor_stream_elements(tmp_pat
 
     for name, use, reason in (
         ("callback", "callback Located(point: GeoPoint): void;\n", "but not in callbacks, constants or generic records, so set targets.kotlin."),
-        ("stream", "interface Route {\n    points(): Stream<GeoPoint>;\n}\n", "is an element of a stream, which no kotlin adapter converts. Set targets.kotlin."),
+        ("stream", "interface Route {\n    start(): GeoPoint;\n    points(): Stream<GeoPoint>;\n}\n", "is an element of a stream, which no kotlin adapter converts. Set targets.kotlin."),
     ):
         config = write_module(tmp_path / name, {"types/geo-point.yaml": exposed_cpp})
         (tmp_path / name / "geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
@@ -393,7 +394,9 @@ def test_a_kotlin_adapter_converts_neither_callbacks_nor_stream_elements(tmp_pat
         with pytest.raises(SemanticError, match=reason) as raised:
             Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
-        assert raised.value.code == "NATIVE_UNSUPPORTED"
+        # The error names the use no adapter converts, not an earlier use of the same type.
+        lines = (IDL + "\n" + use).splitlines()
+        assert raised.value.code == "NATIVE_UNSUPPORTED" and lines[raised.value.span.line - 1] == next(line for line in lines if "Stream<" in line or "Located" in line)
 
 
 def test_every_target_follows_the_cpp_adapter_and_a_c_adapter_is_not_generated(tmp_path):

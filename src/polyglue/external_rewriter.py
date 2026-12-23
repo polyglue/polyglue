@@ -12,9 +12,11 @@ from polyglue.type_expression import TypeExpression
 
 # Where a type stands decides how a target converts it: an operation argument or result, a record field or variant payload, a callback signature, a constant, inside a container that an operation or record holds, or as a type argument of a generic record. A type inside a callback, constant or generic record keeps that position.
 POSITIONS = {DeclarationKind.CALLBACK: "callback", DeclarationKind.CONSTANT: "constant", DeclarationKind.SPECIALIZATION: "generic"}
+# The containers that hold an element in a form of its own, which decides whether an adapter converts it there.
+ELEMENT_HOLDERS = {"array": "element", "list": "element", "set": "element", "map": "element", "WeakRef": "element", "Stream": "stream"}
 
 
-# Replaces every type one source file writes with the name of an external type, or the alias an import gives it, by the external type's representation, and records the first use of each external type in each position.
+# Replaces every type one source file writes with the name of an external type, or the alias an import gives it, by the external type's representation, and records the first use of each external type in each position, and as the direct element of a container.
 @dataclass(slots=True)
 class ExternalRewriter:
     scope: SourceScope
@@ -56,19 +58,35 @@ class ExternalRewriter:
     def type(self, node: TypeExpression, position: str) -> TypeExpression:
         inner = ("nested" if node.builtin else "generic") if position in {"operation", "field", "nested"} else position
         arguments = tuple(self.type(argument, inner) for argument in node.arguments)
+
+        if node.builtin and node.name[-1] in ELEMENT_HOLDERS:
+            self.element(node.arguments[0], ELEMENT_HOLDERS[node.name[-1]])
+
         current = replace(node, arguments=arguments) if any(new is not old for new, old in zip(arguments, node.arguments, strict=True)) else node
 
-        if node.builtin or node.name[-1] not in self.names:
-            return current
+        identity = self.external(node)
 
-        identity = self.scope.resolve(node.name, node.span)
-        declaration = self.scope.symbols[identity]
-
-        if not isinstance(declaration.body, ExternalBody):
+        if identity is None:
             return current
 
         if node.arguments:
             raise SemanticError("TYPE_ARITY", f"Type {'.'.join(node.name)} expects 0 arguments, found {len(node.arguments)}", node.span)
 
         self.uses.setdefault((self.scope.header.name, identity, position), node.span)
-        return replace(declaration.body.representation, span=node.span, external=identity)
+        representation = self.scope.symbols[identity].body.representation
+        return replace(representation, span=node.span, external=identity)
+
+    # The external type a written type names, or None for any other type.
+    def external(self, node: TypeExpression) -> tuple[str, ...] | None:
+        if node.builtin or node.name[-1] not in self.names:
+            return None
+
+        identity = self.scope.resolve(node.name, node.span)
+        return identity if isinstance(self.scope.symbols[identity].body, ExternalBody) else None
+
+    # Records the first container that holds an external type directly, so an error about its elements names that container and not another use.
+    def element(self, node: TypeExpression, holder: str) -> None:
+        identity = self.external(node)
+
+        if identity is not None:
+            self.uses.setdefault((self.scope.header.name, identity, holder), node.span)
