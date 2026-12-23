@@ -21,6 +21,7 @@
 #include "cpp-travel-partner.hpp"
 #include "native-c.hpp"
 #include "pairs.hpp"
+#include "python-runtime.hpp"
 #include "roster-book.hpp"
 
 namespace conformance::pairs {
@@ -85,6 +86,15 @@ std::shared_ptr<SlotPartner> Roster::findSlots(std::string host) {
     return RosterBook::shared().findSlots(host);
 }
 
+void Roster::joinPython() {
+    PythonRuntime::start();
+    PythonRuntime::expect("join", "python");
+}
+
+void Roster::verifyPython(std::string provider) {
+    PythonRuntime::expect("verify", provider);
+}
+
 void Roster::joinTravels(std::string host, std::shared_ptr<TravelPartner> partner) {
     RosterBook::shared().joinTravels(host, std::move(partner));
 }
@@ -101,20 +111,28 @@ int32_t Roster::freedCount() {
     return CppTrackedData::freed();
 }
 
-void Roster::attachNative(std::string host) {
+void Roster::attach(std::string host) {
     if (host == "c") {
         NativeC::expect(c_host_attach(), "C could not attach");
+    } else if (host == "python") {
+        PythonRuntime::expect("attach", host);
     } else {
         CppHost::attach();
     }
 }
 
-void Roster::detachNative(std::string host) {
+bool Roster::detach(std::string host) {
+    if (host == "python") {
+        return PythonRuntime::call("detach", host);
+    }
+
     if (host == "c") {
         NativeC::expect(c_host_detach(), "C could not detach");
     } else {
         CppHost::detach();
     }
+
+    return true;
 }
 
 void Roster::meetClerk(std::string provider) {
@@ -125,6 +143,10 @@ void Roster::meetClerk(std::string provider) {
     if (provider != "c") {
         NativeC::meet(provider);
     }
+
+    if (provider != "python") {
+        PythonRuntime::expect("meet", provider);
+    }
 }
 
 void Roster::missClerk(std::string provider) {
@@ -134,6 +156,10 @@ void Roster::missClerk(std::string provider) {
 
     if (provider != "c") {
         NativeC::miss(provider);
+    }
+
+    if (provider != "python") {
+        PythonRuntime::expect("miss", provider);
     }
 }
 

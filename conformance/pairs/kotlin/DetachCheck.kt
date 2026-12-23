@@ -7,10 +7,8 @@ import polyglue.support.kotlin.ServiceRegistry
 
 /** Detaches every host in turn while its clerk is in the slot. It runs last, because Java and Kotlin leave the process runtime together. */
 internal class DetachCheck(private val hosts: List<String>) {
-    private val native = setOf("c", "cpp")
-
     fun verify() {
-        (hosts - native).forEach(Roster::leave)
+        hosts.filter { it != "c" && it != "cpp" }.forEach(Roster::leave)
 
         for (provider in hosts) {
             attach(provider)
@@ -35,24 +33,30 @@ internal class DetachCheck(private val hosts: List<String>) {
     private fun attach(provider: String) = when (provider) {
         "java" -> JavaHost.attach()
         "kotlin" -> ServiceRegistry.set(Clerk::class, KotlinClerk(9))
-        else -> Roster.attachNative(provider)
+        else -> Roster.attach(provider)
     }
 
-    private fun detach(provider: String) = if (provider in native) Roster.detachNative(provider) else closeJvm()
-
-    // The collector releases the references that Java and Kotlin hold to their own partners, so the close waits for it.
-    private fun closeJvm() {
+    // The collector releases the references that Java and Kotlin hold to the objects of a host, so the detach waits for it.
+    private fun detach(provider: String) {
         repeat(100) {
             System.gc()
 
-            try {
-                ServiceRegistry.close(100)
+            if (if (provider == "java" || provider == "kotlin") closeJvm() else Roster.detach(provider)) {
                 return
-            } catch (error: PolyGlueRuntimeError) {
-                check(error.status == PolyGlueStatus.DrainPending) { "The JVM could not detach: ${error.status}" }
             }
         }
 
-        error("Native code still holds an object of the JVM")
+        error("Another host still holds an object of $provider")
+    }
+
+    private fun closeJvm(): Boolean {
+        try {
+            ServiceRegistry.close(100)
+        } catch (error: PolyGlueRuntimeError) {
+            check(error.status == PolyGlueStatus.DrainPending) { "The JVM could not detach: ${error.status}" }
+            return false
+        }
+
+        return true
     }
 }

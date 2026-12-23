@@ -30,3 +30,11 @@ targets:
       type: conformance.hosts.kotlin.KotlinMarkAdapter
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  python:
+    type: PythonMark
+    imports: [python_mark]
+    adapter:
+      type: PythonMarkAdapter
+      imports: [python_mark_adapter]
+      to_representation: to_representation
+      from_representation: from_representation

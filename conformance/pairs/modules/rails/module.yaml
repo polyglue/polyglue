@@ -15,3 +15,4 @@ targets:
     include_prefix: conformance/rails
   kotlin:
     include_prefix: conformance/rails
+  python: {}

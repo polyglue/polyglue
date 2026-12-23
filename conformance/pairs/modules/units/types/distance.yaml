@@ -30,3 +30,11 @@ targets:
       type: conformance.hosts.kotlin.KotlinDistanceAdapter
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  python:
+    type: PythonDistance
+    imports: [python_distance]
+    adapter:
+      type: PythonDistanceAdapter
+      imports: [python_distance_adapter]
+      to_representation: to_representation
+      from_representation: from_representation

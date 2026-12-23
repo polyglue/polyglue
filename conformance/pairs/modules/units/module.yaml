@@ -14,3 +14,4 @@ targets:
     include_prefix: conformance/units
   kotlin:
     include_prefix: conformance/units
+  python: {}
