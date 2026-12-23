@@ -162,27 +162,9 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
         limits = limits.tighten(manifests[path].limits)
 
     externals = {(*name, external.name): external for name, path in owners.items() for external in manifests[path].external_types}
-    check_outputs(tuple(owners_binary[name] for name in sorted(owners_binary)))
     analysis = analyze_sources(modules, roots, limits, externals)
     selected = tuple(sorted(owners)) if is_project else roots
     return analysis, owners_binary, selected
-
-
-# Every bundle owns its whole folder, so two of them never share one or nest, also where the file system ignores case.
-def check_outputs(manifests: tuple[SourceManifest, ...]) -> None:
-    owners: dict[tuple[str, ...], str] = {}
-
-    for manifest in manifests:
-        for target in manifest.generated_targets:
-            label = f"targets.{target}.output"
-            folder = manifest.folder(target)
-            parts = tuple(part.casefold() for part in folder.parts)
-            conflict = next((owner for other, owner in owners.items() if other[: len(parts)] == parts or parts[: len(other)] == other), None)
-
-            if conflict is not None:
-                raise manifest.document.error("OUTPUT_PATH", f"The {target} output of module {'.'.join(manifest.name)} shares its folder with the {conflict}: {folder}", label)
-
-            owners[parts] = f"{target} output of module {'.'.join(manifest.name)}"
 
 
 def load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceManifest:

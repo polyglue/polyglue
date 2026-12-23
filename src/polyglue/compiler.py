@@ -145,6 +145,24 @@ class Compiler:
 
         return output
 
+    # Every bundle owns its whole folder, so the configured outputs of the modules never share one or nest, also where the file system ignores case.
+    def check_outputs(self, modules: tuple[tuple[str, ...], ...]) -> None:
+        _, manifests, _ = load_source_config(self.config)
+        owners: dict[tuple[str, ...], str] = {}
+
+        for module in modules:
+            manifest = manifests[module]
+
+            for target in manifest.generated_targets:
+                folder = manifest.folder(target)
+                parts = tuple(part.casefold() for part in folder.parts)
+                conflict = next((owner for other, owner in owners.items() if other[: len(parts)] == parts or parts[: len(other)] == other), None)
+
+                if conflict is not None:
+                    raise manifest.document.error("OUTPUT_PATH", f"The {target} output of module {'.'.join(module)} shares its folder with the {conflict}: {folder}", f"targets.{target}.output")
+
+                owners[parts] = f"{target} output of module {'.'.join(module)}"
+
     def config_span(self) -> SourceSpan:
         return SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
 

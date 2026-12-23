@@ -346,13 +346,15 @@ def test_bundles_that_would_share_a_folder_fail_before_anything_is_written(tmp_p
     assert sorted(tmp_path.rglob("*")) == before
 
 
-def test_bundles_of_two_modules_never_share_a_folder(tmp_path):
+def test_configured_bundles_of_two_modules_never_share_a_folder(tmp_path, capsys):
     write_config(tmp_path / "module.yaml", "module: {name: outer}\ntargets: {c: {output: inner/generated}}\n")
     write_config(tmp_path / "inner/module.yaml", "module: {name: inner}\ntargets: {c: {}}\n")
+    write_config(tmp_path / "idl/outer.idl", "record Outer { id: int32; }")
     project = write_config(tmp_path / "polyglue.yaml", "modules: [module.yaml, inner/module.yaml]\n")
 
-    with pytest.raises(SemanticError, match="The c output of module outer shares its folder with the c output of module inner"):
-        analyze_source_config(project)
+    assert main(["generate", "--config", str(project)]) == 1
+    assert "The c output of module outer shares its folder with the c output of module inner" in capsys.readouterr().err
+    assert main(["generate", "--config", str(project), "--module", "outer", "--target", "c", "--output", str(tmp_path / "out")]) == 0
 
 
 def test_an_empty_module_file_uses_every_default(tmp_path):

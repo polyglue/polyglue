@@ -124,6 +124,9 @@ def generation_jobs(compiler: Compiler, options: argparse.Namespace) -> tuple[tu
         if len(jobs[0][1]) > 1:
             raise SemanticError("TARGET_REQUIRED", "Choose --target when --output is used with several declared targets", span)
 
+    if options.command == "validate" or options.output is None:
+        compiler.check_outputs(modules)
+
     return tuple(jobs)
 
 
