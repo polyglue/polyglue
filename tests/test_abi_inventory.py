@@ -87,12 +87,26 @@ def test_host_ffi_layouts_match_the_inventory(tmp_path):
         assert [getattr(structure, field["name"]).offset for field in layout["fields"]] == [field["offset"] for field in layout["fields"]], entry["name"]
 
 
+def frozen_layouts(include: Path) -> dict[str, dict[str, tuple[int, int]]]:
+    p64, _, p32 = read_header(include / "abi-layout.h").partition("#elif UINTPTR_MAX == UINT32_MAX")
+    return {profile: {name: (int(size), int(alignment)) for name, size, alignment in re.findall(r"sizeof\((\w+)\) == (\d+) && POLYGLUE_ALIGNOF\(\w+\) == (\d+)", block)} for profile, block in (("p64", p64), ("p32", p32))}
+
+
+def test_the_specification_records_the_frozen_layouts_of_the_abi_header():
+    root = Path(__file__).resolve().parents[1]
+    frozen = frozen_layouts(root / "support" / "c" / "include" / "polyglue")
+    rows = re.findall(r"\| `(polyglue_\w+)` \| (\d+) \| (\d+) \| (\d+) \| (\d+) \|", (root / "PROJECT.md").read_text(encoding="utf-8"))
+    recorded = {name: ((int(size64), int(alignment64)), (int(size32), int(alignment32))) for name, size64, alignment64, size32, alignment32 in rows}
+
+    assert recorded == {name: (layout, frozen["p32"][name]) for name, layout in frozen["p64"].items() if name in recorded}
+    assert "polyglue_bootstrap_table" in recorded
+
+
 def test_inventory_uses_the_frozen_support_layouts_of_the_abi_header(tmp_path):
     inventory, _ = generated_inventory(tmp_path)
     include = Path(__file__).resolve().parents[1] / "support" / "c" / "include" / "polyglue"
     version = int(re.search(r"#define POLYGLUE_ABI_VERSION (\d+)u", read_header(include / "abi.h")).group(1))
-    p64, _, p32 = read_header(include / "abi-layout.h").partition("#elif UINTPTR_MAX == UINT32_MAX")
-    frozen = {profile: {name: (int(size), int(alignment)) for name, size, alignment in re.findall(r"sizeof\((\w+)\) == (\d+) && POLYGLUE_ALIGNOF\(\w+\) == (\d+)", block)} for profile, block in (("p64", p64), ("p32", p32))}
+    frozen = frozen_layouts(include)
     support = [(profile, field) for entry in inventory["types"] for profile, layout in entry["layouts"].items() for field in layout["fields"] if field["type"] in frozen[profile]]
 
     assert inventory["abiVersion"] == version

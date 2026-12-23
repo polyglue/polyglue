@@ -235,6 +235,40 @@ class StreamEngineTest {
 
     static void POLYGLUE_CALL keep(void*) {}
 
+    static void testAProducerLearnsThatItsReaderLeft() {
+        signals = 0;
+        dropped = 0;
+        const auto notice = [] { return abi::Notification{&signals, signal, drop}; };
+
+        // Outstanding demand hides a cancellation from the demand watch, so the cancellation has a watch of its own.
+        Stream cancelled(4);
+        CHECK(polyglue_stream_subscribe(cancelled.source, &cancelled.subscription, nullptr) == Status::Ok && polyglue_stream_request(cancelled.subscription, 1, nullptr) == Status::Ok);
+        auto armed = notice();
+        CHECK(polyglue_stream_producer_cancel_watch(cancelled.producer, &armed, nullptr) == Status::Ok && armed.notify == nullptr && signals == 0);
+        auto second = notice();
+        CHECK(polyglue_stream_producer_cancel_watch(cancelled.producer, &second, nullptr) == Status::InvalidState && second.notify != nullptr);
+        CHECK(polyglue_stream_cancel(cancelled.subscription, nullptr) == Status::Ok && signals == 1 && dropped == 1);
+        CHECK(polyglue_stream_producer_cancel_watch(cancelled.producer, &second, nullptr) == Status::Ok && signals == 2 && dropped == 2);
+        cancelled.finish();
+
+        Stream abandoned(4);
+        auto unread = notice();
+        CHECK(polyglue_stream_producer_cancel_watch(abandoned.producer, &unread, nullptr) == Status::Ok && signals == 2);
+        CHECK(polyglue_stream_release(abandoned.source, nullptr) == Status::Ok && signals == 3 && dropped == 3);
+        CHECK(polyglue_stream_release(abandoned.producer, nullptr) == Status::Ok);
+        CHECK(polyglue_context_close(abandoned.context, nullptr) == Status::Ok && polyglue_context_release(abandoned.context, nullptr) == Status::Ok);
+
+        Stream ended(4);
+        CHECK(polyglue_stream_subscribe(ended.source, &ended.subscription, nullptr) == Status::Ok);
+        auto quiet = notice();
+        CHECK(polyglue_stream_producer_cancel_watch(ended.producer, &quiet, nullptr) == Status::Ok);
+        CHECK(polyglue_stream_end(ended.producer, Status::Ok, nullptr) == Status::Ok && signals == 3 && dropped == 4);
+        auto late = notice();
+        CHECK(polyglue_stream_producer_cancel_watch(ended.producer, &late, nullptr) == Status::InvalidState && signals == 3);
+        ended.finish();
+        CHECK(signals == 3 && dropped == 4);
+    }
+
     static void testThreadsKeepOrderUnderBackpressure() {
         Stream stream(3);
         Signal producerSignal;
@@ -300,5 +334,6 @@ int main() {
     StreamEngineTest::testFailureAndCancellationReleasePendingItems();
     StreamEngineTest::testAFailedEndCarriesItsDetails();
     StreamEngineTest::testReleasedTicketsAbandonCancelAndFailTheStream();
+    StreamEngineTest::testAProducerLearnsThatItsReaderLeft();
     StreamEngineTest::testThreadsKeepOrderUnderBackpressure();
 }

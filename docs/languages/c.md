@@ -138,7 +138,7 @@ polyglue_token context = POLYGLUE_TOKEN_INIT;
 polyglue_status status = polyglue_context_open(&options, &context, NULL);
 ```
 
-A full stream never loses an item. The offer returns `POLYGLUE_NOT_READY`, and `polyglue_stream_producer_watch` tells the producer when there is space for it. Only an item larger than the whole limit fails, with `POLYGLUE_RESOURCE_EXHAUSTED`.
+A full stream never loses an item. The offer returns `POLYGLUE_NOT_READY`, and `polyglue_stream_producer_watch` tells the producer when there is space for it. `polyglue_stream_producer_cancel_watch` tells the producer that its reader left, even while the producer waits for its own source. Only an item larger than the whole limit fails, with `POLYGLUE_RESOURCE_EXHAUSTED`.
 
 To check that a test released everything it created, read the live objects of each kind with `polyglue_context_counts_read`. Fill the header, and the call fills one count per kind, with the same names as the limits, and also the bytes in use in `ownedBytes`, `temporaryBytes` and `queuedBytes` and the accesses in `accessLeases`. `polyglue_runtime_context` gives the context of the process runtime, which holds the service slots.
 

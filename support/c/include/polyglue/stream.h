@@ -28,6 +28,8 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_take(polyglue_token s
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_cancel(polyglue_token subscription, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_offer(polyglue_token producer, polyglue_async_payload* item, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_producer_watch(polyglue_token producer, polyglue_notification* notification, polyglue_error_details** details);
+/* Signals once when the reader cancels or an unread source is released, and at once when that already happened, so a producer that waits for its own source can stop. It signals before the producer watch of the same cancellation. An ended stream refuses the watch and drops an armed one without a signal. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_producer_cancel_watch(polyglue_token producer, polyglue_notification* notification, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_end(polyglue_token producer, polyglue_status status, polyglue_error_details** details);
 /* Ends a stream with owned error details whose code is the failure status. The call takes the details in every case, including when it fails. The end event's item points to them until the event is cleared. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_fail(polyglue_token producer, polyglue_error_details* failure, polyglue_error_details** details);

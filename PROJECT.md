@@ -2614,10 +2614,10 @@ Status: ABI version 3 is frozen. The checked-in header `polyglue/abi-layout.h` a
 | `polyglue_array_view` | 16 | 8 | 16 | 8 |
 | `polyglue_async_delivery` | 48 | 8 | 40 | 8 |
 | `polyglue_async_invocation` | 88 | 8 | 80 | 8 |
-| `polyglue_async_payload` | 16 | 8 | 8 | 4 |
-| `polyglue_bootstrap_table` | 944 | 8 | 476 | 4 |
+| `polyglue_async_payload` | 24 | 8 | 16 | 8 |
+| `polyglue_bootstrap_table` | 1000 | 8 | 504 | 4 |
 | `polyglue_bytes_view` | 16 | 8 | 16 | 8 |
-| `polyglue_context_options` | 136 | 8 | 136 | 8 |
+| `polyglue_context_options` | 240 | 8 | 240 | 8 |
 | `polyglue_contract_id` | 32 | 1 | 32 | 1 |
 | `polyglue_executor` | 40 | 8 | 24 | 4 |
 | `polyglue_limit` | 16 | 8 | 16 | 8 |
@@ -2628,7 +2628,7 @@ Status: ABI version 3 is frozen. The checked-in header `polyglue/abi-layout.h` a
 | `polyglue_provider_descriptor` | 80 | 8 | 60 | 4 |
 | `polyglue_provider_view` | 40 | 8 | 36 | 4 |
 | `polyglue_service_key` | 56 | 8 | 56 | 8 |
-| `polyglue_stream_event` | 24 | 8 | 16 | 4 |
+| `polyglue_stream_event` | 32 | 8 | 24 | 8 |
 | `polyglue_task` | 24 | 8 | 12 | 4 |
 | `polyglue_token` | 32 | 8 | 32 | 8 |
 | `polyglue_uuid` | 16 | 1 | 16 | 1 |
@@ -3160,6 +3160,7 @@ Latest-frame replaces the pending item and releases the displaced owner. A full 
 - Normal end stops offers, drains accepted items in order under demand, then completes once. A stream with queued items and no demand waits, and attachment close revokes it.
 - Failure releases unadmitted items and delivers its error after admitted deliveries.
 - Consumer cancellation revokes delivery, releases queued items and suppresses notifications. An entered callback finishes and stays tracked. Self-cancel never awaits itself.
+- A producer can watch for the cancellation apart from demand, so an adapter that waits for its own source stops it as soon as the reader leaves.
 - Item conversion failure ends the subscription with one typed error. Invalid items are never skipped. With per-subscriber streams, it ends only that subscription.
 - No duplicate terminal. Queued DataRefs are released when delivered, dropped or abandoned.
 

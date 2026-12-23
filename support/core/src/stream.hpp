@@ -122,6 +122,7 @@ class Stream {
     // A failure may carry the producer's error details, which the end event hands to the consumer. The stream takes them only when the end is accepted.
     Status end(Status status, abi::AsyncPayload& failure) {
         Notification ready;
+        Notification dropped;
         std::deque<abi::AsyncPayload> released;
 
         {
@@ -145,6 +146,7 @@ class Stream {
                 released.swap(storedQueue);
             }
 
+            dropped.swap(producerCancelled);
             ready.swap(consumerReady);
         }
 
@@ -183,6 +185,7 @@ class Stream {
 
     Status cancel() {
         Notification ready;
+        Notification cancelled;
         Notification dropped;
         std::deque<abi::AsyncPayload> released;
         abi::AsyncPayload failure{};
@@ -200,10 +203,12 @@ class Stream {
             failure = std::exchange(storedFailure, {});
             dropped.swap(consumerReady);
             ready.swap(producerReady);
+            cancelled.swap(producerCancelled);
         }
 
         release(released);
         release(failure);
+        cancelled.dispatch();
         ready.dispatch();
         return Status::Ok;
     }
@@ -217,8 +222,31 @@ class Stream {
         return watch(notification, producerReady, [this] { return storedCancelled || (subscribed && storedDemand > 0 && storedQueue.size() < storedCapacity && storedBytes.admits(storedRefused)); });
     }
 
+    // Tells the producer that nobody will read the stream, even while its consumer still has demand. It fires before the demand watch, so a producer woken by a cancellation already knows it. An ended stream has nothing left to stop.
+    Status watchCancellation(abi::Notification& notification) {
+        Notification fire;
+
+        {
+            const std::lock_guard lock(storedMutex);
+
+            if (ended || producerCancelled.armed()) {
+                return Status::InvalidState;
+            }
+
+            producerCancelled.accept(notification);
+
+            if (storedCancelled) {
+                fire.swap(producerCancelled);
+            }
+        }
+
+        fire.dispatch();
+        return Status::Ok;
+    }
+
     void abandonUnclaimed() {
         Notification ready;
+        Notification cancelled;
 
         {
             const std::lock_guard lock(storedMutex);
@@ -229,8 +257,10 @@ class Stream {
 
             storedCancelled = true;
             ready.swap(producerReady);
+            cancelled.swap(producerCancelled);
         }
 
+        cancelled.dispatch();
         ready.dispatch();
     }
 
@@ -294,6 +324,7 @@ class Stream {
     abi::AsyncPayload storedFailure{};
     Notification consumerReady;
     Notification producerReady;
+    Notification producerCancelled;
 };
 
 }  // namespace polyglue

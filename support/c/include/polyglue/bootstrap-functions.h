@@ -90,6 +90,7 @@
     STATUS(polyglue_stream_cancel, streamCancel, (polyglue_token subscription), (subscription)) \
     STATUS(polyglue_stream_offer, streamOffer, (polyglue_token producer, polyglue_async_payload* item), (producer, item)) \
     STATUS(polyglue_stream_producer_watch, streamProducerWatch, (polyglue_token producer, polyglue_notification* notification), (producer, notification)) \
+    STATUS(polyglue_stream_producer_cancel_watch, streamProducerCancelWatch, (polyglue_token producer, polyglue_notification* notification), (producer, notification)) \
     STATUS(polyglue_stream_end, streamEnd, (polyglue_token producer, polyglue_status status), (producer, status)) \
     STATUS(polyglue_stream_release, streamRelease, (polyglue_token ticket), (ticket)) \
     STATUS(polyglue_data_allocate, dataAllocate, (polyglue_token scope, uint64_t size, polyglue_token* owner), (scope, size, owner)) \

@@ -377,6 +377,14 @@ polyglue::abi::Status polyglue::CoreFunctions::streamProducerWatch(polyglue::abi
     return AbiBoundary::withStream(producer, TicketKind::streamProducer, [notification](polyglue::Stream& stream) { return stream.watchProducer(*notification); });
 }
 
+polyglue::abi::Status polyglue::CoreFunctions::streamProducerCancelWatch(polyglue::abi::Token producer, polyglue::abi::Notification* notification) {
+    if (!polyglue::AbiBoundary::validNotification(notification)) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    return AbiBoundary::withStream(producer, TicketKind::streamProducer, [notification](polyglue::Stream& stream) { return stream.watchCancellation(*notification); });
+}
+
 polyglue::abi::Status polyglue::CoreFunctions::streamEnd(polyglue::abi::Token producer, polyglue::abi::Status status) {
     polyglue::abi::AsyncPayload failure{};
 

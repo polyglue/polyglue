@@ -49,7 +49,7 @@ POLYGLUE_LAYOUT(sizeof(polyglue_async_payload) == 24 && POLYGLUE_ALIGNOF(polyglu
 POLYGLUE_LAYOUT(offsetof(polyglue_async_payload, data) == 0);
 POLYGLUE_LAYOUT(offsetof(polyglue_async_payload, destroy) == 8);
 POLYGLUE_LAYOUT(offsetof(polyglue_async_payload, size) == 16);
-POLYGLUE_LAYOUT(sizeof(polyglue_bootstrap_table) == 992 && POLYGLUE_ALIGNOF(polyglue_bootstrap_table) == 8);
+POLYGLUE_LAYOUT(sizeof(polyglue_bootstrap_table) == 1000 && POLYGLUE_ALIGNOF(polyglue_bootstrap_table) == 8);
 POLYGLUE_LAYOUT(sizeof(polyglue_bytes_view) == 16 && POLYGLUE_ALIGNOF(polyglue_bytes_view) == 8);
 POLYGLUE_LAYOUT(offsetof(polyglue_bytes_view, data) == 0);
 POLYGLUE_LAYOUT(offsetof(polyglue_bytes_view, size) == 8);
@@ -162,7 +162,7 @@ POLYGLUE_LAYOUT(sizeof(polyglue_async_payload) == 16 && POLYGLUE_ALIGNOF(polyglu
 POLYGLUE_LAYOUT(offsetof(polyglue_async_payload, data) == 0);
 POLYGLUE_LAYOUT(offsetof(polyglue_async_payload, destroy) == 4);
 POLYGLUE_LAYOUT(offsetof(polyglue_async_payload, size) == 8);
-POLYGLUE_LAYOUT(sizeof(polyglue_bootstrap_table) == 500 && POLYGLUE_ALIGNOF(polyglue_bootstrap_table) == 4);
+POLYGLUE_LAYOUT(sizeof(polyglue_bootstrap_table) == 504 && POLYGLUE_ALIGNOF(polyglue_bootstrap_table) == 4);
 POLYGLUE_LAYOUT(sizeof(polyglue_bytes_view) == 16 && POLYGLUE_ALIGNOF(polyglue_bytes_view) == 8);
 POLYGLUE_LAYOUT(offsetof(polyglue_bytes_view, data) == 0);
 POLYGLUE_LAYOUT(offsetof(polyglue_bytes_view, size) == 8);
