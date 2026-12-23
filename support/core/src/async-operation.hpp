@@ -26,6 +26,10 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     void track() noexcept;
     void untrack() noexcept;
     void settle(Status status) noexcept;
+    void end() noexcept;
+    void detach() noexcept;
+    bool preparedFor(const Attachment& host) const noexcept;
+    AsyncOperation* next() const noexcept;
     bool stop_requested() const noexcept;
 
     const std::shared_ptr<Context> context;
@@ -38,6 +42,8 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     Notification notification;
     Notification stopNotification;
     AsyncPhase phase = AsyncPhase::prepared;
+    // The status that a start of a revoked operation returns.
+    Status refusal = Status::ClosedContext;
     std::optional<Status> canonical;
     std::optional<Status> terminal;
     detail::Token delivery{};
@@ -47,6 +53,8 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     bool watched = false;
 
    private:
+    void conclude() noexcept;
+
     AsyncOperation** link = nullptr;
     AsyncOperation* storedNext = nullptr;
 };

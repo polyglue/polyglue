@@ -268,6 +268,120 @@ class AsyncRacesTest {
         CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
     }
 
+    // The implementation still hears a stop after its consumer released the operation or took the result, because its execution still runs.
+    static void verifyExecutionWatchAfterTheConsumerLeft() {
+        for (const auto delivered : {false, true}) {
+            for (const auto closing : {false, true}) {
+                Fixture fixture;
+                Stop stop;
+                abi::Token context{};
+                abi::Token source{};
+                abi::Token token{};
+                abi::Token operation{};
+                CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+                CHECK(polyglue_cancel_source_create(context, &source, nullptr) == Status::Ok);
+                CHECK(polyglue_cancel_source_token(source, &token, nullptr) == Status::Ok);
+                const auto prepared = prepare(context, fixture);
+                CHECK(polyglue_async_start_observing(prepared, token, &operation, nullptr) == Status::Ok);
+                CHECK(polyglue_async_prepared_release(prepared, nullptr) == Status::Ok);
+                watchExecution(fixture, stop);
+
+                if (delivered) {
+                    abi::AsyncPayload result{&fixture, destroyResult, sizeof(fixture)};
+                    abi::AsyncDelivery delivery{};
+                    CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &result, nullptr) == Status::Ok);
+                    CHECK(polyglue_async_delivery_claim(operation, contract, &delivery, nullptr) == Status::Ok);
+                    CHECK(polyglue_async_delivery_commit(delivery.owner, Status::Ok, nullptr) == Status::Ok);
+                    CHECK(polyglue_async_delivery_release(delivery.owner, nullptr) == Status::Ok);
+                }
+
+                CHECK(polyglue_async_operation_release(operation, nullptr) == Status::Ok && stop.signals == 0);
+                CHECK(closing ? polyglue_context_close(context, nullptr) == Status::DrainPending : polyglue_cancel_source_request(source, nullptr) == Status::Ok);
+                CHECK(stop.signals == 1 && stop.destroys == 1);
+
+                endExecution(fixture);
+                CHECK(polyglue_cancel_token_release(token, nullptr) == Status::Ok);
+                CHECK(polyglue_cancel_source_release(source, nullptr) == Status::Ok);
+                CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+                CHECK(polyglue_context_release(context, nullptr) == Status::Ok && stop.signals == 1);
+            }
+        }
+    }
+
+    static void POLYGLUE_CALL endWhenReady(void* value) {
+        endExecution(*static_cast<Fixture*>(value));
+    }
+
+    // The readiness of a stopped operation runs first and may end the execution, which drops the watch unrun.
+    static void verifyWatchNeverStartsAfterTheEnd() {
+        for (unsigned stopKind = 0; stopKind < 3; ++stopKind) {
+            Fixture fixture;
+            Stop stop;
+            abi::Token context{};
+            abi::Token source{};
+            abi::Token token{};
+            abi::Token operation{};
+            CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+            CHECK(polyglue_cancel_source_create(context, &source, nullptr) == Status::Ok);
+            CHECK(polyglue_cancel_source_token(source, &token, nullptr) == Status::Ok);
+            const auto prepared = prepare(context, fixture);
+            CHECK(polyglue_async_start_observing(prepared, token, &operation, nullptr) == Status::Ok);
+            CHECK(polyglue_async_prepared_release(prepared, nullptr) == Status::Ok);
+            abi::Notification ready{&fixture, endWhenReady, noDestroy};
+            CHECK(polyglue_async_watch(operation, &ready, nullptr) == Status::Ok);
+            watchExecution(fixture, stop);
+
+            if (stopKind == 0) {
+                CHECK(polyglue_async_cancel(operation, nullptr) == Status::Ok);
+            } else if (stopKind == 1) {
+                CHECK(polyglue_cancel_source_request(source, nullptr) == Status::Ok);
+            } else {
+                CHECK(polyglue_context_close(context, nullptr) == Status::DrainPending);
+            }
+
+            CHECK(stop.signals == 0 && stop.destroys == 1);
+            CHECK(polyglue_async_operation_release(operation, nullptr) == Status::Ok);
+            CHECK(polyglue_cancel_token_release(token, nullptr) == Status::Ok);
+            CHECK(polyglue_cancel_source_release(source, nullptr) == Status::Ok);
+            CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+            CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
+        }
+    }
+
+    static void POLYGLUE_CALL holdStop(void* value) {
+        static_cast<polyglue::test::CallbackGate*>(value)->holdCallback();
+    }
+
+    // An end on another thread while the watch runs returns at once, and the arguments and the provider stay until the watch returned.
+    static void verifyEndDuringTheWatch() {
+        Fixture fixture;
+        abi::Token context{};
+        abi::Token operation{};
+        CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+        const auto prepared = prepare(context, fixture);
+        CHECK(polyglue_async_start(prepared, &operation, nullptr) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared, nullptr) == Status::Ok);
+        polyglue::test::CallbackGate gate;
+        abi::Notification notification{&gate, holdStop, noDestroy};
+        CHECK(polyglue_async_execution_watch(fixture.admitted.execution, &notification, nullptr) == Status::Ok);
+
+        // clang-format off
+        std::thread canceller([&] {
+            CHECK(polyglue_async_cancel(operation, nullptr) == Status::Ok);
+        });
+        // clang-format on
+
+        gate.waitUntilEntered();
+        endExecution(fixture);
+        CHECK(polyglue_async_operation_release(operation, nullptr) == Status::Ok);
+        CHECK(fixture.argumentDestroys == 0 && fixture.providerDestroys == 0);
+        CHECK(polyglue_context_close(context, nullptr) == Status::DrainPending);
+        gate.allowReturn();
+        canceller.join();
+        CHECK(fixture.argumentDestroys == 1 && fixture.providerDestroys == 1);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
+    }
+
     static void verifyNotificationReleaseRace() {
         Fixture fixture;
         abi::Token context{};
@@ -464,6 +578,9 @@ int main() {
     AsyncRacesTest::verifyCancelDuringMaterialization();
     AsyncRacesTest::verifyObserverRelease();
     AsyncRacesTest::verifyExecutionWatch();
+    AsyncRacesTest::verifyExecutionWatchAfterTheConsumerLeft();
+    AsyncRacesTest::verifyWatchNeverStartsAfterTheEnd();
+    AsyncRacesTest::verifyEndDuringTheWatch();
     AsyncRacesTest::verifyNotificationReleaseRace();
     AsyncRacesTest::verifyNotificationOnClose();
     AsyncRacesTest::verifyNotificationOnMissingCompletion();

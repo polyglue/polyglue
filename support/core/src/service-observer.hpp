@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_SERVICE_OBSERVER_HPP
 #define POLYGLUE_SERVICE_OBSERVER_HPP
 
+#include <atomic>
 #include <memory>
 #include <utility>
 
@@ -34,10 +35,22 @@ class ServiceObserver {
         }
 
         storedRunning = true;
+
+        if (storedHost) {
+            storedHost->notifications.fetch_add(1, std::memory_order_relaxed);
+        }
+
         return true;
     }
 
     void dispatch() const noexcept { storedNotification.dispatch(); }
+
+    // Lets the host drain once its signal returned and a closed observer released its notification. The caller holds no lock.
+    void leave() const noexcept {
+        if (storedHost) {
+            storedHost->context->retire(storedHost->notifications);
+        }
+    }
 
     // Returns true when another signal arrived during the dispatch. A closed observer hands its notification over for destruction outside the lock.
     bool finish(Notification& released) noexcept {
@@ -66,7 +79,7 @@ class ServiceObserver {
     }
 
    private:
-    std::shared_ptr<Attachment> storedHost;
+    const std::shared_ptr<Attachment> storedHost;
     Notification storedNotification;
     bool storedRunning = false;
     bool storedPending = false;

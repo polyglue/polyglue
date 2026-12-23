@@ -1,6 +1,5 @@
 #include <polyglue/service.h>
 
-#include <list>
 #include <utility>
 
 #include "runtime.hpp"
@@ -214,11 +213,18 @@ void Runtime::signal(std::vector<std::shared_ptr<ServiceObserver>>& observers) {
         for (;;) {
             observer->dispatch();
             Notification released;
-            const std::lock_guard lock(storedMutex);
 
-            if (!observer->finish(released)) {
-                break;
+            {
+                const std::lock_guard lock(storedMutex);
+
+                if (observer->finish(released)) {
+                    continue;
+                }
             }
+
+            released.reset();
+            observer->leave();
+            break;
         }
     }
 }

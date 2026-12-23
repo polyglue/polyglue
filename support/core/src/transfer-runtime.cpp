@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -49,6 +51,7 @@ Status Runtime::createTransfer(detail::Token owner, detail::Token destination, d
 }
 
 Status Runtime::claimTransfer(detail::Token transfer, detail::Token destination, detail::Token& owner) {
+    AttachmentLease lease;
     std::shared_ptr<Attachment> target;
 
     {
@@ -58,6 +61,8 @@ Status Runtime::claimTransfer(detail::Token transfer, detail::Token destination,
         if (status != Status::Ok) {
             return status;
         }
+
+        lease.acquire(target);
     }
 
     // The affinity test is foreign code, so it runs outside the runtime lock, and a failed test leaves the transfer available.
@@ -145,13 +150,18 @@ Status Runtime::findTransfer(detail::Token transfer, detail::Token destination, 
     return Status::Ok;
 }
 
+bool Runtime::revocable(const TransferTicket& transfer, std::uint64_t context, const Attachment* attachment) noexcept {
+    return transfer.context == context && transfer.provider != nullptr && (attachment == nullptr || transfer.source == attachment || transfer.target.get() == attachment);
+}
+
+std::size_t Runtime::pendingTransfers(std::uint64_t context, const Attachment* attachment) const {
+    return static_cast<std::size_t>(std::count_if(transferTickets.begin(), transferTickets.end(), [context, attachment](const auto& entry) { return revocable(entry.second, context, attachment); }));
+}
+
+// The caller reserved the space for every pending transfer, so a revocation never fails halfway.
 void Runtime::revokeTransfers(std::uint64_t context, const Attachment* attachment, std::vector<std::shared_ptr<Provider>>& revoked) {
     for (auto& [ticket, transfer] : transferTickets) {
-        if (transfer.context != context || transfer.provider == nullptr) {
-            continue;
-        }
-
-        if (attachment != nullptr && transfer.source != attachment && transfer.target.get() != attachment) {
+        if (!revocable(transfer, context, attachment)) {
             continue;
         }
 

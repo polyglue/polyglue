@@ -155,7 +155,31 @@ class CancellationTest {
         }
     }
 
+    static void POLYGLUE_CALL closeContext(void* data) {
+        CHECK(polyglue_context_close(*static_cast<abi::Token*>(data), nullptr) == Status::DrainPending);
+    }
+
     static void POLYGLUE_CALL preserve(void*) {}
+
+    // An accepted request reaches every observer once, even when the first one closes the context.
+    static void verifyCloseInsideARequest() {
+        abi::Token context{};
+        abi::Token source{};
+        abi::Token token{};
+        abi::Token closing{};
+        Signal signal;
+        CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_source_create(context, &source, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_source_token(source, &token, nullptr) == Status::Ok);
+        abi::Notification notification{&context, closeContext, preserve};
+        CHECK(polyglue_cancel_token_subscribe(token, &notification, &closing, nullptr) == Status::Ok);
+        const auto waiting = subscribe(token, signal);
+        CHECK(polyglue_cancel_source_request(source, nullptr) == Status::Ok);
+        CHECK(signal.calls == 1 && signal.destroys == 1);
+        CHECK(polyglue_cancel_observer_release(closing, nullptr) == Status::Ok && polyglue_cancel_observer_release(waiting, nullptr) == Status::Ok);
+        CHECK(polyglue_cancel_token_release(token, nullptr) == Status::Ok && polyglue_cancel_source_release(source, nullptr) == Status::Ok);
+        CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
+    }
 
     static abi::Status POLYGLUE_CALL enter(const abi::AsyncInvocation* invocation) {
         *static_cast<abi::AsyncInvocation*>(invocation->cookie) = *invocation;
@@ -273,4 +297,5 @@ int main() {
     CancellationTest::verifyRemovalRace();
     CancellationTest::verifyRegistrationRace();
     CancellationTest::verifySharedOperations();
+    CancellationTest::verifyCloseInsideARequest();
 }

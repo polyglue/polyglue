@@ -7,6 +7,7 @@
 
 #include <array>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -17,6 +18,7 @@
 #include <vector>
 
 #include "async-ticket.hpp"
+#include "attachment-lease.hpp"
 #include "attachment.hpp"
 #include "cancellation-ticket.hpp"
 #include "context.hpp"
@@ -61,7 +63,7 @@ class Runtime {
     Status admitData(detail::Token scope, std::shared_ptr<Context>& context);
     Status attach(detail::Token scope, const abi::Executor& owner, bool anyThread, detail::Token& attachment);
     Status bindExecutor(detail::Token attachment, const std::string& name, const abi::Executor& executor);
-    Status resolveExecutor(detail::Token attachment, const std::string& name, std::shared_ptr<ExecutorBinding>& executor);
+    Status resolveExecutor(detail::Token attachment, const std::string& name, AttachmentLease& lease, std::shared_ptr<ExecutorBinding>& executor);
     Status closeAttachment(detail::Token attachment);
     Status awaitAttachment(detail::Token attachment, std::uint64_t timeoutMilliseconds);
     Status releaseAttachment(detail::Token attachment);
@@ -135,6 +137,8 @@ class Runtime {
     Status findScope(detail::Token scope, std::shared_ptr<Context>& context, std::shared_ptr<Attachment>& attachment) const;
     Status findService(detail::Token token, ServiceTicket& ticket) const;
     Status findTransfer(detail::Token transfer, detail::Token destination, std::shared_ptr<Attachment>& target) const;
+    std::size_t pendingTransfers(std::uint64_t context, const Attachment* attachment) const;
+    static bool revocable(const TransferTicket& transfer, std::uint64_t context, const Attachment* attachment) noexcept;
     void revokeTransfers(std::uint64_t context, const Attachment* attachment, std::vector<std::shared_ptr<Provider>>& revoked);
     Status openProcessContext();
     bool isProcessContext(std::uint64_t context) const noexcept;
@@ -144,6 +148,9 @@ class Runtime {
     Status findCancellation(detail::Token token, TicketKind kind, const CancellationTicket*& ticket) const;
     Status findValue(detail::Token owner, std::shared_ptr<ValueBuffer>& value) const;
     void dispatchCancellation(CancellationObserver& observer);
+    void dispatchStop(AsyncOperation& operation);
+    static std::size_t countPrepared(const Attachment& host);
+    static void revokePrepared(const Attachment& host, std::vector<std::shared_ptr<AsyncWork>>& revoked);
     Status findAsyncBinding(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider, const abi::AbiHeader*& table) const;
     static Status validateContract(const Provider& provider, abi::ContractId contract, std::uint32_t tableSize);
     static Status selectView(const Provider& provider, abi::ContractId contract, std::uint32_t tableSize, const abi::AbiHeader*& table);

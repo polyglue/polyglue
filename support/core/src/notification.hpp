@@ -10,6 +10,7 @@ namespace polyglue {
 class Notification {
    public:
     Notification() = default;
+    Notification(Notification&& other) noexcept : storedValue(std::exchange(other.storedValue, {})) {}
     Notification(const Notification&) = delete;
     Notification& operator=(const Notification&) = delete;
 

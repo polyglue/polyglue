@@ -103,12 +103,21 @@ struct Context {
     }
 
     template <typename Predicate>
-    bool await(Predicate drainedNow, std::chrono::milliseconds timeout) {
+    bool await(Predicate drainedNow, std::uint64_t timeoutMilliseconds) {
         std::unique_lock lock(drainMutex);
-        return drainChanged.wait_for(lock, timeout, drainedNow);
+
+        // A clock cannot represent every deadline, so a wait longer than a century has none.
+        if (timeoutMilliseconds > longestTimedWait) {
+            drainChanged.wait(lock, drainedNow);
+            return true;
+        }
+
+        return drainChanged.wait_for(lock, std::chrono::milliseconds(timeoutMilliseconds), drainedNow);
     }
 
    private:
+    static constexpr std::uint64_t longestTimedWait = std::chrono::milliseconds(std::chrono::hours(24 * 365 * 100)).count();
+
     std::mutex drainMutex;
     std::condition_variable drainChanged;
 };

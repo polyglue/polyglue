@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <iterator>
 #include <limits>
-#include <list>
+#include <map>
 #include <random>
 #include <utility>
 
@@ -257,7 +257,7 @@ Status Runtime::bindExecutor(detail::Token token, const std::string& name, const
     return Status::Ok;
 }
 
-Status Runtime::resolveExecutor(detail::Token token, const std::string& name, std::shared_ptr<ExecutorBinding>& executor) {
+Status Runtime::resolveExecutor(detail::Token token, const std::string& name, AttachmentLease& lease, std::shared_ptr<ExecutorBinding>& executor) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Attachment> attachment;
     const auto status = findAttachment(token, attachment);
@@ -272,6 +272,7 @@ Status Runtime::resolveExecutor(detail::Token token, const std::string& name, st
 
     if (name == "owner") {
         executor = attachment->owner;
+        lease.acquire(std::move(attachment));
         return Status::Ok;
     }
 
@@ -282,6 +283,7 @@ Status Runtime::resolveExecutor(detail::Token token, const std::string& name, st
     }
 
     executor = entry->second;
+    lease.acquire(std::move(attachment));
     return Status::Ok;
 }
 
@@ -289,7 +291,8 @@ Status Runtime::closeAttachment(detail::Token token) {
     std::shared_ptr<Attachment> attachment;
     std::vector<std::shared_ptr<Provider>> displaced;
     std::vector<std::shared_ptr<ServiceObserver>> signaled;
-    std::list<Notification> released;
+    std::vector<Notification> released;
+    std::vector<std::shared_ptr<AsyncWork>> revoked;
 
     {
         const std::lock_guard lock(storedMutex);
@@ -299,6 +302,11 @@ Status Runtime::closeAttachment(detail::Token token) {
             return status;
         }
 
+        // Every allocation happens before the first change, so a failed close leaves the attachment open.
+        services.reserveHost(*attachment, displaced, signaled, released);
+        displaced.reserve(displaced.capacity() + pendingTransfers(token.context, attachment.get()));
+        revoked.reserve(countPrepared(*attachment));
+
         if (!attachment->closing) {
             attachment->context->traced(abi::traceAttachmentClosing, attachment->correlation);
         }
@@ -306,11 +314,13 @@ Status Runtime::closeAttachment(detail::Token token) {
         attachment->closing = true;
         services.removeHost(*attachment, displaced, signaled, released);
         revokeTransfers(token.context, attachment.get(), displaced);
+        revokePrepared(*attachment, revoked);
     }
 
-    // Services the attachment hosts and the transfers it sends or receives release their providers and observations outside the runtime lock.
+    // Services the attachment hosts, the transfers it sends or receives and the operations prepared for it release their providers, observations and arguments outside the runtime lock.
     displaced.clear();
     released.clear();
+    revoked.clear();
     signal(signaled);
     return attachment->drained() ? Status::Ok : Status::DrainPending;
 }
@@ -331,12 +341,14 @@ Status Runtime::awaitAttachment(detail::Token token, std::uint64_t timeoutMillis
         }
     }
 
-    const auto drained = attachment->context->await([&attachment] { return attachment->drained(); }, std::chrono::milliseconds(timeoutMilliseconds));
+    const auto drained = attachment->context->await([&attachment] { return attachment->drained(); }, timeoutMilliseconds);
     return drained ? Status::Ok : Status::DrainPending;
 }
 
 Status Runtime::releaseAttachment(detail::Token token) {
     std::shared_ptr<Attachment> attachment;
+    std::shared_ptr<ExecutorBinding> owner;
+    std::map<std::string, std::shared_ptr<ExecutorBinding>> named;
 
     {
         const std::lock_guard lock(storedMutex);
@@ -355,11 +367,14 @@ Status Runtime::releaseAttachment(detail::Token token) {
         }
 
         attachments.erase(token.ticket);
+        owner.swap(attachment->owner);
+        named.swap(attachment->named);
     }
 
-    const auto context = attachment->context;
-    attachment.reset();
-    context->retire(context->liveAttachments);
+    // The executors and the leases of their libraries end outside the runtime lock and before the context counts the attachment as gone.
+    named.clear();
+    owner.reset();
+    attachment->context->retire(attachment->context->liveAttachments);
     return Status::Ok;
 }
 
@@ -379,7 +394,7 @@ Status Runtime::awaitContext(detail::Token control, std::uint64_t timeoutMillise
         }
     }
 
-    const auto drained = context->await([&context] { return context->drained(); }, std::chrono::milliseconds(timeoutMilliseconds));
+    const auto drained = context->await([&context] { return context->drained(); }, timeoutMilliseconds);
     return drained ? Status::Ok : Status::DrainPending;
 }
 

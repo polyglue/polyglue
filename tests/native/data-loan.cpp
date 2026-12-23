@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <thread>
+#include <utility>
 
 #include "callback-gate.hpp"
 
@@ -27,6 +28,40 @@ class DataLoanTest {
     }
 
     static abi::Status POLYGLUE_CALL skip(void*, abi::BytesView) { return Status::Ok; }
+
+    struct Loan {
+        abi::Token lent{};
+        abi::Token other{};
+    };
+
+    // A revoke cannot wait for the access it runs in, also through a derived owner and a nested read of other bytes.
+    static abi::Status POLYGLUE_CALL revokeInside(void* cookie, abi::BytesView) {
+        auto& loan = *static_cast<Loan*>(cookie);
+        check(polyglue_data_revoke(loan.lent, nullptr) == Status::ReentrantWait);
+
+        if (loan.other.ticket != 0) {
+            const auto other = std::exchange(loan.other, {});
+            check(polyglue_data_read(other, revokeInside, &loan, nullptr) == Status::Ok);
+        }
+
+        check(polyglue_data_revoke(loan.lent, nullptr) == Status::ReentrantWait);
+        return Status::Ok;
+    }
+
+    static void verifyRevokeInsideItsOwnRead(abi::Token context) {
+        std::array<std::uint8_t, 2> bytes{4, 2};
+        Loan loan;
+        abi::Token derived{};
+        abi::Token copy{};
+        check(polyglue_data_lend(context, bytes.data(), bytes.size(), 0, &loan.lent, nullptr) == Status::Ok);
+        check(polyglue_data_retain(loan.lent, &derived, nullptr) == Status::Ok);
+        check(polyglue_data_copy(context, {bytes.data(), bytes.size()}, &copy, nullptr) == Status::Ok);
+        loan.other = copy;
+        check(polyglue_data_read(derived, revokeInside, &loan, nullptr) == Status::Ok);
+        check(polyglue_data_read(derived, skip, nullptr, nullptr) == Status::Ok);
+        check(polyglue_data_revoke(loan.lent, nullptr) == Status::Ok && polyglue_data_read(derived, skip, nullptr, nullptr) == Status::StaleHandle);
+        check(polyglue_data_release(derived, nullptr) == Status::Ok && polyglue_data_release(copy, nullptr) == Status::Ok);
+    }
 };
 
 }  // namespace polyglue::test
@@ -65,5 +100,6 @@ int main() {
     revoker.join();
     DataLoanTest::check(revoked.load());
     DataLoanTest::check(polyglue_data_release(derived, nullptr) == polyglue::Status::Ok);
+    DataLoanTest::verifyRevokeInsideItsOwnRead(context);
     DataLoanTest::check(polyglue_context_close(context, nullptr) == polyglue::Status::Ok && polyglue_context_release(context, nullptr) == polyglue::Status::Ok);
 }

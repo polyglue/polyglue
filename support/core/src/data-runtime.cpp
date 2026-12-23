@@ -1,3 +1,4 @@
+#include "data-access.hpp"
 #include "runtime.hpp"
 
 namespace polyglue {
@@ -140,7 +141,7 @@ void Runtime::endDataAccess(const DataTicket& ticket, bool write) {
     storedDataDrained.notify_all();
 }
 
-// Revoking lent storage refuses every new access through any of its owners, waits for the access in progress on other threads and releases the lending owner. Owners derived from it stay until released and report StaleHandle.
+// Revoking lent storage refuses every new access through any of its owners, waits for the access in progress on other threads and releases the lending owner. A revoke from inside an access of the same storage changes nothing. Owners derived from it stay until released and report StaleHandle.
 Status Runtime::revokeData(detail::Token owner) {
     DataTicket released;
 
@@ -156,6 +157,11 @@ Status Runtime::revokeData(detail::Token owner) {
 
         if (!released.lending) {
             return Status::InvalidState;
+        }
+
+        // The access this thread is in would never end while the revoke waits for it.
+        if (DataAccess::active(storage)) {
+            return Status::ReentrantWait;
         }
 
         storage.revoked = true;

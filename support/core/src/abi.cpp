@@ -4,7 +4,6 @@
 #include <polyglue/stream.h>
 
 #include <atomic>
-#include <functional>
 #include <new>
 #include <string>
 #include <vector>
@@ -12,6 +11,7 @@
 #include "abi-boundary.hpp"
 #include "async-status.hpp"
 #include "core-functions.hpp"
+#include "data-access.hpp"
 #include "failure-details.hpp"
 #include "runtime-failure.hpp"
 
@@ -127,8 +127,9 @@ polyglue::abi::Status polyglue::CoreFunctions::attachmentIsCurrent(polyglue::abi
         return named;
     }
 
+    polyglue::AttachmentLease lease;
     std::shared_ptr<polyglue::ExecutorBinding> executor;
-    const auto status = AbiBoundary::callRuntime(&Runtime::resolveExecutor, attachment, key, executor);
+    const auto status = AbiBoundary::callRuntime(&Runtime::resolveExecutor, attachment, key, lease, executor);
 
     if (status != polyglue::Status::Ok) {
         return status;
@@ -150,8 +151,9 @@ polyglue::abi::Status polyglue::CoreFunctions::attachmentSubmit(polyglue::abi::T
         return named;
     }
 
+    polyglue::AttachmentLease lease;
     std::shared_ptr<polyglue::ExecutorBinding> executor;
-    const auto status = AbiBoundary::callRuntime(&Runtime::resolveExecutor, attachment, key, executor);
+    const auto status = AbiBoundary::callRuntime(&Runtime::resolveExecutor, attachment, key, lease, executor);
 
     if (status != polyglue::Status::Ok) {
         return status;
@@ -430,7 +432,9 @@ class DataAbi {
     static inline std::atomic<uint64_t> copies{0};
     static inline std::atomic<uint64_t> copiedBytes{0};
 
-    static Status publish(abi::Token scope, std::uint64_t bytes, const std::function<std::shared_ptr<DataStorage>(std::shared_ptr<Context>, ResourceReservation)>& build, abi::Token* owner) noexcept {
+    // The builder is called in place, because a type-erased one allocates before this function can turn a failure into a status.
+    template <typename Build>
+    static Status publish(abi::Token scope, std::uint64_t bytes, const Build& build, abi::Token* owner) noexcept {
         std::shared_ptr<Context> context;
         auto status = AbiBoundary::callRuntime(&Runtime::admitData, scope, context);
 
@@ -454,6 +458,12 @@ class DataAbi {
         }
 
         return AbiBoundary::callRuntime(&Runtime::createData, scope, std::move(storage), *owner);
+    }
+
+    template <typename Action>
+    static abi::Status access(const DataTicket& ticket, Action action) {
+        const DataAccess entered(*ticket.storage);
+        return action();
     }
 };
 
@@ -548,7 +558,7 @@ polyglue::abi::Status polyglue::CoreFunctions::dataRead(polyglue::abi::Token own
     }
 
     // The lease keeps the storage and range alive while the reader runs outside every runtime lock.
-    const auto read = reader(cookie, polyglue::abi::BytesView{ticket.storage->data() + ticket.offset, ticket.length});
+    const auto read = DataAbi::access(ticket, [&] { return reader(cookie, polyglue::abi::BytesView{ticket.storage->data() + ticket.offset, ticket.length}); });
     Runtime::instance().endDataAccess(ticket, false);
     return read;
 }
@@ -565,7 +575,7 @@ polyglue::abi::Status polyglue::CoreFunctions::dataWrite(polyglue::abi::Token ow
         return status;
     }
 
-    const auto written = writer(cookie, polyglue::abi::MutableBytesView{ticket.storage->data() + ticket.offset, ticket.length});
+    const auto written = DataAbi::access(ticket, [&] { return writer(cookie, polyglue::abi::MutableBytesView{ticket.storage->data() + ticket.offset, ticket.length}); });
     Runtime::instance().endDataAccess(ticket, true);
     return written;
 }

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <utility>
@@ -43,6 +44,12 @@ Status Runtime::findAsyncBinding(detail::Token control, detail::Token owner, abi
 
     if (context->closing) {
         return Status::ClosedContext;
+    }
+
+    const auto* attachment = provider->attachment();
+
+    if (attachment != nullptr && attachment->closing) {
+        return Status::ClosedAttachment;
     }
 
     return selectView(*provider, contract, tableSize, table);
@@ -108,7 +115,7 @@ Status Runtime::start(detail::Token prepared, const detail::Token* token, TokenO
 
         if (state->phase == AsyncPhase::revoked) {
             state->phase = AsyncPhase::used;
-            return Status::ClosedContext;
+            return state->refusal;
         }
 
         if (state->phase != AsyncPhase::prepared) {
@@ -211,6 +218,7 @@ Status Runtime::start(detail::Token prepared, const detail::Token* token, TokenO
 Status Runtime::close(detail::Token control) {
     std::shared_ptr<Context> context;
     std::vector<std::shared_ptr<Provider>> revoked;
+    std::vector<std::shared_ptr<Stream>> ending;
 
     {
         const std::lock_guard lock(storedMutex);
@@ -224,6 +232,10 @@ Status Runtime::close(detail::Token control) {
         if (isProcessContext(control.context)) {
             return Status::InvalidState;
         }
+
+        // Every allocation happens before the first change, so a failed close leaves the context open.
+        revoked.reserve(pendingTransfers(control.context, nullptr));
+        ending.reserve(static_cast<std::size_t>(std::count_if(streams.begin(), streams.end(), [&context](const auto& entry) { return entry.second.second->context() == context; })));
 
         // Concurrent close requests converge on one transition, so only the first one traces.
         if (!context->closing) {
@@ -240,17 +252,28 @@ Status Runtime::close(detail::Token control) {
         }
 
         revokeTransfers(control.context, nullptr, revoked);
+
+        for (const auto& [ticket, entry] : streams) {
+            if (entry.second->context() == context) {
+                ending.push_back(entry.second);
+            }
+        }
     }
 
     // Pending transfers release their providers outside the runtime lock, because a last owner runs the provider's destroy.
     revoked.clear();
+
+    for (const auto& stream : ending) {
+        stream->close();
+    }
+
+    ending.clear();
 
     for (;;) {
         std::shared_ptr<AsyncOperation> state;
         std::shared_ptr<AsyncWork> work;
         AsyncPayload discarded;
         Notification ready;
-        Notification stopped;
 
         {
             const std::lock_guard lock(storedMutex);
@@ -266,15 +289,18 @@ Status Runtime::close(detail::Token control) {
                 state->phase = AsyncPhase::revoked;
                 work = std::move(state->work);
             } else {
-                state->settle(Status::Cancelled);
-                discardUnclaimed(*state, discarded);
-                state->notification.swap(ready);
-                state->stopNotification.swap(stopped);
+                if (!state->terminal) {
+                    state->settle(Status::Cancelled);
+                    discardUnclaimed(*state, discarded);
+                    state->notification.swap(ready);
+                }
+
+                state->detach();
             }
         }
 
         ready.dispatch();
-        stopped.dispatch();
+        dispatchStop(*state);
     }
 }
 
@@ -329,7 +355,6 @@ Status Runtime::cancel(detail::Token operation) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload discarded;
     Notification ready;
-    Notification stopped;
     std::unique_lock lock(storedMutex);
     const auto found = findAsync(operation, TicketKind::operation, state);
 
@@ -337,17 +362,17 @@ Status Runtime::cancel(detail::Token operation) {
         return found;
     }
 
-    if (!state->terminal) {
-        state->context->traced(abi::traceOperationCancelling, 0, state->correlation);
-        state->settle(Status::Cancelled);
-        discardUnclaimed(*state, discarded);
-        state->notification.swap(ready);
-        state->stopNotification.swap(stopped);
+    if (state->terminal) {
+        return Status::Ok;
     }
 
+    state->context->traced(abi::traceOperationCancelling, 0, state->correlation);
+    state->settle(Status::Cancelled);
+    discardUnclaimed(*state, discarded);
+    state->notification.swap(ready);
     lock.unlock();
     ready.dispatch();
-    stopped.dispatch();
+    dispatchStop(*state);
     return Status::Ok;
 }
 
@@ -481,7 +506,6 @@ Status Runtime::executionEnd(detail::Token execution) {
         return found;
     }
 
-    state->executionEnded = true;
     work = std::move(state->work);
     state->stopNotification.swap(unwatched);
 
@@ -490,6 +514,7 @@ Status Runtime::executionEnd(detail::Token execution) {
         state->notification.swap(ready);
     }
 
+    state->end();
     lock.unlock();
     ready.dispatch();
     return Status::Ok;
@@ -498,7 +523,6 @@ Status Runtime::executionEnd(detail::Token execution) {
 // Notifies the implementation once when its caller cancels or the context closes, outside the runtime lock. A stop that already happened notifies at once, and ending the execution drops the notification unrun.
 Status Runtime::watchExecution(detail::Token execution, abi::Notification& notification) {
     std::shared_ptr<AsyncOperation> state;
-    Notification stopped;
     std::unique_lock lock(storedMutex);
     const auto found = findAsync(execution, TicketKind::execution, state);
 
@@ -511,14 +535,55 @@ Status Runtime::watchExecution(detail::Token execution, abi::Notification& notif
     }
 
     state->stopNotification.accept(notification);
+    const auto stopping = state->stop_requested();
+    lock.unlock();
 
-    if (state->stop_requested()) {
-        state->stopNotification.swap(stopped);
+    if (stopping) {
+        dispatchStop(*state);
     }
 
-    lock.unlock();
-    stopped.dispatch();
     return Status::Ok;
+}
+
+// Takes the watch when it is about to run, so an execution that ended meanwhile dropped it and it never starts after the end. The work stays until the watch returned, so its provider and attachment drain after it.
+void Runtime::dispatchStop(AsyncOperation& operation) {
+    std::shared_ptr<AsyncWork> work;
+    Notification stopped;
+
+    {
+        const std::lock_guard lock(storedMutex);
+        work = operation.work;
+        operation.stopNotification.swap(stopped);
+    }
+
+    stopped.dispatch();
+}
+
+std::size_t Runtime::countPrepared(const Attachment& host) {
+    std::size_t count = 0;
+
+    for (const auto* operation = host.context->pendingOperations; operation != nullptr; operation = operation->next()) {
+        count += operation->preparedFor(host) ? 1 : 0;
+    }
+
+    return count;
+}
+
+// Takes the start right and the captures of every operation prepared for the attachment. The caller reserved the space and releases the captures outside the runtime lock.
+void Runtime::revokePrepared(const Attachment& host, std::vector<std::shared_ptr<AsyncWork>>& revoked) {
+    auto* operation = host.context->pendingOperations;
+
+    while (operation != nullptr) {
+        auto& current = *operation;
+        operation = operation->next();
+
+        if (current.preparedFor(host)) {
+            current.untrack();
+            current.phase = AsyncPhase::revoked;
+            current.refusal = Status::ClosedAttachment;
+            revoked.push_back(std::move(current.work));
+        }
+    }
 }
 
 Status Runtime::claimDelivery(detail::Token operation, abi::ContractId operationContract, abi::AsyncDelivery& delivery) {

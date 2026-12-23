@@ -45,6 +45,22 @@ void AsyncOperation::untrack() noexcept {
 
 void AsyncOperation::settle(Status status) noexcept {
     terminal = status;
+    conclude();
+}
+
+void AsyncOperation::end() noexcept {
+    executionEnded = true;
+    conclude();
+}
+
+// The implementation still hears a stop after its consumer settled, so the context and the cancellation token keep the operation until its execution ended too.
+void AsyncOperation::conclude() noexcept {
+    if (terminal && executionEnded) {
+        detach();
+    }
+}
+
+void AsyncOperation::detach() noexcept {
     untrack();
 
     if (cancellationObserver && cancellationObserver->queued) {
@@ -52,6 +68,14 @@ void AsyncOperation::settle(Status status) noexcept {
     }
 
     cancellationObserver.reset();
+}
+
+bool AsyncOperation::preparedFor(const Attachment& host) const noexcept {
+    return phase == AsyncPhase::prepared && work->provider->attachment() == &host;
+}
+
+AsyncOperation* AsyncOperation::next() const noexcept {
+    return storedNext;
 }
 
 bool AsyncOperation::stop_requested() const noexcept {

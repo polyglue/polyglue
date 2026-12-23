@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <exception>
 #include <new>
+#include <string>
 
 namespace polyglue::test {
 
@@ -105,12 +106,17 @@ class FaultSweep {
     static constexpr abi::AbiHeader table{abi::abiVersion, sizeof(abi::AbiHeader)};
     static constexpr abi::ContractId contract{{47}};
     static constexpr std::uint8_t bytes[] = {0, 1, 2, 3, 254, 255};
+    static inline std::uint8_t buffer[] = {1, 2, 3};
     static constexpr char text[] = "fault sweep \xc3\xa9";
     static constexpr std::int32_t numbers[] = {-1, 0, 1, 2147483647};
     static constexpr char identity[] = "fault_sweep_service";
 
     static void POLYGLUE_CALL count(void* pointer) {
         ++static_cast<Fixture*>(pointer)->destroys;
+    }
+
+    static void POLYGLUE_CALL countData(void* pointer, std::uint8_t*, std::uint64_t) {
+        count(pointer);
     }
 
     static void POLYGLUE_CALL signal(void* pointer) {
@@ -160,6 +166,29 @@ class FaultSweep {
         CHECK(polyglue_stream_create(fixture.context, 2, &fixture.provider, &fixture.second, nullptr) == Status::Ok);
     }
 
+    static void openWithSubscription(Fixture& fixture) {
+        openWithStream(fixture);
+        CHECK(polyglue_stream_subscribe(fixture.second, &fixture.first, nullptr) == Status::Ok && polyglue_stream_request(fixture.first, 1, nullptr) == Status::Ok);
+        fixture.payload = {&fixture, count, sizeof(fixture)};
+    }
+
+    static void releaseStream(Fixture& fixture) {
+        releaseToken(fixture.first, polyglue_stream_release);
+        releaseToken(fixture.second, polyglue_stream_release);
+        releaseToken(fixture.provider, polyglue_stream_release);
+    }
+
+    // A context with a live stream closes to DrainPending, which is its success.
+    static abi::Status closeContext(Fixture& fixture) {
+        const auto status = polyglue_context_close(fixture.context, nullptr);
+        return status == Status::DrainPending ? Status::Ok : status;
+    }
+
+    // A rejected close leaves the context open, so its stream still takes an item.
+    static void contextStillOpen(Fixture& fixture) {
+        CHECK(polyglue_stream_offer(fixture.provider, &fixture.payload, nullptr) == Status::Ok && fixture.payload.data == nullptr);
+    }
+
     static void openWithPrepared(Fixture& fixture) {
         openWithProvider(fixture);
         fixture.payload = {&fixture, count, sizeof(fixture)};
@@ -194,6 +223,69 @@ class FaultSweep {
         CHECK(polyglue_provider_create(fixture.runtime, &created, &fixture.provider, nullptr) == Status::Ok);
         CHECK(polyglue_service_set(key(), fixture.provider, nullptr) == Status::Ok);
         fixture.notification = {&fixture, signal, count};
+    }
+
+    static void openWithObservers(Fixture& fixture) {
+        openWithService(fixture);
+        observe(fixture, fixture.runtime, key(), fixture.first);
+        observe(fixture, fixture.runtime, key(), fixture.second);
+    }
+
+    static void observe(Fixture& fixture, abi::Token scope, abi::ServiceKey service, abi::Token& observation) {
+        abi::Notification notification{&fixture, signal, keep};
+        CHECK(polyglue_service_observe(scope, service, &notification, &observation, nullptr) == Status::Ok);
+    }
+
+    static void releaseObservers(Fixture& fixture) {
+        releaseToken(fixture.first, polyglue_service_observation_close);
+        releaseToken(fixture.second, polyglue_service_observation_close);
+        CHECK(polyglue_service_clear(key(), nullptr) == Status::Ok);
+        releaseToken(fixture.provider, polyglue_provider_release);
+    }
+
+    // A rejected notify reaches nobody, and the next one still reaches everybody.
+    static void observersStillListen(Fixture& fixture) {
+        CHECK(fixture.signals == 0);
+        CHECK(polyglue_service_notify(key(), nullptr) == Status::Ok && fixture.signals == 2);
+    }
+
+    static abi::ServiceKey otherKey() {
+        return {{reinterpret_cast<const std::uint8_t*>(identity), sizeof(identity) - 2}, contract, sizeof(table)};
+    }
+
+    // One host that implements two observed services and observes one of them itself.
+    static void openWithHostedServices(Fixture& fixture) {
+        open(fixture);
+        CHECK(polyglue_runtime_context(&fixture.runtime, nullptr) == Status::Ok);
+        const auto owner = executor(fixture);
+        CHECK(polyglue_context_attach(fixture.runtime, &owner, abi::entryAnyThread, &fixture.attachment, nullptr) == Status::Ok);
+        const auto created = descriptor(fixture);
+        CHECK(polyglue_provider_create(fixture.attachment, &created, &fixture.provider, nullptr) == Status::Ok);
+        CHECK(polyglue_service_set(key(), fixture.provider, nullptr) == Status::Ok && polyglue_service_set(otherKey(), fixture.provider, nullptr) == Status::Ok);
+        releaseToken(fixture.provider, polyglue_provider_release);
+        observe(fixture, fixture.runtime, key(), fixture.first);
+        observe(fixture, fixture.runtime, otherKey(), fixture.second);
+        observe(fixture, fixture.attachment, otherKey(), fixture.transfer);
+    }
+
+    static bool contains(abi::ServiceKey service) {
+        std::uint8_t present = 0;
+        CHECK(polyglue_service_contains(service, &present, nullptr) == Status::Ok);
+        return present != 0;
+    }
+
+    // A rejected close leaves the attachment open with both of its services.
+    static void hostStillAttached(Fixture& fixture) {
+        CHECK(fixture.signals == 0 && fixture.destroys == 0 && contains(key()) && contains(otherKey()));
+    }
+
+    static void releaseHostedServices(Fixture& fixture) {
+        CHECK(polyglue_attachment_close(fixture.attachment, nullptr) == Status::Ok);
+        CHECK(fixture.signals == 2 && !contains(key()) && !contains(otherKey()));
+        releaseToken(fixture.attachment, polyglue_attachment_release);
+        releaseToken(fixture.first, polyglue_service_observation_close);
+        releaseToken(fixture.second, polyglue_service_observation_close);
+        releaseToken(fixture.transfer, polyglue_service_observation_close);
     }
 
     // A provider of the context and a second attachment that receives transfers of it.
@@ -272,11 +364,15 @@ class FaultSweep {
             {"text list copy", open, [](Fixture& f) { const abi::BytesView items[] = {{reinterpret_cast<const std::uint8_t*>(text), 5}, {nullptr, 0}, {reinterpret_cast<const std::uint8_t*>(text), sizeof(text) - 1}}; return polyglue_list_copy(f.context, abi::listUtf8, {items, 3}, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_value_release); }},
             {"data allocate", open, [](Fixture& f) { return polyglue_data_allocate(f.context, 64, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_data_release); }},
             {"data copy", open, [](Fixture& f) { return polyglue_data_copy(f.context, {bytes, sizeof(bytes)}, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_data_release); }},
+            {"data adopt", open, [](Fixture& f) { return polyglue_data_adopt(f.context, buffer, sizeof(buffer), countData, &f, &f.first, nullptr); }, providerKept, [](Fixture& f) { releaseToken(f.first, polyglue_data_release); }},
+            {"data lend", open, [](Fixture& f) { return polyglue_data_lend(f.context, buffer, sizeof(buffer), 0, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { if (f.first.ticket != 0) { CHECK(polyglue_data_revoke(f.first, nullptr) == Status::Ok); f.first = {}; } }},
             {"cancellation source create", open, [](Fixture& f) { return polyglue_cancel_source_create(f.context, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_source_release); }},
             {"cancellation token", openWithSource, [](Fixture& f) { return polyglue_cancel_source_token(f.provider, &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_token_release); releaseToken(f.provider, polyglue_cancel_source_release); }},
             {"cancellation subscribe", openWithToken, [](Fixture& f) { return polyglue_cancel_token_subscribe(f.second, &f.notification, &f.first, nullptr); }, notificationKept, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_observer_release); releaseToken(f.second, polyglue_cancel_token_release); releaseToken(f.provider, polyglue_cancel_source_release); }},
             {"stream create", open, [](Fixture& f) { return polyglue_stream_create(f.context, 4, &f.first, &f.second, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_stream_release); releaseToken(f.second, polyglue_stream_release); }},
             {"stream subscribe", openWithStream, [](Fixture& f) { return polyglue_stream_subscribe(f.second, &f.first, nullptr); }, [](Fixture& f) { CHECK(f.first.ticket == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_stream_release); releaseToken(f.second, polyglue_stream_release); releaseToken(f.provider, polyglue_stream_release); }},
+            {"stream offer", openWithSubscription, [](Fixture& f) { return polyglue_stream_offer(f.provider, &f.payload, nullptr); }, contextStillOpen, releaseStream},
+            {"context close", openWithSubscription, closeContext, contextStillOpen, releaseStream},
             {"async prepare", openWithProvider, [](Fixture& f) { f.payload = {&f, count, sizeof(f)}; return polyglue_async_prepare(f.context, f.provider, contract, sizeof(table), contract, enter, &f.payload, &f.first, nullptr); }, [](Fixture& f) { CHECK(f.first.ticket == 0 && f.payload.data == &f && f.destroys == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_async_prepared_release); releaseToken(f.provider, polyglue_provider_release); }},
             {"async start", openWithPrepared, [](Fixture& f) { return polyglue_async_start(f.prepared, &f.first, nullptr); }, payloadKept, [](Fixture& f) { completeStarted(f); releaseToken(f.provider, polyglue_provider_release); }},
             {"transfer create", openWithDestination, [](Fixture& f) { return polyglue_transfer_create(f.provider, f.attachment, &f.transfer, nullptr); }, [](Fixture& f) { CHECK(f.transfer.ticket == 0 && f.destroys == 0); }, [](Fixture& f) { if (f.transfer.ticket != 0) { CHECK(polyglue_transfer_abandon(f.transfer, nullptr) == Status::Ok); f.transfer = {}; } releaseToken(f.provider, polyglue_provider_release); CHECK(polyglue_attachment_close(f.attachment, nullptr) == Status::Ok); releaseToken(f.attachment, polyglue_attachment_release); }},
@@ -285,6 +381,8 @@ class FaultSweep {
             {"service set", openWithRuntimeProvider, [](Fixture& f) { return polyglue_service_set(key(), f.provider, nullptr); }, [](Fixture& f) { uint8_t present = 1; CHECK(polyglue_service_contains(key(), &present, nullptr) == Status::Ok && present == 0 && f.destroys == 0); }, [](Fixture& f) { CHECK(polyglue_service_clear(key(), nullptr) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
             {"service get", openWithService, [](Fixture& f) { return polyglue_service_get(key(), &f.first, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); CHECK(polyglue_service_clear(key(), nullptr) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
             {"service observe", openWithService, [](Fixture& f) { return polyglue_service_observe(f.runtime, key(), &f.notification, &f.first, nullptr); }, notificationKept, [](Fixture& f) { releaseToken(f.first, polyglue_service_observation_close); CHECK(polyglue_service_clear(key(), nullptr) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
+            {"service notify", openWithObservers, [](Fixture&) { return polyglue_service_notify(key(), nullptr); }, observersStillListen, releaseObservers},
+            {"attachment close", openWithHostedServices, [](Fixture& f) { return polyglue_attachment_close(f.attachment, nullptr); }, hostStillAttached, releaseHostedServices},
         };
         // clang-format on
 
@@ -376,6 +474,55 @@ class FaultSweep {
         std::abort();
     }
 
+    // A stream always ends, cancels and releases, also without memory, so neither side waits forever for the other.
+    static void verifyStreamEndsWithoutMemory() {
+        for (unsigned mode = 0; mode < 4; ++mode) {
+            Fixture fixture;
+            openWithSubscription(fixture);
+            CHECK(polyglue_stream_offer(fixture.provider, &fixture.payload, nullptr) == Status::Ok);
+            FaultInjector::arm(0);
+            const auto status = mode == 0 ? polyglue_stream_end(fixture.provider, Status::ProviderFailed, nullptr) : mode == 1 ? polyglue_stream_cancel(fixture.first, nullptr)
+                                                                                                                               : polyglue_stream_release(mode == 2 ? fixture.provider : fixture.first, nullptr);
+            const auto fired = FaultInjector::disarm();
+            CHECK(!fired && status == Status::Ok);
+
+            if (mode >= 2) {
+                (mode == 2 ? fixture.provider : fixture.first) = {};
+            }
+
+            releaseStream(fixture);
+            CHECK(fixture.destroys == 1);
+            finish(fixture);
+        }
+    }
+
+    static inline long creationPoint = 0;
+
+    // Fails without details, so the runtime composes the explanation itself while memory runs out.
+    static abi::Status POLYGLUE_CALL failCreation(abi::ErrorDetails**) {
+        FaultInjector::arm(creationPoint);
+        return Status::ProviderFailed;
+    }
+
+    // A creation settles even when memory runs out after its creator returned, so a later call answers instead of waiting for it.
+    static void verifyCreationSettlesWithoutMemory() {
+        for (auto fired = true; fired; ++creationPoint) {
+            const auto name = "fault_sweep_creation_" + std::to_string(creationPoint);
+            const abi::ServiceKey service{{reinterpret_cast<const std::uint8_t*>(name.data()), name.size()}, contract, sizeof(table)};
+            CHECK(polyglue_service_declare_function(service, abi::serviceLanguageSwift, {reinterpret_cast<const std::uint8_t*>("app.Implementation"), 18}, failCreation, nullptr) == Status::Ok);
+            abi::Token reference{};
+            abi::ProviderCall call{};
+            CHECK(polyglue_service_get(service, &reference, nullptr) == Status::Ok);
+            const auto failed = polyglue_provider_enter(reference, contract, sizeof(table), &call, nullptr);
+            fired = FaultInjector::disarm();
+            CHECK(failed == (fired ? Status::ResourceExhausted : Status::ProviderFailed));
+            CHECK(polyglue_provider_enter(reference, contract, sizeof(table), &call, nullptr) == Status::MissingService);
+            CHECK(polyglue_provider_release(reference, nullptr) == Status::Ok);
+        }
+
+        CHECK(creationPoint > 1);
+    }
+
     static int run() {
         std::set_terminate(FaultSweep::terminated);
         std::size_t size = 0;
@@ -389,6 +536,8 @@ class FaultSweep {
             points += reached;
         }
 
+        verifyStreamEndsWithoutMemory();
+        verifyCreationSettlesWithoutMemory();
         std::printf("Fault sweep passed: %zu operations, %ld injected failures\n", size, points);
         return EXIT_SUCCESS;
     }

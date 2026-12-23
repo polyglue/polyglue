@@ -151,12 +151,12 @@ Status Runtime::requestCancellation(detail::Token source) {
         std::shared_ptr<AsyncOperation> operation;
         AsyncPayload discarded;
         Notification ready;
-        Notification stopped;
 
         {
             const std::lock_guard lock(storedMutex);
 
-            if (state->context->closing || state->pending.empty()) {
+            // An accepted request reaches every observer, even when one of them closes the context.
+            if (state->pending.empty()) {
                 return Status::Ok;
             }
 
@@ -165,19 +165,18 @@ Status Runtime::requestCancellation(detail::Token source) {
             observer->queued = false;
             operation = observer->operation.lock();
 
-            if (operation) {
+            if (!operation) {
+                observer->dispatching = true;
+            } else if (!operation->terminal) {
                 operation->settle(Status::Cancelled);
                 discardUnclaimed(*operation, discarded);
                 operation->notification.swap(ready);
-                operation->stopNotification.swap(stopped);
-            } else {
-                observer->dispatching = true;
             }
         }
 
         if (operation) {
             ready.dispatch();
-            stopped.dispatch();
+            dispatchStop(*operation);
         } else {
             dispatchCancellation(*observer);
         }

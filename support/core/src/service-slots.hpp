@@ -3,7 +3,6 @@
 
 #include <polyglue/abi.h>
 
-#include <list>
 #include <memory>
 #include <polyglue/status.hpp>
 #include <string>
@@ -29,7 +28,8 @@ class ServiceSlots {
     void clear(ServiceSlot& slot, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled);
     void signal(const ServiceSlot& slot, std::vector<std::shared_ptr<ServiceObserver>>& signaled);
     void removeObserver(const std::shared_ptr<ServiceObserver>& observer, Notification& released);
-    void removeHost(const Attachment& host, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled, std::list<Notification>& released);
+    void reserveHost(const Attachment& host, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled, std::vector<Notification>& released) const;
+    void removeHost(const Attachment& host, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled, std::vector<Notification>& released);
 
    private:
     static Status compatible(const ServiceSlot& slot, const ServiceKey& key);

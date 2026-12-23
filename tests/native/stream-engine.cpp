@@ -269,6 +269,61 @@ class StreamEngineTest {
         CHECK(signals == 3 && dropped == 4);
     }
 
+    // Nobody can continue the streams of a closed context, so its close wakes both sides once, releases the queued items and refuses the rest.
+    static void testClosingTheContextWakesBothSides() {
+        signals = 0;
+        dropped = 0;
+        destroyed = 0;
+        const auto notice = [] { return abi::Notification{&signals, signal, drop}; };
+        Stream waiting(1);
+        CHECK(polyglue_stream_subscribe(waiting.source, &waiting.subscription, nullptr) == Status::Ok);
+        auto demand = notice();
+        auto cancellation = notice();
+        auto items = notice();
+        CHECK(polyglue_stream_producer_watch(waiting.producer, &demand, nullptr) == Status::Ok && polyglue_stream_producer_cancel_watch(waiting.producer, &cancellation, nullptr) == Status::Ok);
+        CHECK(polyglue_stream_watch(waiting.subscription, &items, nullptr) == Status::Ok && signals == 0);
+        CHECK(polyglue_context_close(waiting.context, nullptr) == Status::DrainPending && signals == 3 && dropped == 3);
+        expectOver(waiting);
+
+        destroyed = 0;
+        Stream queued(1);
+        CHECK(polyglue_stream_subscribe(queued.source, &queued.subscription, nullptr) == Status::Ok && polyglue_stream_request(queued.subscription, 1, nullptr) == Status::Ok);
+        auto pending = item(5);
+        CHECK(polyglue_stream_offer(queued.producer, &pending, nullptr) == Status::Ok);
+        CHECK(polyglue_context_close(queued.context, nullptr) == Status::DrainPending && destroyed == 1);
+        expectOver(queued);
+    }
+
+    static void expectOver(Stream& stream) {
+        abi::StreamEvent event{};
+        auto refused = item(6);
+        CHECK(polyglue_stream_take(stream.subscription, &event, nullptr) == Status::Cancelled);
+        CHECK(polyglue_stream_request(stream.subscription, 1, nullptr) == Status::InvalidState);
+        CHECK(polyglue_stream_offer(stream.producer, &refused, nullptr) == Status::Cancelled);
+        refused.destroy(refused.data);
+        stream.finish();
+    }
+
+    // A stream that is over answers a watch at once, and an end drops the producer's own demand watch unrun.
+    static void testAWatchOfAnEndedStreamRunsAtOnce() {
+        signals = 0;
+        dropped = 0;
+        const auto notice = [] { return abi::Notification{&signals, signal, drop}; };
+        abi::StreamEvent event{};
+        Stream stream(1);
+        CHECK(polyglue_stream_subscribe(stream.source, &stream.subscription, nullptr) == Status::Ok);
+        auto demand = notice();
+        CHECK(polyglue_stream_producer_watch(stream.producer, &demand, nullptr) == Status::Ok);
+        CHECK(polyglue_stream_end(stream.producer, Status::Ok, nullptr) == Status::Ok && signals == 0 && dropped == 1);
+        CHECK(polyglue_stream_take(stream.subscription, &event, nullptr) == Status::Ok && event.kind == abi::streamEnd);
+
+        auto lateReader = notice();
+        auto lateProducer = notice();
+        CHECK(polyglue_stream_watch(stream.subscription, &lateReader, nullptr) == Status::Ok && signals == 1 && dropped == 2);
+        CHECK(polyglue_stream_producer_watch(stream.producer, &lateProducer, nullptr) == Status::Ok && signals == 2 && dropped == 3);
+        stream.finish();
+    }
+
     static void testThreadsKeepOrderUnderBackpressure() {
         Stream stream(3);
         Signal producerSignal;
@@ -335,5 +390,7 @@ int main() {
     StreamEngineTest::testAFailedEndCarriesItsDetails();
     StreamEngineTest::testReleasedTicketsAbandonCancelAndFailTheStream();
     StreamEngineTest::testAProducerLearnsThatItsReaderLeft();
+    StreamEngineTest::testClosingTheContextWakesBothSides();
+    StreamEngineTest::testAWatchOfAnEndedStreamRunsAtOnce();
     StreamEngineTest::testThreadsKeepOrderUnderBackpressure();
 }

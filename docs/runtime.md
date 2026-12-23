@@ -76,12 +76,12 @@ Along with the status, every failure carries error details: the operation, the p
 | `HostLost` | The language that should finish the operation shut down first. |
 | `NotReady` | The web module was not loaded with `PolyGlue.load()` yet. |
 | `SchedulerRejected` | A scheduler refused to queue work. |
-| `ClosedAttachment` | The Dart isolate that owns the object is closing. |
+| `ClosedAttachment` | The language that owns the object, such as a Dart isolate, is closing. |
 | `MissingService` | The service slot is empty. |
 | `UnsupportedCapability` | The language cannot do this, such as setting a service only C++ may implement. |
 | `UnavailablePlatform` | The operation needs a newer Apple system than the one running, or the platform has no main thread to run it on. |
 | `WrongExecutor` | The object can only be called from its own thread or isolate. |
-| `ReentrantWait` | A service that is creating its implementation on first use was called again from the same thread. |
+| `ReentrantWait` | A call would wait for itself: a service that is creating its implementation on first use was called again from the same thread, or lent memory was revoked from inside its own read or write. |
 | `ConversionFailed` | A value could not be converted, such as an impossible calendar date in C++. |
 | `PrecisionLoss` | A value cannot be represented exactly in this language, such as a time with more precision than the language keeps. |
 | `MissingBinary` | The app binary was not found. The message names the file. See [Troubleshooting](troubleshooting.md). |
