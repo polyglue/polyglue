@@ -37,7 +37,7 @@ let host: Target = .target(name: "PairsHost", dependencies: ["Pairs", "Units", "
 
 let package = Package(
     name: "PairsHost",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .watchOS(.v11), .visionOS(.v2), .macCatalyst(.v18)],
     products: [
         .library(name: "PairsHost", type: .dynamic, targets: ["PairsHost"])
     ],
