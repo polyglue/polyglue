@@ -1,15 +1,10 @@
 {% from "csharp/signature.jinja" import parameters, arguments %}
 #nullable enable
 
-{% if profile.imported_namespaces %}
-{% for imported in profile.imported_namespaces %}
-using {{ imported }};
-{% endfor %}
-
-{% endif %}namespace {{ profile.namespace }};
+namespace {{ profile.namespace }};
 
 // Reaches an implementation of {{ interface.cpp_name }} in another language, or a C# one through native code. Disposing it releases the native reference.
-internal sealed class {{ interface.cpp_name }}Proxy : {% if not interface.callback %}{{ interface.cpp_name }}, {% endif %}global::System.IDisposable, global::PolyGlue.PolyGlueHeld
+internal sealed class {{ interface.cpp_name }}Proxy : {% if not interface.callback %}{{ profile.named(interface) }}, {% endif %}global::System.IDisposable, global::PolyGlue.PolyGlueHeld
 {
     private readonly global::PolyGlue.PolyGlueOwner storedOwner;
 
@@ -21,7 +16,7 @@ internal sealed class {{ interface.cpp_name }}Proxy : {% if not interface.callba
     global::PolyGlue.PolyGlueOwner global::PolyGlue.PolyGlueHeld.Owner => storedOwner;
 {% for operation in profile.operations(interface) %}
 
-    public {{ "async " if profile.awaits(interface, operation) }}{{ profile.result_type(operation, interface) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ "await " if profile.awaits(interface, operation) }}{{ profile.declaring(interface, operation).cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "storedOwner") }});
+    public {{ "async " if profile.awaits(interface, operation) }}{{ profile.result_type(operation, interface) }} {{ profile.escape(operation.cpp_name) }}({{ parameters(profile, operation) }}) => {{ "await " if profile.awaits(interface, operation) }}{{ profile.helper(profile.declaring(interface, operation), "Binding") }}.{{ profile.escape(operation.cpp_name) }}({{ arguments(profile, operation, "storedOwner") }});
 {% endfor %}
 
     public void Dispose()

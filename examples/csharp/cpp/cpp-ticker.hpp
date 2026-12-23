@@ -124,6 +124,10 @@ class CppTicker final : public Ticker::Provider {
         return std::move(source);
     }
 
+    void rentLater(polyglue::DataRef image, std::int32_t days, polyglue::Completion<Rental> completion) override {
+        (void)completion.complete(Rental{RentalPeriod{days}, std::move(image)});
+    }
+
     void seat(std::vector<Booth> booths, polyglue::Completion<std::optional<Booth>> completion) override {
         (void)completion.complete(booths.empty() ? std::optional<Booth>() : std::optional<Booth>(booths.back()));
     }

@@ -73,6 +73,10 @@ class CppScanner final : public Scanner {
         return {{"receipt", std::move(receipt)}};
     }
 
+    Rental rent(polyglue::DataRef image, std::int32_t days) override {
+        return Rental{RentalPeriod{days}, std::move(image)};
+    }
+
     void remember(polyglue::WeakRef<Scanner> scanner) override {
         storedRemembered = std::move(scanner);
     }

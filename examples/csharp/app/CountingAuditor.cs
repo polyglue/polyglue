@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Books;
 using PolyGlue;
@@ -75,6 +77,13 @@ public sealed class CountingAuditor : Auditor
     public IReadOnlyList<PolyGlueData> Attach(Attachment attachment, PolyGlueData? extra)
     {
         Stamp = PolyGlueData.Copy([9]);
+
+        // A list with a missing image fails to reach the caller after its first image was already prepared.
+        if (attachment.Title == "torn")
+        {
+            return [Stamp, null!];
+        }
+
         return extra is null ? [attachment.Image] : [attachment.Image, extra, Stamp];
     }
 
@@ -103,8 +112,30 @@ public sealed class CountingAuditor : Auditor
     // Completes when a reader stops a tally early, which disposes its iterator.
     public static TaskCompletionSource TallyStopped { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    // Completes when the reader of an endless wait leaves, which cancels the token the iterator received.
+    public static TaskCompletionSource WaitStopped { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    // Produces one amount and then waits for a second one that never comes, as a quiet price feed would.
+    private static async IAsyncEnumerable<Amount> Waiting([EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            yield return new Amount(1, "EUR");
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+        finally
+        {
+            WaitStopped.TrySetResult();
+        }
+    }
+
+    public IAsyncEnumerable<Amount> Tally(int count)
+    {
+        return count == int.MaxValue ? Waiting() : Counted(count);
+    }
+
     // Produces one amount per step as a reader asks for them. A negative count fails after the first amount.
-    public async IAsyncEnumerable<Amount> Tally(int count)
+    private static async IAsyncEnumerable<Amount> Counted(int count)
     {
         var produced = 0;
 

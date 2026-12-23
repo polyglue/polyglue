@@ -1,6 +1,7 @@
 module:
   name: ledger
 sources: [ledger.idl]
+external_types: [rental-period.yaml]
 dependencies:
   rates: {path: rates/module.yaml}
 targets:

@@ -5,19 +5,14 @@ using System.Runtime.InteropServices;
 namespace PolyGlue;
 
 // Owns one native reference to shared bytes. Disposing it, or finalizing it when it was never disposed, releases the reference once. A borrowed handle names a loan that its native lender revokes, so it releases nothing.
-internal sealed unsafe class PolyGlueDataHandle : SafeHandle
+internal sealed unsafe class PolyGlueDataHandle : PolyGlueReference
 {
     private readonly bool storedBorrowed;
 
-    private PolyGlueDataHandle(PolyGlueToken* token, bool borrowed = false) : base(0, true)
+    private PolyGlueDataHandle(PolyGlueToken* token, bool borrowed = false) : base(token)
     {
         storedBorrowed = borrowed;
-        SetHandle((nint)token);
     }
-
-    public override bool IsInvalid => handle == 0;
-
-    internal PolyGlueToken* Token => (PolyGlueToken*)handle;
 
     // Takes over a reference that native code handed out, such as a returned DataRef.
     internal static PolyGlueDataHandle Adopt(ulong* words, int offset)
@@ -33,6 +28,27 @@ internal sealed unsafe class PolyGlueDataHandle : SafeHandle
         var token = PolyGlueOwner.Allocate();
         *token = *(PolyGlueToken*)(words + offset);
         return new PolyGlueDataHandle(token, true);
+    }
+
+    // Keeps its own reference to one that native code only lent.
+    internal static PolyGlueDataHandle Retain(ulong* words, int offset)
+    {
+        var token = PolyGlueOwner.Allocate();
+        return Take(token, PolyGlueBridge.DataRetain((PolyGlueToken*)(words + offset), token));
+    }
+
+    internal override PolyGlueDataHandle Retained()
+    {
+        var token = Enter();
+
+        try
+        {
+            return Retain((ulong*)token, 0);
+        }
+        finally
+        {
+            DangerousRelease();
+        }
     }
 
     // Owns the reference a bridge function wrote into a token from Allocate, or frees the token and throws when the function failed.

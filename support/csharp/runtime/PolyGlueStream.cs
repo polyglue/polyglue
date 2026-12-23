@@ -67,6 +67,11 @@ public sealed class PolyGlueStream<T> : IAsyncEnumerable<T>, IDisposable
                     status = storedHandle.Take(take, item, out kind, out terminal, out details);
                 }
 
+                if (item.Failure is not null)
+                {
+                    throw item.Failure;
+                }
+
                 Check(status, cancellationToken);
 
                 if (kind == Item)

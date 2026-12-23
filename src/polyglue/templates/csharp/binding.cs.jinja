@@ -1,21 +1,22 @@
 {% from "csharp/signature.jinja" import parameters %}
-{% set proxy = interface.cpp_name ~ "Proxy" if profile.provided(interface) else interface.cpp_name %}
-{# A callback is a delegate, whose target is the proxy when it already reaches native code. #}
-{% set subject = "value.Target" if interface.callback else "value" %}
+{% set name = profile.named(interface) %}
+{% set proxy = profile.holder(interface) %}
+{# A callback is a delegate. It already reaches native code only when it is exactly the Invoke of its own proxy, not a combination or a method of another native object. #}
+{% set held = "value is { HasSingleTarget: true, Target: " ~ proxy ~ " and PolyGlueHeld held }" if interface.callback else "value is PolyGlueHeld held" %}
 {% macro call_body(operation, receiver) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set output_width = profile.layout.width(operation.result) %}
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) | length > 0 %}
 {% set output_slots = profile.layout.byte_slots(operation.result) | length > 0 %}
 {% if operation.async_contract %}
-{% set token = profile.declared_token(operation) or "cancellationToken" %}
+{% set token = profile.token(operation) %}
 {% set task_type = "bool" if operation.result.c_name == "void" else profile.type(operation.result) %}
         if ({{ token }}.IsCancellationRequested)
         {
             return global::System.Threading.Tasks.Task.FromCanceled<{{ task_type }}>({{ token }});
         }
 
-        var polyglueOperation = new PolyGlueOperation<{{ task_type }}>(static (polyglueWords, polyglueValues) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueWords", "0", "polyglueValues") }}, static (polygluePending, polyglueState, polyglueDetails) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(polygluePending, &PolyGlueHost.Deliver, polyglueState, polyglueDetails), {{ token }});
+        PolyGlueOperation<{{ task_type }}> polyglueOperation;
         uint polyglueStatus;
 
         using (var polyglueCall = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, 0, false))
@@ -23,7 +24,12 @@
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
             {{ profile.encode(arg.type, profile.escape(arg.cpp_name), "polyglueCall.Input", offset | string, "polyglueCall.InputValues", "polyglueCall") }}
 {% endfor %}
-            polyglueStatus = PolyGlueNative.{{ profile.native_name(operation, "Start") }}({% if receiver %}polyglueCall.Lease(polyglueOwner), {% endif %}polyglueCall.Input, polyglueCall.InputValues, polyglueOperation.Pending);
+{% if receiver %}
+            var polyglueTarget = polyglueCall.Lease(polyglueOwner);
+{% endif %}
+            // Everything that can fail in C# ran before the operation takes native memory.
+            polyglueOperation = new PolyGlueOperation<{{ task_type }}>(static (polyglueWords, polyglueValues) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueWords", "0", "polyglueValues", "adopt" if operation.result.stream else "retain") }}, static (polygluePending, polyglueState, polyglueDetails) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(polygluePending, &PolyGlueHost.Deliver, polyglueState, polyglueDetails), {{ token }});
+            polyglueStatus = PolyGlueNative.{{ profile.native_name(operation, "Start") }}({% if receiver %}polyglueTarget, {% endif %}polyglueCall.Input, polyglueCall.InputValues, polyglueOperation.Pending);
 {% if profile.declared_token(operation) %}
 
             if (polyglueStatus == (uint)PolyGlueStatus.Ok)
@@ -49,16 +55,26 @@
         var polyglueStatus = PolyGlueNative.{{ profile.native_name(operation) }}({% if receiver %}polyglueCall.Lease(polyglueOwner), {% endif %}polyglueCall.Input, polyglueCall.InputValues, polyglueCall.Output, polyglueCall.OutputValues, &polyglueDetails);
         PolyGlueException.Check(polyglueStatus, polyglueDetails);
 {% if operation.result.c_name != "void" %}
-        return {{ profile.decode(operation.result, "polyglueCall.Output", "0", "polyglueCall.OutputValues") }};
+{% if profile.nested(operation.result) %}
+
+        // The result holds references that native code handed over. C# keeps references of its own, so these are released even when a value of the result cannot be read.
+        try
+        {
+            return {{ profile.decode(operation.result, "polyglueCall.Output", "0", "polyglueCall.OutputValues") }};
+        }
+        finally
+        {
+            _ = PolyGlueNative.{{ profile.native_name(operation, "Release") }}(polyglueCall.Output, polyglueCall.OutputValues);
+        }
+{% else %}
+        return {{ profile.decode(operation.result, "polyglueCall.Output", "0", "polyglueCall.OutputValues", "adopt") }};
+{% endif %}
 {% endif %}
 {% endif %}
 {% endmacro %}
 #nullable enable
 
 using PolyGlue;
-{% for imported in profile.imported_namespaces %}
-using {{ imported }};
-{% endfor %}
 
 namespace {{ profile.namespace }};
 
@@ -66,114 +82,79 @@ namespace {{ profile.namespace }};
 internal static unsafe class {{ interface.cpp_name }}Binding
 {
 {% for operation in interface.statics %}
-    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation, cancellable=false) }}{% if profile.trailing_token(operation) %}{% if operation.arguments %}, {% endif %}global::System.Threading.CancellationToken cancellationToken{% endif %})
+    internal static {{ profile.result_type(operation) }} {{ profile.escape(operation.cpp_name) }}({{ parameters(profile, operation, cancellable=false) }}{% if profile.trailing_token(operation) %}{% if operation.arguments %}, {% endif %}global::System.Threading.CancellationToken {{ profile.token(operation) }}{% endif %})
     {
         PolyGlueNative.EnsureReady();
 {{ call_body(operation, false) }}    }
 
 {% endfor %}
 {% for operation in interface.operations %}
-    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}(PolyGlueOwner polyglueOwner{% if operation.arguments %}, {% endif %}{{ parameters(profile, operation, cancellable=false) }}{% if profile.trailing_token(operation) %}, global::System.Threading.CancellationToken cancellationToken{% endif %})
+    internal static {{ profile.result_type(operation) }} {{ profile.escape(operation.cpp_name) }}(PolyGlueOwner polyglueOwner{% if operation.arguments %}, {% endif %}{{ parameters(profile, operation, cancellable=false) }}{% if profile.trailing_token(operation) %}, global::System.Threading.CancellationToken {{ profile.token(operation) }}{% endif %})
     {
 {{ call_body(operation, true) }}    }
 
 {% endfor %}
 {% if not interface.pure_static %}
-    // A caller lends a reference for one call: its own when the value already reaches native code, or one bound for the call.
-    internal static void Lend({{ interface.cpp_name }} value, PolyGlueCall call, ulong* words, int offset)
+    // Writes a reference where its value goes: the one that already reaches native code, or one bound for this value.
+    internal static void PolyGlueEncode({{ name }} value, PolyGlueReferences references, ulong* words, int offset)
     {
         global::System.ArgumentNullException.ThrowIfNull(value);
 {% if profile.provided(interface) %}
 
-        if ({{ subject }} is PolyGlueHeld held)
+        if ({{ held }})
         {
-            call.Borrow(held.Owner, words, offset);
+            references.Share(held.Owner, words, offset);
             return;
         }
 
-        call.Own(Bind(value), words, offset);
+        references.Own(PolyGlueBind(value), words, offset);
 {% else %}
-        call.Borrow(((PolyGlueHeld)value).Owner, words, offset);
+        references.Share(((PolyGlueHeld)value).Owner, words, offset);
 {% endif %}
     }
 
-    internal static {{ interface.cpp_name }} Adopt(ulong* words, int offset)
+    // Takes over a reference a native call returned.
+    internal static {{ name }} PolyGlueAdopt(ulong* words, int offset)
     {
-        return Wrap(PolyGlueOwner.Adopt(words, offset));
+        return PolyGlueWrap(PolyGlueOwner.Adopt(words, offset));
     }
 
-    internal static {{ interface.cpp_name }} Retain(ulong* words, int offset)
+    // Keeps a reference that native code only lends while C# reads it.
+    internal static {{ name }} PolyGlueRetain(ulong* words, int offset)
     {
-        return Wrap(PolyGlueOwner.Retain(words, offset));
+        return PolyGlueWrap(PolyGlueOwner.Retain(words, offset));
     }
-{% if interface.callback %}
-
-    internal static {{ interface.cpp_name }} Borrow(ulong* words, int offset)
-    {
-        return Wrap(PolyGlueOwner.Borrow(words, offset));
-    }
-{% endif %}
 
 {% if interface.callback %}
-    internal static {{ interface.cpp_name }} Wrap(PolyGlueOwner owner)
+    internal static {{ name }} PolyGlueBorrow(ulong* words, int offset)
+    {
+        return PolyGlueWrap(PolyGlueOwner.Borrow(words, offset));
+    }
+
+    internal static {{ name }} PolyGlueWrap(PolyGlueOwner owner)
     {
         return new {{ proxy }}(owner).Invoke;
     }
 {% else %}
     // A received reference becomes the most derived type its provider supports, of any module, so C# can cast it to that interface.
-    internal static {{ interface.cpp_name }} Wrap(PolyGlueOwner owner)
+    internal static {{ name }} PolyGlueWrap(PolyGlueOwner owner)
     {
-        return PolyGlueDescendants.Wrap("{{ interface.identity }}", owner) as {{ interface.cpp_name }} ?? new {{ proxy }}(owner);
+        return PolyGlueDescendants.Wrap("{{ interface.identity }}", owner) as {{ name }} ?? new {{ proxy }}(owner);
     }
 {% endif %}
-
-    // A record codec lends a nested reference through its call, or transfers it when it writes an implementation's result without one.
-    internal static void Encode({{ interface.cpp_name }} value, PolyGlueCall? call, ulong* words, int offset)
-    {
-        if (call is null)
-        {
-            Transfer(value, words, offset);
-            return;
-        }
-
-        Lend(value, call, words, offset);
-    }
-
-    internal static {{ interface.cpp_name }} Decode(ulong* words, int offset, bool retain)
-    {
-        return retain ? Retain(words, offset) : Adopt(words, offset);
-    }
-
-    // An implementation hands native code an owner of its result, which native code releases.
-    internal static void Transfer({{ interface.cpp_name }} value, ulong* words, int offset)
-    {
-        global::System.ArgumentNullException.ThrowIfNull(value);
-{% if profile.provided(interface) %}
-
-        if ({{ subject }} is PolyGlueHeld held)
-        {
-            held.Owner.Retained().Transfer(words, offset);
-            return;
-        }
-
-        Bind(value).Transfer(words, offset);
-{% else %}
-        ((PolyGlueHeld)value).Owner.Retained().Transfer(words, offset);
-{% endif %}
-    }
 {% if profile.provided(interface) %}
 
     // A C# object binds as the most derived interface it implements, of any module, so every operation it answers reaches native code.
-    internal static PolyGlueOwner Bind({{ interface.cpp_name }} value)
+    internal static PolyGlueOwner PolyGlueBind({{ name }} value)
     {
 {% if interface.callback %}
-        return BindAs(value);
+        return PolyGlueBindAs(value);
 {% else %}
-        return PolyGlueDescendants.Bind("{{ interface.identity }}", value) ?? BindAs(value);
+        return PolyGlueDescendants.Bind("{{ interface.identity }}", value) ?? PolyGlueBindAs(value);
 {% endif %}
     }
 
-    internal static PolyGlueOwner BindAs({{ interface.cpp_name }} value)
+    internal static PolyGlueOwner PolyGlueBindAs({{ name }} value)
     {
         var key = PolyGlueProvider.Allocate(value, {{ interface.cpp_name }}Dispatcher.Instance);
         var token = PolyGlueOwner.Allocate();

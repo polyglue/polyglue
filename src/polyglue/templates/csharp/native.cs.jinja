@@ -3,9 +3,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using PolyGlue;
-{% for imported in profile.imported_namespaces %}
-using {{ imported }};
-{% endfor %}
 
 namespace {{ profile.namespace }};
 
@@ -85,6 +82,12 @@ internal static unsafe partial class PolyGlueNative
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_invoke_{{ operation.function }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint {{ profile.native_name(operation) }}({% if operation in interface.operations %}PolyGlueToken* owner, {% endif %}ulong* arguments, nint inputValues, ulong* result, nint outputValues, nint* details);
+{% if profile.nested(operation.result) %}
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_release_{{ operation.function }}")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint {{ profile.native_name(operation, "Release") }}(ulong* result, nint outputValues);
+{% endif %}
 {% endif %}
 {% endfor %}
 {% endfor %}

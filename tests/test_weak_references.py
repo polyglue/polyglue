@@ -140,13 +140,13 @@ def test_csharp_weak_references_lend_adopt_retain_and_transfer_weak_tickets(tmp_
     source = "interface Listener +cpp { hear(): int32; } record Watch { target: WeakRef<Listener>; backup: optional<WeakRef<Listener>>; } interface Hub +cpp +csharp { keep(listener: WeakRef<Listener>): WeakRef<Listener>; watch(watch: Watch): Watch; }"
     Compiler.from_file(module(tmp_path / "hub", source, "cpp: {namespace: app::hub}, csharp: {namespace: App.Hubs}")).generate("csharp", tmp_path / "out")
     sources = {path.name: path.read_text(encoding="utf-8") for path in (tmp_path / "out/csharp").glob("*.cs")}
-    weak = "global::PolyGlue.PolyGlueWeakRef<Listener>"
-    opener = "static (owner, at) => ListenerBinding.Adopt(owner, at)"
+    weak = "global::PolyGlue.PolyGlueWeakRef<global::App.Hubs.Listener>"
+    opener = "static (owner, at) => global::App.Hubs.ListenerBinding.PolyGlueAdopt(owner, at)"
 
-    assert f"{weak}.Lend(listener, polyglueCall, polyglueCall.Input, 0);" in sources["HubBinding.cs"] and f"{weak}.Adopt(polyglueCall.Output, 0, {opener})" in sources["HubBinding.cs"]
-    assert f"{weak}.Retain(" in sources["HubDispatcher.cs"] and f"{weak}.Transfer(" in sources["HubDispatcher.cs"]
-    assert f"{weak}.Decode(words, offset + 0, retain, {opener})" in sources["PolyGlueCodecs.cs"] and f"{weak}.Encode(value.Target, call, words, offset + 0);" in sources["PolyGlueCodecs.cs"]
-    assert f"public static unsafe {weak} Weaken(Listener value)" in sources["Listener.cs"]
+    assert f"{weak}.Encode(listener, polyglueCall, polyglueCall.Input, 0);" in sources["HubBinding.cs"] and f"{weak}.Adopt(polyglueCall.Output, 0, {opener})" in sources["HubBinding.cs"]
+    assert f"{weak}.Retain(" in sources["HubDispatcher.cs"] and f"{weak}.Encode(value, transfer, output, 0);" in sources["HubDispatcher.cs"]
+    assert f"{weak}.Retain(words, offset + 0, {opener})" in sources["PolyGlueCodecs.cs"] and f"{weak}.Encode(value.Target, references, words, offset + 0);" in sources["PolyGlueCodecs.cs"]
+    assert f"public static unsafe {weak} Weaken(global::App.Hubs.Listener value)" in sources["Listener.cs"]
 
 
 # JavaScript decides the ownership of a weak ticket through the exchange of its call, imports the weak helpers only when a type names a WeakRef, and declares weaken on each weak target.
@@ -227,7 +227,10 @@ def test_async_operations_retain_the_weak_tickets_they_lend(tmp_path):
     objc = (tmp_path / "objc/objc/hub-hub.mm").read_text(encoding="utf-8")
     glue = {target: (tmp_path / f"{target}/hub-{target}.cpp").read_text(encoding="utf-8") for target in ("kotlin", "dart", "wasm", "python", "csharp")}
 
-    assert all(text.count("polyglue_weak_retain(value, &retained, nullptr)") == 2 for text in glue.values())
+    # C# retains the ticket of each result itself while it reads the delivery, so its glue only lends it.
+    retained = {target: text.count("polyglue_weak_retain(value, &retained, nullptr)") for target, text in glue.items()}
+    assert retained == {"kotlin": 2, "dart": 2, "wasm": 2, "python": 2, "csharp": 0}
+    assert all("PolyGlueWeakRef<global::App.Desk.Listener>.Retain(polyglueWords, 0, " in (tmp_path / f"csharp/csharp/{name}Binding.cs").read_text(encoding="utf-8") for name in ("Hub", "Ear"))
     assert "let input1 = try polyglueWeak_hub_listener(retaining: arg1)" in swift
     assert swift.count("materialize(cookie) { try polyglueWeak_hub_listener(retaining: value) }") == 2
     assert "value = polyglue::ObjcWeak::adopt(*result, polyglue::ObjcWeak::opener<hub_listener_table>());" in objc

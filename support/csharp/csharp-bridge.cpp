@@ -41,7 +41,7 @@ class ReadyWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 10;
+    return 11;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Signal signal, csharp::Create create) {
@@ -412,6 +412,28 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
     polyglue::abi::Notification notification{watch, csharp::ReadyWatch::notify, csharp::ReadyWatch::destroy};
     const auto status = polyglue_stream_producer_watch(*producer, &notification, nullptr);
+
+    if (status != polyglue::Status::Ok) {
+        delete watch;
+    }
+
+    return status;
+}
+
+// Tells a .NET producer once that its reader left, also while the producer waits for its own source. .NET frees the producer's handle when the watch retires.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_producer_cancel_watch(const polyglue_token* producer, std::intptr_t key) {
+    if (producer == nullptr || key == 0) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    auto* watch = new (std::nothrow) csharp::CancelWatch(key);
+
+    if (watch == nullptr) {
+        return polyglue::Status::ResourceExhausted;
+    }
+
+    polyglue::abi::Notification notification{watch, csharp::CancelWatch::notify, csharp::CancelWatch::destroy};
+    const auto status = polyglue_stream_producer_cancel_watch(*producer, &notification, nullptr);
 
     if (status != polyglue::Status::Ok) {
         delete watch;

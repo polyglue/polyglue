@@ -19,7 +19,7 @@ include("${POLYGLUE_CSHARP_BUNDLE}/support/csharp/csharp-target.cmake")
 
 # The app binary the generated C# loads with P/Invoke: the C++ code and C# glue of every module, so they share one runtime. Its name is ledger_native, the default for the ledger project.
 add_library(ledger_native SHARED ledger.cpp ../rates/cpp/converter.cpp "${POLYGLUE_CPP_BUNDLE}/ledger.cpp" "${POLYGLUE_CSHARP_BUNDLE}/ledger-csharp.cpp" "${POLYGLUE_RATES_CPP_BUNDLE}/include/rates/rates.cpp" "${POLYGLUE_RATES_CSHARP_BUNDLE}/rates-csharp.cpp" ../../camera/cpp/image-processor.cpp "${POLYGLUE_CAMERA_CPP_BUNDLE}/camera.cpp" "${POLYGLUE_CAMERA_CSHARP_BUNDLE}/camera-csharp.cpp" ../../subscriptions/cpp/news-feed.cpp ../../subscriptions/cpp/battery-monitor.cpp "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}/subscriptions.cpp" "${POLYGLUE_SUBSCRIPTIONS_CSHARP_BUNDLE}/subscriptions-csharp.cpp")
-target_include_directories(ledger_native PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_CSHARP_BUNDLE}" "${POLYGLUE_RATES_CPP_BUNDLE}/include" "${POLYGLUE_CAMERA_CPP_BUNDLE}" ../../camera/cpp "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}" ../../subscriptions/cpp)
+target_include_directories(ledger_native PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_CSHARP_BUNDLE}" "${POLYGLUE_RATES_CPP_BUNDLE}/include" "${POLYGLUE_CAMERA_CPP_BUNDLE}" ../../camera/cpp "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}" ../../subscriptions/cpp)
 target_link_libraries(ledger_native PRIVATE polyglue::csharp)
 set_target_properties(ledger_native PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 

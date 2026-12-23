@@ -25,7 +25,7 @@ internal static unsafe class PolyGlueValues
         }
         catch (EncoderFallbackException)
         {
-            throw new PolyGlueException(PolyGlueStatus.InvalidArgument);
+            throw new PolyGlueException(PolyGlueStatus.InvalidArgument, "The text holds an unpaired surrogate");
         }
     }
 

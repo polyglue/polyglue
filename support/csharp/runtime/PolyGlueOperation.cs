@@ -33,6 +33,8 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueReady, PolyGlueRecei
 
     internal Task<T> Task => completion.Task;
 
+    public Exception? Failure { get; set; }
+
     // Keeps the cancellation links of the call's declared tokens until the operation settles, because native code may still observe them.
     internal void Keep(PolyGlueCancellationLink[] kept)
     {
@@ -74,7 +76,7 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueReady, PolyGlueRecei
     {
         nint details = 0;
         var status = take(Pending, handle, &details);
-        var failure = PolyGlueException.From(status, details);
+        var failure = Failure ?? PolyGlueException.From(status, details);
 
         lock (gate)
         {
@@ -93,7 +95,7 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueReady, PolyGlueRecei
             return;
         }
 
-        if (status == (uint)PolyGlueStatus.Cancelled && cancellationToken.IsCancellationRequested)
+        if (Failure is null && status == (uint)PolyGlueStatus.Cancelled && cancellationToken.IsCancellationRequested)
         {
             completion.SetCanceled(cancellationToken);
             return;

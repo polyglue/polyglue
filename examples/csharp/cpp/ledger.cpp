@@ -648,6 +648,21 @@ void app::ledger::Ledger::announceClock() {
 }
 
 // Describes every field of a receipt, so the defaults C# filled in reach C++ exactly.
+std::string app::ledger::Ledger::openTill(polyglue::WeakRef<Till> till) {
+    const auto locked = till.lock();
+    return locked ? locked->open() : "gone";
+}
+
+app::ledger::Ticket app::ledger::Ledger::ticket(Ticket ticket, Price price) {
+    const auto* amount = std::get_if<Price::Fixed>(&price.value);
+    ticket.key += amount != nullptr ? std::to_string(amount->value.cents) : "free";
+    return ticket;
+}
+
+app::ledger::Memo app::ledger::Ledger::memo(Memo memo) {
+    return memo;
+}
+
 std::string app::ledger::Ledger::stamp(Receipt receipt) {
     return receipt.payee + " " + std::to_string(receipt.cents) + " " + receipt.currency + " " + std::to_string(static_cast<int32_t>(receipt.kind)) + " " + receipt.tags.at(0) + " " + std::to_string(receipt.rate) + " " + receipt.note.value_or("none");
 }

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace PolyGlue;
 
-// Pumps the IAsyncEnumerable a C# implementation returned into a new native stream, whose source native code owns. The pump runs on .NET continuations without a thread of its own, asks for the next item only when the subscriber has demand, and stops when the subscriber cancels.
+// Pumps the IAsyncEnumerable a C# implementation returned into a new native stream, whose source native code owns. The pump runs on .NET continuations without a thread of its own, asks for the next item only when the subscriber has demand, and stops when the subscriber cancels, which also cancels the token its iterator receives.
 internal static class PolyGlueProducer<T>
 {
     private const uint Window = 16;
@@ -39,11 +39,19 @@ internal static class PolyGlueProducer<T>
 
         try
         {
-            await using var iterator = items.GetAsyncEnumerator();
+            var cancellation = Follow(producer);
+            await using var iterator = items.GetAsyncEnumerator(cancellation.Token);
 
             while (true)
             {
                 await Ready(producer).ConfigureAwait(false);
+
+                // A reader that left wakes the producer too, and the iterator then runs no further.
+                if (cancellation.Requested)
+                {
+                    stopped = true;
+                    break;
+                }
 
                 if (!await iterator.MoveNextAsync().ConfigureAwait(false))
                 {
@@ -90,6 +98,11 @@ internal static class PolyGlueProducer<T>
         }
     }
 
+    private static unsafe PolyGlueProducerCancellation Follow(nint producer)
+    {
+        return new PolyGlueProducerCancellation((PolyGlueToken*)producer);
+    }
+
     // Completes when the producer has demand or its subscriber goes away. The notification may fire on any thread, before the watch returns too.
     private static unsafe Task Ready(nint producer)
     {
@@ -105,9 +118,17 @@ internal static class PolyGlueProducer<T>
         return wait.Task;
     }
 
+    // An item that cannot be encoded is a failure of the producer, not of the reader's arguments, and it keeps the reason.
     private static unsafe uint Offer(nint producer, PolyGlueOffer<T> offer, T item)
     {
-        return offer((PolyGlueToken*)producer, item);
+        try
+        {
+            return offer((PolyGlueToken*)producer, item);
+        }
+        catch (PolyGlueException error) when (error.Status != PolyGlueStatus.ConversionFailed)
+        {
+            throw new PolyGlueException(PolyGlueStatus.ProviderFailed, error.Explanation ?? error.Message);
+        }
     }
 
     // A failed producer passes the message of its exception to the reader.

@@ -29,7 +29,7 @@ public sealed unsafe class PolyGlueWeakRef<T> : IDisposable where T : class
 
         var owner = stackalloc ulong[4];
         uint present = 0;
-        var weak = Enter(storedHandle);
+        var weak = storedHandle.Enter();
         uint status;
 
         try
@@ -61,8 +61,8 @@ public sealed unsafe class PolyGlueWeakRef<T> : IDisposable where T : class
             throw PolyGlueException.From((uint)PolyGlueStatus.InvalidArgument);
         }
 
+        var owner = held.Owner.Enter();
         var token = PolyGlueOwner.Allocate();
-        var owner = Enter(held.Owner);
         uint status;
 
         try
@@ -83,26 +83,14 @@ public sealed unsafe class PolyGlueWeakRef<T> : IDisposable where T : class
         return new PolyGlueWeakRef<T>(Empty(words, offset) ? null : PolyGlueWeakHandle.Adopt(words, offset), open);
     }
 
-    // Retains a weak ticket a native caller lent a C# implementation, so the implementation may keep it after its call.
+    // Retains a weak ticket that native code only lends while C# reads it, so C# may keep it.
     internal static PolyGlueWeakRef<T> Retain(ulong* words, int offset, PolyGlueWeakOpen<T> open)
     {
-        if (Empty(words, offset))
-        {
-            return new PolyGlueWeakRef<T>(null, open);
-        }
-
-        var token = PolyGlueOwner.Allocate();
-        return new PolyGlueWeakRef<T>(PolyGlueWeakHandle.Take(token, PolyGlueBridge.WeakRetain((PolyGlueToken*)(words + offset), token)), open);
+        return new PolyGlueWeakRef<T>(Empty(words, offset) ? null : PolyGlueWeakHandle.Retain(words, offset), open);
     }
 
-    // Inside a value, a C# implementation retains the weak ticket its caller lent, and a caller adopts the one a native call returned.
-    internal static PolyGlueWeakRef<T> Decode(ulong* words, int offset, bool retain, PolyGlueWeakOpen<T> open)
-    {
-        return retain ? Retain(words, offset, open) : Adopt(words, offset, open);
-    }
-
-    // Hands native code a new weak ticket for the reference a C# implementation returns, which native code releases. An empty reference crosses as an empty ticket.
-    internal static void Transfer(PolyGlueWeakRef<T> value, ulong* words, int offset)
+    // Shares the weak ticket with native code: a call lends it until it ends, and the result of a C# implementation gives native code a ticket of its own. An empty reference crosses as an empty ticket.
+    internal static void Encode(PolyGlueWeakRef<T> value, PolyGlueReferences references, ulong* words, int offset)
     {
         ArgumentNullException.ThrowIfNull(value);
 
@@ -112,62 +100,12 @@ public sealed unsafe class PolyGlueWeakRef<T> : IDisposable where T : class
             return;
         }
 
-        var weak = Enter(value.storedHandle);
-
-        try
-        {
-            Check(PolyGlueBridge.WeakRetain(weak, (PolyGlueToken*)(words + offset)));
-        }
-        finally
-        {
-            value.storedHandle.DangerousRelease();
-        }
-    }
-
-    // Inside a value, a caller lends its weak ticket through its call, and a C# implementation that has no call transfers a new one.
-    internal static void Encode(PolyGlueWeakRef<T> value, PolyGlueCall? call, ulong* words, int offset)
-    {
-        if (call is null)
-        {
-            Transfer(value, words, offset);
-            return;
-        }
-
-        Lend(value, call, words, offset);
-    }
-
-    // Lends the weak ticket for one call, which holds it until the call ends. An empty reference crosses as an empty ticket.
-    internal static void Lend(PolyGlueWeakRef<T> value, PolyGlueCall call, ulong* words, int offset)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-
-        if (value.storedHandle is null)
-        {
-            *(PolyGlueToken*)(words + offset) = default;
-            return;
-        }
-
-        *(PolyGlueToken*)(words + offset) = *call.Lease(value.storedHandle);
+        references.Share(value.storedHandle, words, offset);
     }
 
     private static bool Empty(ulong* words, int offset)
     {
         return words[offset] == 0 && words[offset + 1] == 0 && words[offset + 2] == 0 && words[offset + 3] == 0;
-    }
-
-    // Leases the ticket until the caller releases it, so a concurrent Dispose cannot release it meanwhile. A disposed reference throws ObjectDisposedException.
-    private static PolyGlueToken* Enter(PolyGlueWeakHandle handle)
-    {
-        var added = false;
-        handle.DangerousAddRef(ref added);
-        return handle.Token;
-    }
-
-    private static PolyGlueToken* Enter(PolyGlueOwner owner)
-    {
-        var added = false;
-        owner.DangerousAddRef(ref added);
-        return owner.Token;
     }
 
     private static void Check(uint status)

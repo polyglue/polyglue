@@ -25,57 +25,12 @@ from polyglue.source_span import SourceSpan
 TEMPORAL_TYPES = {"date": "global::System.DateOnly", "timestamp": "global::PolyGlue.PolyGlueTimestamp", "duration": "global::PolyGlue.PolyGlueDuration"}
 INTEGER_BITS = {"sbyte": 8, "short": 16, "int": 32, "long": 64}
 INTEGERS = {"int8_t": ("sbyte", True), "uint8_t": ("byte", False), "int16_t": ("short", True), "uint16_t": ("ushort", False), "int32_t": ("int", True), "uint32_t": ("uint", False), "int64_t": ("long", True), "uint64_t": ("ulong", False)}
-SUPPORT_TYPES = {
-    "PolyGlueBridge",
-    "PolyGlueBytesView",
-    "PolyGlueCall",
-    "PolyGlueData",
-    "PolyGlueDataHandle",
-    "PolyGlueCancellationLink",
-    "PolyGlueCancellationObserver",
-    "PolyGlueCodecs",
-    "PolyGlueConversion",
-    "PolyGlueDecoder",
-    "PolyGlueArrays",
-    "PolyGlueDispatcher",
-    "PolyGlueDuration",
-    "PolyGlueElementReader",
-    "PolyGlueElementWriter",
-    "PolyGlueException",
-    "PolyGlueHost",
-    "PolyGlueImplementable",
-    "PolyGlueJob",
-    "PolyGlueLists",
-    "PolyGlueBinary",
-    "PolyGlueNative",
-    "PolyGlueOperation",
-    "PolyGlueOwner",
-    "PolyGlueProvider",
-    "PolyGlueReady",
-    "PolyGlueResult",
-    "PolyGlueService",
-    "PolyGlueSlot",
-    "PolyGlueServices",
-    "PolyGlueSettlement",
-    "PolyGlueStatus",
-    "PolyGlueTake",
-    "PolyGlueTimestamp",
-    "PolyGlueToken",
-    "PolyGlueUnit",
-    "PolyGlueValues",
-    "PolyGlueWeakHandle",
-    "PolyGlueWeakOpen",
-    "PolyGlueWeakRef",
-    "PolyGlueWords",
-    "PolyGlueWrite",
-    "ServiceChanges",
-    "ServiceRegistry",
-    "System",
-}
+# The names every generated file uses for the support, besides the ones that start with PolyGlue.
+SUPPORT_TYPES = {"ServiceChanges", "ServiceRegistry", "System"}
 # The members every generated class already has.
 CLASS_MEMBERS = {"Dispose", "Equals", "Finalize", "GetHashCode", "GetType", "MemberwiseClone", "ToString"}
-# The members the compiler adds to every record.
-RECORD_MEMBERS = {"Deconstruct", "EqualityContract", "PrintMembers"}
+# The members the compiler adds to every record or does not allow in one.
+RECORD_MEMBERS = {"Clone", "Deconstruct", "EqualityContract", "PrintMembers"}
 KEYWORDS = {
     "abstract",
     "as",
@@ -165,9 +120,8 @@ class CsharpProfile:
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
         self.namespace = namespace or ".".join(CsharpProfile.pascal(part) for part in plan.module)
         self.plan = plan
-        # A declaration of a dependency lives in the namespace of its own module. Every generated file imports those namespaces, and reaches a dependency's codecs through its namespace.
+        # A declaration of a dependency lives in the namespace of its own module. Generated code names every declaration by its full name, so neither a member nor a namespace the app imports can hide it.
         self.owners: dict[str, tuple[str, str]] = {c_name: owner for profile in imported for c_name, owner in profile.declarations().items()}
-        self.imported_namespaces = sorted({owner for owner, _ in self.owners.values()})
         # The glue also reads and writes the values of every module this one imports, so it holds their word layouts once each.
         self.imported_glue = [profile.glue for profile in imported]
         self.glue = ImportedLayouts.merge(plan, self.imported_glue)
@@ -182,6 +136,7 @@ class CsharpProfile:
         self.layout = PackedListLayout(self.glue, span, "CSHARP")
         self.names = count()
         self.members = plan.enum_member_names
+        self.weakened = {target.interface for item in plan.held_types for held in (item, *(NativePlan.nested(item.stream_element) if item.stream_element is not None else ())) if (target := held.weak_target) is not None}
 
     # The declarations this module and its dependencies define, by C name, each with the namespace that defines it and its C# name.
     def declarations(self) -> dict[str, tuple[str, str]]:
@@ -226,6 +181,23 @@ class CsharpProfile:
     def escape(name: str) -> str:
         return f"@{name}" if name in KEYWORDS else name
 
+    # C# reserves lowercase type names for its own future keywords.
+    @staticmethod
+    def type_name(name: str) -> str:
+        return f"@{name}" if name.islower() else name
+
+    # The full name of a declaration of this module or a dependency.
+    def named(self, item: NativeType | NativeInterface) -> str:
+        return f"global::{self.owner(item)}.{CsharpProfile.type_name(item.cpp_name)}"
+
+    # The full name of a class generated for an interface, such as its binding.
+    def helper(self, item: NativeType | NativeInterface, suffix: str) -> str:
+        return f"global::{self.owner(item)}.{item.cpp_name}{suffix}"
+
+    def owner(self, item: NativeType | NativeInterface) -> str:
+        c_name = item.interface if isinstance(item, NativeType) and item.interface else item.c_name
+        return self.owners[c_name][0] if c_name in self.owners else self.namespace
+
     @staticmethod
     def parameter(field: NativeField) -> str:
         return CsharpProfile.escape(NAME_WORDS.resolve(field.cpp_name, "camelCase"))
@@ -243,7 +215,8 @@ class CsharpProfile:
         signatures: set[tuple[str, tuple[str, ...]]] = set()
 
         for operation in operations:
-            signature = (operation.cpp_name, tuple(self.type(argument.type, erased=True) for argument in operation.arguments))
+            trailing = ("global::System.Threading.CancellationToken",) if CsharpProfile.trailing_token(operation) else ()
+            signature = (operation.cpp_name, (*(self.type(argument.type, erased=True) for argument in operation.arguments), *trailing))
 
             if signature in signatures:
                 raise SemanticError("CSHARP_NAME_COLLISION", f"C# overloads of {interface.cpp_name}.{operation.cpp_name} have the same parameter types", self.span)
@@ -265,10 +238,9 @@ class CsharpProfile:
         helpers = [f"{interface.cpp_name}{suffix}" for interface in plan.interfaces for suffix in ("Binding", "Dispatcher", "Proxy", "Service")] + ([self.constants] if plan.constants else [])
 
         segments = set(self.namespace.split("."))
-        imported = {name for _, name in self.owners.values()}
 
         # The generated helpers of a module, such as PolyGlueCodecs, live in its namespace, so two modules never share one.
-        if self.namespace in self.imported_namespaces:
+        if self.namespace in {owner for owner, _ in self.owners.values()}:
             raise SemanticError("CSHARP_NAME_COLLISION", f"Module {'.'.join(plan.module)} uses the C# namespace {self.namespace} of a module it imports. Set targets.csharp.namespace to another namespace", self.span)
 
         for name in types:
@@ -276,24 +248,28 @@ class CsharpProfile:
             if name in segments:
                 raise SemanticError("CSHARP_NAME_COLLISION", f"C# type name {name} matches a segment of the namespace {self.namespace}. Set targets.csharp.namespace to another namespace", self.span)
 
-            if name in SUPPORT_TYPES or types.count(name) > 1 or name in helpers:
+            if name.startswith("PolyGlue") or name in SUPPORT_TYPES or types.count(name) > 1 or name in helpers:
                 raise SemanticError("CSHARP_NAME_COLLISION", f"C# type name {name} collides with another generated or support type", self.span)
 
-            # Every file imports the namespaces of the dependencies, where a type of this module would hide the imported one.
-            if name in imported:
-                raise SemanticError("CSHARP_NAME_COLLISION", f"C# type name {name} is also a type of a module that {'.'.join(plan.module)} imports. Rename one of them with @csharp.name", self.span)
-
         for record in plan.records:
+            # A case is a nested type, and a type cannot declare or inherit the Value property of a payload under its own name.
+            reserved = {"Value"} if record.type.variant and any(case.type.c_name != "void" for case in record.fields) else set()
+
             for field in record.fields:
                 name = CsharpProfile.case_name(field) if record.type.variant else field.cpp_name
 
-                if name in {record.type.cpp_name, *CLASS_MEMBERS, *RECORD_MEMBERS}:
+                if name in {record.type.cpp_name, *CLASS_MEMBERS, *RECORD_MEMBERS, *reserved}:
                     raise SemanticError("CSHARP_NAME_COLLISION", f"C# member {record.type.cpp_name}.{name} collides with its record or an object member", self.span)
 
         for interface in plan.interfaces:
             for operation in (*interface.operations, *interface.statics):
                 if operation.cpp_name in {interface.cpp_name, *CLASS_MEMBERS}:
                     raise SemanticError("CSHARP_NAME_COLLISION", f"C# method {interface.cpp_name}.{operation.cpp_name} collides with its type or an object member", self.span)
+
+                # Generated bindings keep this prefix for their own members, parameters and locals.
+                for name in (operation.cpp_name, *(argument.cpp_name for argument in operation.arguments)):
+                    if name.lower().startswith("polyglue"):
+                        raise SemanticError("CSHARP_NAME_COLLISION", f"C# name {name} of {interface.cpp_name}.{operation.cpp_name} starts with polyglue, which generated code reserves", self.span)
 
     # The native glue keeps the C++ name of every generic instance, and C# names it after its specialize name or its C name, such as PageInt32.
     def render(self, environment: Environment, glue: NativePlan) -> dict[str, bytes]:
@@ -393,7 +369,7 @@ class CsharpProfile:
         if native_type.c_name == "void":
             return "void"
 
-        return native_type.cpp_name
+        return self.named(native_type)
 
     # A C# struct or enum, whose optional form is a distinct Nullable type. Every other type is a class, an interface or a delegate.
     def value_type(self, native_type: NativeType) -> bool:
@@ -407,6 +383,12 @@ class CsharpProfile:
     @staticmethod
     def declared_token(operation: NativeOperation) -> str | None:
         return next((CsharpProfile.escape(argument.cpp_name) for argument in operation.arguments if argument.type.cancellation), None)
+
+    # The token parameter of an async operation. A parameter of the operation that already has the usual name keeps it.
+    @staticmethod
+    def token(operation: NativeOperation) -> str:
+        taken = any(argument.cpp_name == "cancellationToken" for argument in operation.arguments)
+        return CsharpProfile.declared_token(operation) or ("polyglueCancellationToken" if taken else "cancellationToken")
 
     # The arguments a dispatcher passes the async operation of a C# implementation: the decoded arguments, then the job's token when the IDL declares none.
     @staticmethod
@@ -442,25 +424,30 @@ class CsharpProfile:
     def native_name(self, operation: NativeOperation, kind: str = "Invoke") -> str:
         return kind + CsharpProfile.pascal(operation.function)
 
-    # A value that holds interface references or shared bytes lends them through a call, transfers them without one and adopts or retains them when read.
+    # The references or shared bytes a value holds go where the codec that writes it is told, and a read keeps its own.
     @staticmethod
     def holds(native_type: NativeType) -> bool:
-        return native_type.captures_owners
+        return native_type.captures_owners and not native_type.stream
 
-    # A local name for a present optional, unique within one generated file.
+    # A value that holds references inside, instead of being one itself.
+    @staticmethod
+    def nested(native_type: NativeType) -> bool:
+        return CsharpProfile.holds(native_type) and not native_type.owner_token
+
+    # A local name for a value that a statement converts or unwraps, unique within one generated file and never the name of a parameter.
     def local(self) -> str:
-        return f"present{next(self.names)}"
+        return f"polyglueItem{next(self.names)}"
 
-    # A caller lends the references a value holds for its call, and a C# implementation transfers those of its result. Inside a record codec the call decides, so a dynamic codec lends through its call or transfers when it has none.
-    def encode(self, native_type: NativeType, value: str, words: str, offset: str, values: str, call: str = "call", transfer: bool = False, *, dynamic: bool = False) -> str:
+    # The references of a value are lent by the call that takes it as an argument, or handed over by the transfer of a C# implementation's result. The last argument names the one that decides.
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str, values: str, references: str = "references") -> str:
         if native_type.external in self.adapters:
             converted = self.local()
-            write = self.encode(replace(native_type, external=()), converted, words, offset, values, call, transfer, dynamic=dynamic)
+            write = self.encode(replace(native_type, external=()), converted, words, offset, values, references)
             return f"var {converted} = {self.adapt(native_type, value, to_representation=True)}; {write}"
 
         if native_type.optional_payload is not None:
             present = self.local()
-            payload = self.encode(native_type.optional_payload, present, words, f"{offset} + 1", values, call, transfer, dynamic=dynamic)
+            payload = self.encode(native_type.optional_payload, present, words, f"{offset} + 1", values, references)
             return f"if ({value} is {{ }} {present}) {{ {words}[{offset}] = 1UL; {payload} }} else {{ {words}[{offset}] = 0UL; }}"
 
         if native_type.array_element is not None:
@@ -472,7 +459,7 @@ class CsharpProfile:
             branches = []
 
             for tag, branch, member in ((0, success, "Value"), (1, failure, "Error")):
-                payload = "" if branch.c_name == "void" else " " + self.encode(branch, f"{value}.{member}", words, f"{offset} + 1", values, call, transfer, dynamic=dynamic)
+                payload = "" if branch.c_name == "void" else " " + self.encode(branch, f"{value}.{member}", words, f"{offset} + 1", values, references)
                 branches.append(f"{{ {words}[{offset}] = {tag}UL;{payload} }}")
 
             return f"global::System.ArgumentNullException.ThrowIfNull({value}); if ({value}.IsSuccess) {branches[0]} else {branches[1]}"
@@ -481,9 +468,8 @@ class CsharpProfile:
             writer = "WriteTexts" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "WriteBytes"
             return f"PolyGlueLists.{writer}({values}, {offset}, {value});"
 
-        # The references of a collection are lent through the call, transferred without one, or decided by the call of the codec that holds it.
         if native_type.record_element is not None or native_type.set_key is not None:
-            held = "" if not CsharpProfile.holds(native_type) else ", " + ("call" if dynamic else "null" if transfer else call)
+            held = f", {references}" if CsharpProfile.holds(native_type) else ""
             return f"PolyGlueCodecs.Write{CsharpProfile.pascal(native_type.c_name)}({value}, {values}, {offset}{held});"
 
         if native_type.boolean:
@@ -502,46 +488,29 @@ class CsharpProfile:
         # A C# implementation's stream is pumped into a new native stream, whose source native code takes over. Each item is offered through a call of its own, which lends the item's references while the stream copies or retains them.
         if native_type.stream_element is not None:
             element = native_type.stream_element
-            item = self.encode(element, "item", "call.Input", "0", "call.InputValues")
+            item = self.encode(element, "item", "call.Input", "0", "call.InputValues", "call")
             slots = "true" if self.layout.byte_slots(element) else "false"
             offer = f"static (producer, item) => {{ using var call = new global::PolyGlue.PolyGlueCall({self.layout.width(element)}, {slots}, 0, false); {item} return PolyGlueNative.StreamOffer{CsharpProfile.pascal(native_type.stream)}(producer, call.Input, call.InputValues); }}"
             return f"global::PolyGlue.PolyGlueProducer<{self.type(element)}>.Produce({value}, {offer}, {words}, {offset});"
 
-        # A caller lends its shared bytes for the call, and a C# implementation hands native code an owner of the DataRef it returns.
         if native_type.buffer:
-            if dynamic:
-                return f"global::PolyGlue.PolyGlueData.Encode({value}, {call}, {words}, {offset});"
+            return f"global::PolyGlue.PolyGlueData.Encode({value}, {references}, {words}, {offset});"
 
-            return f"global::PolyGlue.PolyGlueData.Transfer({value}, {words}, {offset});" if transfer else f"{call}.Lend({value}, {words}, {offset});"
-
-        # A caller lends its weak ticket for the call, and a C# implementation hands native code a new weak ticket for the one it returns.
         if native_type.weak_target is not None:
-            weak = self.type(native_type)
-
-            if dynamic:
-                return f"{weak}.Encode({value}, {call}, {words}, {offset});"
-
-            return f"{weak}.Transfer({value}, {words}, {offset});" if transfer else f"{weak}.Lend({value}, {call}, {words}, {offset});"
+            return f"{self.type(native_type)}.Encode({value}, {references}, {words}, {offset});"
 
         # A caller's .NET token is linked to a native source that the call lends.
         if native_type.cancellation:
-            return f"{call}.Link({value}, {words}, {offset});"
+            return f"{references}.Link({value}, {words}, {offset});"
 
         if native_type.uuid:
             return f"PolyGlueWords.EncodeUuid({value}, {words}, {offset});"
 
-        # A caller lends a reference for the call, and a C# implementation hands native code an owner for its result.
         if native_type.interface:
-            if dynamic:
-                return f"{native_type.cpp_name}Binding.Encode({value}, {call}, {words}, {offset});"
-
-            if transfer:
-                return f"{native_type.cpp_name}Binding.Transfer({value}, {words}, {offset});"
-
-            return f"{native_type.cpp_name}Binding.Lend({value}, {call}, {words}, {offset});"
+            return f"{self.helper(native_type, 'Binding')}.PolyGlueEncode({value}, {references}, {words}, {offset});"
 
         if native_type.record and CsharpProfile.holds(native_type):
-            return f"{self.codecs(native_type)}.Write{native_type.cpp_name}({value}, {words}, {offset}, {values}, {'null' if transfer else call});"
+            return f"{self.codecs(native_type)}.Write{native_type.cpp_name}({value}, {words}, {offset}, {values}, {references});"
 
         if native_type.record or native_type.nominal:
             return f"{self.codecs(native_type)}.Write{native_type.cpp_name}({value}, {words}, {offset}, {values});"
@@ -549,14 +518,14 @@ class CsharpProfile:
         signed = INTEGERS[native_type.c_name][1]
         return f"{words}[{offset}] = PolyGlueWords.EncodeSigned({value});" if signed else f"{words}[{offset}] = (ulong){value};"
 
-    # A caller adopts the references a native result holds, and a C# implementation retains those lent for its call. Inside a record codec its retain argument decides.
-    def decode(self, native_type: NativeType, words: str, offset: str, values: str, retain: bool = False, *, dynamic: bool = False) -> str:
+    # Reading a value keeps references of its own, because native code only lends the ones it holds. A synchronous call adopts a result that is itself a reference, and a C# implementation borrows a callback for the call it is lent for.
+    def decode(self, native_type: NativeType, words: str, offset: str, values: str, ownership: str = "retain") -> str:
         if native_type.external in self.adapters:
-            return self.adapt(native_type, self.decode(replace(native_type, external=()), words, offset, values, retain, dynamic=dynamic), to_representation=False)
+            return self.adapt(native_type, self.decode(replace(native_type, external=()), words, offset, values, ownership), to_representation=False)
 
         if native_type.optional_payload is not None:
             optional = self.type(native_type)
-            payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", values, retain, dynamic=dynamic)
+            payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", values, ownership)
             return f"({words}[{offset}] switch {{ 0UL => ({optional})null, 1UL => ({optional}){payload}, _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor) }})"
 
         if native_type.array_element is not None:
@@ -564,7 +533,7 @@ class CsharpProfile:
 
         if native_type.result_arguments:
             result = self.type(native_type)
-            success, failure = (("global::PolyGlue.PolyGlueUnit.Value" if branch.c_name == "void" else self.decode(branch, words, f"{offset} + 1", values, retain, dynamic=dynamic)) for branch in native_type.result_arguments)
+            success, failure = (("global::PolyGlue.PolyGlueUnit.Value" if branch.c_name == "void" else self.decode(branch, words, f"{offset} + 1", values, ownership)) for branch in native_type.result_arguments)
             return f"({words}[{offset}] switch {{ 0UL => {result}.Success({success}), 1UL => {result}.Failure({failure}), _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor) }})"
 
         if native_type.list_element is not None:
@@ -572,8 +541,7 @@ class CsharpProfile:
             return f"PolyGlueLists.{reader}({values}, {offset})"
 
         if native_type.record_element is not None or native_type.set_key is not None:
-            held = "" if not CsharpProfile.holds(native_type) else ", " + ("retain" if dynamic else "true" if retain else "false")
-            return f"PolyGlueCodecs.Read{CsharpProfile.pascal(native_type.c_name)}({values}, {offset}{held})"
+            return f"PolyGlueCodecs.Read{CsharpProfile.pascal(native_type.c_name)}({values}, {offset})"
 
         if native_type.boolean:
             return f"PolyGlueWords.DecodeBool({words}[{offset}])"
@@ -593,44 +561,27 @@ class CsharpProfile:
 
         # A stream adopts the source a native call returned and decodes each item while its event lives, retaining the references and shared bytes the event owns.
         if native_type.stream_element is not None:
-            item = self.decode(native_type.stream_element, "items", "0", "itemValues", retain=True)
+            item = self.decode(native_type.stream_element, "items", "0", "itemValues")
             take = f"static (subscription, state, kind, terminal, details) => PolyGlueNative.StreamTake{CsharpProfile.pascal(native_type.stream)}(subscription, &global::PolyGlue.PolyGlueHost.Deliver, state, kind, terminal, details)"
             return f"global::PolyGlue.PolyGlueStream<{self.type(native_type.stream_element)}>.Adopt({words}, {offset}, static (items, itemValues) => {item}, {take})"
 
-        # A caller adopts the DataRef a native call returned. A C# implementation borrows a view only for its call and retains a DataRef it may keep.
+        # A C# implementation borrows a view only for its call.
         if native_type.scoped_view:
             return f"global::PolyGlue.PolyGlueData.Borrow({words}, {offset})"
 
+        kept = "Adopt" if ownership == "adopt" else "Retain"
+
         if native_type.data_ref:
-            if dynamic:
-                return f"global::PolyGlue.PolyGlueData.Decode({words}, {offset}, retain)"
+            return f"global::PolyGlue.PolyGlueData.{kept}({words}, {offset})"
 
-            return f"global::PolyGlue.PolyGlueData.{'Retain' if retain else 'Adopt'}({words}, {offset})"
-
-        # A caller adopts the weak ticket a native call returned, and a C# implementation retains one lent for its call. Locking it opens the owner as its interface.
+        # Locking a weak reference opens the owner as its interface.
         if native_type.weak_target is not None:
-            weak = self.type(native_type)
-            opener = f"static (owner, at) => {native_type.weak_target.cpp_name}Binding.Adopt(owner, at)"
+            return f"{self.type(native_type)}.{kept}({words}, {offset}, static (owner, at) => {self.helper(native_type.weak_target, 'Binding')}.PolyGlueAdopt(owner, at))"
 
-            if dynamic:
-                return f"{weak}.Decode({words}, {offset}, retain, {opener})"
-
-            return f"{weak}.{'Retain' if retain else 'Adopt'}({words}, {offset}, {opener})"
-
-        # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
         if native_type.interface:
             # A callback lent for one call is used for that call only. A retained callback, or one inside a value, keeps its own reference.
-            if native_type.callback and native_type.lifetime not in ("retained", "stored") and retain:
-                return f"{native_type.cpp_name}Binding.Borrow({words}, {offset})"
-
-            if dynamic:
-                return f"{native_type.cpp_name}Binding.Decode({words}, {offset}, retain)"
-
-            return f"{native_type.cpp_name}Binding.{'Retain' if retain else 'Adopt'}({words}, {offset})"
-
-        if native_type.record and CsharpProfile.holds(native_type):
-            held = "retain" if dynamic else ("true" if retain else "false")
-            return f"{self.codecs(native_type)}.Read{native_type.cpp_name}({words}, {offset}, {values}, {held})"
+            scoped = ownership == "borrow" and native_type.callback and native_type.lifetime not in ("retained", "stored")
+            return f"{self.helper(native_type, 'Binding')}.PolyGlue{'Borrow' if scoped else kept}({words}, {offset})"
 
         if native_type.record:
             return f"{self.codecs(native_type)}.Read{native_type.cpp_name}({words}, {offset}, {values})"
@@ -679,7 +630,7 @@ class CsharpProfile:
 
         if element.nominal:
             codec = f"{self.codecs(element)}.{'Encode' if value is not None else 'Read'}{element.cpp_name}"
-            return f"PolyGlueArrays.{direction}Words<{element.cpp_name}>({values}, {offset}{item}, {codec})"
+            return f"PolyGlueArrays.{direction}Words<{self.type(element)}>({values}, {offset}{item}, {codec})"
 
         if element.boolean:
             return f"PolyGlueArrays.{direction}Bools({values}, {offset}{item})"
@@ -698,16 +649,16 @@ class CsharpProfile:
             key_type, value_type = self.type(key), self.type(native_type.map_value)
             entry = f"global::System.Collections.Generic.KeyValuePair<{key_type}, {value_type}>"
             offset = str(self.layout.width(key))
-            write = " ".join((self.encode(key, "item.Key", "words", "0", "elementValues", dynamic=held), self.encode(native_type.map_value, "item.Value", "words", offset, "elementValues", dynamic=held)))
-            read = f"new {entry}({self.decode(key, 'words', '0', 'elementValues', dynamic=held)}, {self.decode(native_type.map_value, 'words', offset, 'elementValues', dynamic=held)})"
+            write = " ".join((self.encode(key, "item.Key", "words", "0", "elementValues"), self.encode(native_type.map_value, "item.Value", "words", offset, "elementValues")))
+            read = f"new {entry}({self.decode(key, 'words', '0', 'elementValues')}, {self.decode(native_type.map_value, 'words', offset, 'elementValues')})"
             return CsharpPackedCodec(name, self.type(native_type), entry, "ReadMap", f"<{key_type}, {value_type}>", write, read, self.layout.entry_width(native_type), tuple(self.layout.entry_slots(native_type)), held)
 
         listed = native_type.record_element is not None
         slots = tuple(self.layout.element_slots(key)) if listed else tuple(self.layout.entry_slots(native_type))
         width = self.layout.width(key) if listed else self.layout.entry_width(native_type)
         element = self.type(key)
-        write = self.encode(key, "item", "words", "0", "elementValues", dynamic=held)
-        read = self.decode(key, "words", "0", "elementValues", dynamic=held)
+        write = self.encode(key, "item", "words", "0", "elementValues")
+        read = self.decode(key, "words", "0", "elementValues")
         return CsharpPackedCodec(name, self.type(native_type), element, "ReadList" if listed else "ReadSet", f"<{element}>", write, read, width, slots, held)
 
     # Constants keep their exact value: text through JSON escapes C# also reads, floats through their bits and integer extremes through the type's limits.
@@ -719,11 +670,11 @@ class CsharpProfile:
 
         if native_type.array_element is not None or native_type.value_kind == "POLYGLUE_VALUE_BYTES":
             element = "byte" if native_type.array_element is None else self.type(native_type.array_element)
-            return f"static global::System.ReadOnlySpan<{element}> {constant.cpp_name} => {value};"
+            return f"static global::System.ReadOnlySpan<{element}> {CsharpProfile.escape(constant.cpp_name)} => {value};"
 
         constant_kind = native_type.optional_payload is None and not native_type.float_width and native_type.list_element is None
         modifier = "const" if constant_kind else "static readonly"
-        return f"{modifier} {self.type(native_type)} {constant.cpp_name} = {value};"
+        return f"{modifier} {self.type(native_type)} {CsharpProfile.escape(constant.cpp_name)} = {value};"
 
     # The C# expression of a constant or default value. A float keeps its exact bits, and a list, an array or bytes is a collection expression of its items.
     def value(self, native_type: NativeType, source: SourceValue) -> str:
@@ -754,7 +705,7 @@ class CsharpProfile:
             return f"global::System.BitConverter.{converter}({bits})"
 
         if native_type.nominal:
-            return f"{native_type.cpp_name}.{self.members[native_type.c_name, payload]}"
+            return f"{self.named(native_type)}.{CsharpProfile.escape(self.members[native_type.c_name, payload])}"
 
         name, signed = INTEGERS[native_type.c_name]
         number = int(payload)
@@ -765,21 +716,20 @@ class CsharpProfile:
         suffix = {"uint": "U", "long": "L", "ulong": "UL"}.get(name, "")
         return f"({name})({number}{suffix})" if suffix == "" else f"{number}{suffix}"
 
-    # The arguments a record's shorter constructor passes on: each required parameter, and the declared default of every other field.
+    # The arguments a record's shorter constructor passes on: each required parameter, and the declared default of every other field. A null names its type, because the copy constructor of a record with one field would accept it too.
     def defaulted(self, fields: tuple[NativeField, ...]) -> str:
-        return ", ".join(CsharpProfile.parameter(field) if field.default is None else self.value(field.type, field.default) for field in fields)
+        return ", ".join(CsharpProfile.parameter(field) if field.default is None else f"({self.type(field.type)})null" if field.default.payload is None else self.value(field.type, field.default) for field in fields)
 
     # The pattern that matches every declared member of a closed enum.
-    @staticmethod
-    def declared(definition: NativeEnum) -> str:
-        return " or ".join(f"{definition.type.cpp_name}.{member.cpp_name}" for member in definition.members)
+    def declared(self, definition: NativeEnum) -> str:
+        return " or ".join(f"{self.named(definition.type)}.{CsharpProfile.escape(member.cpp_name)}" for member in definition.members)
 
     def provided(self, interface: NativeInterface) -> bool:
         return interface.implementable_in("csharp")
 
     # The C# type that holds a native reference of an interface: its proxy when C# may implement it, or else its class.
     def holder(self, interface: NativeInterface) -> str:
-        return f"{interface.cpp_name}Proxy" if self.provided(interface) else interface.cpp_name
+        return self.helper(interface, "Proxy") if self.provided(interface) else self.named(interface)
 
     # The operations a provider of an interface answers: its own, then those it inherits, nearest base first.
     @staticmethod

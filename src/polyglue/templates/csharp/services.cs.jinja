@@ -1,9 +1,6 @@
 #nullable enable
 
 using PolyGlue;
-{% for imported in profile.imported_namespaces %}
-using {{ imported }};
-{% endfor %}
 
 namespace {{ profile.namespace }};
 
@@ -15,15 +12,15 @@ internal static unsafe class PolyGlueServices
     internal static void Register()
     {
 {% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
-        PolyGlueSlot<{{ interface.cpp_name }}>.Service = {{ interface.cpp_name }}Service.Instance;
+        PolyGlueSlot<{{ profile.named(interface) }}>.Service = {{ interface.cpp_name }}Service.Instance;
 {% endfor %}
 {% for interface in plan.interfaces if interface.ancestors %}
 {% for ancestor in interface.ancestors %}
-        PolyGlueDescendants.Register("{{ ancestor.identity }}", new PolyGlueDescendant({{ interface.ancestors | length }}, static owner => PolyGlueNative.Supports{{ profile.pascal(interface.c_name) }}(owner.Token) == (uint)PolyGlueStatus.Ok ? new {{ profile.holder(interface) }}(owner) : null, static value => {% if profile.provided(interface) %}value is {{ interface.cpp_name }} derived ? {{ interface.cpp_name }}Binding.BindAs(derived) : null{% else %}null{% endif %}));
+        PolyGlueDescendants.Register("{{ ancestor.identity }}", new PolyGlueDescendant({{ interface.ancestors | length }}, static owner => PolyGlueNative.Supports{{ profile.pascal(interface.c_name) }}(owner.Token) == (uint)PolyGlueStatus.Ok ? new {{ profile.holder(interface) }}(owner) : null, static value => {% if profile.provided(interface) %}value is {{ profile.named(interface) }} derived ? {{ interface.cpp_name }}Binding.PolyGlueBindAs(derived) : null{% else %}null{% endif %}));
 {% endfor %}
 {% endfor %}
 {% for interface in plan.interfaces if interface.implementation %}
-        PolyGlueCreators.Declare("{{ interface.identity }}", "{{ interface.implementation }}", static () => ServiceRegistry.Set<{{ interface.cpp_name }}>(new global::{{ interface.implementation }}()));
+        PolyGlueCreators.Declare("{{ interface.identity }}", "{{ interface.implementation }}", static () => ServiceRegistry.Set<{{ profile.named(interface) }}>(new global::{{ interface.implementation }}()));
 {% endfor %}
     }
 #pragma warning restore CA2255

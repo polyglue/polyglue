@@ -7,10 +7,10 @@ using System.Runtime.InteropServices;
 namespace PolyGlue;
 
 // The words and byte values of one native call, and the references it lends. Disposing it ends the call's leases and releases what it bound.
-internal sealed unsafe class PolyGlueCall : IDisposable
+internal sealed unsafe class PolyGlueCall : PolyGlueReferences, IDisposable
 {
-    private readonly List<SafeHandle> borrowed = new();
-    private readonly List<PolyGlueOwner> owned = new();
+    private readonly List<PolyGlueReference> borrowed = new();
+    private readonly List<PolyGlueReference> owned = new();
     private readonly List<PolyGlueCancellationLink> links = new();
     private bool disposed;
 
@@ -42,44 +42,24 @@ internal sealed unsafe class PolyGlueCall : IDisposable
     internal nint OutputValues { get; }
 
     // Leases a reference .NET owns until the call ends, so a concurrent dispose cannot release it meanwhile.
-    internal PolyGlueToken* Lease(PolyGlueOwner owner)
+    internal PolyGlueToken* Lease(PolyGlueReference reference)
     {
-        var added = false;
-        owner.DangerousAddRef(ref added);
-        borrowed.Add(owner);
-        return owner.Token;
+        var token = reference.Enter();
+        borrowed.Add(reference);
+        return token;
     }
 
-    // Leases a weak ticket .NET owns until the call ends, so a concurrent dispose cannot release it meanwhile.
-    internal PolyGlueToken* Lease(PolyGlueWeakHandle weak)
+    // Lends a reference .NET keeps, under a lease that ends with the call.
+    internal override void Share(PolyGlueReference reference, ulong* words, int offset)
     {
-        var added = false;
-        weak.DangerousAddRef(ref added);
-        borrowed.Add(weak);
-        return weak.Token;
-    }
-
-    // Lends a reference .NET already owns for the call.
-    internal void Borrow(PolyGlueOwner owner, ulong* words, int offset)
-    {
-        *(PolyGlueToken*)(words + offset) = *Lease(owner);
-    }
-
-    // Lends shared bytes .NET owns for the call. Native code reads or writes them in place under a lease the glue opens.
-    internal void Lend(PolyGlueData data, ulong* words, int offset)
-    {
-        ArgumentNullException.ThrowIfNull(data);
-        var added = false;
-        data.Handle.DangerousAddRef(ref added);
-        borrowed.Add(data.Handle);
-        *(PolyGlueToken*)(words + offset) = *data.Handle.Token;
+        *(PolyGlueToken*)(words + offset) = *Lease(reference);
     }
 
     // Lends a reference bound only for this call. It is released when the call ends.
-    internal void Own(PolyGlueOwner owner, ulong* words, int offset)
+    internal override void Own(PolyGlueReference reference, ulong* words, int offset)
     {
-        owned.Add(owner);
-        owner.Write(words, offset);
+        owned.Add(reference);
+        *(PolyGlueToken*)(words + offset) = *reference.Token;
     }
 
     // Lends a native token that follows a .NET cancellation token until the call ends.
@@ -119,14 +99,14 @@ internal sealed unsafe class PolyGlueCall : IDisposable
             PolyGlueBridge.ValuesRelease(OutputValues);
         }
 
-        foreach (var owner in borrowed)
+        foreach (var reference in borrowed)
         {
-            owner.DangerousRelease();
+            reference.DangerousRelease();
         }
 
-        foreach (var owner in owned)
+        foreach (var reference in owned)
         {
-            owner.Dispose();
+            reference.Dispose();
         }
 
         foreach (var link in links)

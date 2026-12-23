@@ -1,27 +1,26 @@
 {% set name = profile.pascal(interface.c_name) %}
+{% set type = profile.named(interface) %}
 #nullable enable
 
 using PolyGlue;
-{% for imported in profile.imported_namespaces %}
-using {{ imported }};
-{% endfor %}
 
 namespace {{ profile.namespace }};
 
 // The process-wide service slot of {{ interface.cpp_name }}, shared with every other language.
-internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{{ interface.cpp_name }}>
+internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{{ type }}>
 {
     internal static readonly {{ interface.cpp_name }}Service Instance = new();
 {% if profile.provided(interface) %}
 
-    internal override void Set({{ interface.cpp_name }} implementation)
+    internal override void Set({{ type }} implementation)
     {
         PolyGlueNative.EnsureReady();
 
         // A reference that already reaches native code is stored as it is.
         if (implementation is PolyGlueHeld held)
         {
-            PolyGlueException.Check(PolyGlueNative.ServicePut{{ name }}(held.Owner.Token));
+            using var call = new PolyGlueCall(0, false, 0, false);
+            PolyGlueException.Check(PolyGlueNative.ServicePut{{ name }}(call.Lease(held.Owner)));
             return;
         }
 
@@ -38,7 +37,7 @@ internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{
     }
 {% endif %}
 
-    internal override {{ interface.cpp_name }} Get()
+    internal override {{ type }} Get()
     {
         PolyGlueNative.EnsureReady();
         var token = PolyGlueOwner.Allocate();
@@ -50,7 +49,7 @@ internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{
             throw PolyGlueException.From(status);
         }
 
-        return {{ interface.cpp_name }}Binding.Wrap(PolyGlueOwner.Take(token));
+        return {{ interface.cpp_name }}Binding.PolyGlueWrap(PolyGlueOwner.Take(token));
     }
 
     internal override void Clear()

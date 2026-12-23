@@ -14,8 +14,6 @@ public sealed unsafe class PolyGlueData : IDisposable
         storedHandle = handle;
     }
 
-    internal PolyGlueDataHandle Handle => storedHandle;
-
     // New zero-filled shared bytes of a size.
     public static PolyGlueData Allocate(long size)
     {
@@ -52,7 +50,7 @@ public sealed unsafe class PolyGlueData : IDisposable
         get
         {
             ulong size = 0;
-            var token = Enter();
+            var token = storedHandle.Enter();
 
             try
             {
@@ -71,7 +69,7 @@ public sealed unsafe class PolyGlueData : IDisposable
     public byte[] ToArray()
     {
         var bytes = new byte[Size];
-        var token = Enter();
+        var token = storedHandle.Enter();
 
         try
         {
@@ -92,7 +90,7 @@ public sealed unsafe class PolyGlueData : IDisposable
     public void Write(ReadOnlySpan<byte> bytes, long offset = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
-        var token = Enter();
+        var token = storedHandle.Enter();
 
         try
         {
@@ -112,8 +110,8 @@ public sealed unsafe class PolyGlueData : IDisposable
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
+        var token = storedHandle.Enter();
         var slice = PolyGlueOwner.Allocate();
-        var token = Enter();
         uint status;
 
         try
@@ -146,53 +144,17 @@ public sealed unsafe class PolyGlueData : IDisposable
         return new PolyGlueData(PolyGlueDataHandle.Borrow(words, offset));
     }
 
-    // Retains a DataRef a native caller lent a C# implementation, so the implementation may keep it after its call.
+    // Retains a DataRef that native code only lends while C# reads it, so C# may keep it.
     internal static PolyGlueData Retain(ulong* words, int offset)
     {
-        var token = PolyGlueOwner.Allocate();
-        return new PolyGlueData(PolyGlueDataHandle.Take(token, PolyGlueBridge.DataRetain((PolyGlueToken*)(words + offset), token)));
+        return new PolyGlueData(PolyGlueDataHandle.Retain(words, offset));
     }
 
-    // Inside a value, a caller lends the bytes through its call, and a C# implementation that has no call transfers them.
-    internal static void Encode(PolyGlueData data, PolyGlueCall? call, ulong* words, int offset)
-    {
-        if (call is null)
-        {
-            Transfer(data, words, offset);
-            return;
-        }
-
-        call.Lend(data, words, offset);
-    }
-
-    // Inside a value, a C# implementation retains the bytes its caller lent, and a caller adopts the bytes a native call returned.
-    internal static PolyGlueData Decode(ulong* words, int offset, bool retain)
-    {
-        return retain ? Retain(words, offset) : Adopt(words, offset);
-    }
-
-    // Hands native code a new owner of the bytes a C# implementation returns, which native code releases.
-    internal static void Transfer(PolyGlueData data, ulong* words, int offset)
+    // Shares the bytes with native code: a call lends them until it ends, and the result of a C# implementation gives native code an owner of its own.
+    internal static void Encode(PolyGlueData data, PolyGlueReferences references, ulong* words, int offset)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var token = data.Enter();
-
-        try
-        {
-            Check(PolyGlueBridge.DataRetain(token, (PolyGlueToken*)(words + offset)));
-        }
-        finally
-        {
-            data.storedHandle.DangerousRelease();
-        }
-    }
-
-    // Leases the reference until the caller releases it, so a concurrent Dispose cannot release it meanwhile. A disposed buffer throws ObjectDisposedException.
-    private PolyGlueToken* Enter()
-    {
-        var added = false;
-        storedHandle.DangerousAddRef(ref added);
-        return storedHandle.Token;
+        references.Share(data.storedHandle, words, offset);
     }
 
     private static void Check(uint status)

@@ -49,7 +49,7 @@ CLIENT = "interface Client +cpp { static create(): Client; async fetch(): int32;
         ("objc", "objc/shop-client.h", ("+ (nullable ShopClient *)createWithError:", "- (void)fetchWithCompletion:")),
         ("dart", "dart/lib/src/shop_client_adapter.dart", ("import 'dart:ffi';", "static Client create() => polyglueStaticClientCreate();", "Client polyglueReadClient(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {")),
         ("wasm", "shop.d.mts", ("fetch(): globalThis.Promise<number>;", "create(): Client & { release(): void };")),
-        ("csharp", "csharp/Client.cs", ("public static Client Create() => ClientBinding.Create();", "public global::System.Threading.Tasks.Task<int> FetchAsync(")),
+        ("csharp", "csharp/Client.cs", ("public static global::Shop.Client Create() => ClientBinding.Create();", "public global::System.Threading.Tasks.Task<int> FetchAsync(")),
     ],
 )
 def test_a_static_returns_an_async_interface_the_managed_target_only_calls(tmp_path, target, file, expected):

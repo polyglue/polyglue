@@ -63,7 +63,7 @@ def test_csharp_and_python_bindings_create_the_named_class_on_first_use(tmp_path
     csharp = generate(tmp_path / "csharp", '@csharp.implementation("App.ShopClock")\ninterface Clock { now(): int64; }\n', "csharp")
     services = text(csharp, "PolyGlueServices.cs")
     assert "#pragma warning disable CA2255" in services and "[global::System.Runtime.CompilerServices.ModuleInitializer]" in services
-    assert 'PolyGlueCreators.Declare("shop.Clock", "App.ShopClock", static () => ServiceRegistry.Set<Clock>(new global::App.ShopClock()));' in services and "PolyGlueSlot<Clock>.Service = ClockService.Instance;" in services
+    assert 'PolyGlueCreators.Declare("shop.Clock", "App.ShopClock", static () => ServiceRegistry.Set<global::Shop.Clock>(new global::App.ShopClock()));' in services and "PolyGlueSlot<global::Shop.Clock>.Service = ClockService.Instance;" in services
     assert 'const polyglue::csharp::Declaration shopClockCreator{shop_clock_service_key(), "App.ShopClock"};' in text(csharp, "shop-csharp.cpp")
 
     plain = generate(tmp_path / "plain", "interface Clock { now(): int64; }\n", "csharp")

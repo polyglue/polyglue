@@ -6,7 +6,7 @@
 
 namespace polyglue::csharp {
 
-// Tells a .NET observer that the native token it subscribed to was cancelled. The notification retires once, and .NET frees the observer's handle then.
+// Tells a .NET observer once that what it watches was cancelled: a token, an async operation or the reader of a stream. The notification retires once, and .NET frees the observer's handle then.
 class CancelWatch {
    public:
     explicit CancelWatch(std::intptr_t key) noexcept : storedKey(key) {}

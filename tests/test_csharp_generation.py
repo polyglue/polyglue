@@ -33,21 +33,21 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     assert "namespace Books;" in ledger and "public class Ledger : global::System.IDisposable, global::PolyGlue.PolyGlueHeld" in ledger
     # A derived interface registers under every base when the assembly loads, even a base of the imported rates module, so a reference received or bound as that base becomes the most derived interface.
     services = (tmp_path / "csharp/PolyGlueServices.cs").read_text(encoding="utf-8")
-    assert 'PolyGlueDescendants.Register("rates.RateSource", new PolyGlueDescendant(1, static owner => PolyGlueNative.SupportsLedgerSpotSource(owner.Token) == (uint)PolyGlueStatus.Ok ? new SpotSourceProxy(owner) : null,' in services
-    assert "static value => value is SpotSource derived ? SpotSourceBinding.BindAs(derived) : null));" in services
-    assert "public static Ledger Create(string owner) => LedgerBinding.Create(owner);" in ledger
-    assert "public interface Accountant : global::PolyGlue.PolyGlueImplementable" in accountant and "void OnEntry(Entry entry);" in accountant
+    assert 'PolyGlueDescendants.Register("rates.RateSource", new PolyGlueDescendant(1, static owner => PolyGlueNative.SupportsLedgerSpotSource(owner.Token) == (uint)PolyGlueStatus.Ok ? new global::Books.SpotSourceProxy(owner) : null,' in services
+    assert "static value => value is global::Books.SpotSource derived ? SpotSourceBinding.PolyGlueBindAs(derived) : null));" in services
+    assert "public static global::Books.Ledger Create(string owner) => LedgerBinding.Create(owner);" in ledger
+    assert "public interface Accountant : global::PolyGlue.PolyGlueImplementable" in accountant and "void OnEntry(global::Books.Entry entry);" in accountant
     ticker = (tmp_path / "csharp/Ticker.cs").read_text(encoding="utf-8")
-    assert "public global::PolyGlue.PolyGlueStream<Amount> Payments(int count)" in ticker
+    assert "public global::PolyGlue.PolyGlueStream<global::Books.Amount> Payments(int count)" in ticker
     assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_take_' in glue
     scanner = (tmp_path / "csharp/ScannerBinding.cs").read_text(encoding="utf-8")
-    assert "polyglueCall.Lend(receipt, polyglueCall.Input, 0);" in scanner and "return global::PolyGlue.PolyGlueData.Adopt(polyglueCall.Output, 0);" in scanner
+    assert "global::PolyGlue.PolyGlueData.Encode(receipt, polyglueCall, polyglueCall.Input, 0);" in scanner and "return global::PolyGlue.PolyGlueData.Adopt(polyglueCall.Output, 0);" in scanner
     assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in glue
     auditor = (tmp_path / "csharp/AuditorDispatcher.cs").read_text(encoding="utf-8")
-    assert "global::PolyGlue.PolyGlueData.Borrow(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Retain(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Transfer(value, output, 0);" in auditor
+    assert "global::PolyGlue.PolyGlueData.Borrow(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Retain(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Encode(value, transfer, output, 0);" in auditor and "transfer.Commit();" in auditor
     assert "const polyglue::detail::DataLoan loan1(arg1);" in glue and "const auto released = polyglue_data_release(value, nullptr);" in glue
-    assert "AccountantBinding.Lend(accountant, polyglueCall, polyglueCall.Input, 0);" in binding and "PolyGlueException.Check(polyglueStatus, polyglueDetails);" in binding
-    assert "Task<Amount> SettleAsync(int delay, global::System.Threading.CancellationToken cancellationToken = default)" in bank
+    assert "global::Books.AccountantBinding.PolyGlueEncode(accountant, polyglueCall, polyglueCall.Input, 0);" in binding and "PolyGlueException.Check(polyglueStatus, polyglueDetails);" in binding
+    assert "Task<global::Books.Amount> SettleAsync(int delay, global::System.Threading.CancellationToken cancellationToken = default)" in bank
     assert "public global::System.Threading.Tasks.Task CloseAsync(" in bank
     assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_take_ledger_bank_settle(' in glue
     assert "polyglue_csharp_service_set_ledger_clock(std::intptr_t key)" in glue
@@ -92,7 +92,7 @@ interface Checks +cpp {
     assert "words[offset + 2] = (ulong)value.Wide;" in codecs and "PolyGlueWords.EncodeFloat32(value.Single)" in codecs
     assert "unchecked((short)words[offset + 6 + 1])" in codecs and "PolyGlueWords.DecodeBool(words[offset + 0])" in codecs
     assert "var argument1 = PolyGlueCodecs.ReadSample(input, 0, inputValues);" in dispatcher
-    assert "EchoBinding.Transfer(value, output, 0);" in dispatcher
+    assert "global::App.Values.EchoBinding.PolyGlueEncode(value, transfer, output, 0);" in dispatcher
     assert 'internal const string Name = "demo_native";' in binary and not (tmp_path / "out/csharp/PolyGlueLibrary.cs").exists()
     assert (tmp_path / "out/csharp/Checks.cs").exists() and not (tmp_path / "out/csharp/ChecksService.cs").exists()
     assert "private static readonly uint Contract = PolyGlueHost.Status != (uint)PolyGlueStatus.Ok ? PolyGlueHost.Status : CheckContract(" in native
@@ -134,8 +134,8 @@ interface Gate +cpp {
     codecs = (tmp_path / "out/csharp/PolyGlueCodecs.cs").read_text(encoding="utf-8")
     access = (tmp_path / "out/csharp/Access.cs").read_text(encoding="utf-8")
 
-    assert "Mode.Ready or Mode.Busy => unchecked((uint)(int)value)," in codecs
-    assert "-2 => Mode.Busy," in codecs and "(word & ~5UL) != 0" in codecs
+    assert "global::Demo.Mode.Ready or global::Demo.Mode.Busy => unchecked((uint)(int)value)," in codecs
+    assert "-2 => global::Demo.Mode.Busy," in codecs and "(word & ~5UL) != 0" in codecs
     assert "[global::System.Flags]\npublic enum Access : uint" in access
 
 
@@ -168,7 +168,7 @@ def test_csharp_names_take_their_csharp_annotation(tmp_path):
     feeling = (tmp_path / "out/csharp/Feeling.cs").read_text(encoding="utf-8")
 
     assert "public Shelf(int size)" in shelf and "public int Size { get; }" in shelf and "Glad = 0," in feeling
-    assert "public static Shelf Measure(int amount, Shelf box, Feeling feeling)" in meter
+    assert "public static global::Demo.Shelf Measure(int amount, global::Demo.Shelf box, global::Demo.Feeling feeling)" in meter
 
 
 def test_csharp_binding_locals_never_shadow_parameters(tmp_path):
@@ -179,7 +179,7 @@ def test_csharp_binding_locals_never_shadow_parameters(tmp_path):
     assert "Note(PolyGlueOwner polyglueOwner, int status, string call, long operation, string owner, bool details)" in binding
     assert "var polyglueStatus = PolyGlueNative.InvokeDemoLedgerNote(polyglueCall.Lease(polyglueOwner)" in binding and "PolyGlueException.Check(polyglueStatus, polyglueDetails);" in binding
     assert "PostAsync(PolyGlueOwner polyglueOwner, int status, string call, long operation, string owner, bool details, global::System.Threading.CancellationToken cancellationToken)" in binding
-    assert "polyglueStatus = PolyGlueNative.StartDemoLedgerPost(polyglueCall.Lease(polyglueOwner), polyglueCall.Input, polyglueCall.InputValues, polyglueOperation.Pending);" in binding
+    assert "polyglueStatus = PolyGlueNative.StartDemoLedgerPost(polyglueTarget, polyglueCall.Input, polyglueCall.InputValues, polyglueOperation.Pending);" in binding
 
 
 @pytest.mark.parametrize(
@@ -204,6 +204,12 @@ def test_csharp_rejects_what_it_cannot_generate_yet(tmp_path, source, message):
         ("record JobProxy { name: string; } interface Job +csharp { run(): void; }", "{}", "C# type name JobProxy collides"),
         ("record Item { item: string; }", "{}", "C# member Item.Item collides"),
         ("variant Shape { deconstruct: int32; Empty; }", "{}", "C# member Shape.Deconstruct collides"),
+        ("record Repo { clone: string; }", "{}", "C# member Repo.Clone collides"),
+        ("variant Reading { Value: string; Nothing; }", "{}", "C# member Reading.Value collides"),
+        ("interface Tool +cpp { use(polyglueOwner: string): void; }", "{}", "C# name polyglueOwner of Tool.Use starts with polyglue"),
+        ("interface Tool +cpp { polyGlueAdopt(): void; }", "{}", "C# name PolyGlueAdopt of Tool.PolyGlueAdopt starts with polyglue"),
+        ("record PolyGlueHeld { name: string; }", "{}", "C# type name PolyGlueHeld collides"),
+        ("interface Store +cpp { async load(id: int32): string; async load(id: int32, token: CancellationToken): string; }", "{}", "C# overloads of Store.LoadAsync have the same parameter types"),
         ("interface Job +cpp { dispose(): void; }", "{}", "C# method Job.Dispose collides"),
         ("interface Finder +cpp { find(name: string): int32; find(name: optional<string>): int32; find(id: int32): int32; find(id: optional<int32>): int32; }", "{}", "C# overloads of Finder.Find have the same parameter types"),
         ("interface Finder { find(names: list<string>): int32; } interface Seeker : Finder { find(names: list<optional<string>>): int32; }", "{}", "C# overloads of Seeker.Find have the same parameter types"),
@@ -222,8 +228,8 @@ def test_csharp_leaves_the_name_owner_to_the_app(tmp_path):
     Compiler.from_file(project(tmp_path / "demo", source)).generate("csharp", tmp_path / "out")
 
     generated = tmp_path / "out/csharp"
-    assert "public string Owner() => ShopBinding.Owner(storedOwner);" in (generated / "Shop.cs").read_text(encoding="utf-8")
-    assert "public Desk Owner() => StandBinding.Owner(storedOwner);" in (generated / "StandProxy.cs").read_text(encoding="utf-8")
+    assert "public string Owner() => global::Demo.ShopBinding.Owner(storedOwner);" in (generated / "Shop.cs").read_text(encoding="utf-8")
+    assert "public global::Demo.Desk Owner() => global::Demo.StandBinding.Owner(storedOwner);" in (generated / "StandProxy.cs").read_text(encoding="utf-8")
 
 
 def importing(path: Path, source: str, namespace: str) -> Path:
@@ -246,15 +252,20 @@ def test_csharp_imports_reach_their_dependency_namespace(tmp_path):
     line = (tmp_path / "out" / "csharp" / "Line.cs").read_text(encoding="utf-8")
 
     assert "global::Geometry.PolyGlueCodecs.WritePoint(value.Start, words, offset + 0, values);" in codecs
-    assert "PolyGlueArrays.WriteWords<Side>(values, offset + 2, value.Sides, global::Geometry.PolyGlueCodecs.EncodeSide);" in codecs and "using Geometry;" in line
+    assert "PolyGlueArrays.WriteWords<global::Geometry.Side>(values, offset + 2, value.Sides, global::Geometry.PolyGlueCodecs.EncodeSide);" in codecs and "public Line(global::Geometry.Point start, global::Geometry.Side[] sides)" in line
 
 
-@pytest.mark.parametrize(
-    ("source", "namespace", "message"), [("import shared.Point;\nrecord Line { start: Point; }\n", "Geometry", "uses the C# namespace Geometry of a module it imports"), ("import shared.Point;\nrecord Side { start: Point; }\n", "Drawing", "C# type name Side is also a type of a module that user imports")]
-)
-def test_csharp_rejects_names_an_import_would_hide(tmp_path, source, namespace, message):
-    with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(importing(tmp_path, source, namespace)).generate("csharp", tmp_path / "out")
+def test_csharp_rejects_the_namespace_of_a_module_it_imports(tmp_path):
+    with pytest.raises(SemanticError, match="uses the C# namespace Geometry of a module it imports"):
+        Compiler.from_file(importing(tmp_path, "import shared.Point;\nrecord Line { start: Point; }\n", "Geometry")).generate("csharp", tmp_path / "out")
+
+
+# Full names keep a type of the importing module apart from an imported one with the same name.
+def test_csharp_keeps_a_type_apart_from_an_imported_one_with_its_name(tmp_path):
+    Compiler.from_file(importing(tmp_path, "import shared.Point;\nrecord Side { start: Point; }\nrecord Edge { side: Side; }\n", "Drawing")).generate("csharp", tmp_path / "out")
+    codecs = (tmp_path / "out/csharp/PolyGlueCodecs.cs").read_text(encoding="utf-8")
+
+    assert "WriteSide(global::Drawing.Side value" in codecs and "ReadPoint(words, offset + 0, values)" in codecs
 
 
 def test_csharp_rejects_an_invalid_namespace(tmp_path):
@@ -262,3 +273,38 @@ def test_csharp_rejects_an_invalid_namespace(tmp_path):
         Compiler.from_file(project(tmp_path / "bad", "record Point { x: int32; }", "{namespace: app.lower}")).generate("csharp", tmp_path / "bad-out")
 
     assert namespace.value.code == "CONFIG_VALUE"
+
+
+# A name that repeats a parameter, a property, a nested case, a keyword or a generated local still compiles, because generated code never depends on what the short name means.
+def test_csharp_names_never_change_what_generated_code_means(tmp_path):
+    source = """
+enum Status { Active = 0, @csharp.name("new") Fresh = 1 }
+record Note { text: optional<string> = null; }
+record Task2 { @csharp.name("id") key: string; status: optional<Status> = Status.Active; }
+record Circle { r: float64; }
+@csharp.name("event") record Happening { name: string; }
+variant Shape { Circle: Circle; Nothing; }
+interface Store +cpp {
+    static pick(first: optional<string>, present0: string, happening: Happening): Shape;
+    async load(cancellationToken: string): string;
+    wrap(): string;
+}
+"""
+    Compiler.from_file(project(tmp_path / "names", source)).generate("csharp", tmp_path / "out")
+    generated = {path.name: path.read_text(encoding="utf-8") for path in (tmp_path / "out/csharp").glob("*.cs")}
+
+    assert "public Note() : this((string?)null)" in generated["Note.cs"]
+    assert "this.id = id;" in generated["Task2.cs"] and "this(id, global::Demo.Status.Active)" in generated["Task2.cs"]
+    assert "@new = 1," in generated["Status.cs"] and "public sealed record @event" in generated["event.cs"]
+    assert "case global::Demo.Shape.Circle item:" in generated["PolyGlueCodecs.cs"] and "public Circle(global::Demo.Circle value)" in generated["Shape.cs"]
+    assert "if (first is { } polyglueItem" in generated["StoreBinding.cs"] and "CancellationToken polyglueCancellationToken = default" in generated["Store.cs"]
+    assert "PolyGlueWrap(PolyGlueOwner owner)" in generated["StoreBinding.cs"] and "string Wrap(PolyGlueOwner polyglueOwner)" in generated["StoreBinding.cs"]
+
+
+# An interface weakens its own references also when it extends a class that weakens its own.
+def test_csharp_weakens_a_derived_interface(tmp_path):
+    source = "interface Base +cpp { hold(base: WeakRef<Base>): void; } interface Derived : Base +cpp { keep(all: list<WeakRef<Derived>>): void; }"
+    Compiler.from_file(project(tmp_path / "weak", source)).generate("csharp", tmp_path / "out")
+
+    for name in ("Base", "Derived"):
+        assert f"PolyGlueWeakRef<global::Demo.{name}> Weaken(global::Demo.{name} value)" in (tmp_path / f"out/csharp/{name}.cs").read_text(encoding="utf-8")

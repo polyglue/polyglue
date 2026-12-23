@@ -5,16 +5,11 @@ using System.Runtime.InteropServices;
 namespace PolyGlue;
 
 // Owns one weak ticket. Disposing it, or finalizing it when it was never disposed, releases the ticket once without affecting the implementation it names.
-internal sealed unsafe class PolyGlueWeakHandle : SafeHandle
+internal sealed unsafe class PolyGlueWeakHandle : PolyGlueReference
 {
-    private PolyGlueWeakHandle(PolyGlueToken* token) : base(0, true)
+    private PolyGlueWeakHandle(PolyGlueToken* token) : base(token)
     {
-        SetHandle((nint)token);
     }
-
-    public override bool IsInvalid => handle == 0;
-
-    internal PolyGlueToken* Token => (PolyGlueToken*)handle;
 
     // Takes over a weak ticket that native code handed out, such as a returned WeakRef.
     internal static PolyGlueWeakHandle Adopt(ulong* words, int offset)
@@ -22,6 +17,27 @@ internal sealed unsafe class PolyGlueWeakHandle : SafeHandle
         var token = PolyGlueOwner.Allocate();
         *token = *(PolyGlueToken*)(words + offset);
         return new PolyGlueWeakHandle(token);
+    }
+
+    // Keeps its own weak ticket for one that native code only lent.
+    internal static PolyGlueWeakHandle Retain(ulong* words, int offset)
+    {
+        var token = PolyGlueOwner.Allocate();
+        return Take(token, PolyGlueBridge.WeakRetain((PolyGlueToken*)(words + offset), token));
+    }
+
+    internal override PolyGlueWeakHandle Retained()
+    {
+        var token = Enter();
+
+        try
+        {
+            return Retain((ulong*)token, 0);
+        }
+        finally
+        {
+            DangerousRelease();
+        }
     }
 
     // Owns the ticket a bridge function wrote into a token from Allocate, or frees the token and throws when the function failed.

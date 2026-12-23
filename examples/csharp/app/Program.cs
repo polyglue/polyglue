@@ -34,6 +34,11 @@ public static class Program
         VerifyImports();
         VerifyCallbacks();
         VerifyBuffers();
+        VerifyNames();
+        VerifyDisposedService();
+        VerifyCombinedCallbacks();
+        await VerifyFailedResults();
+        await VerifyQuietStream();
         await VerifyWeakReferencesAsync();
         await VerifyStreams();
         CameraChecks.Verify();
@@ -618,6 +623,118 @@ public static class Program
         var album = scanner.AlbumOf(PolyGlueData.Copy([4]));
         Expect.True(album.Count == 1 && album["receipt"].ToArray().SequenceEqual((byte[])[4]), "A C# caller receives a DataRef inside a map");
         Expect.True(scanner.Pick(bundled, 1).Value.ToArray().SequenceEqual((byte[])[3]) && scanner.Pick(bundled, 5) == PolyGlueResult<PolyGlueData, Refusal>.Failure(Refusal.Overdrawn), "Shared bytes cross C++ in a list and return in a Result");
+    }
+
+    // Names that C# would confuse with a parameter, a property or a nested type reach C++ and back.
+    private static void VerifyNames()
+    {
+        Expect.True(Ledger.Memo(new Memo()).Text is null && Ledger.Memo(new Memo("hi")).Text == "hi", "A record with one optional field has a constructor without arguments");
+        var ticket = Ledger.Ticket(new Ticket("a"), new Price.Amount(new Amount(5, "BRL")));
+        Expect.True(ticket.id == "a5" && ticket.Kind == Kind.Expense && Ledger.Ticket(ticket, new Price.Free()).id == "a5free", "A field and a case may repeat the name of a type");
+        var till = Till.Install();
+        var weak = Till.Weaken(till);
+        Expect.True(Ledger.OpenTill(weak) == till.Open(), "C# weakens an interface that extends another one");
+        till.Dispose();
+        Expect.True(Ledger.OpenTill(weak) == "gone", "A weak till locks to null in C++ once its owner is disposed");
+    }
+
+    // A reference that was disposed never reaches a service slot, where its freed native slot could already name another object.
+    private static void VerifyDisposedService()
+    {
+        var savings = Ledger.Savings();
+        ((IDisposable)savings).Dispose();
+        Expect.Throws<ObjectDisposedException>(() => ServiceRegistry.Set<Savings>(savings));
+        Expect.True(!ServiceRegistry.Contains<Savings>(), "A disposed reference leaves the service slot empty");
+    }
+
+    // A delegate reaches native code as it is: only the delegate C++ itself handed over goes back as the C++ callback.
+    private static void VerifyCombinedCallbacks()
+    {
+        var scheduler = Scheduler.Create();
+        var native = scheduler.Captions(["<"])[0];
+        var heard = new List<string>();
+        Caption listening = title =>
+        {
+            heard.Add(title);
+            return title;
+        };
+        Expect.True(scheduler.Stack([native]).Length > 0 && scheduler.Stack([listening + native]) == scheduler.Stack([native]) && heard.Count == 1, "A combined delegate calls every one of its handlers");
+        scheduler.Seal(new Envelope("csharp", title => title + "!", null));
+        Expect.True(scheduler.Once(scheduler.Reseal, "z") == scheduler.Reseal("z"), "A method of a C++ object works as a callback");
+        scheduler.Dispose();
+    }
+
+    // A result that fails halfway releases the references it already holds, in both directions.
+    private static async Task VerifyFailedResults()
+    {
+        ServiceRegistry.Set<Auditor>(new CountingAuditor());
+        var auditor = ServiceRegistry.Get<Auditor>();
+        Expect.Throws<PolyGlueException>(() => auditor.Attach(new Attachment("torn", PolyGlueData.Copy([1])), null));
+        CountingAuditor.Stamp!.Write([3]);
+        Expect.True(CountingAuditor.Stamp.ToArray()[0] == 3, "A C# result that fails halfway leaves C++ no owner of its buffers");
+        ServiceRegistry.Clear<Auditor>();
+
+        var exchange = Ledger.Forward(new CSharpExchange());
+        await Expect.ThrowsAsync<PolyGlueException>(() => exchange.LineupAsync([""]));
+        Expect.True(await Forgotten(), "An async C# result that fails halfway leaves C++ no owner of its callbacks");
+
+        // The app's adapter refuses a negative period, so C# cannot read the rental and never reaches its image.
+        var image = PolyGlueData.Copy([1]);
+        var scanner = Scanner.Create();
+        var ticker = Ticker.Create();
+        var kept = scanner.Rent(image, 3);
+        Expect.True(kept.Period == new RentalPeriod(3) && Expect.Throws<PolyGlueException>(() => image.Write([2])).Status == PolyGlueStatus.InvalidState, "A rental C# reads shares its image");
+        kept.Image.Dispose();
+        var refused = Expect.Throws<PolyGlueException>(() => scanner.Rent(image, -1));
+        Expect.True(refused.Status == PolyGlueStatus.ConversionFailed && refused.Message.EndsWith("The rental ended before it started", StringComparison.Ordinal), "A result C# cannot read fails with its reason");
+        Expect.True(await WrittenAlone(image), "A result that C# cannot read releases the references it holds");
+        var late = await Expect.ThrowsAsync<PolyGlueException>(() => ticker.RentLaterAsync(image, -1));
+        Expect.True(late.Status == refused.Status && late.Message == refused.Message, "An async result C# cannot read fails like a synchronous one");
+        Expect.True(await WrittenAlone(image), "An async result that C# cannot read releases the references it holds");
+        ticker.Dispose();
+
+        var clipped = await Expect.ThrowsAsync<PolyGlueException>(async () =>
+        {
+            await foreach (var clipping in await exchange.ClippingsAsync(-1))
+            {
+                throw new InvalidOperationException($"Received {clipping.Title}");
+            }
+        });
+        Expect.True(clipped.Status == PolyGlueStatus.ProviderFailed && clipped.Message.EndsWith("The text holds an unpaired surrogate", StringComparison.Ordinal), "A stream item that cannot be sent fails its producer with the reason");
+    }
+
+    // Waits until the collector frees the caption of the torn lineup, which it cannot do while native code holds it.
+    private static async Task<bool> Forgotten()
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+
+            if (!CSharpExchange.Torn!.TryGetTarget(out _))
+            {
+                return true;
+            }
+
+            await Task.Delay(5);
+        }
+
+        return false;
+    }
+
+    // A reader that leaves stops an iterator that waits for its own source.
+    private static async Task VerifyQuietStream()
+    {
+        ServiceRegistry.Set<Auditor>(new CountingAuditor());
+
+        await foreach (var amount in ServiceRegistry.Get<Auditor>().Tally(int.MaxValue))
+        {
+            Expect.True(amount == new Amount(1, "EUR"), "The first amount of a quiet tally arrives");
+            break;
+        }
+
+        await CountingAuditor.WaitStopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        ServiceRegistry.Clear<Auditor>();
     }
 
     // A weak reference never keeps its scanner alive. C++ keeps one, a C# implementation receives and returns one, directly and inside a record and an optional, and every copy locks to null once the last owner is disposed.

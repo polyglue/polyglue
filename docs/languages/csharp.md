@@ -31,7 +31,7 @@ targets:
 - `targets.csharp.namespace` sets the C# namespace. The default is the module name in PascalCase.
 - `module.binary`, or `project.binary` in a project file, sets the name of the app binary. The default is the module name in snake_case with `_native` added, here `ledger_native`. See [The App Binary](../configuration.md#-the-app-binary).
 
-A type cannot have the same name as a part of its namespace, because C# code that imports the namespace could not reach it. The generator reports `CSHARP_NAME_COLLISION` and you set another namespace.
+A type cannot have the same name as a part of its namespace, because C# code that imports the namespace could not reach it. The generator reports `CSHARP_NAME_COLLISION` and you set another namespace. It reports the same error for the few other names C# cannot express, such as a record field named `clone`, a variant case named `Value`, or a type, operation or parameter that starts with `polyglue`. Rename those with `@csharp.name`.
 
 ## 🛠️ Build
 
@@ -936,7 +936,26 @@ await foreach (var print in ticker.Prints())
 }
 ```
 
-An async operation returns a `Task<IAsyncEnumerable<T>>`. When the reader stops early, PolyGlue disposes your iterator, so its `finally` blocks run. An iterator that throws `PolyGlueException` ends the stream with that status, and any other exception ends it with `ProviderFailed`. Either way the reader receives the exception's message.
+An async operation returns a `Task<IAsyncEnumerable<T>>`. When the reader stops early, PolyGlue disposes your iterator, so its `finally` blocks run. An iterator that waits for its own source also needs to know at once. Give it a token parameter with `[EnumeratorCancellation]`, which PolyGlue cancels when the reader leaves, and pass the token to whatever the iterator waits for. Without it, the iterator stops only after its current wait ends.
+
+🟪 **C# · Stop a Quiet Stream When Its Reader Leaves**
+
+```csharp
+private static async IAsyncEnumerable<Amount> Waiting([EnumeratorCancellation] CancellationToken cancellationToken = default)
+{
+    try
+    {
+        yield return new Amount(1, "EUR");
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+    }
+    finally
+    {
+        WaitStopped.TrySetResult();
+    }
+}
+```
+
+An iterator that throws `PolyGlueException` ends the stream with that status, and any other exception ends it with `ProviderFailed`. Either way the reader receives the exception's message. An item that cannot be sent, such as text with half a surrogate pair, also ends the stream with `ProviderFailed` and the reason.
 
 ## 🧱 Share Buffers
 
@@ -1306,7 +1325,7 @@ var spot = Ledger.Spot("BRL/EUR");
 var basis = Ledger.Ask(new CSharpRateSource(), "USD/BRL");
 ```
 
-The generated files of `ledger` import the `rates` namespace for you. Your own files add `using Forex;`, the namespace the [rates module](../../examples/csharp/rates/module.yaml) sets. Two modules cannot share a namespace, and a module cannot declare a type with the name of a type it imports. The generator reports `CSHARP_NAME_COLLISION` for both.
+The generated files of `ledger` name the types of `rates` by their full names, so a type may have the name of a type it imports. Your own files add `using Forex;`, the namespace the [rates module](../../examples/csharp/rates/module.yaml) sets. A module cannot share a namespace with a module it imports. The generator reports `CSHARP_NAME_COLLISION` and you set another namespace.
 
 ### 🧬 Inherit an Interface of Another Module
 

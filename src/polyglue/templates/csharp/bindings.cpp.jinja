@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, read_value, write_value, release_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, read_value, release_decoded, write_value %}
 {% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
 {% from "native-async-provider.cpp.jinja" import provide_async with context %}
 {% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
@@ -186,37 +186,8 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
     Receiver receiver{deliver, state};
 
-{% set nested = operation.result.captures_tokens and not operation.result.owner_token %}
-    const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if nested %} scope{% endif %}{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
+    const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
         const auto* target = static_cast<const Receiver*>(cookie);
-{% if nested %}
-        // The delivered value lends the references the operation holds, so an owned copy retains them, and its writer retains them again for C#, which adopts them.
-        {{ operation.result.owned_name | cpp_abi }} owned{};
-        const auto copied = static_cast<::polyglue::Status>(polyglue_private_copy_{{ operation.result.owned_name }}(scope, value, &owned));
-
-        if (copied != ::polyglue::Status::Ok) {
-            {{ operation.result.owned_name }}_clear(&owned);
-            return copied;
-        }
-
-        // clang-format off
-        const auto delivered = [&]() noexcept -> ::polyglue::abi::Status {
-            std::array<std::uint64_t, {{ output_width }}> words{};
-{% if output_slots %}
-            const auto values = polyglue::detail::ByteValues::create({{ output_width }});
-
-            if (!values) {
-                return ::polyglue::Status::ResourceExhausted;
-            }
-
-{% endif %}
-{{ write_value(operation.result, "owned", "words.data()", 0, "values.get()" if output_slots else "nullptr", owned=true, jni=false) | trim | indent(12, first=true) }}
-            return target->deliver(target->state, words.data(), {{ "values.get()" if output_slots else "nullptr" }});
-        }();
-        // clang-format on
-        {{ operation.result.owned_name }}_clear(&owned);
-        return delivered;
-{% else %}
 {% if output_width %}
         std::array<std::uint64_t, {{ output_width }}> words{};
 {% endif %}
@@ -228,22 +199,13 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
         }
 
 {% endif %}
+{% if operation.result.captures_tokens %}
+        // The operation keeps the references of its result while C# reads it, and C# retains the ones it keeps.
+{% endif %}
 {% if output_width %}
-{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false, retain=operation.result.interface or operation.result.data_ref or operation.result.weak_target) | trim | indent(8, first=true) }}
+{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false) | trim | indent(8, first=true) }}
 {% endif %}
-{% if operation.result.interface or operation.result.data_ref or operation.result.weak_target %}
-        const auto delivered = target->deliver(target->state, words.data(), nullptr);
-
-        // The operation keeps its own result, so C# adopts a retained reference, which is released here when it never reaches C#.
-        if (delivered != ::polyglue::Status::Ok) {
-{{ release_value(operation.result, "words", 0, jni=false) | trim | indent(12, first=true) }}
-        }
-
-        return delivered;
-{% else %}
         return target->deliver(target->state, {{ "words.data()" if output_width else "nullptr" }}, {{ "values.get()" if output_slots else "nullptr" }});
-{% endif %}
-{% endif %}
     };
 
     return polyglue_private_{{ operation.async_prefix }}_deliver(*pending, materialize, &receiver, details);
@@ -280,6 +242,19 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     return status;
 }
 
+{% if profile.nested(operation.result) %}
+// Releases the references of a result once C# read it and retained the ones it keeps.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_release_{{ operation.function }}([[maybe_unused]] const std::uint64_t* result, [[maybe_unused]] const polyglue::detail::ByteValues* outputValues) {
+{% if packed %}
+    [[maybe_unused]] polyglue::detail::ListViews lists(outputValues);
+{% endif %}
+    {{ operation.result.c_name | cpp_abi }} value{};
+{{ read_value(operation.result, "value", "result", 0, "outputValues", "", "::polyglue::Status::InvalidDescriptor", jni=false, packed_lists=packed) | trim | indent(4, first=true) }}
+{{ release_decoded(operation.result, "value", jni=false) | trim | indent(4, first=true) }}
+    return ::polyglue::Status::Ok;
+}
+
+{% endif %}
 {% endif %}
 {% endfor %}
 {% endfor %}

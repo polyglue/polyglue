@@ -682,8 +682,8 @@ def test_csharp_converts_external_types_through_the_full_names_of_the_host_type_
 
     assert "global::App.Maps.GeoPoint? Trail(global::System.Collections.Generic.IReadOnlyList<global::App.Maps.GeoPoint> points);" in trails
     assert "public global::App.Maps.GeoPoint Point { get; }" in visit and "Point = point;" in visit
-    assert "PolyGlueConversion.Convert<global::App.Maps.GeoPoint, GeoPointValue>(global::App.Maps.GeoPointAdapter.ToRepresentation, value.Point);" in codecs
-    assert "new Visit(global::PolyGlue.PolyGlueConversion.Convert<GeoPointValue, global::App.Maps.GeoPoint>(global::App.Maps.GeoPointAdapter.FromRepresentation, PolyGlueCodecs.ReadGeoPointValue(words, offset + 0, values)))" in codecs
+    assert "PolyGlueConversion.Convert<global::App.Maps.GeoPoint, global::Geo.GeoPointValue>(global::App.Maps.GeoPointAdapter.ToRepresentation, value.Point);" in codecs
+    assert "new global::Geo.Visit(global::PolyGlue.PolyGlueConversion.Convert<global::Geo.GeoPointValue, global::App.Maps.GeoPoint>(global::App.Maps.GeoPointAdapter.FromRepresentation, PolyGlueCodecs.ReadGeoPointValue(words, offset + 0, values)))" in codecs
 
 
 @pytest.mark.parametrize(("old", "new"), [("type: App.Maps.GeoPoint\n", "type: App::Maps::GeoPoint\n"), ("type: App.Maps.GeoPoint\n", "type: GeoPoint\n    imports: [App.Maps]\n")])

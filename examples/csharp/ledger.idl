@@ -108,6 +108,8 @@ interface Ticker +cpp {
     async seat(booths: list<Booth>): optional<Booth>;
     /// Answers with the attachment and a copy that shares a slice of its image, so DataRef values cross inside async values.
     async album(attachment: Attachment): list<Attachment>;
+    /// Rents an image later for a number of days.
+    async rentLater(image: DataRef, days: int32): Rental;
     /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
     async noticeLater(scanner: WeakRef<Scanner>): WeakRef<Scanner>;
     /// Answers later with the crowd, its members in reverse order and led by the given scanner.
@@ -140,6 +142,31 @@ interface Ticker +cpp {
 record Attachment {
     title: string;
     image: DataRef;
+}
+
+/// How long an image is rented, in the period type the app already uses, and the image.
+record Rental {
+    period: RentalPeriod;
+    image: DataRef;
+}
+
+/// A note with one optional text, whose shorter C# constructor takes nothing.
+record Memo {
+    text: optional<string> = null;
+}
+
+/// A ticket whose C# names repeat a parameter name and the name of a type.
+record Ticket {
+    @csharp.name("id")
+    key: string;
+    kind: optional<Kind> = Kind.Expense;
+}
+
+/// The price of a ticket, whose first case repeats in C# the name of the record it carries.
+variant Price {
+    @csharp.name("Amount")
+    Fixed: Amount;
+    Free;
 }
 
 /// A sighting names a scanner without keeping it alive, directly and as an optional backup.
@@ -195,6 +222,8 @@ interface Scanner +cpp {
     bundle(attachment: Attachment, extra: optional<DataRef>): list<DataRef>;
     pick(images: list<DataRef>, index: int32): Result<DataRef, Refusal>;
     albumOf(receipt: DataRef): map<string, DataRef>;
+    /// Rents an image for a number of days.
+    rent(image: DataRef, days: int32): Rental;
     /// Keeps a weak reference to a scanner, which never keeps that scanner alive.
     remember(scanner: WeakRef<Scanner>): void;
     /// Returns the weak reference it keeps.
@@ -545,6 +574,12 @@ interface Ledger +cpp {
     /// Answers whether an account is a trust, which a C# trust passed as an account is.
     static isTrust(account: Account): bool;
     static till(): Drawer;
+    /// Opens a till while it lives, or answers gone.
+    static openTill(till: WeakRef<Till>): string;
+    /// Returns the ticket with the cents of its price in the key.
+    static ticket(ticket: Ticket, price: Price): Ticket;
+    /// Returns the memo.
+    static memo(memo: Memo): Memo;
     static branch(): Branch;
     static audit(branch: Branch): string;
     static reach(holder: Holder): Holder;

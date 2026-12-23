@@ -1,9 +1,6 @@
 #nullable enable
 
 using PolyGlue;
-{% for imported in profile.imported_namespaces %}
-using {{ imported }};
-{% endfor %}
 
 namespace {{ profile.namespace }};
 
@@ -12,15 +9,15 @@ internal static unsafe class PolyGlueCodecs
 {
 {% for record in plan.records %}
 {% set name = record.type.cpp_name %}
+{% set type = profile.named(record.type) %}
 {% set held = profile.holds(record.type) %}
-{% set writer = ", PolyGlueCall? call" if held else "" %}
-{% set reader = ", bool retain" if held else "" %}
+{% set writer = ", PolyGlueReferences references" if held else "" %}
 {% if held %}
-    // {{ name }} holds interface references or shared bytes: a call lends them, a write without a call transfers them to native code, and a read adopts them or retains them for an implementation.
+    // {{ name }} holds interface references or shared bytes: the writer decides whether they are lent or handed over, and a read retains them.
 {% endif %}
 {% if record.type.variant %}
     // A variant crosses as the index of its case followed by the payload of that case.
-    internal static void Write{{ name }}({{ name }} value, ulong* words, int offset, nint values{{ writer }})
+    internal static void Write{{ name }}({{ type }} value, ulong* words, int offset, nint values{{ writer }})
     {
         global::System.ArgumentNullException.ThrowIfNull(value);
 
@@ -28,84 +25,85 @@ internal static unsafe class PolyGlueCodecs
         {
 {% for case in record.fields %}
 {% if case.type.c_name == "void" %}
-            case {{ name }}.{{ profile.case_name(case) }}:
+            case {{ type }}.{{ profile.case_name(case) }}:
                 words[offset] = {{ loop.index0 }}UL;
                 break;
 {% else %}
-            case {{ name }}.{{ profile.case_name(case) }} item:
+            case {{ type }}.{{ profile.case_name(case) }} item:
                 words[offset] = {{ loop.index0 }}UL;
-                {{ profile.encode(case.type, "item.Value", "words", "offset + 1", "values", dynamic=true) }}
+                {{ profile.encode(case.type, "item.Value", "words", "offset + 1", "values", "references") }}
                 break;
 {% endif %}
 {% endfor %}
         }
     }
 
-    internal static {{ name }} Read{{ name }}(ulong* words, int offset, nint values{{ reader }})
+    internal static {{ type }} Read{{ name }}(ulong* words, int offset, nint values)
     {
         return words[offset] switch
         {
 {% for case in record.fields %}
-            {{ loop.index0 }}UL => new {{ name }}.{{ profile.case_name(case) }}({{ profile.decode(case.type, "words", "offset + 1", "values", dynamic=true) if case.type.c_name != "void" else "" }}),
+            {{ loop.index0 }}UL => new {{ type }}.{{ profile.case_name(case) }}({{ profile.decode(case.type, "words", "offset + 1", "values") if case.type.c_name != "void" else "" }}),
 {% endfor %}
             _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor),
         };
     }
 
 {% else %}
-    internal static void Write{{ name }}({{ name }} value, ulong* words, int offset, nint values{{ writer }})
+    internal static void Write{{ name }}({{ type }} value, ulong* words, int offset, nint values{{ writer }})
     {
         global::System.ArgumentNullException.ThrowIfNull(value);
 {% for field, field_offset in profile.layout.fields(record.fields) %}
-        {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ field_offset, "values", dynamic=true) }}
+        {{ profile.encode(field.type, "value." ~ profile.escape(field.cpp_name), "words", "offset + " ~ field_offset, "values", "references") }}
 {% endfor %}
     }
 
-    internal static {{ name }} Read{{ name }}(ulong* words, int offset, nint values{{ reader }})
+    internal static {{ type }} Read{{ name }}(ulong* words, int offset, nint values)
     {
-        return new {{ name }}({% for field, field_offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ field_offset, "values", dynamic=true) }}{% if not loop.last %}, {% endif %}{% endfor %});
+        return new {{ type }}({% for field, field_offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ field_offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %});
     }
 
 {% endif %}
 {% endfor %}
 {% for definition in plan.enums %}
 {% set name = definition.type.cpp_name %}
-    internal static void Write{{ name }}({{ name }} value, ulong* words, int offset, nint values)
+{% set type = profile.named(definition.type) %}
+    internal static void Write{{ name }}({{ type }} value, ulong* words, int offset, nint values)
     {
         words[offset] = Encode{{ name }}(value);
     }
 
 {% if definition.flags %}
-    internal static uint Encode{{ name }}({{ name }} value)
+    internal static uint Encode{{ name }}({{ type }} value)
     {
         if (((uint)value & ~{{ definition.known_mask }}U) != 0)
         {
-            throw new PolyGlueException(PolyGlueStatus.InvalidArgument);
+            throw new PolyGlueException(PolyGlueStatus.InvalidArgument, "The value holds flags that {{ name }} does not declare");
         }
 
         return (uint)value;
     }
 
-    internal static {{ name }} Read{{ name }}(ulong word)
+    internal static {{ type }} Read{{ name }}(ulong word)
     {
         if (word > uint.MaxValue || (word & ~{{ definition.known_mask }}UL) != 0)
         {
             throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor);
         }
 
-        return ({{ name }})(uint)word;
+        return ({{ type }})(uint)word;
     }
 {% else %}
-    internal static uint Encode{{ name }}({{ name }} value)
+    internal static uint Encode{{ name }}({{ type }} value)
     {
         return value switch
         {
             {{ profile.declared(definition) }} => unchecked((uint)(int)value),
-            _ => throw new PolyGlueException(PolyGlueStatus.InvalidArgument),
+            _ => throw new PolyGlueException(PolyGlueStatus.InvalidArgument, "The value is not a member of {{ name }}"),
         };
     }
 
-    internal static {{ name }} Read{{ name }}(ulong word)
+    internal static {{ type }} Read{{ name }}(ulong word)
     {
         if (word > uint.MaxValue)
         {
@@ -115,7 +113,7 @@ internal static unsafe class PolyGlueCodecs
         return unchecked((int)(uint)word) switch
         {
 {% for member in definition.members %}
-            {{ member.value }} => {{ name }}.{{ member.cpp_name }},
+            {{ member.value }} => {{ type }}.{{ profile.escape(member.cpp_name) }},
 {% endfor %}
             _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor),
         };
@@ -127,14 +125,14 @@ internal static unsafe class PolyGlueCodecs
 {% set codec = profile.packed_codec(packed) %}
     private static readonly int[] Slots{{ codec.name }} = [{{ codec.slots | join(", ") }}];
 
-    internal static void Write{{ codec.name }}({{ codec.type }} value, nint values, int index{{ ", PolyGlueCall? call" if codec.held }})
+    internal static void Write{{ codec.name }}({{ codec.type }} value, nint values, int index{{ ", PolyGlueReferences references" if codec.held }})
     {
         PolyGlueLists.WriteElements<{{ codec.element }}>(values, index, value, {{ codec.width }}, Slots{{ codec.name }}, {{ "" if codec.held else "static " }}(item, words, elementValues) => { {{ codec.write }} });
     }
 
-    internal static {{ codec.type }} Read{{ codec.name }}(nint values, int index{{ ", bool retain" if codec.held }})
+    internal static {{ codec.type }} Read{{ codec.name }}(nint values, int index)
     {
-        return PolyGlueLists.{{ codec.reader }}{{ codec.arguments }}(values, index, {{ codec.width }}, Slots{{ codec.name }}, {{ "" if codec.held else "static " }}(words, elementValues) => {{ codec.read }});
+        return PolyGlueLists.{{ codec.reader }}{{ codec.arguments }}(values, index, {{ codec.width }}, Slots{{ codec.name }}, static (words, elementValues) => {{ codec.read }});
     }
 
 {% endfor %}

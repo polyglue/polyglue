@@ -116,6 +116,7 @@ internal static unsafe class PolyGlueHost
     private static void Ready(nint key)
     {
         var ready = (PolyGlueReady)GCHandle.FromIntPtr(key).Target!;
+        ready.Signaled();
         ThreadPool.UnsafeQueueUserWorkItem(static item => item.Run(), ready, false);
     }
 
@@ -129,18 +130,16 @@ internal static unsafe class PolyGlueHost
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static uint Deliver(nint state, ulong* words, nint values)
     {
+        var receiver = (PolyGlueReceiver)GCHandle.FromIntPtr(state).Target!;
+
         try
         {
-            var receiver = (PolyGlueReceiver)GCHandle.FromIntPtr(state).Target!;
             receiver.Deliver(words, values);
             return (uint)PolyGlueStatus.Ok;
         }
-        catch (PolyGlueException error)
+        catch (Exception error)
         {
-            return (uint)error.Status;
-        }
-        catch (Exception)
-        {
+            receiver.Failure = error;
             return (uint)PolyGlueStatus.InvalidDescriptor;
         }
     }

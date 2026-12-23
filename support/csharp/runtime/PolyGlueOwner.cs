@@ -6,19 +6,14 @@ using System.Runtime.InteropServices;
 namespace PolyGlue;
 
 // Owns one native reference to an implementation. Disposing it, or finalizing it when it was never disposed, releases the reference once.
-internal sealed unsafe class PolyGlueOwner : SafeHandle
+internal sealed unsafe class PolyGlueOwner : PolyGlueReference
 {
     private readonly bool owned;
 
-    private PolyGlueOwner(PolyGlueToken* token, bool owned = true) : base(0, true)
+    private PolyGlueOwner(PolyGlueToken* token, bool owned = true) : base(token)
     {
         this.owned = owned;
-        SetHandle((nint)token);
     }
-
-    public override bool IsInvalid => handle == 0;
-
-    internal PolyGlueToken* Token => (PolyGlueToken*)handle;
 
     // Takes over a reference that native code handed out, such as the result of a call.
     internal static PolyGlueOwner Adopt(ulong* words, int offset)
@@ -51,37 +46,18 @@ internal sealed unsafe class PolyGlueOwner : SafeHandle
         return new PolyGlueOwner(token);
     }
 
-    // Retains another reference to the same implementation, under a lease so the source cannot be released meanwhile.
-    internal PolyGlueOwner Retained()
+    internal override PolyGlueOwner Retained()
     {
-        var added = false;
-        DangerousAddRef(ref added);
+        var token = Enter();
 
         try
         {
-            return Retain((ulong*)Token, 0);
+            return Retain((ulong*)token, 0);
         }
         finally
         {
-            if (added)
-            {
-                DangerousRelease();
-            }
+            DangerousRelease();
         }
-    }
-
-    internal void Write(ulong* words, int offset)
-    {
-        *(PolyGlueToken*)(words + offset) = *Token;
-    }
-
-    // Hands the reference to native code, which releases it, so this owner forgets it without releasing.
-    internal void Transfer(ulong* words, int offset)
-    {
-        Write(words, offset);
-        var token = handle;
-        SetHandleAsInvalid();
-        NativeMemory.Free((void*)token);
     }
 
     internal static PolyGlueToken* Allocate()

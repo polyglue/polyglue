@@ -1,9 +1,6 @@
 #nullable enable
 
 using PolyGlue;
-{% for imported in profile.imported_namespaces %}
-using {{ imported }};
-{% endfor %}
 
 namespace {{ profile.namespace }};
 
@@ -14,7 +11,7 @@ internal sealed unsafe class {{ interface.cpp_name }}Dispatcher : PolyGlueDispat
 
     internal override PolyGlueStatus Dispatch(object implementation, uint operation, ulong* input, nint inputValues, ulong* output, nint outputValues)
     {
-        var target = ({{ interface.cpp_name }})implementation;
+        var target = ({{ profile.named(interface) }})implementation;
 
         switch (operation)
         {
@@ -26,14 +23,20 @@ internal sealed unsafe class {{ interface.cpp_name }}Dispatcher : PolyGlueDispat
                 using var observer{{ loop.index }} = new PolyGlueCancellationObserver(input, {{ offset }});
                 var argument{{ loop.index }} = observer{{ loop.index }}.Token;
 {% else %}
-                var argument{{ loop.index }} = {{ profile.decode(arg.type, "input", offset | string, "inputValues", retain=true) }};
+                var argument{{ loop.index }} = {{ profile.decode(arg.type, "input", offset | string, "inputValues", "borrow") }};
 {% endif %}
 {% endfor %}
 {% if operation.result.c_name == "void" %}
-                target.{{ operation.cpp_name }}({% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %});
+                target.{{ profile.escape(operation.cpp_name) }}({% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% else %}
-                var value = target.{{ operation.cpp_name }}({% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %});
-                {{ profile.encode(operation.result, "value", "output", "0", "outputValues", transfer=true) }}
+                var value = target.{{ profile.escape(operation.cpp_name) }}({% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% if profile.holds(operation.result) %}
+                using var transfer = new PolyGlueTransfer();
+{% endif %}
+                {{ profile.encode(operation.result, "value", "output", "0", "outputValues", "transfer") }}
+{% if profile.holds(operation.result) %}
+                transfer.Commit();
+{% endif %}
 {% endif %}
                 return PolyGlueStatus.Ok;
             }
@@ -45,7 +48,7 @@ internal sealed unsafe class {{ interface.cpp_name }}Dispatcher : PolyGlueDispat
 
     internal override void Start(object implementation, uint operation, ulong* input, nint inputValues, PolyGlueJob job)
     {
-        var target = ({{ interface.cpp_name }})implementation;
+        var target = ({{ profile.named(interface) }})implementation;
 
         switch (operation)
         {
@@ -56,15 +59,21 @@ internal sealed unsafe class {{ interface.cpp_name }}Dispatcher : PolyGlueDispat
 {% if arg.type.cancellation %}
                 var argument{{ loop.index }} = job.Keep(new PolyGlueCancellationObserver(input, {{ offset }})).Token;
 {% else %}
-                var argument{{ loop.index }} = {{ profile.decode(arg.type, "input", offset | string, "inputValues", retain=true) }};
+                var argument{{ loop.index }} = {{ profile.decode(arg.type, "input", offset | string, "inputValues", "borrow") }};
 {% endif %}
 {% endfor %}
 {% if operation.result.c_name == "void" %}
-                job.Follow(target.{{ operation.cpp_name }}({{ profile.started_arguments(operation) }}));
+                job.Follow(target.{{ profile.escape(operation.cpp_name) }}({{ profile.started_arguments(operation) }}));
 {% else %}
-                job.Follow(target.{{ operation.cpp_name }}({{ profile.started_arguments(operation) }}), static (value, output, outputValues) =>
+                job.Follow(target.{{ profile.escape(operation.cpp_name) }}({{ profile.started_arguments(operation) }}), static (value, output, outputValues) =>
                 {
-                    {{ profile.encode(operation.result, "value", "output", "0", "outputValues", transfer=true) }}
+{% if profile.holds(operation.result) %}
+                    using var transfer = new PolyGlueTransfer();
+{% endif %}
+                    {{ profile.encode(operation.result, "value", "output", "0", "outputValues", "transfer") }}
+{% if profile.holds(operation.result) %}
+                    transfer.Commit();
+{% endif %}
                 });
 {% endif %}
                 return;

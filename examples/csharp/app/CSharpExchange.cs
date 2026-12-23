@@ -79,6 +79,13 @@ public sealed class CSharpExchange : Exchange
     public async Task<IAsyncEnumerable<Attachment>> ClippingsAsync(int count, CancellationToken cancellationToken)
     {
         await Task.Yield();
+
+        // Half a surrogate pair is no text, so the reader learns that this item could not be sent.
+        if (count < 0)
+        {
+            return Clippings([new Attachment("\ud800", PolyGlueData.Copy([1]))]);
+        }
+
         var clippings = Enumerable.Range(0, count).Select(index => new Attachment($"clip {index}", PolyGlueData.Copy([(byte)index, 7]))).ToArray();
         Clipped = clippings.Select(clipping => clipping.Image).ToArray();
         return Clippings(clippings);
@@ -218,9 +225,21 @@ public sealed class CSharpExchange : Exchange
         return progress is null ? -1 : Enumerable.Range(1, legs).Count(done => progress(done, legs));
     }
 
+    // The caption the last lineup with an empty prefix prepared, which nothing holds once that lineup failed.
+    public static WeakReference<Caption>? Torn { get; private set; }
+
     public async Task<IReadOnlyList<Caption>> LineupAsync(IReadOnlyList<string> prefixes, CancellationToken cancellationToken)
     {
         await Task.Yield();
+
+        // A missing caption fails the result after its first caption was already prepared.
+        if (prefixes.Contains(""))
+        {
+            var caption = Titler("torn");
+            Torn = new WeakReference<Caption>(caption);
+            return [caption, null!];
+        }
+
         return Captions(prefixes);
     }
 

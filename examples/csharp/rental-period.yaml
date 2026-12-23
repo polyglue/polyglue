@@ -1,0 +1,21 @@
+schema_version: 1
+name: RentalPeriod
+version: "1.0.0"
+representation: int32
+semantics: value
+ownership: value
+targets:
+  cpp:
+    type: app::ledger::RentalPeriod
+    includes: [rental-period.hpp]
+    adapter:
+      type: app::ledger::RentalPeriodAdapter
+      includes: [rental-period-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  csharp:
+    type: LedgerChecks.RentalPeriod
+    adapter:
+      type: LedgerChecks.RentalPeriodAdapter
+      to_representation: ToRepresentation
+      from_representation: FromRepresentation
