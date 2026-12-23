@@ -9,7 +9,8 @@ import 'dart_slot_consumer.dart';
 /// Runs every ordered pair of the hosts in this process. Dart starts the other hosts, because its VM only runs as the main program.
 abstract final class PairsRun {
   static const _native = ['c', 'cpp'];
-  static final _others = [..._native, 'java', 'kotlin', 'python', 'csharp', if (Platform.isMacOS) ...['objc', 'swift']];
+  static const _apple = ['objc', 'swift'];
+  static final _others = [..._native, 'java', 'kotlin', 'python', 'csharp', if (Platform.isMacOS) ..._apple];
   static const _collected = ['java', 'python', 'csharp'];
   static final hosts = [..._others, 'dart'];
 
