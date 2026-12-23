@@ -242,8 +242,30 @@ function verifyJavaScriptReferee(api) {
     throws((error) => error instanceof PolyGlueError, () => api.Referee.verify({ ...referee, pick: () => ({ value: 1 }) }), "a JavaScript result without an ok flag must fail");
 }
 
+// Writing to a payload that a variant or a result returned changes only that copy, for a value JavaScript created and for one C++ returned.
+function verifyValuesStayUnchanged(api) {
+    const { Attachment, Folder, Planner } = api;
+    const created = new Folder(Attachment.Photo(new Uint8Array([1, 2])), { ok: true, value: new Uint8Array([3]) });
+    const filed = Planner.file(created);
+
+    for (const folder of [created, filed]) {
+        const hash = folder.hashCode();
+        folder.attachment.value[0] = 9;
+        folder.scan.value[0] = 9;
+        check(folder.attachment.value[0] === 1 && folder.scan.value[0] === 3 && folder.hashCode() === hash, "writing to a returned payload must not change the folder");
+        check(Object.keys(folder.attachment).join(",") === "tag,value" && Object.isFrozen(folder.attachment), "a variant must keep its tag and value");
+    }
+
+    check(created.equals(filed), "a folder that crossed C++ must equal the one sent");
+    const pages = Attachment.Pages([1, 2]);
+    pages.value.length = 0;
+    check(pages.value.length === 2 && Attachment.equals(pages, Attachment.Pages([1, 2])), "writing to returned pages must not change the attachment");
+    check(Object.is(new api.Failure(-0, "zero").code, 0), "an integer must have no negative zero");
+}
+
 export async function verifyInterop(api) {
     verifyConstants(api);
+    verifyValuesStayUnchanged(api);
 
     verifyNativeAccount(api, api.Account.create());
     verifyJavaScriptAccount(api);

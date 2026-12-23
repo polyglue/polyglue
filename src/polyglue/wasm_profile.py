@@ -9,6 +9,7 @@ from polyglue.collection_value import CollectionValue, SourceValue
 from polyglue.instance_naming import InstanceNaming
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import WASM_ARRAY_TYPES, float_from_bits, wasm_default
+from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_names import camel_from_snake, module_file_stem
 from polyglue.native_operation import NativeOperation
@@ -130,11 +131,11 @@ class WasmProfile:
                 if operation.cpp_name in reserved_statics:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript static name: {operation.cpp_name}", span)
 
-        # A record compares through its equals() and hashCode() methods. Variant cases are PascalCase, so they never meet the equals and hashCode members of a variant.
         # A TypeScript object inherits the type of its constructor from Object, so no field can declare another one.
         if any(field.cpp_name == "constructor" for record in plan.records for field in record.fields):
             raise SemanticError("WASM_NAME_COLLISION", "WebAssembly bindings reserve the JavaScript member name: constructor", span)
 
+        # A record compares through its equals() and hashCode() methods. Variant cases are PascalCase, so they never meet the equals and hashCode members of a variant.
         for record in plan.records:
             members = {field.cpp_name for field in record.fields} & {"equals", "hashCode"}
 
@@ -444,7 +445,9 @@ class WasmProfile:
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
             succeeded = "null" if success.c_name == "void" else f"(item) => {self.validate(success, 'item')}"
-            return f"snapshotResult({value}, {succeeded}, (item) => {self.validate(failure, 'item')})"
+            copies = [self.copier(failure), "null" if success.c_name == "void" else self.copier(success)]
+            copies = copies if copies[1] != "null" else copies[:1] if copies[0] != "null" else []
+            return f"snapshotResult({', '.join([value, succeeded, f'(item) => {self.validate(failure, "item")}', *copies])})"
 
         if native_type.boolean:
             return f"requireBoolean({value})"
@@ -852,6 +855,24 @@ class WasmProfile:
             return f"new {self.js_type(native_type)}({value})"
 
         return value
+
+    # The function that copies a payload with mutable storage, or null for one that cannot change.
+    def copier(self, native_type: NativeType) -> str:
+        copied = self.copy_value(native_type, "item")
+        return "null" if copied == "item" else f"(item) => {copied}"
+
+    # The object of one variant case. A payload with mutable storage reads as a copy, so no caller changes the variant through it.
+    def case_value(self, case: NativeField, payload: str) -> str:
+        if case.type.c_name == "void":
+            return f'globalThis.Object.freeze({{ tag: "{case.cpp_name}" }})'
+
+        if self.copies_member(case.type):
+            return f'protectedPayload({{ tag: "{case.cpp_name}" }}, "value", {payload}, {self.copier(case.type)})'
+
+        return f'globalThis.Object.freeze({{ tag: "{case.cpp_name}", value: {payload} }})'
+
+    def protects_cases(self, plan: NativePlan) -> bool:
+        return any(self.copies_member(case.type) for record in plan.records if record.type.variant for case in record.fields)
 
     @staticmethod
     def is_text_list(native_type: NativeType) -> str:

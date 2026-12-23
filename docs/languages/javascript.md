@@ -692,7 +692,7 @@ if (login.ok) {
 
 A business error is an ordinary failure result, never an exception. A JavaScript implementation returns `{ ok: true, value }` or `{ ok: false, error }`. Returning anything without a boolean `ok` is a runtime failure, so the caller gets `PolyGlueError`, not a business error.
 
-A result can also be a parameter, a record field, a list element or an optional payload. A record keeps a frozen copy of each result, and its constructor checks the active branch, so a result without a boolean `ok` throws a `TypeError`.
+A result can also be a parameter, a record field, a list element or an optional payload. A record keeps a frozen copy of each result, and its constructor checks the active branch, so a result without a boolean `ok` throws a `TypeError`. `bytes` and lists inside a stored result read as a new copy every time, so changing one never changes the record.
 
 📄 **IDL · Describe a Referee That Reviews Scores**
 
@@ -721,7 +721,7 @@ These snippets come from [examples/wasm/checks](../../examples/wasm/checks), whe
 
 ### 🔀 Variants
 
-A variant value is a frozen object tagged by its case name, with the payload in `value`. A case without a payload has no `value`. TypeScript sees a discriminated union, so you reach the payload after checking `tag`. Build a value with the generated constructors, which check the payload, or pass any object with a known `tag` and a valid `value`.
+A variant value is a frozen object tagged by its case name, with the payload in `value`. A case without a payload has no `value`. TypeScript sees a discriminated union, so you reach the payload after checking `tag`. Build a value with the generated constructors, which check the payload, or pass any object with a known `tag` and a valid `value`. `bytes` and lists in `value` read as a new copy every time, so changing one never changes the variant.
 
 📄 **IDL · Describe a Shape With Several Kinds**
 

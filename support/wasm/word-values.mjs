@@ -40,15 +40,20 @@ export function requireResult(value) {
     return value;
 }
 
-// A result kept inside a record or a list is copied into a frozen result whose active branch is checked, so no caller changes it later. A void success has no check.
-export function snapshotResult(value, success, failure) {
+// Adds a payload to a frozen value. A payload with mutable storage, such as bytes, reads as a copy every time, so no caller changes the value that holds it.
+export function protectedPayload(target, name, payload, copy) {
+    return Object.freeze(Object.defineProperty(target, name, copy === null ? { enumerable: true, value: payload } : { enumerable: true, get: () => copy(payload) }));
+}
+
+// A result kept inside a record or a list is copied into a frozen result whose active branch is checked, so no caller changes it later. A void success has no check, and a payload that cannot change has no copy.
+export function snapshotResult(value, success, failure, copyFailure = null, copySuccess = null) {
     const result = requireResult(value);
 
     if (!result.ok) {
-        return Object.freeze({ ok: false, error: failure(result.error) });
+        return protectedPayload({ ok: false }, "error", failure(result.error), copyFailure);
     }
 
-    return success === null ? Object.freeze({ ok: true }) : Object.freeze({ ok: true, value: success(result.value) });
+    return success === null ? Object.freeze({ ok: true }) : protectedPayload({ ok: true }, "value", success(result.value), copySuccess);
 }
 
 export function decodeResult(tag, success, failure) {
@@ -101,7 +106,8 @@ export function requireInteger(value, width, signed) {
         throw new RangeError(`Value is outside the ${width}-bit integer range`);
     }
 
-    return value;
+    // An integer has no negative zero, so -0 becomes the 0 that native code reads.
+    return width === 64 ? value : value + 0;
 }
 
 export function decodeInteger(word, width, signed) {

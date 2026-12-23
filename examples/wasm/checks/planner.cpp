@@ -66,6 +66,10 @@ std::shared_ptr<app::checks::Planner> app::checks::Planner::create() {
     return std::make_shared<CppPlanner>();
 }
 
+app::checks::Folder app::checks::Planner::file(app::checks::Folder folder) {
+    return folder;
+}
+
 int32_t app::checks::Planner::verify(std::shared_ptr<Planner> other) {
     return PlannerVerification::run(other);
 }

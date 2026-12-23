@@ -24,7 +24,7 @@ import { {{ name }} } from "{{ specifier }}";
 {% for specifier, names, entry in profile.dependency_imports(plan) %}
 import { {{ names | join(", ") }} } from "{{ specifier }}";
 {% endfor %}
-import { decodeBoolean, decodeFloat, decodeInteger, {% if profile.keyed(plan) %}decodeMap, {% endif %}{% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}{% if profile.keyed(plan) %}decodeSet, {% endif %}{% if profile.uses_uuid(plan) %}decodeUuid, {% endif %}encodeFloat{% if profile.uses_uuid(plan) %}, encodeUuid{% endif %}{% if profile.record_lists(plan) %}, requireArray{% endif %}, requireBoolean{% if profile.keyed(plan) %}, requireEntries{% endif %}, requireFloat, requireInteger{% if profile.keyed(plan) %}, requireKeys{% endif %}{% if profile.record_lists(plan) %}, requireList{% endif %}{% if profile.keyed(plan) %}, requireMap{% endif %}, {% if plan.stored_callbacks %}requireFunction, {% endif %}requireObject, requireRecord{% if plan.results %}, requireResult{% endif %}{% if profile.keyed(plan) %}, requireSet{% endif %}{% if profile.uses_uuid(plan) %}, requireUuid{% endif %}{% if plan.results %}, snapshotResult{% endif %} } from "./support/wasm/word-values.mjs";
+import { decodeBoolean, decodeFloat, decodeInteger, {% if profile.keyed(plan) %}decodeMap, {% endif %}{% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}{% if profile.keyed(plan) %}decodeSet, {% endif %}{% if profile.uses_uuid(plan) %}decodeUuid, {% endif %}encodeFloat{% if profile.uses_uuid(plan) %}, encodeUuid{% endif %}{% if profile.protects_cases(plan) %}, protectedPayload{% endif %}{% if profile.record_lists(plan) %}, requireArray{% endif %}, requireBoolean{% if profile.keyed(plan) %}, requireEntries{% endif %}, requireFloat, requireInteger{% if profile.keyed(plan) %}, requireKeys{% endif %}{% if profile.record_lists(plan) %}, requireList{% endif %}{% if profile.keyed(plan) %}, requireMap{% endif %}, {% if plan.stored_callbacks %}requireFunction, {% endif %}requireObject, requireRecord{% if plan.results %}, requireResult{% endif %}{% if profile.keyed(plan) %}, requireSet{% endif %}{% if profile.uses_uuid(plan) %}, requireUuid{% endif %}{% if plan.results %}, snapshotResult{% endif %} } from "./support/wasm/word-values.mjs";
 
 export { PolyGlue, PolyGlueData, PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp, PolyGlueWeakRef, ServiceRegistry };
 
@@ -71,7 +71,7 @@ function polyglueRequire{{ name }}(input) {
     switch (input.tag) {
 {% for case in record.fields %}
         case "{{ case.cpp_name }}":
-            return globalThis.Object.freeze({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value: {{ profile.validate(case.type, "input.value") }}{% endif %} });
+            return {{ profile.case_value(case, profile.validate(case.type, "input.value") if case.type.c_name != "void" else "") }};
 {% endfor %}
         default:
             throw new globalThis.TypeError("Unknown {{ name }} case");
@@ -82,7 +82,7 @@ function polyglueRead{{ name }}(words, offset{{ values }}{{ exchange }}) {
     switch (words[offset]) {
 {% for case in record.fields %}
         case {{ loop.index0 }}n:
-            return globalThis.Object.freeze({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value: {{ profile.decode(case.type, "words", "offset + 1", "values", "exchange") }}{% endif %} });
+            return {{ profile.case_value(case, profile.decode(case.type, "words", "offset + 1", "values", "exchange") if case.type.c_name != "void" else "") }};
 {% endfor %}
         default:
             throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
