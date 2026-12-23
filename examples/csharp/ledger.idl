@@ -1,4 +1,4 @@
-import rates.{Rate, Quote, Converter, RateSource, Feed, Tally};
+import rates.{Rate, Quote, Converter, RateSource, Feed, Tally, Board};
 
 /// Whether an entry adds money or takes it away.
 enum Kind {
@@ -448,6 +448,11 @@ interface SpotSource : RateSource +cpp +csharp {
     spread(): int32;
 }
 
+/// A board that also names its city, inheriting every operation of the rates board.
+interface CityBoard : Board +cpp +csharp {
+    city(): string;
+}
+
 /// A live feed that also counts its ticks, inheriting the rates module's feed. Only C++ implements it.
 interface LiveFeed : Feed +cpp {
     ticks(): int32;
@@ -616,6 +621,8 @@ interface Ledger +cpp {
     static resend(source: RateSource): RateSource;
     /// Returns a C++ live feed as a rates feed.
     static feed(): Feed;
+    /// Returns the same board.
+    static keep(board: CityBoard): CityBoard;
     owner(): string;
     add(entry: Entry): int32;
     total(): Amount;

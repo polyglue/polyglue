@@ -79,10 +79,10 @@ import uuid as polyglue_uuid
 {% endif %}
 
 from polyglue_support import adoption as polyglue_adoption
-{% if plan.has_async %}
+{% if profile.calls_async(plan) %}
 from polyglue_support import async_call as polyglue_async_call
 {% endif %}
-{% if profile.provides_async(plan) or profile.produced_streams(plan) %}
+{% if profile.provides_async(plan) or profile.pumps(plan) %}
 from polyglue_support import async_job as polyglue_async_job
 {% endif %}
 {% if plan.interfaces | rejectattr("callback") | rejectattr("pure_static") | list %}
@@ -115,7 +115,7 @@ from polyglue_support import status as polyglue_status
 {% if "stream" in hinted %}
 from polyglue_support import stream as polyglue_stream
 {% endif %}
-{% if profile.produced_streams(plan) %}
+{% if profile.pumps(plan) %}
 from polyglue_support import stream_producer as polyglue_stream_producer
 {% endif %}
 {% if "result" in hinted %}
@@ -290,7 +290,7 @@ def polyglue_offer_{{ stream.stream }}(producer: polyglue_reference.Token, item:
 {% endif %}
 {% endif %}
 {% endfor %}
-{% for packed in plan.record_lists + plan.keyed %}
+{% for packed in plan.packed_values %}
 {% set write, read, width, slots = profile.element_codec(packed) %}
 {% set gather = "polyglue_words.Words.sequence" if packed.record_element else "polyglue_words.Words.map_items" if packed.map_value else "polyglue_words.Words.set_items" %}
 {% set collect = "tuple" if packed.record_element else "polyglue_words.Words.distinct_map" if packed.map_value else "polyglue_words.Words.distinct_set" %}

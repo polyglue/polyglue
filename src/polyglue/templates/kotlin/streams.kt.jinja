@@ -3,7 +3,7 @@
 // Each stream type the module returns gets a take function that reads one event of a subscription, and a flow that collects the stream through it. A stream type a Kotlin implementation returns also gets an offer function that hands one item to the native stream.
 {% set produced = profile.produced_streams(plan) %}
 internal object PolyGlueStreams {
-{% for stream in plan.streams %}
+{% for stream in plan.served_streams %}
 {% set element = stream.stream_element %}
 {% set width = profile.layout.width(element) %}
 {% set slots = profile.layout.byte_slots(element) %}

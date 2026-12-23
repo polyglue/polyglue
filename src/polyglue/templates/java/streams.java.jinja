@@ -5,7 +5,7 @@
 final class PolyGlueStreams {
     private PolyGlueStreams() {}
 {% set produced = profile.produced_streams(plan) %}
-{% for stream in plan.streams %}
+{% for stream in plan.served_streams %}
 {% set element = stream.stream_element %}
 {% set width = profile.layout.width(element) %}
 

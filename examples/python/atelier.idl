@@ -1,4 +1,4 @@
-import framing.{Mat, Tone, Hanger, Tally};
+import framing.{Mat, Tone, Hanger, Tally, Crate};
 
 enum Mood {
     Calm = 0,
@@ -577,6 +577,11 @@ interface Rail : Hanger +cpp +python {
     capacity(): int32;
 }
 
+/// A crate that also has a label, inheriting every operation of the framing crate.
+interface LabeledCrate : Crate +cpp +python {
+    label(): string;
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;
@@ -649,6 +654,8 @@ interface Studio +cpp {
     static capacityOf(hanger: Hanger): int32;
     /// Returns the same hanger.
     static rehang(hanger: Hanger): Hanger;
+    /// Returns the same crate.
+    static keep(crate: LabeledCrate): LabeledCrate;
     static mats(tones: list<Tone>): list<Mat>;
     static hang(hanger: Hanger, title: string): string;
     static weigh(parcel: string): string;

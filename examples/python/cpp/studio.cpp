@@ -387,6 +387,10 @@ std::shared_ptr<framing::Hanger> atelier::Studio::rehang(std::shared_ptr<framing
     return hanger;
 }
 
+std::shared_ptr<atelier::LabeledCrate> atelier::Studio::keep(std::shared_ptr<LabeledCrate> crate) {
+    return crate;
+}
+
 std::vector<framing::Mat> atelier::Studio::mats(std::vector<framing::Tone> tones) {
     std::vector<framing::Mat> mats;
 

@@ -68,7 +68,7 @@ class KotlinProfile:
         for alias in plan.aliases:
             self.reserve(alias.cpp_name, names, span)
 
-        if plan.streams:
+        if plan.served_streams:
             self.reserve("PolyGlueStreams", names, span)
 
         for interface in plan.interfaces:
@@ -101,7 +101,7 @@ class KotlinProfile:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
         self.bindings = self.allocate_bindings(plan, names)
-        self.streams = [stream.stream for stream in plan.streams]
+        self.streams = [stream.stream for stream in plan.served_streams]
 
         # A Kotlin object passed as a base interface binds through the most derived interface it implements, so its provider advertises every view and a cast in another language finds it.
 
@@ -138,7 +138,7 @@ class KotlinProfile:
             template = environment.get_template("kotlin/flags.kt.jinja" if definition.flags else "kotlin/enum.kt.jinja")
             files[f"{directory}/{definition.type.cpp_name}.kt"] = template.render(definition=definition, profile=self).encode("utf-8")
 
-        if plan.streams:
+        if plan.served_streams:
             files[f"{directory}/polyglue-streams.kt"] = environment.get_template("kotlin/streams.kt.jinja").render(plan=plan, profile=self).encode("utf-8")
 
         for alias in plan.aliases if owned else ():
@@ -404,9 +404,9 @@ class KotlinProfile:
 
     # The stream types a JVM implementation returns, which each get an offer function that hands one item to the native stream.
     def produced_streams(self, plan: NativePlan) -> set[str]:
-        return {operation.result.stream for interface in plan.interfaces if interface.implementable_in(self.language) for operation in interface.operations if operation.result.stream_element is not None}
+        return {operation.result.stream for interface in plan.interfaces if interface.implementable_in(self.language) for operation in self.operations(interface) if operation.result.stream_element is not None}
 
-    # Each stream type the module returns has its own take function in the package's PolyGlueStreams object.
+    # Each stream type the module returns, itself or through an inherited operation, has its own take function in the package's PolyGlueStreams object.
     def stream_index(self, native_type: NativeType) -> int:
         return self.streams.index(native_type.stream)
 

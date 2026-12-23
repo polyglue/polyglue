@@ -25,6 +25,25 @@ final class DartCritic with Critic {
   int stars() => 3;
 }
 
+// A Dart crate of the book club module. Every operation but the last one comes from the shelf module, with its containers and its stream.
+final class DartCrate with LabeledCrate {
+  DartCrate(this.books);
+
+  final List<shelf.Book> books;
+
+  @override
+  List<shelf.Book> stock(shelf.Book? first) => first == null ? books : [first];
+
+  @override
+  Result<List<shelf.Book>, String> named(Map<String, shelf.Book> books) => books.isEmpty ? Result.failure('empty') : Result.success(books.values.toList());
+
+  @override
+  Stream<shelf.Book> deliveries() => Stream.fromIterable(books);
+
+  @override
+  String label() => 'fragile';
+}
+
 // The library module passes the records, enums, flags and interfaces of the shelf module, and one native library holds the glue of every module.
 Future<void> main() async {
   try {
@@ -62,6 +81,13 @@ Future<void> main() async {
     shelf.ServiceRegistry.clear<shelf.Reader>();
     final lamp = desk.lamp();
     check(lamp.lumens() == 90 && ReadingLamp.cast(lamp)?.warmth() == 220, 'A C++ reading lamp crosses as the shelf lamp and casts back');
+
+    // The operations a derived interface inherits carry the containers and the stream of the shelf module in both directions.
+    final crate = desk.keep(DartCrate([book, extra]));
+    check(crate.label() == 'fragile' && crate.stock(null).length == 2 && crate.stock(extra).single == extra, 'Inherited operations carry an optional book and a list of the shelf module');
+    check(crate.named({'a': book}) == Result<List<shelf.Book>, String>.success([book]) && crate.named({}) == Result<List<shelf.Book>, String>.failure('empty'), 'An inherited operation carries a map and a result of the shelf module');
+    final deliveries = await crate.deliveries().toList();
+    check(deliveries.length == 2 && deliveries.first == book && deliveries.last == extra, 'An inherited operation returns a stream of the shelf module');
 
     // The stamps module imports nothing, and its package uses the same support package as the shelf module.
     check(stamps.Stamp('A1', 5) == stamps.Stamp('A1', 5), 'A record of an independent module of the project works next to the others');

@@ -144,7 +144,7 @@ class CsharpProfile:
     def declarations(self) -> dict[str, tuple[str, str]]:
         plan = InstanceNaming.plan(self.plan, self.aliases)
         own = [record.type for record in plan.records] + [definition.type for definition in plan.enums]
-        names = {native_type.c_name: native_type.cpp_name for native_type in own} | {interface.c_name: interface.cpp_name for interface in plan.interfaces}
+        names = {native_type.c_name: native_type.cpp_name for native_type in own} | {stream.stream: "PolyGlueNative" for stream in plan.streams} | {interface.c_name: interface.cpp_name for interface in plan.interfaces}
         return self.owners | {c_name: (self.namespace, name) for c_name, name in names.items()}
 
     # Generated code names the app's types by their full names, so a mapping has nothing to import.
@@ -173,6 +173,11 @@ class CsharpProfile:
     def codecs(self, native_type: NativeType) -> str:
         owner = self.owners.get(native_type.c_name)
         return "PolyGlueCodecs" if owner is None else f"global::{owner[0]}.PolyGlueCodecs"
+
+    # The native entries of a stream belong to the module that declares it.
+    def stream_entries(self, native_type: NativeType) -> str:
+        owner = self.owners.get(native_type.stream)
+        return "PolyGlueNative" if owner is None else f"global::{owner[0]}.PolyGlueNative"
 
     @staticmethod
     def pascal(text: str) -> str:
@@ -492,7 +497,7 @@ class CsharpProfile:
             element = native_type.stream_element
             item = self.encode(element, "item", "call.Input", "0", "call.InputValues", "call")
             slots = "true" if self.layout.byte_slots(element) else "false"
-            offer = f"static (producer, item) => {{ using var call = new global::PolyGlue.PolyGlueCall({self.layout.width(element)}, {slots}, 0, false); {item} return PolyGlueNative.StreamOffer{CsharpProfile.pascal(native_type.stream)}(producer, call.Input, call.InputValues); }}"
+            offer = f"static (producer, item) => {{ using var call = new global::PolyGlue.PolyGlueCall({self.layout.width(element)}, {slots}, 0, false); {item} return {self.stream_entries(native_type)}.StreamOffer{CsharpProfile.pascal(native_type.stream)}(producer, call.Input, call.InputValues); }}"
             return f"global::PolyGlue.PolyGlueProducer<{self.type(element)}>.Produce({value}, {offer}, {words}, {offset});"
 
         if native_type.buffer:
@@ -564,7 +569,7 @@ class CsharpProfile:
         # A stream adopts the source a native call returned and decodes each item while its event lives, retaining the references and shared bytes the event owns.
         if native_type.stream_element is not None:
             item = self.decode(native_type.stream_element, "items", "0", "itemValues")
-            take = f"static (subscription, state, kind, terminal, details) => PolyGlueNative.StreamTake{CsharpProfile.pascal(native_type.stream)}(subscription, &global::PolyGlue.PolyGlueHost.Deliver, state, kind, terminal, details)"
+            take = f"static (subscription, state, kind, terminal, details) => {self.stream_entries(native_type)}.StreamTake{CsharpProfile.pascal(native_type.stream)}(subscription, &global::PolyGlue.PolyGlueHost.Deliver, state, kind, terminal, details)"
             return f"global::PolyGlue.PolyGlueStream<{self.type(native_type.stream_element)}>.Adopt({words}, {offset}, static (items, itemValues) => {item}, {take})"
 
         # A C# implementation borrows a view only for its call.

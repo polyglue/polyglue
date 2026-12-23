@@ -1,4 +1,4 @@
-import shelf.{Book, Genre, Mark, Reader, Lamp, Count};
+import shelf.{Book, Genre, Mark, Reader, Lamp, Count, Crate};
 
 record Loan {
     book: Book;
@@ -25,6 +25,11 @@ interface ReadingLamp : Lamp +cpp {
     warmth(): int32;
 }
 
+/// A crate that also has a label, inheriting every operation of the shelf crate.
+interface LabeledCrate : Crate +cpp +dart {
+    label(): string;
+}
+
 interface Desk +cpp {
     static create(): Desk;
     lend(loan: Loan): Loan;
@@ -45,4 +50,6 @@ interface Desk +cpp {
     starsOf(reader: Reader): int32;
     /// Returns a C++ reading lamp as a shelf lamp.
     lamp(): Lamp;
+    /// Returns the same crate.
+    keep(crate: LabeledCrate): LabeledCrate;
 }

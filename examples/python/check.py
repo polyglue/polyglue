@@ -92,6 +92,7 @@ from atelier.api import (
 )
 from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
+from atelier_crate import PythonCrate
 from atelier_palette import PythonPalette
 from atelier_pencil import PythonPencil
 from atelier_postman import PythonPostman
@@ -602,6 +603,12 @@ class AtelierChecks:
         received = Studio.kettle()
         Check.require(isinstance(received, TeaKettle) and isinstance(received, Kettle) and received.spouts() == 3, "A C++ tea kettle returned as a kettle is a TeaKettle")
         Check.require(Studio.is_tea_kettle(PythonTeaKettle()), "A Python tea kettle passed as a kettle binds as a tea kettle")
+
+        mats = (Mat(width=4, tone=Tone.BLACK), Mat(width=2, tone=Tone.IVORY))
+        crate = Studio.keep(PythonCrate(mats))
+        Check.require(crate.label() == "fragile" and crate.stock(None) == mats and crate.stock(mats[1]) == mats[1:], "Inherited operations carry an optional mat and a list of the framing module")
+        Check.require(crate.named({"a": mats[0]}) == Success(mats[:1]) and crate.named({}) == Failure("empty"), "An inherited operation carries a map and a result of the framing module")
+        Check.require([mat async for mat in crate.deliveries()] == list(mats), "An inherited operation returns a stream of the framing module")
 
         ServiceRegistry.set(Kettle, PythonTeaKettle())
         Check.require(Studio.kettle_spouts() == 2, "C++ casts the Python tea kettle stored as a kettle")

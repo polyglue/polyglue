@@ -36,6 +36,7 @@ class Stopwatch final : public repository::Stopwatch {
     int64_t elapsed() override { return 3; }
 };
 
+using Changes = decltype(std::declval<app::domain::Meter&>().changes());
 using Updates = decltype(std::declval<repository::Users&>().updates());
 
 class Bell final : public app::domain::Bell {
@@ -51,6 +52,19 @@ class Catalog final : public repository::Catalog {
     int32_t watch(polyglue::WeakRef<app::domain::Bell> bell) override { return bell.lock()->ring(); }
     int32_t notify(std::optional<app::domain::Notice> notice) override { return notice ? (*notice)(5) : 0; }
     repository::Label label() override { return repository::Label(); }
+};
+
+class Gauge final : public repository::Gauge {
+   public:
+    std::vector<app::domain::Refund> readings(std::optional<app::domain::Refund> first) override { return {first.value_or(app::domain::Refund{1}), {2}}; }
+    polyglue::Result<std::vector<app::domain::Refund>, std::string> totals(std::map<std::string, app::domain::Refund> refunds) override { return polyglue::Result<std::vector<app::domain::Refund>, std::string>::success({refunds.at("a")}); }
+    int32_t level() override { return 9; }
+
+    Changes changes() override {
+        auto [producer, source] = Changes::create();
+        CHECK(producer.end() == polyglue::Status::Ok);
+        return std::move(source);
+    }
 };
 
 class Users final : public repository::Users {
@@ -80,6 +94,7 @@ class Users final : public repository::Users {
 
 using repository::check::Bell;
 using repository::check::Catalog;
+using repository::check::Gauge;
 using repository::check::Users;
 
 // A C++ caller of the repository module receives the domain module's own C++ types.
@@ -136,6 +151,19 @@ int main() {
         const auto label = catalog->label();
         CHECK(label.shade == repository::DEFAULT_SHADE && label.accents.size() == 2 && label.accents[0] == app::domain::Shade::Light && label.text == "none");
         polyglue::ServiceRegistry::clear<repository::Catalog>();
+    }
+
+    // The operations a derived interface inherits convert their containers as the domain module does.
+    {
+        polyglue::ServiceRegistry::set<repository::Gauge>(std::make_shared<Gauge>());
+        const auto gauge = polyglue::ServiceRegistry::get<repository::Gauge>();
+        const auto readings = gauge->readings(app::domain::Refund{5});
+        CHECK(gauge->level() == 9 && readings.size() == 2 && readings[0].amount == 5 && gauge->readings(std::nullopt)[0].amount == 1);
+        CHECK(gauge->totals({{"a", {6}}}).value().at(0).amount == 6);
+        auto changes = gauge->changes().subscribe();
+        changes.request(1);
+        CHECK(!changes.next());
+        polyglue::ServiceRegistry::clear<repository::Gauge>();
     }
 
     polyglue::ServiceRegistry::clear<repository::Users>();

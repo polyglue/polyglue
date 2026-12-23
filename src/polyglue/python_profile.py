@@ -68,7 +68,7 @@ class PythonProfile:
     # The declarations this package and its dependencies define, by C name, each with the package that defines it.
     def declarations(self) -> dict[str, str]:
         plan = self.plan
-        own = [record.type.c_name for record in plan.records] + [definition.type.c_name for definition in plan.enums] + [interface.c_name for interface in plan.interfaces]
+        own = [record.type.c_name for record in plan.records] + [definition.type.c_name for definition in plan.enums] + [interface.c_name for interface in plan.interfaces] + [stream.stream for stream in plan.streams]
         return self.owners | dict.fromkeys(own, self.package)
 
     # The packages of the dependencies, each with the name this package imports it as.
@@ -221,10 +221,15 @@ class PythonProfile:
     def produced_streams(plan: NativePlan) -> set[str]:
         return {operation.result.stream for interface in plan.interfaces if interface.implementable_in("python") for operation in interface.operations if operation.result.stream_element is not None}
 
+    # An implementation that returns a stream, also through an inherited operation, pumps its items into native code.
+    @staticmethod
+    def pumps(plan: NativePlan) -> bool:
+        return any(interface.implementable_in("python") and operation.result.stream for interface in plan.interfaces for operation in PythonProfile.operations(interface))
+
     # An implementation runs its coroutines and the pumps of the streams it returns on the event loop that was running when it was set.
     @staticmethod
     def uses_loop(interface: NativeInterface) -> bool:
-        return interface.has_async or any(operation.result.stream_element is not None for operation in interface.operations)
+        return interface.has_async or any(operation.result.stream_element is not None for operation in PythonProfile.operations(interface))
 
     # The declared CancellationToken argument of an async operation, which the native operation observes by itself.
     @staticmethod
@@ -236,6 +241,7 @@ class PythonProfile:
     def hint_modules(plan: NativePlan) -> set[str]:
         types = [field.type for record in plan.records for field in record.fields] + [constant.type for constant in plan.constants]
         types.extend(item for interface in plan.interfaces for operation in (*interface.operations, *interface.statics) for item in (operation.result, *(argument.type for argument in operation.arguments)))
+        types.extend(plan.packed_values)
         nested = [item for native_type in types for item in PythonProfile.nested_types(native_type)]
         modules = {native_type.temporal for native_type in nested if native_type.temporal}
         modules |= {"uuid"} if any(native_type.uuid for native_type in nested) else set()
@@ -449,7 +455,7 @@ class PythonProfile:
 
         # A Python implementation's async iterable is pumped into a new native stream, whose source ticket native code takes over.
         if native_type.stream_element is not None:
-            return f"words[{offset} : {offset} + 4] = polyglue_stream_producer.StreamProducer.produce(loop, {value}, polyglue_offer_{native_type.stream})"
+            return f"words[{offset} : {offset} + 4] = polyglue_stream_producer.StreamProducer.produce(loop, {value}, {self.named(native_type.stream, f'polyglue_offer_{native_type.stream}')})"
 
         if native_type.cancellation:
             return f"words[{offset} : {offset} + 4] = polyglue_cancellation_token.CancellationToken.lend({value})"
@@ -503,7 +509,7 @@ class PythonProfile:
             return f"polyglue_adoption.Adoption.read({owned}, lambda adoption: {self.decode(native_type, offset, ADOPTED)})"
 
         if native_type.stream_element is not None:
-            return f"polyglue_stream.PolyGlueStream(polyglue_token(words, {offset}), polyglue_take_{native_type.stream})"
+            return f"polyglue_stream.PolyGlueStream(polyglue_token(words, {offset}), {self.named(native_type.stream, f'polyglue_take_{native_type.stream}')})"
 
         if native_type.optional_payload is not None:
             payload = self.decode(native_type.optional_payload, f"{offset} + 1", owned)
@@ -595,17 +601,20 @@ class PythonProfile:
         width, signed = INTEGERS[native_type.c_name]
         return f"polyglue_words.Words.decode_integer(words[{offset}], {width}, {signed})"
 
+    # The package awaits the async operations its classes declare, and an inherited one runs through the class of its own package.
+    @staticmethod
+    def calls_async(plan: NativePlan) -> bool:
+        return any(operation.async_contract for interface in plan.interfaces for operation in (*PythonProfile.class_operations(interface), *interface.statics))
+
     # The callbacks that values hold, which their reader retains and an implementation transfers.
     @staticmethod
     def stored_callbacks(plan: NativePlan) -> set[str]:
-        types = [native_type for operation in plan.operations for native_type in (operation.result, *(argument.type for argument in operation.arguments))]
-        types.extend(field.type for record in plan.records for field in record.fields)
-        return {item.interface for native_type in types for item in NativePlan.nested(native_type) if item.callback and item.lifetime == "stored"}
+        return {native_type.interface for native_type in plan.named_types if native_type.callback and native_type.lifetime == "stored"}
 
     # An implementation that receives a retained callback, or reads one inside a value, retains its reference through one helper of the package.
     @staticmethod
     def retains_callbacks(plan: NativePlan) -> bool:
-        provided = [operation for interface in plan.interfaces if interface.implementable_in("python") for operation in interface.operations]
+        provided = [operation for interface in plan.interfaces if interface.implementable_in("python") for operation in PythonProfile.operations(interface)]
         return any(argument.type.callback and argument.type.lifetime == "retained" for operation in provided for argument in operation.arguments) or bool(PythonProfile.stored_callbacks(plan))
 
     # The operations a provider of an interface answers: its own, then those it inherits, nearest base first.

@@ -150,7 +150,7 @@ class JavaProfile(KotlinProfile):
         if composites.records or composites.optionals or composites.arrays or composites.keyed or composites.results or self.record_lists(composites):
             files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=composites, profile=self).encode("utf-8")
 
-        if plan.streams:
+        if plan.served_streams:
             files[f"{directory}/PolyGlueStreams.java"] = environment.get_template("java/streams.java.jinja").render(plan=plan, profile=self).encode("utf-8")
 
         for interface in plan.interfaces:

@@ -76,6 +76,10 @@ class CppDesk final : public Desk {
         return critic ? critic->stars() : -1;
     }
 
+    std::shared_ptr<LabeledCrate> keep(std::shared_ptr<LabeledCrate> crate) override {
+        return crate;
+    }
+
     std::shared_ptr<::app::shelf::Lamp> lamp() override {
         return std::make_shared<CppReadingLamp>();
     }

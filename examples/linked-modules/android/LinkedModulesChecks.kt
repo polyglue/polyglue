@@ -1,5 +1,10 @@
 package polyglue.example
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import polyglue.example.kitchen.ColdLarder
 import polyglue.example.kitchen.Kitchen
 import polyglue.example.kitchen.OvenTimer
 import polyglue.example.kitchen.Portion
@@ -19,6 +24,7 @@ import polyglue.example.pantry.clear
 import polyglue.example.pantry.get
 import polyglue.example.pantry.set
 import polyglue.support.PolyGlueData
+import polyglue.support.kotlin.PolyGlueResult
 import polyglue.support.kotlin.ServiceRegistry
 
 // A Kotlin scale of the pantry module that C++ reaches through the kitchen module.
@@ -31,6 +37,17 @@ internal class KotlinTareScale : TareScale {
     override fun weigh(item: Item): Int = item.grams - 3
 
     override fun tare(): Int = 3
+}
+
+// A Kotlin larder of the kitchen module. Every operation but the last one comes from the pantry module, with its containers and its stream.
+internal class KotlinLarder(private val items: List<Item>) : ColdLarder {
+    override fun stock(first: Item?): List<Item> = first?.let { listOf(it) } ?: items
+
+    override fun named(items: Map<String, Item>): PolyGlueResult<List<Item>, String> = if (items.isEmpty()) PolyGlueResult.Failure("empty") else PolyGlueResult.Success(items.values.toList())
+
+    override fun deliveries(): Flow<Item> = items.asFlow()
+
+    override fun degrees(): Int = 4
 }
 
 internal object LinkedModulesChecks {
@@ -83,5 +100,11 @@ internal object LinkedModulesChecks {
         ServiceRegistry.clear(Scale::class)
         val timer = kitchen.timer()
         check(timer.seconds() == 90 && OvenTimer.cast(timer)?.degrees() == 220)
+
+        // The operations a derived interface inherits carry the containers and the stream of the pantry module in both directions.
+        val larder = kitchen.keep(KotlinLarder(listOf(rice, bean)))
+        check(larder.degrees() == 4 && larder.stock(null) == listOf(rice, bean) && larder.stock(bean) == listOf(bean))
+        check(larder.named(mapOf("a" to rice)) == PolyGlueResult.Success(listOf(rice)) && larder.named(emptyMap()) == PolyGlueResult.Failure("empty"))
+        check(runBlocking { larder.deliveries().toList() } == listOf(rice, bean))
     }
 }

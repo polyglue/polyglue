@@ -67,4 +67,31 @@ export async function verifyModules(wasm) {
     domain.ServiceRegistry.clear(domain.Clock);
     const timer = service.timer();
     check(timer.seconds() === 90 && accounts.CountdownTimer.cast(timer)?.remaining() === 220, "A C++ countdown crosses as the domain timer and casts back");
+
+    // The accounts module names a callback and a weak reference to an interface of the domain module.
+    const weakClock = domain.Clock.weaken(auditClock);
+    check(service.inspect((code) => code * 2, weakClock) === 510n && service.inspect(null, weakClock) === 500n, "A domain callback and a weak domain clock cross through the accounts module");
+
+    // The operations a derived interface inherits carry the containers, the callback and the stream of the domain module in both directions.
+    const users = [new domain.User(1n, "ann"), new domain.User(2n, "bo")];
+    const ledger = service.keep({
+        entries: (first) => (first === null ? users : [first]),
+        totals: (named) => (named.size === 0 ? { ok: false, error: "empty" } : { ok: true, value: [...named.values()] }),
+        notify: (notice) => (notice === null ? 0 : notice(4)),
+        async *changes() {
+            yield* users;
+        },
+        isSealed: () => true,
+    });
+    check(ledger instanceof accounts.AuditLedger && ledger instanceof domain.Ledger && ledger.isSealed(), "A JavaScript audit ledger comes back as a reference to a domain ledger");
+    check(ledger.entries(null).length === 2 && ledger.entries(users[1])[0].equals(users[1]), "Inherited operations carry an optional user and a list of users");
+    check(ledger.totals(new Map([["a", users[0]]])).value[0].name === "ann" && ledger.totals(new Map()).error === "empty", "An inherited operation carries a map and a result");
+    check(ledger.notify((code) => code + 1) === 5 && ledger.notify(null) === 0, "An inherited operation carries a domain callback");
+    const changes = [];
+
+    for await (const user of ledger.changes()) {
+        changes.push(user.name);
+    }
+
+    check(changes.join(",") === "ann,bo", "An inherited operation returns a stream of domain users");
 }

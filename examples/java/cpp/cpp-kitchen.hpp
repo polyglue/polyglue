@@ -82,6 +82,10 @@ class CppKitchen final : public Kitchen {
         return scale;
     }
 
+    std::shared_ptr<ColdLarder> keep(std::shared_ptr<ColdLarder> larder) override {
+        return larder;
+    }
+
     std::shared_ptr<::app::pantry::Timer> timer() override {
         return std::make_shared<CppOvenTimer>();
     }

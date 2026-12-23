@@ -1,4 +1,4 @@
-import domain.{User, Role, Clock, Timer, Tally};
+import domain.{User, Role, Clock, Timer, Tally, Ledger, Notice};
 
 record Account {
     owner: User;
@@ -13,6 +13,11 @@ interface AuditClock : Clock +cpp +js {
 /// A countdown that also reports what remains, inheriting the domain timer. Only C++ implements it.
 interface CountdownTimer : Timer +cpp {
     remaining(): int32;
+}
+
+/// A ledger that can be sealed, inheriting the domain ledger.
+interface AuditLedger : Ledger +cpp +js {
+    isSealed(): bool;
 }
 
 /// The accounts are implemented in C++ and use the types of the domain module.
@@ -40,4 +45,8 @@ interface Accounts +cpp {
     resend(clock: Clock): Clock;
     /// Returns a C++ countdown as a domain timer.
     timer(): Timer;
+    /// Returns the same ledger.
+    keep(ledger: AuditLedger): AuditLedger;
+    /// Answers the time of the clock with the notice added, or -1 when the clock is gone.
+    inspect(notice: optional<Notice>, clock: WeakRef<Clock>): int64;
 }

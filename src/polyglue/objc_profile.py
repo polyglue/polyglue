@@ -77,6 +77,8 @@ class ObjcProfile:
         imports = imports or {}
         # A declaration of a dependency keeps the Objective-C name its own module gives it, and that module's Clang module and private header declare it.
         self.external = {native_type.identity: imports[item.module] for item in plan.imports for native_type in item.types}
+        # The result classes an inherited operation names belong to the module that declares the operation.
+        self.containers = {name: imports[module] for name, module in plan.inherited_containers.items()}
         self.dependencies = sorted({imports[item.module].module: imports[item.module] for item in plan.imports}.values(), key=lambda dependency: dependency.module)
         # A base of another module is a class or a protocol here too, so a derived interface subclasses or refines it.
         self.call_only = frozenset(interface.cpp_name for interface in (*plan.interfaces, *(ancestor for interface in plan.interfaces for ancestor in interface.ancestors)) if not interface.callback and not interface.implementable_in("objc"))
@@ -258,7 +260,7 @@ class ObjcProfile:
             return f"NSSet<{self.boxed_type(native_type.set_key)}> *"
 
         if native_type.result_arguments:
-            return f"{self.prefix}{self.result_name(native_type)} *"
+            return f"{self.containers.get(native_type.c_name, self).prefix}{self.result_name(native_type)} *"
 
         if native_type.array_element is not None:
             return "NSArray<NSNumber *> *" if self.is_scalar_list(native_type) else f"{self.prefix}{self.array_name(native_type)} *"

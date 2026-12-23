@@ -121,7 +121,7 @@ internal static unsafe class PolyGlueCodecs
 {% endif %}
 
 {% endfor %}
-{% for packed in plan.record_lists + plan.keyed %}
+{% for packed in plan.packed_values %}
 {% set codec = profile.packed_codec(packed) %}
     private static readonly int[] Slots{{ codec.name }} = [{{ codec.slots | join(", ") }}];
 

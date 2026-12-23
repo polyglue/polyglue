@@ -108,6 +108,7 @@ def test_wasm_modules_import_the_helpers_of_their_dependencies(tmp_path):
     assert 'import { Badge, Clock, Role, User } from "domain";' in js
     bindings = [
         "polyglueInstancesUser = User[polyglueCodecKey].instances",
+        "polyglueProxyClock = Clock[polyglueCodecKey].proxy",
         "polyglueReadBadge = Badge[polyglueCodecKey].read",
         "polyglueReadClock = Clock[polyglueCodecKey].read",
         "polyglueReadUser = User[polyglueCodecKey].read",
@@ -119,7 +120,7 @@ def test_wasm_modules_import_the_helpers_of_their_dependencies(tmp_path):
     assert "export { polyglue" not in domain_js
     assert "    [polyglueCodecKey]: globalThis.Object.freeze({ contract: polyglueContract, read: polyglueReadBadge, write: polyglueWriteBadge, require: polyglueRequireBadge })," in domain_js
     assert "    static [polyglueCodecKey] = globalThis.Object.freeze({ contract: polyglueContract, read: polyglueReadUser, write: polyglueWriteUser, instances: polyglueInstancesUser });" in domain_js
-    assert "    static [polyglueCodecKey] = globalThis.Object.freeze({ contract: polyglueContract, read: polyglueReadClock, write: polyglueWriteClock });" in domain_js
+    assert "    static [polyglueCodecKey] = globalThis.Object.freeze({ contract: polyglueContract, proxy: polyglueProxyClock, read: polyglueReadClock, write: polyglueWriteClock });" in domain_js
     assert "    [polyglueCodecKey]: globalThis.Object.freeze({ contract: polyglueContract, require: polyglueRequireRole })," in domain_js
     assert "    bridge.checkContract(polyglueDependencyContract1);" in js
     assert 'entry: "_polyglue_wasm_check_contract_accounts"' in js

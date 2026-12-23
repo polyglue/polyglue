@@ -1,4 +1,4 @@
-import pantry.{Item, Measure, Diet, Scale, Timer, Tally};
+import pantry.{Item, Measure, Diet, Scale, Timer, Tally, Larder};
 
 /// How much a member may spend.
 enum Tier {
@@ -675,6 +675,11 @@ interface TareScale : Scale {
     tare(): int32;
 }
 
+/// A larder that is also cold, inheriting every operation of the pantry larder.
+interface ColdLarder : Larder {
+    degrees(): int32;
+}
+
 /// An oven timer that also reads its heat, inheriting the pantry timer. Only C++ implements it.
 interface OvenTimer : Timer +cpp {
     degrees(): int32;
@@ -705,4 +710,6 @@ interface Kitchen +cpp {
     reweigh(scale: Scale): Scale;
     /// Returns a C++ oven timer as a pantry timer.
     timer(): Timer;
+    /// Returns the same larder.
+    keep(larder: ColdLarder): ColdLarder;
 }

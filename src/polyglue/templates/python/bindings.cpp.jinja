@@ -1,5 +1,5 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, read_value, write_value, release_value %}
-{% set packed = plan.lists or plan.record_lists or plan.keyed %}
+{% set packed = plan.lists or profile.glue.record_lists or profile.glue.keyed %}
 {% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
 {% from "native-async-provider.cpp.jinja" import provide_async with context %}
@@ -38,7 +38,7 @@
 {% if packed %}
 #include <polyglue/list-views.hpp>
 {% endif %}
-{% if plan.record_lists or plan.keyed %}
+{% if profile.glue.record_lists or profile.glue.keyed %}
 #include <polyglue/record-list-words.hpp>
 {% endif %}
 
@@ -52,11 +52,11 @@ class WordBridge {
 {{ codec(layout, profile, jni=false, packed_lists=packed | length > 0) | trim }}
 
 {% endfor %}
-{% for list in plan.record_lists %}
+{% for list in profile.glue.record_lists %}
 {{ record_list_codec(list, profile) | trim }}
 
 {% endfor %}
-{% for keyed in plan.keyed %}
+{% for keyed in profile.glue.keyed %}
 {{ keyed_codec(keyed, profile) | trim }}
 
 {% endfor %}

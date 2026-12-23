@@ -638,6 +638,10 @@ std::shared_ptr<app::rates::RateSource> app::ledger::Ledger::resend(std::shared_
     return source;
 }
 
+std::shared_ptr<app::ledger::CityBoard> app::ledger::Ledger::keep(std::shared_ptr<CityBoard> board) {
+    return board;
+}
+
 std::shared_ptr<app::rates::Feed> app::ledger::Ledger::feed() {
     return std::make_shared<CppLiveFeed>();
 }

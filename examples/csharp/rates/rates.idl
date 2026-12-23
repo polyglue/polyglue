@@ -29,6 +29,13 @@ interface Feed +cpp {
     latency(): int32;
 }
 
+/// A board of rates. Another module that inherits it passes the containers and the stream of this module.
+interface Board +cpp +csharp {
+    stock(first: optional<Rate>): list<Rate>;
+    named(rates: map<string, Rate>): Result<list<Rate>, string>;
+    updates(): Stream<Rate>;
+}
+
 /// How often a value was seen.
 record Tally<T> {
     value: T;

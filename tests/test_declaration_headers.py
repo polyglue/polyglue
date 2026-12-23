@@ -105,6 +105,16 @@ def test_a_stored_callback_can_name_a_callback_of_another_header(tmp_path):
     assert included(tmp_path / "out/shop/job.hpp") == ["job.h", "outer.hpp"]
 
 
+def test_a_record_and_the_callback_it_holds_share_a_header_when_they_name_each_other(tmp_path):
+    source = "callback Finished(job: Job): int32; record Job { finished: optional<Finished>; stopped: optional<Finished>; } interface Runner { run(job: Job): int32; }"
+    Compiler.from_file(module(tmp_path / "module", source)).generate("cpp", tmp_path / "out")
+    header = (tmp_path / "out/shop/job.hpp").read_text(encoding="utf-8")
+
+    # The record is declared first, then the callback that takes it, once for both fields, and then the record that holds the callback.
+    assert header.count("using Finished = ") == 1
+    assert header.index("struct Job;") < header.index("using Finished = ") < header.index("struct Job {")
+
+
 @pytest.mark.parametrize("target", ["java", "kotlin", "dart", "wasm", "objc", "python", "csharp"])
 def test_the_copies_of_a_c_header_in_one_app_agree(tmp_path, target):
     source = "enum Size { Small = 1 } record Item { name: string; size: Size; } callback Changed(item: Item): void; interface Cart +cpp { static create(): Cart; watch(changed: Changed): void; items(): list<Item>; }"

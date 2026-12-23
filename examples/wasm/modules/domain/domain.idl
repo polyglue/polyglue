@@ -18,6 +18,17 @@ interface Timer +cpp {
     seconds(): int32;
 }
 
+/// Answers a code with another number.
+callback Notice(code: int32): int32;
+
+/// A ledger of the domain. The accounts module inherits every operation, with the containers and the stream of the domain.
+interface Ledger +cpp +js {
+    entries(first: optional<User>): list<User>;
+    totals(users: map<string, User>): Result<list<User>, string>;
+    notify(notice: optional<Notice>): int32;
+    changes(): Stream<User>;
+}
+
 /// How often a value was seen.
 record Tally<T> {
     value: T;

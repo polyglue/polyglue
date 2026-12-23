@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <polyglue/weak-ref.hpp>
 #include <string>
 #include <vector>
 
@@ -74,6 +75,15 @@ class CppAccounts final : public Accounts {
 
     std::shared_ptr<domain::Timer> timer() override {
         return std::make_shared<CppCountdownTimer>();
+    }
+
+    std::shared_ptr<AuditLedger> keep(std::shared_ptr<AuditLedger> ledger) override {
+        return ledger;
+    }
+
+    int64_t inspect(std::optional<domain::Notice> notice, polyglue::WeakRef<domain::Clock> clock) override {
+        const auto locked = clock.lock();
+        return locked ? locked->now() + (notice ? (*notice)(5) : 0) : -1;
     }
 
    private:

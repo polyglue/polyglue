@@ -27,7 +27,7 @@ TIME_HELPERS = {"PolyGlueDate", "PolyGlueTimestamp"}
 PUBLIC_NAMES = {"ImplementableServiceType", "PolyGlue", "PolyGlueAsyncCall", "PolyGlueData", "PolyGlueError", "PolyGlueErrorDetails", "PolyGlueStatus", "PolyGlueWeakRef", "ServiceObservation", "ServiceRegistry", "ServiceType"}
 RESERVED_TYPES = PUBLIC_NAMES | TIME_HELPERS
 # The fields of the private codec each kind of declaration carries for the modules that import it.
-CODEC_FIELDS = {"variant": ("read", "write", "require"), "record": ("read", "write", "instances"), "enum": ("require",), "interface": ("read", "write")}
+CODEC_FIELDS = {"variant": ("read", "write", "require"), "record": ("read", "write", "instances"), "enum": ("require",), "interface": ("proxy", "read", "write"), "callback": ("adopt", "hold", "lend", "receive", "transfer")}
 # TypeScript declarations name parameters after the IDL, so a parameter cannot use a word that strict JavaScript reserves.
 RESERVED_PARAMETERS = frozenset(
     {
@@ -202,15 +202,14 @@ class WasmProfile:
         if native_type.nominal:
             return "enum"
 
-        return "interface"
+        return "callback" if native_type.callback else "interface"
 
     # The fields of a declaration's private codec with the module functions behind them. Their names are deterministic, so an importing module binds them under the same names.
     @staticmethod
     def codec(name: str, kind: str) -> list[tuple[str, str]]:
-        functions = {"read": f"polyglueRead{name}", "write": f"polyglueWrite{name}", "require": f"polyglueRequire{name}", "instances": f"polyglueInstances{name}"}
-        return [(field, functions[field]) for field in CODEC_FIELDS[kind]]
+        return [(field, f"polyglue{field.capitalize()}{name}") for field in CODEC_FIELDS[kind]]
 
-    # The private codec a declaration carries under a symbol key the module does not export: the module contract and the functions that read, write and check its values. The TypeScript declarations leave it out.
+    # The private codec a declaration carries under a symbol key the module does not export: the module contract and the functions that move and check its values. The TypeScript declarations leave it out.
     @staticmethod
     def codec_value(name: str, kind: str) -> str:
         fields = "".join(f", {field}: {function}" for field, function in WasmProfile.codec(name, kind))
@@ -246,6 +245,18 @@ class WasmProfile:
     @staticmethod
     def keyed(plan: NativePlan) -> list[NativeType]:
         return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.set_key is not None]
+
+    # The kinds of containers the scripts of a module convert, also those an operation inherited from another module passes, which decide the helpers a script imports.
+    @staticmethod
+    def containers(plan: NativePlan) -> frozenset[str]:
+        found = set()
+
+        for native_type in plan.named_types:
+            kinds = {"optional": native_type.optional_payload, "result": native_type.result_arguments, "records": native_type.record_element, "keyed": native_type.set_key, "array": native_type.array_element, "list": native_type.list_element}
+            found.update(kind for kind, part in kinds.items() if part)
+            found.update({"callback"} if native_type.callback and native_type.lifetime == "stored" else ())
+
+        return frozenset(found)
 
     # A bundle imports the uuid helpers only when one of its types names a uuid.
     @staticmethod

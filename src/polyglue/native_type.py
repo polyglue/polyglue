@@ -59,6 +59,14 @@ class NativeType:
         words = re.findall(r"[A-Za-z0-9]+", " ".join(self.identity))
         return "".join(word[:1].upper() + word[1:] for word in words) + "Codec"
 
+    # The C name of an optional value, result, list, set, map or stream, which each module that writes one declares for itself. Any other type has none.
+    @property
+    def container_name(self) -> str:
+        if self.stream:
+            return self.stream
+
+        return self.c_name if self.optional_payload or self.result_arguments or self.record_element or self.set_key else ""
+
     # A DataView or MutableDataView borrows memory only for the synchronous call that receives it (section 12.1).
     @property
     def scoped_view(self) -> bool:

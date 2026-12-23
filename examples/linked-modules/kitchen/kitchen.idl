@@ -1,4 +1,4 @@
-import pantry.{Item, Measure, Diet, Scale, Timer, Tally};
+import pantry.{Item, Measure, Diet, Scale, Timer, Tally, Larder};
 
 record Portion {
     item: Item;
@@ -11,6 +11,11 @@ record Portion {
 /// A scale that also tares, inheriting the pantry scale. Any language can implement it.
 interface TareScale : Scale {
     tare(): int32;
+}
+
+/// A larder that is also cold, inheriting every operation of the pantry larder.
+interface ColdLarder : Larder {
+    degrees(): int32;
 }
 
 /// An oven timer that also reads its heat, inheriting the pantry timer. Only C++ implements it.
@@ -42,4 +47,6 @@ interface Kitchen +cpp {
     reweigh(scale: Scale): Scale;
     /// Returns a C++ oven timer as a pantry timer.
     timer(): Timer;
+    /// Returns the same larder.
+    keep(larder: ColdLarder): ColdLarder;
 }

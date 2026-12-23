@@ -37,6 +37,13 @@ interface Clock {
     now(): int64;
 }
 
+/// The containers of these operations belong to the domain module, also when another module inherits them.
+interface Meter {
+    readings(first: optional<Refund>): list<Refund>;
+    totals(refunds: map<string, Refund>): Result<list<Refund>, string>;
+    changes(): Stream<Refund>;
+}
+
 /// How often a value was seen.
 record Tally<T> {
     value: T;

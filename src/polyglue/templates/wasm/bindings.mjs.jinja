@@ -1,5 +1,6 @@
+{% set containers = profile.containers(plan) %}
 {% if plan.has_owned_values %}
-import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes{% if plan.lists %}, snapshotValueList{% endif %} } from "./support/wasm/byte-values.mjs";
+import { requireText, {% if "array" in containers %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes{% if "list" in containers %}, snapshotValueList{% endif %} } from "./support/wasm/byte-values.mjs";
 {% endif %}
 import { PolyGlueData{% if profile.uses_buffers(plan) %}, borrowData, lendData, receiveData, requireData, sendData{% endif %} } from "./support/wasm/polyglue-data.mjs";
 import { PolyGlueWeakRef{% if profile.uses_weak(plan) %}, receiveWeak, requireWeak, sendWeak{% endif %}{% if plan.weak_targets %}, weakenReference{% endif %} } from "./support/wasm/polyglue-weak-ref.mjs";
@@ -24,7 +25,7 @@ import { {{ name }} } from "{{ specifier }}";
 {% for specifier, names, entry in profile.dependency_imports(plan) %}
 import { {{ names | join(", ") }} } from "{{ specifier }}";
 {% endfor %}
-import { decodeBoolean, decodeFloat, decodeInteger, {% if profile.keyed(plan) %}decodeMap, {% endif %}{% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}{% if profile.keyed(plan) %}decodeSet, {% endif %}{% if profile.uses_uuid(plan) %}decodeUuid, {% endif %}encodeFloat{% if profile.uses_uuid(plan) %}, encodeUuid{% endif %}{% if profile.protects_cases(plan) %}, protectedPayload{% endif %}{% if profile.record_lists(plan) %}, requireArray{% endif %}, requireBoolean{% if profile.keyed(plan) %}, requireEntries{% endif %}, requireFloat, requireInteger{% if profile.keyed(plan) %}, requireKeys{% endif %}{% if profile.record_lists(plan) %}, requireList{% endif %}{% if profile.keyed(plan) %}, requireMap{% endif %}, {% if plan.stored_callbacks %}requireFunction, {% endif %}requireObject, requireRecord{% if plan.results %}, requireResult{% endif %}{% if profile.keyed(plan) %}, requireSet{% endif %}{% if profile.uses_uuid(plan) %}, requireUuid{% endif %}{% if plan.results %}, snapshotResult{% endif %} } from "./support/wasm/word-values.mjs";
+import { decodeBoolean, decodeFloat, decodeInteger, {% if "keyed" in containers %}decodeMap, {% endif %}{% if "optional" in containers %}decodeOptional, {% endif %}{% if "result" in containers %}decodeResult, {% endif %}{% if "keyed" in containers %}decodeSet, {% endif %}{% if profile.uses_uuid(plan) %}decodeUuid, {% endif %}encodeFloat{% if profile.uses_uuid(plan) %}, encodeUuid{% endif %}{% if profile.protects_cases(plan) %}, protectedPayload{% endif %}{% if "records" in containers %}, requireArray{% endif %}, requireBoolean{% if "keyed" in containers %}, requireEntries{% endif %}, requireFloat, requireInteger{% if "keyed" in containers %}, requireKeys{% endif %}{% if "records" in containers %}, requireList{% endif %}{% if "keyed" in containers %}, requireMap{% endif %}, {% if "callback" in containers %}requireFunction, {% endif %}requireObject, requireRecord{% if "result" in containers %}, requireResult{% endif %}{% if "keyed" in containers %}, requireSet{% endif %}{% if profile.uses_uuid(plan) %}, requireUuid{% endif %}{% if "result" in containers %}, snapshotResult{% endif %} } from "./support/wasm/word-values.mjs";
 
 export { PolyGlue, PolyGlueData, PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp, PolyGlueWeakRef, ServiceRegistry };
 
@@ -171,7 +172,7 @@ function polyglueWrite{{ record.type.cpp_name }}(input, words, offset{% if recor
 export const {{ alias.cpp_name }} = {{ alias.type.cpp_name }};
 
 {% endfor %}
-{% for stream in plan.streams %}
+{% for stream in plan.served_streams %}
 {% set element = stream.stream_element %}
 // The private helpers of {{ profile.js_type(stream) }}: a caller reads a native stream as an AsyncIterable, and a JavaScript implementation hands its AsyncIterable to native code.
 function polyglueStream{{ profile.stream_name(stream) }}(bridge, words, offset) {
@@ -363,6 +364,9 @@ function polyglueHold{{ interface.cpp_name }}(exchange, words, offset) {
     exchange.lent.push(token);
     return polyglueCallable{{ interface.cpp_name }}(exchange.bridge, token);
 }
+
+// TypeScript declares {{ interface.cpp_name }} as a function type only. This object carries its private codec to the modules that import it.
+export const {{ interface.cpp_name }} = globalThis.Object.freeze({ [polyglueCodecKey]: {{ profile.codec_value(interface.cpp_name, "callback") }} });
 {% elif not interface.pure_static %}
 {% if implementable %}
 /** The class of {{ interface.cpp_name }}. It names the service slot for `services.set`, `get` and `observe`, a JavaScript implementation may extend it, and every reference a PolyGlue call returns is an instance of it. */

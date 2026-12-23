@@ -29,6 +29,7 @@ import polyglue.example.ledger.Brand;
 import polyglue.example.ledger.Cashier;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clinic;
+import polyglue.example.ledger.ColdLarder;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Crowd;
 import polyglue.example.ledger.Darkroom;
@@ -593,7 +594,7 @@ public final class LedgerChecks {
     }
 
     // The ledger module imports the pantry module, so Java passes its records, enums, flags and interfaces through ledger operations in both directions.
-    private static void verifyImports() {
+    private static void verifyImports() throws InterruptedException, TimeoutException {
         Kitchen kitchen = Kitchen.create();
         Item flour = new Item("flour", 100);
         Item sugar = new Item("sugar", 5);
@@ -627,6 +628,13 @@ public final class LedgerChecks {
         Timer timer = kitchen.timer();
         OvenTimer oven = OvenTimer.cast(timer);
         check(timer.seconds() == 90 && oven != null && oven.degrees() == 220, "A C++ oven timer crosses as the pantry timer and casts back");
+
+        ColdLarder larder = kitchen.keep(new JavaLarder(List.of(flour, sugar)));
+        check(larder.degrees() == 4 && larder.stock(null).equals(List.of(flour, sugar)) && larder.stock(sugar).equals(List.of(sugar)), "Inherited operations carry an optional item and a list of the pantry module");
+        check(larder.named(Map.of("a", flour)).equals(new PolyGlueResult.Success<>(List.of(flour))) && larder.named(Map.of()).equals(new PolyGlueResult.Failure<>("empty")), "An inherited operation carries a map and a result of the pantry module");
+        Collector<Item> deliveries = new Collector<>(10);
+        larder.deliveries().subscribe(deliveries);
+        check(deliveries.await().items().equals(List.of(flour, sugar)), "An inherited operation returns a stream of the pantry module");
     }
 
     private static void verifyReferences() throws InterruptedException, ExecutionException, TimeoutException {

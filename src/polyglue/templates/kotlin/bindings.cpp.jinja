@@ -659,7 +659,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
 
 {% endif %}
 {% endfor %}
-{% for stream in plan.streams %}
+{% for stream in plan.served_streams %}
 {% set element = stream.stream_element %}
 {% set width = profile.layout.width(element) %}
 {% set slots = profile.layout.byte_slots(element) %}

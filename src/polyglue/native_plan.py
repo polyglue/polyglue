@@ -70,6 +70,28 @@ class NativePlan:
     def record_lists(self) -> tuple[NativeType, ...]:
         return tuple(value for value in self.value_layouts if isinstance(value, NativeType) and value.record_element is not None)
 
+    # The streams the managed code of this module reads and produces: its own, and those an operation inherited from another module returns.
+    @property
+    def served_streams(self) -> tuple[NativeType, ...]:
+        served = {stream.stream: stream for stream in self.streams}
+
+        for operation in (operation for interface in self.interfaces for ancestor in interface.ancestors for operation in ancestor.operations):
+            if operation.result.stream:
+                served.setdefault(operation.result.stream, operation.result)
+
+        return tuple(served.values())
+
+    # The lists of nominal values, sets and maps the managed code of this module packs: its own, and those an operation inherited from another module passes.
+    @property
+    def packed_values(self) -> tuple[NativeType, ...]:
+        packed = {native_type.c_name: native_type for native_type in (*self.record_lists, *self.keyed)}
+
+        for native_type in self.named_types:
+            if native_type.record_element is not None or native_type.set_key is not None:
+                packed.setdefault(native_type.c_name, native_type)
+
+        return tuple(packed.values())
+
     # The layouts a word glue writes a codec for, each once. A result inside a record is both a value layout and a result, and packed lists, sets and maps have codecs of their own.
     @property
     def word_codecs(self) -> tuple[NativeRecord | NativeType, ...]:
@@ -141,6 +163,18 @@ class NativePlan:
                 roots.extend(argument.type for argument in operation.arguments)
 
         return NativePlan.reached(roots)
+
+    # The module of each container that an inherited operation passes, by its C name. The module that declares the operation converts the container in its own headers.
+    @property
+    def inherited_containers(self) -> dict[str, tuple[str, ...]]:
+        found: dict[str, tuple[str, ...]] = {}
+
+        for ancestor in (ancestor for interface in self.interfaces for ancestor in interface.ancestors):
+            module = tuple(ancestor.identity.split(".")[:-1])
+            types = NativePlan.reached(native_type for operation in ancestor.operations for native_type in (operation.result, *(argument.type for argument in operation.arguments)))
+            found.update((native_type.container_name, module) for native_type in types if native_type.container_name and module != self.module)
+
+        return found
 
     # The names of the members of the C++ types this module declares: fields, cases and operations, also inherited ones. A type with one of these names is hidden inside the type that has the member.
     @property

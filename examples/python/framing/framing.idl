@@ -20,6 +20,13 @@ interface Hanger +cpp +python {
     hang(title: string, mat: Mat): string;
 }
 
+/// A crate of mats. Another module that inherits it passes the containers and the stream of this module.
+interface Crate +cpp +python {
+    stock(first: optional<Mat>): list<Mat>;
+    named(mats: map<string, Mat>): Result<list<Mat>, string>;
+    deliveries(): Stream<Mat>;
+}
+
 /// How often a value was seen.
 record Tally<T> {
     value: T;

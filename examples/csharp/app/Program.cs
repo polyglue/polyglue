@@ -319,6 +319,19 @@ public static class Program
         ServiceRegistry.Set<Account>(new CSharpTrust());
         Expect.True(Ledger.IsTrust(ServiceRegistry.Get<Account>()), "A C# trust stored as an account keeps its trust view");
         ServiceRegistry.Clear<Account>();
+
+        Rate[] rates = [new Rate("EUR/BRL", 5400, Quote.Spot), new Rate("USD/BRL", 5000, Quote.Forward)];
+        var board = Ledger.Keep(new CSharpBoard(rates));
+        Expect.True(board.City() == "Curitiba" && board.Stock(null).SequenceEqual(rates) && board.Stock(rates[1]).SequenceEqual(rates[1..]), "Inherited operations carry an optional rate and a list of the rates module");
+        Expect.True(board.Named(new Dictionary<string, Rate> { ["a"] = rates[0] }).Value.SequenceEqual(rates[..1]) && board.Named(new Dictionary<string, Rate>()).Error == "empty", "An inherited operation carries a map and a result of the rates module");
+        var updates = new List<Rate>();
+
+        await foreach (var rate in board.Updates())
+        {
+            updates.Add(rate);
+        }
+
+        Expect.True(updates.SequenceEqual(rates), "An inherited operation returns a stream of the rates module");
     }
 
     // Interface references cross inside records, optionals, results and variants, adopted by a caller and retained and transferred by a C# implementation.

@@ -1,4 +1,4 @@
-import domain.{User, Role, Clock, Tally, Shade, Size, Shipment, Refund, Bell, Notice};
+import domain.{User, Role, Clock, Tally, Shade, Size, Shipment, Refund, Bell, Notice, Meter};
 
 record Account {
     owner: User;
@@ -27,6 +27,11 @@ interface Catalog {
 /// A clock that also measures elapsed time, inheriting the domain module's clock.
 interface Stopwatch : Clock {
     elapsed(): int64;
+}
+
+/// A meter that inherits operations over containers of the domain module's records.
+interface Gauge : Meter {
+    level(): int32;
 }
 
 interface Users {
