@@ -1,13 +1,17 @@
 #include <polyglue/async.h>
 #include <polyglue/cancellation.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <barrier>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <semaphore>
 #include <thread>
+#include <vector>
 
 #include "callback-gate.hpp"
 
@@ -377,6 +381,47 @@ class AsyncRacesTest {
         CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
     }
 
+    // Threads that start one prepared operation together enter the provider once, and every other start learns that the right is used.
+    static void verifyStartRace() {
+        for (unsigned iteration = 0; iteration < 32; ++iteration) {
+            Fixture fixture;
+            abi::Token context{};
+            CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
+            const auto prepared = prepare(context, fixture);
+            std::array<abi::Token, 4> operations{};
+            std::array<abi::Status, 4> outcomes{};
+            std::barrier gate(static_cast<std::ptrdiff_t>(outcomes.size()));
+            std::vector<std::thread> callers;
+
+            for (std::size_t index = 0; index < outcomes.size(); ++index) {
+                // clang-format off
+                callers.emplace_back([&, index] {
+                    gate.arrive_and_wait();
+                    outcomes[index] = polyglue_async_start(prepared, &operations[index], nullptr);
+                });
+                // clang-format on
+            }
+
+            for (auto& caller : callers) {
+                caller.join();
+            }
+
+            CHECK(std::count(outcomes.begin(), outcomes.end(), Status::Ok) == 1 && std::count(outcomes.begin(), outcomes.end(), Status::InvalidState) == 3);
+            CHECK(fixture.entries == 1);
+            endExecution(fixture);
+
+            for (std::size_t index = 0; index < outcomes.size(); ++index) {
+                CHECK((outcomes[index] == Status::Ok) == (operations[index].ticket != 0));
+                CHECK(outcomes[index] != Status::Ok || polyglue_async_operation_release(operations[index], nullptr) == Status::Ok);
+            }
+
+            CHECK(fixture.argumentDestroys == 1 && fixture.providerDestroys == 1);
+            CHECK(polyglue_async_prepared_release(prepared, nullptr) == Status::Ok);
+            CHECK(polyglue_context_close(context, nullptr) == Status::Ok);
+            CHECK(polyglue_context_release(context, nullptr) == Status::Ok);
+        }
+    }
+
     static void verifyCloseRace() {
         for (unsigned iteration = 0; iteration < 32; ++iteration) {
             Fixture fixture;
@@ -423,5 +468,6 @@ int main() {
     AsyncRacesTest::verifyNotificationOnClose();
     AsyncRacesTest::verifyNotificationOnMissingCompletion();
     AsyncRacesTest::verifyDelayedCompletion();
+    AsyncRacesTest::verifyStartRace();
     AsyncRacesTest::verifyCloseRace();
 }
