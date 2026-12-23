@@ -28,19 +28,21 @@ class StreamSignal {
     }
 
    private:
-    static void POLYGLUE_CALL wake(void* data) noexcept {
-        auto& signal = **static_cast<std::shared_ptr<StreamSignal>*>(data);
+    static void POLYGLUE_CALL wake(void* data) noexcept { (*static_cast<std::shared_ptr<StreamSignal>*>(data))->notify(); }
 
-        {
-            const std::lock_guard lock(signal.storedMutex);
-            signal.storedReady = true;
-        }
-
-        signal.changed.notify_all();
-    }
-
+    // The runtime drops a watch unrun when this side ends or cancels the stream from another thread, so the waiter wakes then too and finds the stream over.
     static void POLYGLUE_CALL destroy(void* data) noexcept {
         const std::unique_ptr<std::shared_ptr<StreamSignal>> owned(static_cast<std::shared_ptr<StreamSignal>*>(data));
+        (*owned)->notify();
+    }
+
+    void notify() noexcept {
+        {
+            const std::lock_guard lock(storedMutex);
+            storedReady = true;
+        }
+
+        changed.notify_all();
     }
 
     std::mutex storedMutex;

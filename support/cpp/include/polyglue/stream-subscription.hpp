@@ -40,8 +40,8 @@ class StreamSubscription {
         detail::RuntimeCall runtime;
         runtime.require(polyglue_stream_request(storedSubscription, count, runtime.details()));
 
-        // The core rejects a request that would overflow its demand, so this sum stays in range.
-        outstandingDemand += count;
+        // The core counts only the demand its producer has not used, so this count of undelivered items saturates instead of wrapping to zero.
+        outstandingDemand = count > UINT64_MAX - outstandingDemand ? UINT64_MAX : outstandingDemand + count;
     }
 
     void cancel() {

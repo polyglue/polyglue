@@ -4,7 +4,6 @@
 #include <polyglue/stream.h>
 
 #include <cstdint>
-#include <deque>
 #include <memory>
 #include <mutex>
 #include <polyglue/status.hpp>
@@ -14,6 +13,7 @@
 #include "context.hpp"
 #include "notification.hpp"
 #include "resource-budget.hpp"
+#include "stream-queue.hpp"
 
 namespace polyglue {
 
@@ -21,7 +21,6 @@ namespace polyglue {
 // source and subscription tickets. Every foreign callback runs after the stream lock is released.
 class Stream {
    public:
-    // The constructor may throw, because libstdc++ allocates while it default-constructs the queue. The runtime builds a stream where an allocation failure becomes RESOURCE_EXHAUSTED.
     Stream(std::shared_ptr<Context> context, std::uint32_t capacity) : storedContext(std::move(context)), storedCapacity(capacity), storedBytes(storedContext->limits.limit(ContextBudget::streamQueuedBytes), &storedContext->queuedBytes) {
         storedCounted = storedContext->reserve(ContextCounter::streams);
     }
@@ -30,6 +29,7 @@ class Stream {
         release(storedQueue);
         release(storedFailure);
 
+        // Every watch already ran or was dropped, because a released side ends or cancels the stream and a watch of a stream that is over runs at once.
         if (storedCounted) {
             storedContext->retire(storedContext->liveStreams);
         }
@@ -102,14 +102,13 @@ class Stream {
                 return Status::NotReady;
             }
 
-            storedQueue.push_back(item);
+            storedQueue.prepare();
 
             if (!storedBytes.reserve(item.size)) {
-                storedQueue.pop_back();
                 return Status::ResourceExhausted;
             }
 
-            item = {};
+            storedQueue.push(std::exchange(item, {}));
             storedRefused = 0;
             --storedDemand;
             ready.swap(consumerReady);
@@ -122,8 +121,9 @@ class Stream {
     // A failure may carry the producer's error details, which the end event hands to the consumer. The stream takes them only when the end is accepted.
     Status end(Status status, abi::AsyncPayload& failure) {
         Notification ready;
-        Notification dropped;
-        std::deque<abi::AsyncPayload> released;
+        Notification unread;
+        Notification uncancelled;
+        StreamQueue released;
 
         {
             const std::lock_guard lock(storedMutex);
@@ -146,7 +146,9 @@ class Stream {
                 released.swap(storedQueue);
             }
 
-            dropped.swap(producerCancelled);
+            // The producer that ends the stream has nothing left to wait for, so its watches drop unrun.
+            unread.swap(producerReady);
+            uncancelled.swap(producerCancelled);
             ready.swap(consumerReady);
         }
 
@@ -167,8 +169,7 @@ class Stream {
             }
 
             if (!storedQueue.empty()) {
-                event = {abi::streamItem, Status::Ok, storedQueue.front()};
-                storedQueue.pop_front();
+                event = {abi::streamItem, Status::Ok, storedQueue.pop()};
                 storedBytes.release(event.item.size);
                 ready.swap(producerReady);
             } else if (ended && !storedDelivered) {
@@ -183,43 +184,19 @@ class Stream {
         return status;
     }
 
-    Status cancel() {
-        Notification ready;
-        Notification cancelled;
-        Notification dropped;
-        std::deque<abi::AsyncPayload> released;
-        abi::AsyncPayload failure{};
+    // The reader stops the stream itself, so its own watch drops unrun and the producer learns at once.
+    Status cancel() { return stop(false); }
 
-        {
-            const std::lock_guard lock(storedMutex);
+    // The context closes. Nobody can continue the stream, so a watch of either side runs and finds it cancelled.
+    void close() { (void)stop(true); }
 
-            if (storedCancelled || storedDelivered) {
-                return Status::InvalidState;
-            }
-
-            storedCancelled = true;
-            storedDemand = 0;
-            released.swap(storedQueue);
-            failure = std::exchange(storedFailure, {});
-            dropped.swap(consumerReady);
-            ready.swap(producerReady);
-            cancelled.swap(producerCancelled);
-        }
-
-        release(released);
-        release(failure);
-        cancelled.dispatch();
-        ready.dispatch();
-        return Status::Ok;
-    }
-
-    // A watch fires once. It fires at once when progress is already possible, otherwise on the next change.
+    // A watch fires once. It fires at once when progress is already possible or the stream is over, because the next call then answers, otherwise on the next change.
     Status watchConsumer(abi::Notification& notification) {
-        return watch(notification, consumerReady, [this] { return storedCancelled || !storedQueue.empty() || (ended && !storedDelivered); });
+        return watch(notification, consumerReady, [this] { return storedCancelled || ended || !storedQueue.empty(); });
     }
 
     Status watchProducer(abi::Notification& notification) {
-        return watch(notification, producerReady, [this] { return storedCancelled || (subscribed && storedDemand > 0 && storedQueue.size() < storedCapacity && storedBytes.admits(storedRefused)); });
+        return watch(notification, producerReady, [this] { return storedCancelled || ended || (subscribed && storedDemand > 0 && storedQueue.size() < storedCapacity && storedBytes.admits(storedRefused)); });
     }
 
     // Tells the producer that nobody will read the stream, even while its consumer still has demand. It fires before the demand watch, so a producer woken by a cancellation already knows it. An ended stream has nothing left to stop.
@@ -267,6 +244,41 @@ class Stream {
     bool counted() const noexcept { return storedCounted; }
 
    private:
+    Status stop(bool wakesConsumer) {
+        Notification ready;
+        Notification cancelled;
+        Notification consumer;
+        StreamQueue released;
+        abi::AsyncPayload failure{};
+
+        {
+            const std::lock_guard lock(storedMutex);
+
+            if (storedCancelled || storedDelivered) {
+                return Status::InvalidState;
+            }
+
+            storedCancelled = true;
+            storedDemand = 0;
+            released.swap(storedQueue);
+            failure = std::exchange(storedFailure, {});
+            consumer.swap(consumerReady);
+            ready.swap(producerReady);
+            cancelled.swap(producerCancelled);
+        }
+
+        release(released);
+        release(failure);
+        cancelled.dispatch();
+        ready.dispatch();
+
+        if (wakesConsumer) {
+            consumer.dispatch();
+        }
+
+        return Status::Ok;
+    }
+
     template <typename Ready>
     Status watch(abi::Notification& notification, Notification& slot, Ready readyNow) {
         Notification fire;
@@ -289,14 +301,13 @@ class Stream {
         return Status::Ok;
     }
 
-    void release(std::deque<abi::AsyncPayload>& items) noexcept {
-        for (auto& item : items) {
+    void release(StreamQueue& items) noexcept {
+        while (!items.empty()) {
+            auto item = items.pop();
             const auto size = item.size;
             release(item);
             storedBytes.release(size);
         }
-
-        items.clear();
     }
 
     static void release(abi::AsyncPayload& item) noexcept {
@@ -309,7 +320,7 @@ class Stream {
 
     std::shared_ptr<Context> storedContext;
     std::mutex storedMutex;
-    std::deque<abi::AsyncPayload> storedQueue;
+    StreamQueue storedQueue;
     const std::uint32_t storedCapacity;
     bool storedCounted = false;
     // The bytes of the queued items, which are guarded by the stream lock except when dropped items return them.
