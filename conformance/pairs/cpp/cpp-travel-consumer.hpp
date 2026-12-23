@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "cpp-recorder.hpp"
+#include "cpp-waiter.hpp"
 #include "pairs.hpp"
 
 namespace conformance::pairs {
@@ -36,7 +37,7 @@ class CppTravelConsumer {
         const auto sent = CppRecorder::failure([this] { storedPartner->nextMark(hosts::Mark("pin", -1.0)); });
         const auto received = CppRecorder::failure([this] { storedPartner->wrongMark(); });
         requireType(sent == polyglue::Status::ConversionFailed && received == polyglue::Status::ConversionFailed && rejectsRecords(), "invalid-input");
-        requireType(storedPartner->keptMark() == hosts::Mark("pin+", 3.0) && storedPartner->laterMark(hosts::Mark("late", 2.0)).get() == hosts::Mark("late+", 4.0), "lifetime");
+        requireType(storedPartner->keptMark() == hosts::Mark("pin+", 3.0) && CppWaiter::answer(storedPartner->laterMark(hosts::Mark("late", 2.0))) == hosts::Mark("late+", 4.0), "lifetime");
         requireType(storedPartner->twice(hosts::Distance(21.5)) == hosts::Distance(43.0), "separate-module-import");
     }
 
@@ -45,8 +46,8 @@ class CppTravelConsumer {
         const auto gauge = [](double width) { return rails::Gauge{units::Width{hosts::Distance(width)}}; };
         const roads::Road wrong{"A1", units::Span{"north", hosts::Distance(-1.0)}};
         const auto sent = CppRecorder::failure([this, &wrong] { storedPartner->widen(wrong); });
-        const auto started = CppRecorder::failure([this, &gauge] { storedPartner->wrongGauge(gauge(-1.0)).get(); });
-        const auto received = CppRecorder::failure([this, &gauge] { storedPartner->wrongGauge(gauge(1.0)).get(); });
+        const auto started = CppRecorder::failure([this, &gauge] { CppWaiter::answer(storedPartner->wrongGauge(gauge(-1.0))); });
+        const auto received = CppRecorder::failure([this, &gauge] { CppWaiter::answer(storedPartner->wrongGauge(gauge(1.0))); });
         return sent == polyglue::Status::ConversionFailed && started == polyglue::Status::ConversionFailed && received == polyglue::Status::ConversionFailed;
     }
 

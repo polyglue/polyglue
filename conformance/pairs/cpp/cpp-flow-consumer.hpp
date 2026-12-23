@@ -1,7 +1,6 @@
 #ifndef CONFORMANCE_PAIRS_CPP_FLOW_CONSUMER_HPP
 #define CONFORMANCE_PAIRS_CPP_FLOW_CONSUMER_HPP
 
-#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,6 +11,7 @@
 #include "cpp-model-equality.hpp"
 #include "cpp-model-partner.hpp"
 #include "cpp-recorder.hpp"
+#include "cpp-waiter.hpp"
 #include "pairs.hpp"
 
 namespace conformance::pairs {
@@ -23,11 +23,14 @@ class CppFlowConsumer {
 
     void verify() const {
         verifyCategories();
-        verifyThread();
         verifyCompletion();
         verifyCancellation();
         verifyEnds();
         verifyDemand();
+
+        if constexpr (CppWaiter::hasThreads) {
+            verifyThread();
+        }
     }
 
    private:
@@ -38,10 +41,10 @@ class CppFlowConsumer {
         const BuyerPage page{{Buyer{"a", Level::Low}}, 41};
         const std::optional<std::string> note;
         const auto outcome = Outcome::success("fine");
-        const bool values = storedPartner->answerCount(5).get() == 6 && storedPartner->answerNames(names).get() == rules.nextNames(names) && storedPartner->answerPage(page).get() == rules.nextPage(page);
-        const bool wrapped = storedPartner->answerNote(note).get() == rules.nextNote(note) && CppModelEquality::same(storedPartner->answerOutcome(outcome).get(), rules.nextOutcome(outcome));
-        const bool references = storedPartner->answerCounter("late").get()->add(6) == 6 && storedPartner->answerStep(30).get()(3) == 33;
-        storedPartner->answerNothing().get();
+        const bool values = CppWaiter::answer(storedPartner->answerCount(5)) == 6 && CppWaiter::answer(storedPartner->answerNames(names)) == rules.nextNames(names) && CppWaiter::answer(storedPartner->answerPage(page)) == rules.nextPage(page);
+        const bool wrapped = CppWaiter::answer(storedPartner->answerNote(note)) == rules.nextNote(note) && CppModelEquality::same(CppWaiter::answer(storedPartner->answerOutcome(outcome)), rules.nextOutcome(outcome));
+        const bool references = CppWaiter::answer(storedPartner->answerCounter("late"))->add(6) == 6 && CppWaiter::answer(storedPartner->answerStep(30))(3) == 33;
+        CppWaiter::answer(storedPartner->answerNothing());
         requireAsync(values && wrapped && references, "every-return-category");
     }
 
@@ -53,18 +56,18 @@ class CppFlowConsumer {
             return value + 10;
         };
         // clang-format on
-        const bool answered = storedPartner->callFromThread(step, 8).get() == 18;
+        const bool answered = CppWaiter::answer(storedPartner->callFromThread(step, 8)) == 18;
         storedRecorder.require(answered && thread != std::thread::id() && thread != std::this_thread::get_id(), "callbacks.callback.thread-affinity", "callback-and-stream");
     }
 
     void verifyCompletion() const {
-        requireAsync(storedPartner->answerAtOnce(7).get() == 7, "inline-completion");
+        requireAsync(CppWaiter::answer(storedPartner->answerAtOnce(7)) == 7, "inline-completion");
         auto delayed = storedPartner->answerWhenOpen(8);
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        CppWaiter::pause(20);
         const bool early = delayed.await_ready();
         storedPartner->open();
-        requireAsync(!early && delayed.get() == 8, "delayed-completion");
-        requireAsync(CppRecorder::failure([this] { storedPartner->fail().get(); }) == polyglue::Status::ProviderFailed, "error");
+        requireAsync(!early && CppWaiter::answer(std::move(delayed)) == 8, "delayed-completion");
+        requireAsync(CppRecorder::failure([this] { CppWaiter::answer(storedPartner->fail()); }) == polyglue::Status::ProviderFailed, "error");
     }
 
     void verifyCancellation() const {
@@ -83,7 +86,7 @@ class CppFlowConsumer {
             source.cancel();
         }
 
-        const auto status = CppRecorder::failure([&endless] { endless.get(); });
+        const auto status = CppRecorder::failure([&endless] { CppWaiter::answer(std::move(endless)); });
         source.cancel();
         return started && status == polyglue::Status::Cancelled && becomes([this] { return !storedPartner->isRunning(); });
     }
@@ -91,12 +94,12 @@ class CppFlowConsumer {
     void verifyEnds() const {
         auto numbers = storedPartner->streamNumbers(100).subscribe();
         requireStream(readsNumbers(numbers, 0, 100), "ordering");
-        const bool ended = !numbers.next();
+        const bool ended = !CppWaiter::next(numbers);
         auto broken = storedPartner->streamAndFail().subscribe();
         int32_t count = 0;
         // clang-format off
         const auto status = CppRecorder::failure([&broken, &count] {
-            while (broken.next() == count) {
+            while (CppWaiter::next(broken) == count) {
                 ++count;
             }
         });
@@ -124,7 +127,7 @@ class CppFlowConsumer {
     template <typename Subscription>
     static bool readsNumbers(Subscription& subscription, int32_t first, int32_t end) {
         for (int32_t number = first; number < end; ++number) {
-            if (subscription.next() != number) {
+            if (CppWaiter::next(subscription) != number) {
                 return false;
             }
         }
@@ -134,7 +137,7 @@ class CppFlowConsumer {
 
     // The partner can be at most two numbers ahead of the requests, whatever time the reader takes.
     bool staysClose(int32_t requested) const {
-        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        CppWaiter::pause(30);
         return storedPartner->producedCount() <= requested + 2;
     }
 
@@ -146,7 +149,7 @@ class CppFlowConsumer {
                 return true;
             }
 
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            CppWaiter::pause(1);
         }
 
         return false;

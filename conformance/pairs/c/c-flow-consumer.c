@@ -116,6 +116,8 @@ static polyglue_status verify_scalars(const c_run* run, polyglue_token context) 
     return passed(run, c_every_category, c_async_usage);
 }
 
+/* A page has one thread, so no other one can call the step there. */
+#ifndef __EMSCRIPTEN__
 static polyglue_status verify_thread(const c_run* run, polyglue_token context) {
     static const char* const id = "callbacks.callback.thread-affinity";
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
@@ -134,6 +136,7 @@ static polyglue_status verify_thread(const c_run* run, polyglue_token context) {
     polyglue_provider_clear(&owner);
     return called ? passed(run, id, c_stream_usage) : fail(run, id, c_stream_usage, status);
 }
+#endif
 
 static polyglue_status verify_completion(const c_run* run, polyglue_token context) {
     static const char* const inline_id = "async.async.inline-completion";
@@ -342,7 +345,9 @@ polyglue_status c_host_verify_flows(polyglue_token partner, const char* provider
     C_EXPECT(verify_values(run, context));
     C_EXPECT(verify_references(run, context));
     C_EXPECT(verify_scalars(run, context));
+#ifndef __EMSCRIPTEN__
     C_EXPECT(verify_thread(run, context));
+#endif
     C_EXPECT(verify_completion(run, context));
     C_EXPECT(verify_cancellation(run, context));
     C_EXPECT(verify_ends(run));

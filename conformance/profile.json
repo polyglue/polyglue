@@ -143,6 +143,19 @@
     }
   ],
   "excluded_pairs": [],
+  "excluded_cases": [
+    {
+      "case": "callbacks.callback.thread-affinity",
+      "platforms": ["web", "node"],
+      "reason": "The WebAssembly module and JavaScript share the one thread of the page or process, so no other thread can call a callback."
+    },
+    {
+      "case": "services.slot.host-detach",
+      "platforms": ["web", "node"],
+      "providers": ["javascript", "typescript"],
+      "reason": "JavaScript loads the WebAssembly module and ends together with it, so it has no attachment that closes first."
+    }
+  ],
   "categories": [
     {
       "name": "scalars",

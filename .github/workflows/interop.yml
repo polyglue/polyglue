@@ -126,9 +126,71 @@ jobs:
             build/**/junit.xml
             build/**/polyglue-manifest.json
           if-no-files-found: error
+  web:
+    name: Pairs (web, node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
+        with:
+          version: "7.0.1"
+          emsdk-version: a7c808831a666cc903fedb906c171a718cd97341
+          no-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.10.0"
+      - run: uv sync --locked
+      - name: Execute every ordered pair of C, C++, JavaScript and TypeScript in Node and Chromium
+        run: |
+          work="$PWD/build/web-pairs"
+          web=conformance/pairs/web
+          mkdir -p "$work" build/results
+          for module in units roads rails pairs; do
+            for target in cpp wasm; do
+              uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "$work/$target-$module"
+            done
+          done
+          emcmake cmake -S "$web" -B "$work/native" -DPOLYGLUE_BUNDLES="$work" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          npm ci --prefix "$web" --ignore-scripts --no-audit --no-fund
+          node "$web/build-site.mjs" "$work" "$work/native" "$work/site"
+          "$web/node_modules/.bin/tsc" --project "$work/site"
+          "$web/node_modules/.bin/playwright" install --with-deps --only-shell chromium
+          node "$web/node-check.mjs" "$work/site" "$work/node.txt"
+          node "$web/browser-check.mjs" "$work/site" "$work/web.txt"
+          for platform in node web; do
+            uv run --locked python tools/conformance.py collect --platform "$platform" --revision "$GITHUB_SHA" --fixture conformance/pairs/pairs.idl --abi-profile 32-bit-little-endian --output "build/results/$platform.json" "$work/$platform.txt"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-web
+          path: build/results
+          if-no-files-found: error
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --kind browser --tool "emcc=emcc --version" --tool "node=node --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-0-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error
   interop:
     name: Interop
-    needs: pairs
+    needs: [pairs, web]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -153,7 +215,8 @@ jobs:
         run: |
           uv run --locked python tools/conformance.py inventory --check
           # The scope grows with every host and category that runs. The first line of the report compares it with the whole inventory.
-          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --platform macos --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --host objc --host swift --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --platform macos --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --host objc --host swift --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/linux.json build/results/windows.json build/results/macos.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform node --platform web --host c --host cpp --host javascript --host typescript --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/node.json build/results/web.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked python --version"

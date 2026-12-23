@@ -12,6 +12,7 @@
 
 #include "cpp-bytes.hpp"
 #include "cpp-recorder.hpp"
+#include "cpp-waiter.hpp"
 #include "pairs.hpp"
 
 namespace conformance::pairs {
@@ -50,7 +51,7 @@ class CppBufferConsumer {
         auto sum = storedPartner->sumWhenOpen(data);
         data = {};
         storedPartner->open();
-        requireOwned(sum.get() == 5250, "async-retention");
+        requireOwned(CppWaiter::answer(std::move(sum)) == 5250, "async-retention");
         data = CppBytes::create(3, 100);
         storedPartner->keepSlice(data, 10, 20);
         data = {};

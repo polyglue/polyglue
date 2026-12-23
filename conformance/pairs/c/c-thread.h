@@ -22,6 +22,9 @@ static inline int c_thread_same(c_thread_id left, c_thread_id right) {
 #else
 #include <pthread.h>
 #include <time.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 typedef pthread_t c_thread_id;
 
@@ -63,8 +66,13 @@ static inline void c_lock_leave(c_lock* lock) {
 }
 
 static inline void c_thread_pause(void) {
+#ifdef __EMSCRIPTEN__
+    /* The page has one thread, so a pause suspends this stack and lets the event loop work. */
+    emscripten_sleep(1);
+#else
     const struct timespec pause = {0, 1000000};
     nanosleep(&pause, NULL);
+#endif
 }
 #endif
 

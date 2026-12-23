@@ -24,3 +24,5 @@ targets:
   swift: {}
   objc:
     include_prefix: conformance/units
+  wasm:
+    include_prefix: conformance/units

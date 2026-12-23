@@ -2,14 +2,13 @@
 #define CONFORMANCE_PAIRS_CPP_SLOT_CONSUMER_HPP
 
 #include <atomic>
-#include <chrono>
 #include <memory>
 #include <polyglue/service-registry.hpp>
 #include <string>
-#include <thread>
 #include <utility>
 
 #include "cpp-recorder.hpp"
+#include "cpp-waiter.hpp"
 #include "pairs.hpp"
 
 namespace conformance::pairs {
@@ -50,7 +49,7 @@ class CppSlotConsumer {
         change();
 
         for (int patience = 10000; patience > 0 && signals == count; --patience) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            CppWaiter::pause(1);
         }
 
         return signals > count;

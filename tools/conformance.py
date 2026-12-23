@@ -20,6 +20,32 @@ class RequiredResult:
     platform: str
 
 
+@dataclass(frozen=True, slots=True)
+class ExcludedCase:
+    """A case that cannot exist on some platforms, for every provider or only for the named ones."""
+
+    case: str
+    platforms: tuple[str, ...]
+    providers: tuple[str, ...]
+    reason: str
+
+    @classmethod
+    def read(cls, item: dict) -> "ExcludedCase":
+        return cls(item["case"], tuple(item["platforms"]), tuple(item.get("providers", ())), item["reason"])
+
+    def matches(self, case: str, provider: str, platform: str) -> bool:
+        return case == self.case and platform in self.platforms and (not self.providers or provider in self.providers)
+
+    def reject_unknown(self, cases: set[str], hosts: dict[str, list[str]]) -> None:
+        known_providers = all(provider in hosts.get(platform, []) for provider in self.providers for platform in self.platforms)
+
+        if self.case not in cases or not self.platforms or not set(self.platforms) <= hosts.keys() or not known_providers:
+            raise ValueError(f"Excluded case is not in the profile: {self}")
+
+        if not self.reason:
+            raise ValueError("Every excluded case needs a technical reason")
+
+
 def derive_inventory(profile: dict) -> dict:
     if profile.get("format") != 1:
         raise ValueError("Unsupported conformance profile format")
@@ -55,16 +81,25 @@ def derive_inventory(profile: dict) -> dict:
     if len(set(identifiers)) != len(identifiers):
         raise ValueError("Duplicate conformance case identifiers")
 
+    hosts = {platform["name"]: platform["hosts"] for platform in profile["platforms"]}
+
+    for item in profile["excluded_cases"]:
+        ExcludedCase.read(item).reject_unknown(set(identifiers), hosts)
+
     exclusions = [{"consumer": consumer, "provider": provider, "platform": platform, "reason": reason} for (consumer, provider, platform), reason in sorted(excluded.items())]
-    return {"format": 1, "cases": sorted(cases, key=lambda case: case["id"]), "pairs": sorted(pairs, key=lambda pair: (pair["platform"], pair["consumer"], pair["provider"])), "excluded_pairs": exclusions}
+    return {"format": 1, "cases": sorted(cases, key=lambda case: case["id"]), "pairs": sorted(pairs, key=lambda pair: (pair["platform"], pair["consumer"], pair["provider"])), "excluded_pairs": exclusions, "excluded_cases": sorted(profile["excluded_cases"], key=lambda item: item["case"])}
 
 
 def required_results(inventory: dict) -> dict[RequiredResult, str]:
     required = {}
+    excluded = [ExcludedCase.read(item) for item in inventory["excluded_cases"]]
 
     for case in inventory["cases"]:
-        for usage in case["usages"]:
-            for pair in inventory["pairs"]:
+        for pair in inventory["pairs"]:
+            if any(item.matches(case["id"], pair["provider"], pair["platform"]) for item in excluded):
+                continue
+
+            for usage in case["usages"]:
                 required[RequiredResult(case["id"], usage, pair["consumer"], pair["provider"], pair["platform"])] = pair["runtime"]
 
     return required

@@ -1,0 +1,56 @@
+import { Clerk, Roster, ServiceRegistry } from "pairs";
+
+import { JavaScriptBufferConsumer } from "./javascript-buffer-consumer.mjs";
+import { JavaScriptBufferPartner } from "./javascript-buffer-partner.mjs";
+import { JavaScriptConsumer } from "./javascript-consumer.mjs";
+import { JavaScriptFlowConsumer } from "./javascript-flow-consumer.mjs";
+import { JavaScriptFlowPartner } from "./javascript-flow-partner.mjs";
+import { JavaScriptModelConsumer } from "./javascript-model-consumer.mjs";
+import { JavaScriptModelPartner } from "./javascript-model-partner.mjs";
+import { JavaScriptObjectConsumer } from "./javascript-object-consumer.mjs";
+import { JavaScriptObjectPartner } from "./javascript-object-partner.mjs";
+import { JavaScriptPartner } from "./javascript-partner.mjs";
+import { JavaScriptRecorder } from "./javascript-recorder.mjs";
+import { JavaScriptSlotConsumer } from "./javascript-slot-consumer.mjs";
+import { JavaScriptSlotPartner } from "./javascript-slot-partner.mjs";
+import { JavaScriptStampConsumer } from "./javascript-stamp-consumer.mjs";
+import { JavaScriptStampPartner } from "./javascript-stamp-partner.mjs";
+import { JavaScriptTravelConsumer } from "./javascript-travel-consumer.mjs";
+import { JavaScriptTravelPartner } from "./javascript-travel-partner.mjs";
+
+// JavaScript as one host of the page or process, whose runner calls each action with the name of a host.
+export class JavaScriptHost {
+  static join(host) {
+    Roster.join(host, new JavaScriptPartner());
+    Roster.joinBuffers(host, new JavaScriptBufferPartner());
+    Roster.joinFlows(host, new JavaScriptFlowPartner());
+    Roster.joinModels(host, new JavaScriptModelPartner());
+    Roster.joinObjects(host, new JavaScriptObjectPartner());
+    Roster.joinSlots(host, new JavaScriptSlotPartner());
+    Roster.joinStamps(host, new JavaScriptStampPartner());
+    Roster.joinTravels(host, new JavaScriptTravelPartner());
+  }
+
+  static async verify(provider) {
+    const recorder = new JavaScriptRecorder(provider);
+    await JavaScriptConsumer.verify(Roster.find(provider), recorder);
+    await new JavaScriptBufferConsumer(Roster.findBuffers(provider), recorder).verify();
+    await new JavaScriptFlowConsumer(Roster.findFlows(provider), recorder).verify();
+    await JavaScriptModelConsumer.verify(Roster.findModels(provider), recorder);
+    await new JavaScriptObjectConsumer(Roster.findObjects(provider), recorder).verify();
+    await new JavaScriptSlotConsumer(Roster.findSlots(provider), recorder).verify();
+    await JavaScriptStampConsumer.verify(Roster.findStamps(provider), recorder);
+    await new JavaScriptTravelConsumer(Roster.findTravels(provider), recorder).verify();
+  }
+
+  // Calls the clerk of a host before it detaches, and returns the check that finds the slot empty after that.
+  static meet(provider) {
+    const clerk = ServiceRegistry.get(Clerk);
+
+    if (clerk.name() !== provider + ":9") {
+      throw new Error(`The clerk of ${provider} is not in the slot`);
+    }
+
+    return async () => new JavaScriptRecorder(provider).require(await JavaScriptSlotConsumer.isEmpty(clerk), "services.slot.host-detach", "input-output");
+  }
+}

@@ -2,7 +2,7 @@
 #include <stdexcept>
 
 #include "cpp-tracked-data.hpp"
-#include "host-thread.hpp"
+#include "host-runner.hpp"
 #include "pairs.hpp"
 #include "roster-book.hpp"
 
@@ -89,7 +89,7 @@ void Roster::leave(std::string host) {
 }
 
 void Roster::run(std::string host, std::string action, std::string other, polyglue::Completion<bool> completion) {
-    HostThread::shared().post(HostAction(std::move(host), std::move(action), std::move(other), std::move(completion)));
+    HostRunner::shared().post(HostAction(std::move(host), std::move(action), std::move(other), std::move(completion)));
 }
 
 void Roster::save(std::string path) {

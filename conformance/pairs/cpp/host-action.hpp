@@ -5,17 +5,8 @@
 #include <string>
 #include <utility>
 
-#include "cpp-host.hpp"
-#include "csharp-runtime.hpp"
-#include "jvm-runtime.hpp"
-#include "native-c.hpp"
+#include "host-runtimes.hpp"
 #include "pairs.hpp"
-#include "python-runtime.hpp"
-
-#ifdef __APPLE__
-#include "native-objc.hpp"
-#include "swift-runtime.hpp"
-#endif
 
 namespace conformance::pairs {
 
@@ -26,43 +17,13 @@ class HostAction {
 
     void run() const noexcept {
         try {
-            storedCompletion.complete(answer());
+            storedCompletion.complete(HostRuntimes::run(storedHost, storedAction, storedOther));
         } catch (const std::exception& error) {
             storedCompletion.fail(polyglue::Status::ProviderFailed, error.what());
         }
     }
 
    private:
-    bool answer() const {
-        if (storedHost == "c") {
-            return NativeC::run(storedAction, storedOther);
-        }
-
-        if (storedHost == "cpp") {
-            return CppHost::run(storedAction, storedOther);
-        }
-
-        if (storedHost == "python") {
-            return PythonRuntime::run(storedAction, storedOther);
-        }
-
-        if (storedHost == "csharp") {
-            return CsharpRuntime::run(storedAction, storedOther);
-        }
-
-#ifdef __APPLE__
-        if (storedHost == "objc") {
-            return NativeObjc::run(storedAction, storedOther);
-        }
-
-        if (storedHost == "swift") {
-            return SwiftRuntime::run(storedAction, storedOther);
-        }
-#endif
-
-        return JvmRuntime::run(storedHost, storedAction, storedOther);
-    }
-
     std::string storedHost;
     std::string storedAction;
     std::string storedOther;

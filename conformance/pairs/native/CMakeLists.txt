@@ -37,7 +37,7 @@ endforeach()
 
 # The app binary takes its default name from the module. The $<0:> expression keeps multi-config generators from adding a configuration folder.
 add_library(pairs_native SHARED ../c/c-buffer-consumer.c ../c/c-buffer-partner.c ../c/c-clerk.c ../c/c-consumer.c ../c/c-flow-consumer.c ../c/c-flow-partner.c ../c/c-model-consumer.c ../c/c-model-partner.c ../c/c-object-consumer.c ../c/c-object-partner.c ../c/c-objects.c ../c/c-partner.c ../c/c-slot-consumer.c ../c/c-slot-partner.c ../c/c-stamp-consumer.c ../c/c-stamp-partner.c ../c/c-travel-consumer.c ../c/c-travel-partner.c ../cpp/roster.cpp "${POLYGLUE_BUNDLES}/cpp-pairs/pairs.cpp" "${POLYGLUE_BUNDLES}/java-pairs/pairs-java.cpp" "${POLYGLUE_BUNDLES}/kotlin-pairs/pairs-kotlin.cpp" ${MODULE_SOURCES})
-target_include_directories(pairs_native PRIVATE "${POLYGLUE_BUNDLES}/cpp-pairs" ${MODULE_HEADERS} ../cpp "${HOSTFXR_INCLUDE}")
+target_include_directories(pairs_native PRIVATE "${POLYGLUE_BUNDLES}/cpp-pairs" ${MODULE_HEADERS} . ../cpp "${HOSTFXR_INCLUDE}")
 target_link_libraries(pairs_native PRIVATE polyglue::cpp polyglue::jni Python3::Python ${CMAKE_DL_LIBS})
 target_compile_definitions(pairs_native PRIVATE PAIRS_HOSTFXR="${HOSTFXR_LIBRARY}" PAIRS_FOLDER="${CMAKE_BINARY_DIR}/lib" PAIRS_JVM="${PAIRS_JVM}" PAIRS_JAR_FOLDER="${CMAKE_BINARY_DIR}/java/lib")
 

@@ -1,5 +1,5 @@
-#ifndef CONFORMANCE_PAIRS_HOST_THREAD_HPP
-#define CONFORMANCE_PAIRS_HOST_THREAD_HPP
+#ifndef CONFORMANCE_PAIRS_HOST_RUNNER_HPP
+#define CONFORMANCE_PAIRS_HOST_RUNNER_HPP
 
 #include <condition_variable>
 #include <mutex>
@@ -12,18 +12,18 @@
 
 namespace conformance::pairs {
 
-// The thread that runs the actions of the hosts, one after another. It ends with the process.
-class HostThread {
+// Runs the actions of the hosts one after another on a thread of its own, which ends with the process.
+class HostRunner {
    public:
-    static HostThread& shared() {
-        static HostThread thread;
-        return thread;
+    static HostRunner& shared() {
+        static HostRunner runner;
+        return runner;
     }
 
-    HostThread(const HostThread&) = delete;
-    HostThread& operator=(const HostThread&) = delete;
+    HostRunner(const HostRunner&) = delete;
+    HostRunner& operator=(const HostRunner&) = delete;
 
-    ~HostThread() {
+    ~HostRunner() {
         {
             const std::lock_guard lock(storedMutex);
             storedEnded = true;
@@ -44,7 +44,7 @@ class HostThread {
 
    private:
     // The thread starts last, because it uses every other member.
-    HostThread() : storedThread([this] { work(); }) {}
+    HostRunner() : storedThread([this] { work(); }) {}
 
     void work() {
         while (const auto action = take()) {

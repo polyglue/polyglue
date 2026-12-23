@@ -1,0 +1,8 @@
+{
+  "name": "hosts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  }
+}

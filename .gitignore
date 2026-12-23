@@ -42,6 +42,7 @@ __pycache__/
 /examples/java/.gradle/
 /examples/java/build/
 /examples/wasm/node_modules/
+/conformance/pairs/web/node_modules/
 /examples/dart/.dart_tool/
 /dist/
 /tmp/

@@ -67,3 +67,11 @@ targets:
       includes: [host-mark-adapter.h]
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  wasm:
+    type: Mark
+    imports: [hosts/mark.mjs]
+    adapter:
+      type: MarkAdapter
+      imports: [hosts/mark-adapter.mjs]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

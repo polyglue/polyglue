@@ -10,7 +10,7 @@ assert SPEC is not None and SPEC.loader is not None
 harness = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(harness)
 
-PROFILE = {"format": 1, "platforms": [{"name": "linux", "runtime": "native", "hosts": ["c", "kotlin"]}], "excluded_pairs": [], "categories": [{"name": "scalars", "usages": ["round-trip"], "types": {"int8": ["minimum"], "bool": ["true"]}}]}
+PROFILE = {"format": 1, "platforms": [{"name": "linux", "runtime": "native", "hosts": ["c", "kotlin"]}], "excluded_pairs": [], "excluded_cases": [], "categories": [{"name": "scalars", "usages": ["round-trip"], "types": {"int8": ["minimum"], "bool": ["true"]}}]}
 
 
 def results(inventory: dict, revision: str = "abc") -> list[dict]:
@@ -80,6 +80,11 @@ def test_incomplete_or_invalid_evidence_fails(change, message):
         (PROFILE | {"excluded_pairs": [{"consumer": "c", "provider": "kotlin", "platform": "linux", "reason": ""}]}, "needs a technical reason"),
         (PROFILE | {"excluded_pairs": [{"consumer": "c", "provider": "swift", "platform": "linux", "reason": "No Swift on Linux"}]}, "not in the profile"),
         (PROFILE | {"categories": PROFILE["categories"] * 2}, "Duplicate conformance case identifiers"),
+        (PROFILE | {"excluded_cases": [{"case": "scalars.bool.true", "platforms": ["linux"], "reason": ""}]}, "Every excluded case needs a technical reason"),
+        (PROFILE | {"excluded_cases": [{"case": "scalars.bool.false", "platforms": ["linux"], "reason": "No bool"}]}, "Excluded case is not in the profile"),
+        (PROFILE | {"excluded_cases": [{"case": "scalars.bool.true", "platforms": [], "reason": "No bool"}]}, "Excluded case is not in the profile"),
+        (PROFILE | {"excluded_cases": [{"case": "scalars.bool.true", "platforms": ["beos"], "reason": "No bool"}]}, "Excluded case is not in the profile"),
+        (PROFILE | {"excluded_cases": [{"case": "scalars.bool.true", "platforms": ["linux"], "providers": ["swift"], "reason": "No bool"}]}, "Excluded case is not in the profile"),
     ],
 )
 def test_invalid_profiles_are_rejected(profile, message):
@@ -93,6 +98,17 @@ def test_excluded_pairs_need_a_reason_and_leave_the_inventory():
 
     assert [(pair["consumer"], pair["provider"]) for pair in inventory["pairs"]] == [("kotlin", "c")]
     assert inventory["excluded_pairs"][0]["reason"] == "The fixture host cannot load a JVM"
+
+
+@pytest.mark.parametrize(("providers", "remaining"), [({}, set()), ({"providers": ["c"]}, {"kotlin"})])
+def test_excluded_cases_leave_the_required_results_of_their_platform_and_providers(providers, remaining):
+    platforms = [*PROFILE["platforms"], {"name": "macos", "runtime": "native", "hosts": ["c", "kotlin"]}]
+    exclusion = {"case": "scalars.bool.true", "platforms": ["linux"], "reason": "The fixture platform has no bool"} | providers
+    required = harness.required_results(harness.derive_inventory(PROFILE | {"platforms": platforms, "excluded_cases": [exclusion]}))
+
+    assert {item.provider for item in required if item.case == "scalars.bool.true" and item.platform == "linux"} == remaining
+    assert {item.provider for item in required if item.case == "scalars.bool.true" and item.platform == "macos"} == {"c", "kotlin"}
+    assert {item.provider for item in required if item.case == "scalars.int8.minimum"} == {"c", "kotlin"}
 
 
 def test_command_line_checks_the_inventory_and_verifies_result_files(tmp_path, capsys):

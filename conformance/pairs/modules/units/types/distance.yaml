@@ -67,3 +67,11 @@ targets:
       includes: [host-distance-adapter.h]
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  wasm:
+    type: Distance
+    imports: [hosts/distance.mjs]
+    adapter:
+      type: DistanceAdapter
+      imports: [hosts/distance-adapter.mjs]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

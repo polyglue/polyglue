@@ -25,3 +25,5 @@ targets:
   swift: {}
   objc:
     include_prefix: conformance/rails
+  wasm:
+    include_prefix: conformance/rails

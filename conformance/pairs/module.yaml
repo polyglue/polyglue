@@ -22,3 +22,4 @@ targets:
     implementations: dart/lib/mark_adapter.dart
   swift: {}
   objc: {}
+  wasm: {}
