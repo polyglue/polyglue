@@ -124,7 +124,16 @@ static void verify_copies(void) {
     CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
 }
 
+static void verify_measure(void) {
+    const uint32_t numbers[] = {1, 2};
+    const polyglue_array_view view = {numbers, 2};
+    uint64_t total = 1;
+    CHECK(polyglue_array_measure(POLYGLUE_SCALAR_U32, view, NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_array_measure(POLYGLUE_SCALAR_U32, view, &total, NULL) == POLYGLUE_OK && total == 1 + 2 * sizeof(uint32_t) + 3);
+}
+
 int main(void) {
+    verify_measure();
     validate_shapes();
     verify_copies();
     return EXIT_SUCCESS;

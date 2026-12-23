@@ -1,7 +1,7 @@
 #ifndef POLYGLUE_ABI_LAYOUT_H
 #define POLYGLUE_ABI_LAYOUT_H
 
-/* The frozen layout of every support struct of ABI version 2. The p64 profile covers 64-bit hosts and the p32 profile covers 32-bit hosts whose 64-bit integers are 8-byte aligned, such as armv7, wasm32 and Windows x86. Any other host fails to compile, because its layout would not match the other side of the ABI. */
+/* The frozen layout of every support struct of ABI version 3. The p64 profile covers 64-bit hosts and the p32 profile covers 32-bit hosts whose 64-bit integers are 8-byte aligned, such as armv7, wasm32 and Windows x86. Any other host fails to compile, because its layout would not match the other side of the ABI. */
 
 #include <polyglue/abi.h>
 #include <polyglue/array.h>

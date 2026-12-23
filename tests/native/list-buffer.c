@@ -89,6 +89,7 @@ static void check_invalid_inputs(polyglue_token context) {
     const polyglue_bytes_view item = {invalid, sizeof(invalid)};
     const polyglue_list_view view = {&item, 1};
     CHECK(polyglue_list_validate(POLYGLUE_LIST_UTF8, view, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_list_measure(POLYGLUE_LIST_BYTES, view, NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_list_validate(POLYGLUE_LIST_BYTES, view, NULL) == POLYGLUE_OK);
     CHECK(polyglue_list_validate(POLYGLUE_VALUE_BYTES, view, NULL) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_list_validate(POLYGLUE_LIST_BYTES, (polyglue_list_view){NULL, 1}, NULL) == POLYGLUE_INVALID_ARGUMENT);

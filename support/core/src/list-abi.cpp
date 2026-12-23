@@ -311,7 +311,7 @@ polyglue::abi::Status polyglue::CoreFunctions::listGet(const polyglue::abi::List
 polyglue::abi::Status polyglue::CoreFunctions::listMeasure(polyglue::abi::ListKind kind, polyglue::abi::ListView view, std::uint64_t* total) {
     const auto element = ListAbi::elementKind(kind);
 
-    if (element == 0) {
+    if (element == 0 || !polyglue::AbiBoundary::aligned(total)) {
         return polyglue::Status::InvalidArgument;
     }
 

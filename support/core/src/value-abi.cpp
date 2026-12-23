@@ -178,6 +178,10 @@ polyglue::abi::Status polyglue::CoreFunctions::arrayRead(polyglue::abi::Token ow
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::arrayMeasure(polyglue::abi::ScalarKind kind, polyglue::abi::ArrayView view, std::uint64_t* total) {
+    if (!polyglue::AbiBoundary::aligned(total)) {
+        return polyglue::Status::InvalidArgument;
+    }
+
     const auto status = polyglue::CoreFunctions::arrayValidate(kind, view);
 
     if (status != polyglue::Status::Ok || view.count == 0) {

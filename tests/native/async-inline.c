@@ -103,6 +103,15 @@ static polyglue_status POLYGLUE_CALL end_without_completion(const polyglue_async
     return POLYGLUE_OK;
 }
 
+/* The caller owns the published output, so it may take the operation and clear the output while the start still runs. */
+static polyglue_status POLYGLUE_CALL take_output(const polyglue_async_invocation* invocation) {
+    struct fixture* fixture = invocation->cookie;
+    const polyglue_token operation = fixture->operation;
+    fixture->operation = (polyglue_token)POLYGLUE_TOKEN_INIT;
+    CHECK(polyglue_async_operation_release(operation, NULL) == POLYGLUE_OK);
+    return end_without_completion(invocation);
+}
+
 static polyglue_error_details* details_of(polyglue_status code, const char* message) {
     polyglue_error_details* details = NULL;
     CHECK(polyglue_error_details_create(code, polyglue_error_text("demo.Store.load"), polyglue_error_text("provider"), polyglue_error_text(message), &details) == POLYGLUE_OK);
@@ -208,7 +217,22 @@ static void check_failures(void) {
     CHECK(polyglue_context_release(context, NULL) == POLYGLUE_OK);
 }
 
+static void check_taken_output(void) {
+    struct fixture fixture = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
+    const polyglue_token provider = bind(context, &fixture);
+    polyglue_async_payload args = {&fixture, destroy_arguments, sizeof(fixture)};
+    polyglue_token prepared = POLYGLUE_TOKEN_INIT;
+    CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, take_output, &args, &prepared, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_async_start(prepared, &fixture.operation, NULL) == POLYGLUE_OK);
+    CHECK(fixture.entries == 1 && fixture.operation.ticket == 0);
+    CHECK(polyglue_async_prepared_release(prepared, NULL) == POLYGLUE_OK && polyglue_provider_release(provider, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK && polyglue_context_release(context, NULL) == POLYGLUE_OK);
+}
+
 int main(void) {
+    check_taken_output();
     check_inline();
     check_failures();
     return 0;
