@@ -13,7 +13,7 @@
 #import <polyglue/objc-weak-ref.h>
 {% endif %}
 {% for dependency in profile.dependencies %}
-#import "{{ dependency.module }}.h"
+#import "{{ dependency.umbrella }}"
 {% endfor %}
 {% for header in imports %}
 #import "{{ header }}.h"

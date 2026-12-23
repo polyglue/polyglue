@@ -94,15 +94,16 @@ def test_an_importing_module_reaches_its_dependency_through_its_objective_c_modu
     record = (objc / "kitchen-portion.mm").read_text(encoding="utf-8")
     modulemap = (objc / "module.modulemap").read_text(encoding="utf-8")
 
-    assert '#import "PantryKit.h"' in portion and '#import "PantryKit.h"' in kitchen
+    assert '#import "pantry-objc.h"' in portion and '#import "pantry-objc.h"' in kitchen
     assert "PantryItem *item;" in portion
     assert "NSArray<PantryItem *> *" in portion
     assert "id<PantryScale>" in kitchen
     assert '#import "pantry-kit-private.h"' in private
     assert "[PantryItem class]" in private
     assert "options.measure = static_cast<PantryMeasure>(1);" in record
-    assert 'header "KitchenKit.h"' in modulemap and 'exclude header "kitchen-kit-private.h"' in modulemap
-    assert (objc / "KitchenKit.h").read_text(encoding="utf-8").endswith('#import "kitchen-objc.h"\n')
+    assert 'umbrella header "kitchen-objc.h"' in modulemap and 'exclude header "kitchen-kit-private.h"' in modulemap
+    # A header named after the module would be the C header of that module on a disk that ignores case.
+    assert not (objc / "KitchenKit.h").exists()
     assert '#import "polyglue-pantry' not in portion
 
 

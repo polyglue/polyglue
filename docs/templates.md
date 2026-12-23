@@ -256,7 +256,6 @@ Every template can also use these helpers:
 | `objc/interfaces-private.h.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/invoke.jinja` | `objc` | Partial | The including template's variables |
 | `objc/module-private.h.jinja` | `objc` | One file per module | `plan`, `profile` |
-| `objc/module.h.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/module.modulemap.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/nominal-cast.jinja` | `objc` | Partial | The including template's variables |
 | `objc/provider-entry.jinja` | `objc` | Partial | The including template's variables |

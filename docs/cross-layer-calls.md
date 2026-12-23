@@ -221,7 +221,7 @@ print(try shared.greet(name: "Bia"))
 🅾️ **Objective-C · Greet With Create and Shared**
 
 ```objc
-#import "NetworkKit.h"
+#import "network-objc.h"
 
 NSError *error = nil;
 NKGreeter *greeter = [NKGreeter create:@"Hi" error:&error];

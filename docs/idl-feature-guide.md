@@ -4380,7 +4380,7 @@ let stars = try reviews.rate(product: Product(name: "Coffee", priceCents: 1299, 
 🅾️ **Objective-C · Rate a Product of the Shop**
 
 ```objc
-#import "Reviews.h"
+#import "reviews-objc.h"
 
 NSError *error = nil;
 ReviewsProductReviews *reviews = [ReviewsProductReviews createWithError:&error];

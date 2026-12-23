@@ -537,7 +537,7 @@ def test_an_objc_adapter_captures_the_text_of_a_representation_with_the_call(tmp
     calls = (tmp_path / "out/objc/geo-signs.mm").read_text(encoding="utf-8")
 
     assert "static APPLabel *toObjc(geo_label_value_owned value);" in conversions and "static geo_label_value fromObjc(APPLabel *value, ObjcValues& capture);" in conversions
-    assert "return submit(resultCookie, polyglue::ObjcExternalGeoLabel::fromObjc(value, capture));" in calls
+    assert "return submit(resultCookie, polyglue::ObjcExternalGeoGeoLabel::fromObjc(value, capture));" in calls
 
 
 FOREIGN_ADAPTER = ("  dart: {}\n", "IMPLEMENTATION_LIBRARY", "External type geo.GeoPoint imports package:maps/geo_point.dart, package:maps/geo_point_adapter.dart for its dart adapter")
@@ -873,6 +873,20 @@ def test_a_swift_module_leaves_an_imported_external_type_to_the_module_that_owns
     assert "try GeoPointAdapter.toRepresentation(value)" in owner and "import MapsAdapters" in owner
     assert "GeoPointAdapter" not in importer and "import MapsAdapters" not in importer
     assert "import Maps\n" in importer
+
+
+# An importing module sees the private Objective-C headers of the module it imports, so each module names its converters after itself.
+def test_objc_modules_that_share_an_external_type_name_their_converters_apart(tmp_path):
+    config = write_importer(tmp_path, DESCRIPTOR + OBJC_TARGET, "objc", "{include_prefix: x}")
+    (tmp_path / "roads/roads.idl").write_text("import geo.GeoPoint;\n\nrecord Stop {\n    point: GeoPoint;\n}\n", encoding="utf-8")
+
+    Compiler.from_file(tmp_path / "geo/module.yaml").generate("objc", tmp_path / "owner")
+    Compiler.from_file(config).generate("objc", tmp_path / "importer")
+    owner = (tmp_path / "owner/objc/records-private.h").read_text(encoding="utf-8")
+    importer = (tmp_path / "importer/objc/records-private.h").read_text(encoding="utf-8")
+
+    assert "class ObjcExternalGeoGeoGeoPoint {" in owner
+    assert '#import "geo-private.h"' in importer and "class ObjcExternalRoadsGeoGeoPoint {" in importer
 
 
 def test_a_record_that_holds_an_optional_host_type_derives_no_equality(tmp_path):

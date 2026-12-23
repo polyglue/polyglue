@@ -9,7 +9,7 @@
 {% endif %}
 #import "{{ profile.stem(variant.type.c_name) }}-tag.h"
 {% for dependency in profile.dependencies %}
-#import "{{ dependency.module }}.h"
+#import "{{ dependency.umbrella }}"
 {% endfor %}
 {% for header in imports %}
 #import "{{ header }}.h"

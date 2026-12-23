@@ -663,10 +663,9 @@ class ObjcProfile:
     def stem(c_name: str) -> str:
         return c_name.replace("_", "-")
 
-    # The C++ class that runs the adapter of an external type, named after the type.
-    @staticmethod
-    def external_converter(identity: tuple[str, ...]) -> str:
-        return "ObjcExternal" + "".join(part[:1].upper() + part[1:] for part in identity)
+    # The C++ class that runs the adapter of an external type, named after this module and the type, because a module sees the private headers of every module it imports.
+    def external_converter(self, identity: tuple[str, ...]) -> str:
+        return "ObjcExternal" + "".join(part[:1].upper() + part[1:] for part in (*self.plan.module, *identity))
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["objc_default"] = objc_default
@@ -674,7 +673,7 @@ class ObjcProfile:
         plan = InstanceNaming.plan(plan)
         files: dict[str, bytes] = {}
 
-        for template, name in (("umbrella.h", self.umbrella), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h"), ("module-private.h", self.private_header()), ("module.h", f"{self.module}.h")):
+        for template, name in (("umbrella.h", self.umbrella), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h"), ("module-private.h", self.private_header())):
             contents = environment.get_template(f"objc/{template}.jinja").render(plan=plan, profile=self)
             add_output_file(files, f"objc/{name}", contents, self.span)
 
