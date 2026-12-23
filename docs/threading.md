@@ -137,7 +137,9 @@ When another language calls an interface your language implements, the call arri
 
 The language guides give the details: [C++](languages/cpp.md), [Swift](languages/swift.md), [Objective-C](languages/objective-c.md), [Kotlin](languages/kotlin.md), [Java](languages/java.md), [Dart](languages/dart.md#-isolates), [Python](languages/python.md#-implement-async-operations) and [C#](languages/csharp.md).
 
-A Dart implementation needs one extra rule. Never hold the isolate inside a synchronous native call that waits for another thread, when that thread calls back into the same isolate. The other thread would wait for the isolate, and the isolate would wait for the thread.
+Two isolates may call each other. While an isolate waits for the result of a synchronous call to a Dart implementation of another isolate, it still answers the synchronous calls that arrive for it, such as a callback it passed.
+
+A Dart implementation needs one extra rule. Never hold the isolate inside your own native code that waits for another thread, when that thread calls back into the same isolate. The other thread would wait for the isolate, and the isolate would wait for the thread.
 
 ## 🛑 Cancel Work
 

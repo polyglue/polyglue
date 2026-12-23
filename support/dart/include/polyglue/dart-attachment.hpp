@@ -11,8 +11,10 @@
 #include <mutex>
 #include <polyglue/dart-job.hpp>
 #include <polyglue/dart-vm.hpp>
+#include <polyglue/dart-waiter.hpp>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 
 #if defined(_WIN32)
 #define POLYGLUE_DART_EXPORT __declspec(dllexport)
@@ -133,11 +135,32 @@ class Attachment {
             }
 
             storedLastJob = job;
+
+            // A thread that waits for another isolate inside a call of this one runs the job there, because its event loop cannot.
+            if (storedResting != nullptr && job->waiter() != nullptr) {
+                storedResting->wake();
+            }
         }
 
         addPending();
         post(0);
         return true;
+    }
+
+    // Runs the calls that other threads queue to this isolate while its own thread waits for the result of a call to another isolate. Without it, a callback into this isolate would wait for the thread that waits for it. Async operations stay queued for the event loop.
+    Status serveUntil(Waiter& waiter) noexcept {
+        auto* outer = rest(&waiter);
+
+        do {
+            while (auto* job = takeWaitingJob()) {
+                const auto status = storedInvoke(job->key(), job->operation(), job->inputView(), job->inputValuesView(), job->output(), job->outputValues(), job->details());
+                discardPending();
+                job->waiter()->signal(status);
+            }
+        } while (!waiter.rest());
+
+        (void)rest(outer);
+        return waiter.wait();
     }
 
     void addProvider(const void* provider, std::uint32_t key) {
@@ -174,6 +197,38 @@ class Attachment {
     }
 
    private:
+    Waiter* rest(Waiter* waiter) noexcept {
+        const std::lock_guard lock(storedJobsMutex);
+        return std::exchange(storedResting, waiter);
+    }
+
+    // The first queued call whose caller waits, wherever it is in the queue.
+    Job* takeWaitingJob() noexcept {
+        const std::lock_guard lock(storedJobsMutex);
+        Job* previous = nullptr;
+
+        for (auto* job = storedFirstJob; job != nullptr; previous = job, job = job->next()) {
+            if (job->waiter() == nullptr) {
+                continue;
+            }
+
+            if (previous == nullptr) {
+                storedFirstJob = job->next();
+            } else {
+                previous->link(job->next());
+            }
+
+            if (storedLastJob == job) {
+                storedLastJob = previous;
+            }
+
+            job->link(nullptr);
+            return job;
+        }
+
+        return nullptr;
+    }
+
     static constexpr std::uint32_t endedBit = 0x80000000U;
 
     Invoke storedInvoke;
@@ -188,6 +243,7 @@ class Attachment {
     std::mutex storedJobsMutex;
     Job* storedFirstJob = nullptr;
     Job* storedLastJob = nullptr;
+    Waiter* storedResting = nullptr;
     mutable std::mutex storedProvidersMutex;
     std::unordered_map<const void*, std::uint32_t> storedProviders;
 };

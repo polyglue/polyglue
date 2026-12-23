@@ -132,7 +132,8 @@ class Provider {
             return Status::ClosedContext;
         }
 
-        return waiter.wait();
+        auto* waiting = Entry::current();
+        return waiting == nullptr ? waiter.wait() : waiting->serveUntil(waiter);
     }
 
     Attachment* storedAttachment;

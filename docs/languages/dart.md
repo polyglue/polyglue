@@ -262,7 +262,8 @@ PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../.
 - Each isolate attaches to the app binary on its own first call. The services it sets belong to its own attachment.
 - A Dart provider runs only on its own isolate thread. A call during an FFI call that the isolate started runs inline.
 - A call from another native thread waits while the isolate runs it on its event loop, then receives the result or the failure, like a call in any other language. A call that arrives after the isolate ended fails with `PolyGlueStatus.closedContext`.
-- Never hold the isolate inside a synchronous native call that waits for the same worker thread, because that worker waits for the isolate.
+- An isolate can call a Dart implementation of another isolate and pass it a callback. While it waits for the result, it still answers the synchronous calls that arrive for it.
+- Never hold the isolate inside your own native code that waits for a worker thread that calls the isolate, because that worker waits for the isolate.
 - Async results come back on the isolate that made the call.
 - A worker isolate can use PolyGlue too. Use the services and call `await PolyGlue.close()` inside that isolate, for example inside `Isolate.run`.
 

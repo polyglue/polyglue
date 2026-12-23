@@ -7,7 +7,7 @@ namespace polyglue::dart {
 
 class Entry {
    public:
-    explicit Entry(const Attachment* attachment) noexcept : previous(active) {
+    explicit Entry(Attachment* attachment) noexcept : previous(active) {
         active = attachment;
     }
 
@@ -23,9 +23,14 @@ class Entry {
         return attachment != nullptr && active == attachment;
     }
 
+    // The isolate whose native call the calling thread runs, or null on every other thread.
+    static Attachment* current() noexcept {
+        return active;
+    }
+
    private:
-    const Attachment* previous;
-    inline static thread_local const Attachment* active = nullptr;
+    Attachment* previous;
+    inline static thread_local Attachment* active = nullptr;
 };
 
 }  // namespace polyglue::dart
