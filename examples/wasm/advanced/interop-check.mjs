@@ -265,6 +265,20 @@ async function verifyStreams(api, keeper) {
     };
     const dried = await failure(() => keeper.relay(dry));
     check(dried instanceof api.PolyGlueError && dried.status === api.PolyGlueStatus.ProviderFailed && dried.details?.message === "The feed ran dry" && dried.details?.phase === "provider", "A JavaScript stream that throws ends with its message, which comes back through C++");
+    let closed = false;
+    const wrong = {
+        ...feed,
+        async *values() {
+            try {
+                yield 1n;
+                yield "two";
+            } finally {
+                closed = true;
+            }
+        },
+    };
+    const refused = await failure(() => keeper.relay(wrong));
+    check(refused instanceof api.PolyGlueError && refused.status === api.PolyGlueStatus.ProviderFailed && closed, "An item of the wrong type ends the stream and runs the finally block of its generator");
     const broken = await failure(() => api.Timer.shared().broken());
     check(broken instanceof api.PolyGlueError && broken.status === api.PolyGlueStatus.ProviderFailed && broken.details?.message === "The timer is broken", "A C++ stream that fails reaches JavaScript with its message");
     const names = [];

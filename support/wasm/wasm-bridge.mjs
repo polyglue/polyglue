@@ -443,15 +443,19 @@ export class WasmBridge {
         let status = 0;
         let failure = null;
         let stopped = false;
+        let suspended = false;
 
         try {
             for (;;) {
                 await this.#watchStream(producer, 1);
+                suspended = false;
                 const item = await iterator.next();
 
                 if (item.done) {
                     break;
                 }
+
+                suspended = true;
 
                 let offered = this.#offer(producer, offerPoint, width, values, encode, item.value);
 
@@ -462,7 +466,6 @@ export class WasmBridge {
 
                 if (offered === cancelled) {
                     stopped = true;
-                    await iterator.return?.();
                     break;
                 }
 
@@ -472,6 +475,15 @@ export class WasmBridge {
             status = failureCode(error);
             failure = error;
         } finally {
+            // An iterator that yielded and was not asked again runs its finally blocks now, as when a for await loop ends early. The outcome of the stream is already decided, so a failure of that cleanup does not replace it.
+            if (suspended) {
+                try {
+                    await iterator.return?.();
+                } catch {
+                    // The stream reports the failure that ended it.
+                }
+            }
+
             // A subscriber that cancelled already ended the stream, so only a producer that finished or failed ends it, and a failure passes its message to the reader.
             if (!stopped && failure !== null && status !== cancelled) {
                 this.#withFailure(status, failure, (details) => this.#module._polyglue_wasm_stream_fail(...producer, status, details));
