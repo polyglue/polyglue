@@ -66,7 +66,7 @@ final class DartBridge {
     final finalize = library.lookup<NativeFunction<Void Function(Pointer<Void>)>>('polyglue_dart_owner_finalize');
     _finalizer = _finalizers.putIfAbsent(finalize.address, () => NativeFinalizer(finalize));
     _retain = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_provider_retain');
-    _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_detach');
+    _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Uint64), int Function(Pointer<DartAttachment>, int)>('polyglue_dart_detach');
     _closeServices = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_close_services');
     _closeObservation = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_service_observation_close');
     _readDetails = library.lookupFunction<_DetailsReadNative, _DetailsReadDart>('polyglue_dart_error_details_read');
@@ -110,6 +110,9 @@ final class DartBridge {
 
   // A reference crosses as the four words of its owner token.
   static const _tokenWords = 4;
+
+  // The longest time in milliseconds that closing waits for native threads that are leaving their last release.
+  static const _detachLimit = 10000;
 
   // A native finalizer runs only while it is reachable itself, so the isolate keeps one per library for as long as it lives, even after every bridge and reference is gone.
   static final _finalizers = <int, NativeFinalizer>{};
@@ -169,7 +172,7 @@ final class DartBridge {
   late final NativeFinalizer _isolateEnd;
   final _anchor = _IsolateAnchor();
   late final int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>) _retain;
-  late final int Function(Pointer<DartAttachment>) _detach;
+  late final int Function(Pointer<DartAttachment>, int) _detach;
   late final int Function(Pointer<DartAttachment>) _closeServices;
   late final int Function(Pointer<PolyGlueToken>) _closeObservation;
   late final _DetailsReadDart _readDetails;
@@ -557,7 +560,8 @@ final class DartBridge {
       throw const PolyGlueError(PolyGlueStatus.drainPending);
     }
 
-    PolyGlueError.check(_detach(_attachment));
+    // Dart holds nothing more, so only a native thread that is leaving its last release can still be counted, and it never waits for this isolate.
+    PolyGlueError.check(_detach(_attachment, _detachLimit));
     _isolateEnd.detach(_anchor);
     _anchors.remove(_anchor);
     _closed = true;

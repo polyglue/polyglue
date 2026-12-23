@@ -5,6 +5,7 @@
 #include <polyglue/service.h>
 #include <polyglue/stream.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
@@ -119,20 +120,24 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_clos
     return dart::Creators::withdraw(attachment);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_detach(dart::Attachment* attachment) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_detach(dart::Attachment* attachment, std::uint64_t timeoutMilliseconds) {
     if (attachment == nullptr) {
         return polyglue::Status::InvalidArgument;
     }
 
-    if (!attachment->drained()) {
-        return polyglue::Status::DrainPending;
-    }
-
     const auto scope = attachment->scope();
-    const auto closed = polyglue_attachment_close(scope, nullptr);
+    auto closed = polyglue_attachment_close(scope, nullptr);
+
+    if (closed == polyglue::Status::DrainPending) {
+        closed = polyglue_attachment_await_closed(scope, timeoutMilliseconds, nullptr);
+    }
 
     if (closed != polyglue::Status::Ok) {
         return closed;
+    }
+
+    if (!attachment->awaitDrained(std::chrono::milliseconds(timeoutMilliseconds))) {
+        return polyglue::Status::DrainPending;
     }
 
     const auto withdrawn = dart::Creators::withdraw(attachment);
@@ -541,7 +546,7 @@ class IsolateEnd {
         }
 
         (void)polyglue_dart_close_services(attachment);
-        (void)polyglue_dart_detach(attachment);
+        (void)polyglue_dart_detach(attachment, 0);
     }
 };
 

@@ -6,6 +6,7 @@
 #include <polyglue/executor.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <mutex>
 #include <polyglue/dart-job.hpp>
@@ -52,8 +53,19 @@ class Attachment {
         pending.fetch_sub(1, std::memory_order_release);
     }
 
-    bool drained() const noexcept {
-        return pending.load(std::memory_order_acquire) == 0;
+    // Waits until the native threads that released the last objects of the isolate have left their callbacks. The isolate learns of a release a moment before such a thread is done with it.
+    bool awaitDrained(std::chrono::milliseconds limit) const noexcept {
+        const auto deadline = std::chrono::steady_clock::now() + limit;
+
+        while (pending.load(std::memory_order_acquire) != 0) {
+            if (std::chrono::steady_clock::now() >= deadline) {
+                return false;
+            }
+
+            std::this_thread::yield();
+        }
+
+        return true;
     }
 
     // The isolate's attachment in the process runtime. Closing it clears the services this isolate set and closes its observations.
