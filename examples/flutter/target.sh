@@ -60,6 +60,11 @@ align_flutter_android_ndk() {
     fi
 }
 
+# The Flutter engine exports a part of an unwinder, so the program loads the whole one of GCC first and C++ exceptions keep working.
+link_flutter_linux_unwinder() {
+    printf '\n%s\n' 'target_link_options(${BINARY_NAME} PRIVATE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")' >>"$1/linux/runner/CMakeLists.txt"
+}
+
 select_flutter_xcode_deployment() {
     printf '%s = %s\n' "$deployment_setting" "$deployment" >"$1/deployment.xcconfig"
     XCODE_XCCONFIG_FILE="$1/deployment.xcconfig"

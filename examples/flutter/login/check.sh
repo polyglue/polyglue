@@ -47,6 +47,10 @@ cmake --build "$native" --config Release --parallel
 
 if [ ! -d "$work/app/$platform" ]; then
     flutter create --platforms="$platform" --empty --no-pub --project-name polyglue_flutter_login "$work/app"
+
+    if [ "$platform" = linux ]; then
+        link_flutter_linux_unwinder "$work/app"
+    fi
 fi
 
 if [ "$platform" = android ]; then

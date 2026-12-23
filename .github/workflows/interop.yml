@@ -272,7 +272,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Generate the bindings
         run: |
-          mkdir -p build/results
+          mkdir -p build/results build/pairs
           for module in units roads rails pairs; do
             for target in cpp java kotlin; do
               uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "build/pairs/$target-$module"
@@ -333,7 +333,7 @@ jobs:
         run: |
           flutter --version
           work="$PWD/build/pairs"
-          mkdir -p build/results conformance/pairs/swift/generated
+          mkdir -p "$work" build/results conformance/pairs/swift/generated
           for module in units roads rails pairs; do
             for target in cpp objc; do
               uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "$work/$target-$module"

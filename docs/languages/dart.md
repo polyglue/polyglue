@@ -358,6 +358,8 @@ Two Flutter apps run in CI on macOS, on an iOS simulator and on an Android emula
 
 The plugin's native library is the app binary, so the build names it after the `binary` setting, such as `libauth_native.so` on Android, and Flutter bundles it as `auth_native.framework` on iOS and macOS. The app reaches its own exports through `PolyGlue.library`, as in [main.dart](../../examples/flutter/login/lib/main.dart).
 
+On Linux, add the line of [A Flutter App on Linux Aborts on a C++ Exception](../troubleshooting.md#-a-flutter-app-on-linux-aborts-on-a-c-exception) to the CMake file of your app, so C++ code can throw and catch exceptions.
+
 Run an example from the repository root with `sh examples/flutter/login/check.sh`. Each README lists the Flutter version and the iOS and Android options.
 
 ## 🌐 Dart Web

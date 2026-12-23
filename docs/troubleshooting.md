@@ -13,6 +13,7 @@ This page lists problems that show up when you build or run an app with PolyGlue
 - [🧩 An Imported Module Needs a Header Prefix](#-an-imported-module-needs-a-header-prefix)
 - [☕ Java and Kotlin Want the Same Package](#-java-and-kotlin-want-the-same-package)
 - [🪟 Java on Windows Crashes in msvcp140.dll](#-java-on-windows-crashes-in-msvcp140dll)
+- [🐧 A Flutter App on Linux Aborts on a C++ Exception](#-a-flutter-app-on-linux-aborts-on-a-c-exception)
 - [🟪 A C# Type Matches Its Namespace](#-a-c-type-matches-its-namespace)
 
 ## 🚫 The First Call Fails With MissingBinary
@@ -192,6 +193,18 @@ target_compile_definitions(my_library PRIVATE _DISABLE_CONSTEXPR_MUTEX_CONSTRUCT
 ```
 
 You can also use a newer JDK, such as Corretto 17.0.21, which brings a current runtime.
+
+## 🐧 A Flutter App on Linux Aborts on a C++ Exception
+
+The app prints `terminate called after throwing an instance of` and stops, even when the C++ code catches the exception. The Flutter engine for Linux exports some of the functions that unwind the stack, and they take the place of the ones in `libgcc_s`. The C++ runtime then works with two different unwinders.
+
+Add one line at the end of `linux/runner/CMakeLists.txt` in your Flutter app. The program then loads `libgcc_s` before the engine:
+
+🧰 **CMake · Load the Unwinder of GCC First**
+
+```cmake
+target_link_options(${BINARY_NAME} PRIVATE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+```
 
 ## 🟪 A C# Type Matches Its Namespace
 

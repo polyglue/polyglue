@@ -10,6 +10,11 @@ app="$example/../../../build/flutter-pairs/app"
 {
     if [ ! -d "$app/$platform" ]; then
         flutter create --platforms="$platform" --empty --no-pub --project-name pairs_flutter "$app"
+
+        # The Flutter engine exports a part of an unwinder, so the program loads the whole one of GCC first and C++ exceptions keep working.
+        if [ "$platform" = linux ]; then
+            printf '\n%s\n' 'target_link_options(${BINARY_NAME} PRIVATE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")' >>"$app/linux/runner/CMakeLists.txt"
+        fi
     fi
 
     cp "$example/pubspec.yaml" "$example/pubspec.lock" "$app/"
