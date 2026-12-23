@@ -495,6 +495,21 @@ def test_dart_converts_external_types_through_its_adapter_and_imports_only_where
     assert (output / "dart-support/lib/external_conversion.dart").is_file()
 
 
+# Dart copies the text of a representation in both directions, so its adapter also converts one that owns storage.
+def test_a_dart_adapter_converts_a_representation_that_owns_text(tmp_path):
+    write_dart_app(tmp_path)
+    label = LABEL + DART_TARGET.replace("GeoPoint", "Label").replace("geo_point", "label")
+    config = write_module(tmp_path / "geo", {"types/label.yaml": label}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  dart:\n    implementations: ../maps/lib/label_adapter.dart\n")
+    (tmp_path / "maps/lib/label_adapter.dart").write_text("final class LabelAdapter {}\n", encoding="utf-8")
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord LabelValue {\n    text: string;\n}\n\ninterface Signs {\n    next(label: Label): Label;\n}\n", encoding="utf-8")
+
+    Compiler.from_file(config).generate("dart", tmp_path / "out")
+    adapter = (tmp_path / "out/dart/lib/src/geo_signs_adapter.dart").read_text(encoding="utf-8")
+
+    assert "writeLabelValue(convertExternal(() => LabelAdapter.toRepresentation(polyglueArg1)), input, 0, inputValues, PolyGlueStatus.invalidArgument);" in adapter
+    assert "convertExternal(() => LabelAdapter.fromRepresentation(readLabelValue(output, 0, outputValues)))" in adapter
+
+
 FOREIGN_ADAPTER = ("  dart: {}\n", "IMPLEMENTATION_LIBRARY", "External type geo.GeoPoint imports package:maps/geo_point.dart, package:maps/geo_point_adapter.dart for its dart adapter")
 WEB_BLOCK = "  dart:\n    implementations: ../maps/lib/geo_point_adapter.dart\n    web: true\n"
 WEB_ADAPTER = (WEB_BLOCK + "  wasm: {}\n", "NATIVE_UNSUPPORTED", "Dart Web calls the generated JavaScript module, where external type geo.GeoPoint has a wasm adapter. Set targets.wasm.expose_representation in types/geo-point.yaml")

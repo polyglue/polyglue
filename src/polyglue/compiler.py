@@ -45,7 +45,7 @@ from polyglue.wasm_profile import WasmProfile
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
 # The targets whose adapters convert a representation that owns no storage, such as numbers, enums and records of them.
-PLAIN_REPRESENTATIONS = frozenset({"swift", "objc", "dart", "wasm"})
+PLAIN_REPRESENTATIONS = frozenset({"swift", "objc", "wasm"})
 # The targets that convert an external type through the adapter its descriptor names, and the positions where they do. C has no adapter and uses the representation.
 ADAPTER_TARGETS = frozenset({"cpp", "kotlin", "java", "swift", "objc", "dart", "wasm", "python", "csharp"})
 CONVERTED_POSITIONS = frozenset({"operation", "field", "nested"})
