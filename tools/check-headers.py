@@ -8,8 +8,8 @@ from pathlib import Path
 COMPILERS = {".h": (os.environ.get("CC", "cc"), "c", "-std=c11"), ".hpp": (os.environ.get("CXX", "c++"), "c++", "-std=c++20")}
 
 
-def include_folders(bundle: Path, dependencies: list[Path]) -> list[Path]:
-    folders = [bundle, bundle / "include", bundle / "support/c/include", bundle / "support/cpp/include", *(dependency / "include" for dependency in dependencies)]
+def include_folders(bundle: Path, dependencies: list[Path], includes: list[Path]) -> list[Path]:
+    folders = [bundle, bundle / "include", bundle / "support/c/include", bundle / "support/cpp/include", *(dependency / "include" for dependency in dependencies), *includes]
     return [folder for folder in folders if folder.is_dir()]
 
 
@@ -25,7 +25,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Compile every generated C and C++ header of a bundle on its own.")
     parser.add_argument("bundles", nargs="+", type=Path)
     parser.add_argument("--dependency", action="append", default=[], type=Path, help="A bundle of a module that the checked bundles import.")
+    parser.add_argument("--include", action="append", default=[], type=Path, help="A folder of app headers that the external types of the checked bundles name.")
     arguments = parser.parse_args()
+    dependencies = [dependency.resolve() for dependency in arguments.dependency]
+    includes = [include.resolve() for include in arguments.include]
     checks = []
 
     for bundle in arguments.bundles:
@@ -36,7 +39,7 @@ def main() -> int:
             print(f"No generated headers in {bundle}", file=sys.stderr)
             return 1
 
-        folders = include_folders(root, [dependency.resolve() for dependency in arguments.dependency])
+        folders = include_folders(root, dependencies, includes)
         checks.extend((header, folders) for header in headers)
 
     with ThreadPoolExecutor(os.cpu_count()) as pool:
