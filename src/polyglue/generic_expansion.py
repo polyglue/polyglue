@@ -17,6 +17,10 @@ from polyglue.type_position import TypePosition
 from polyglue.type_validation import argument_position, callable_types, check_builtin_position, check_nominal_position
 from polyglue.variant_body import VariantBody
 
+# Bounds of one type with its aliases and type arguments expanded. Every target can generate a type within them, and a few lines of nested generics can otherwise name a type of any size.
+MAX_TYPE_DEPTH = 16
+MAX_TYPE_PARTS = 256
+
 
 @dataclass(frozen=True, slots=True)
 class Binding:
@@ -49,10 +53,19 @@ def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[Source
             module = unit.header.name
 
             if isinstance(body, SpecializationBody):
+                check_type_size(body.target, scope, {}, declaration_scopes)
                 pending.append((body.target, scope, {}, TypePosition.VALUE, (), module, module))
                 continue
 
-            pending.extend((expression, scope, {}, position, (), module, None) for expression, position in expressions(body))
+            for expression, position in expressions(body):
+                check_type_size(expression, scope, {}, declaration_scopes)
+                pending.append((expression, scope, {}, position, (), module, None))
+
+            if isinstance(body, RecordBody) and body.parameters:
+                parameters = frozenset(parameter.name for parameter in body.parameters)
+
+                for field_declaration in body.fields:
+                    check_type_size(field_declaration.type, scope, {}, declaration_scopes, parameters)
 
     while pending:
         node, scope, environment, position, chain, module, explicit = pending.pop()
@@ -108,11 +121,49 @@ def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[Source
 
         expanded.add(name)
         definition_scope = declaration_scopes[identity]
-        bindings = {parameter.name: Binding(argument, scope, environment) for parameter, argument in zip(target.body.parameters, node.arguments, strict=True)}
-        pending.extend((field_declaration.type, definition_scope, bindings, TypePosition.VALUE, chain, module, None) for field_declaration in target.body.fields)
+        bindings = {parameter.name: bind(argument, scope, environment) for parameter, argument in zip(target.body.parameters, node.arguments, strict=True)}
+
+        for field_declaration in target.body.fields:
+            check_in_chain(chain, check_type_size, field_declaration.type, definition_scope, bindings, declaration_scopes)
+            pending.append((field_declaration.type, definition_scope, bindings, TypePosition.VALUE, chain, module, None))
 
     reach = {scope.header.name: scope.reachable | {scope.header.name} for scope in scopes}
     return MappingProxyType({name: owner(name, usage, reach) for name, usage in sorted(usages.items())})
+
+
+# An argument that only passes a parameter on takes its binding, so a chain of generic records never grows a chain of bindings.
+def bind(argument: TypeExpression, scope: SourceScope, environment: Mapping[str, Binding]) -> Binding:
+    passed = environment.get(argument.name[0]) if not argument.builtin and len(argument.name) == 1 else None
+    return passed if passed is not None else Binding(argument, scope, environment)
+
+
+# The walk stops at the first part over a bound, so a type that doubles at every level is rejected without being built.
+def check_type_size(root: TypeExpression, scope: SourceScope, environment: Mapping[str, Binding], declaration_scopes: Mapping[tuple[str, ...], SourceScope], parameters: frozenset[str] = frozenset()) -> None:
+    pending = [(root, scope, environment, 1)]
+    parts = 0
+
+    while pending:
+        node, current_scope, current_environment, depth = pending.pop()
+
+        if not node.builtin and len(node.name) == 1 and node.name[0] in current_environment:
+            binding = current_environment[node.name[0]]
+            pending.append((binding.expression, binding.scope, binding.environment, depth))
+            continue
+
+        parts += 1
+
+        if depth > MAX_TYPE_DEPTH or parts > MAX_TYPE_PARTS:
+            raise SemanticError("TYPE_LIMIT", f"A type can nest {MAX_TYPE_DEPTH} levels and name {MAX_TYPE_PARTS} types, with its aliases and type arguments expanded. Put a part of it in a record", root.span)
+
+        if not node.builtin and not (len(node.name) == 1 and node.name[0] in parameters):
+            identity = current_scope.resolve(node.name, node.span)
+            target = current_scope.symbols[identity].body
+
+            if isinstance(target, SpecializationBody):
+                pending.append((target.target, declaration_scopes[identity], {}, depth))
+                continue
+
+        pending.extend((argument, current_scope, current_environment, depth + 1) for argument in node.arguments)
 
 
 def expressions(body: object) -> list[tuple[TypeExpression, TypePosition]]:

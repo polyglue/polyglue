@@ -2,6 +2,8 @@ import re
 from collections.abc import Iterable
 
 MANIFEST = "polyglue-manifest.json"
+# The longest file name every supported file system accepts. A component holds only ASCII, so its characters are its bytes.
+MAX_COMPONENT_LENGTH = 255
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 RESERVED_DEVICE_NAMES = frozenset({"CON", "PRN", "AUX", "NUL", *(f"COM{digit}" for digit in range(1, 10)), *(f"LPT{digit}" for digit in range(1, 10))})
 
@@ -22,6 +24,11 @@ class OutputInventory:
 
             if reserved is not None:
                 return f"Output path {name} uses the reserved file name {reserved}"
+
+            oversized = next((part for part in name.split("/") if len(part) > MAX_COMPONENT_LENGTH), None)
+
+            if oversized is not None:
+                return f"The file name {oversized} is longer than {MAX_COMPONENT_LENGTH} characters. Give the declaration a shorter name or put a part of the type in a record"
 
             folded = name.casefold()
 

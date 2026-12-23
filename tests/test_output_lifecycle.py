@@ -33,7 +33,7 @@ def forbid_render(monkeypatch) -> None:
     monkeypatch.setattr(Compiler, "render", render)
 
 
-@pytest.mark.parametrize(("source", "message"), [("record Con { id: int32; }", "reserved file name con.h"), ("interface Store { read(): int32; } record Storebinding { id: int32; }", "differ only by case")])
+@pytest.mark.parametrize(("source", "message"), [("record Con { id: int32; }", "reserved file name con.h"), ("interface Store { read(): int32; } record Storebinding { id: int32; }", "differ only by case"), (f"record {'A' * 260} {{ id: int32; }}", "is longer than 255 characters")])
 def test_validate_plans_the_output_inventory_without_writing(tmp_path, source, message):
     config = module(tmp_path / "module", source, "{kotlin: {}}")
     before = sorted(path.name for path in (tmp_path / "module").iterdir())

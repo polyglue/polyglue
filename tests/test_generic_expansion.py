@@ -85,3 +85,27 @@ def test_unbounded_expansion_stops_at_the_depth_limit(tmp_path):
         analyze_sources({("app",): app}, [("app",)], CompilerLimits(max_specialization_depth=4))
 
     assert raised.value.code == "SPECIALIZATION_LIMIT"
+
+
+def test_a_type_that_doubles_at_every_level_fails_before_it_is_built(tmp_path):
+    app = make_module(tmp_path, "app", "record Node<T> { next: list<Node<Result<T, T>>>; } record Root { node: Node<int32>; }")
+
+    with pytest.raises(SemanticError, match="with its aliases and type arguments expanded.* .expansion chain: app.Node<int32> -> app.Node<Result<int32, int32>>") as raised:
+        analyze_sources({("app",): app}, [("app",)])
+
+    assert raised.value.code == "TYPE_LIMIT"
+    assert raised.value.span.column == 24
+
+
+@pytest.mark.parametrize("source", ["record Root { value: TYPE; }", "record Open<T> { item: T; value: TYPE; }", "record Box<T> { item: T; } specialize Box<TYPE> as Deep;"])
+def test_a_type_nests_at_most_sixteen_levels(tmp_path, source):
+    def nested(levels: int) -> str:
+        return source.replace("TYPE", "list<" * levels + "int32" + ">" * levels)
+
+    levels = 14 if "Box<TYPE>" in source else 15
+    analyze_sources({("app",): make_module(tmp_path / "legal", "app", nested(levels))}, [("app",)])
+
+    with pytest.raises(SemanticError) as raised:
+        analyze_sources({("app",): make_module(tmp_path / "deep", "app", nested(levels + 1))}, [("app",)])
+
+    assert raised.value.code == "TYPE_LIMIT"
