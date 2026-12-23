@@ -156,7 +156,8 @@ def collect_values(expected: TypeExpression, literal: LiteralExpression, scope: 
             if name == "set":
                 key_groups.append(tuple(child.span for child in literal.children))
             pending.extend((expected.arguments[0], child) for child in reversed(literal.children))
-        elif name == "map":
+        else:
+            # Validation already rejected literals of every other type.
             key_type, value_type = expected.arguments
             key_groups.append(tuple(entry.children[0].span for entry in literal.children))
             for entry in reversed(literal.children):
