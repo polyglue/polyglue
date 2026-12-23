@@ -20,7 +20,7 @@ def test_wasm_variants_are_frozen_tagged_objects_and_a_discriminated_union(tmp_p
 
     assert '    Circle: (value) => polyglueRequireShape({ tag: "Circle", value }),' in js
     assert '    Point: () => polyglueRequireShape({ tag: "Point" }),' in js
-    assert '            return globalThis.Object.freeze({ tag: "Badge", value: requireRecord(input.value, polyglueFailureInstances, "Failure") });' in js
+    assert '            return globalThis.Object.freeze({ tag: "Badge", value: requireRecord(input.value, polyglueInstancesFailure, "Failure") });' in js
     assert '            throw new globalThis.TypeError("Unknown Shape case");' in js
     assert '            return globalThis.Object.freeze({ tag: "Label", value: values.readText(offset + 1) });' in js
     assert "            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);" in js

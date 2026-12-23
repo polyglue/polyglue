@@ -23,7 +23,7 @@ from polyglue.source_span import SourceSpan
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
 TIME_HELPERS = {"PolyGlueDate", "PolyGlueTimestamp"}
 # The bundle exports these names itself, so a user type with one of them is a genuine public collision. Generated code reaches JavaScript globals through globalThis, so a user type may shadow them.
-PUBLIC_NAMES = {"ImplementableServiceType", "PolyGlue", "PolyGlueError", "PolyGlueErrorDetails", "PolyGlueStatus", "ServiceObservation", "ServiceRegistry", "ServiceType"}
+PUBLIC_NAMES = {"ImplementableServiceType", "PolyGlue", "PolyGlueAsyncCall", "PolyGlueData", "PolyGlueError", "PolyGlueErrorDetails", "PolyGlueStatus", "PolyGlueWeakRef", "ServiceObservation", "ServiceRegistry", "ServiceType"}
 RESERVED_TYPES = PUBLIC_NAMES | TIME_HELPERS
 # The fields of the private codec each kind of declaration carries for the modules that import it.
 CODEC_FIELDS = {"variant": ("read", "write", "require"), "record": ("read", "write", "instances"), "enum": ("require",), "interface": ("read", "write")}
@@ -98,7 +98,7 @@ class WasmProfile:
         self.contract_entry = f"polyglue_wasm_check_contract_{'_'.join(plan.module)}"
 
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
-        conflicts = names & RESERVED_TYPES
+        conflicts = (names | {alias.cpp_name for alias in plan.aliases}) & RESERVED_TYPES
 
         if conflicts:
             raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript type name: {min(conflicts)}", span)
@@ -131,6 +131,10 @@ class WasmProfile:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript static name: {operation.cpp_name}", span)
 
         # A record compares through its equals() and hashCode() methods. Variant cases are PascalCase, so they never meet the equals and hashCode members of a variant.
+        # A TypeScript object inherits the type of its constructor from Object, so no field can declare another one.
+        if any(field.cpp_name == "constructor" for record in plan.records for field in record.fields):
+            raise SemanticError("WASM_NAME_COLLISION", "WebAssembly bindings reserve the JavaScript member name: constructor", span)
+
         for record in plan.records:
             members = {field.cpp_name for field in record.fields} & {"equals", "hashCode"}
 
@@ -202,7 +206,7 @@ class WasmProfile:
     # The fields of a declaration's private codec with the module functions behind them. Their names are deterministic, so an importing module binds them under the same names.
     @staticmethod
     def codec(name: str, kind: str) -> list[tuple[str, str]]:
-        functions = {"read": f"polyglueRead{name}", "write": f"polyglueWrite{name}", "require": f"polyglueRequire{name}", "instances": f"polyglue{name}Instances"}
+        functions = {"read": f"polyglueRead{name}", "write": f"polyglueWrite{name}", "require": f"polyglueRequire{name}", "instances": f"polyglueInstances{name}"}
         return [(field, functions[field]) for field in CODEC_FIELDS[kind]]
 
     # The private codec a declaration carries under a symbol key the module does not export: the module contract and the functions that read, write and check its values. The TypeScript declarations leave it out.
@@ -478,7 +482,7 @@ class WasmProfile:
             return f"polyglueRequire{native_type.cpp_name}({value})"
 
         if native_type.record:
-            return f'requireRecord({value}, polyglue{native_type.cpp_name}Instances, "{native_type.cpp_name}")'
+            return f'requireRecord({value}, polyglueInstances{native_type.cpp_name}, "{native_type.cpp_name}")'
 
         if native_type.data_ref:
             return f"requireData({value})"

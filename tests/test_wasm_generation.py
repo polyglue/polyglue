@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 from native_headers import header_declarations
@@ -73,7 +74,20 @@ def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
     assert "static_cast<std::uint64_t>(input.data()[1]) > 4294967295ULL" in bridge
 
 
-@pytest.mark.parametrize("source", ["record ServiceRegistry { id: uint64; }", "interface Probe { release(): void; }", "interface Probe { then(): void; }", "flags PolyGlue { Read = 1 }", "record Probe { equals: bool; }"])
+@pytest.mark.parametrize(
+    "source",
+    [
+        "record ServiceRegistry { id: uint64; }",
+        "interface Probe { release(): void; }",
+        "interface Probe { then(): void; }",
+        "flags PolyGlue { Read = 1 }",
+        "record Probe { equals: bool; }",
+        "record Probe { constructor: int32; }",
+        "record PolyGlueData { id: int32; }",
+        "record PolyGlueWeakRef { id: int32; }",
+        "record Box<T> { item: T; } specialize Box<int32> as PolyGlueStatus;",
+    ],
+)
 def test_wasm_rejects_names_that_conflict_with_the_runtime(tmp_path, source):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
@@ -100,6 +114,30 @@ def test_wasm_user_types_may_shadow_javascript_globals_and_private_support_names
     assert "export class Object {" in js and "export class Map {" in js and "export class WasmBridge {" in js
     assert "new globalThis.WeakSet()" in js and "new globalThis.Uint8Array(this.#data)" in js
     assert "export class PolyGlueError extends globalThis.Error {" in types and "readonly data: globalThis.Uint8Array;" in types and "readonly items: globalThis.ReadonlyArray<Object>;" in types
+
+
+# A binding declared twice stops the whole module from loading, so the names the generator adds never meet the ones a user can write.
+def test_wasm_private_names_do_not_collide_with_declared_types(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "interface Owners { total(): int32; } record ReadBox { size: int32; } interface BoxInstances { count(): int32; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    Compiler.from_file(config).generate("wasm", tmp_path / "wasm")
+    declared = re.findall(r"^(?:export )?(?:const|let|class|function) (\w+)", (tmp_path / "wasm/demo.mjs").read_text(encoding="utf-8"), re.MULTILINE)
+
+    assert "polyglueInstancesReadBox" in declared and "polyglueReadBoxInstances" in declared
+    assert sorted(declared) == sorted(set(declared))
+
+
+# An argument that cannot be decoded fails the operation, so its caller receives the message and the arguments decoded before it are released.
+def test_wasm_async_providers_decode_their_arguments_inside_the_operation(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    (tmp_path / "demo.idl").write_text("record Trip { days: int32; } interface Guide +js { async plan(trip: Trip, stops: int32): int32; }", encoding="utf-8")
+    Compiler.from_file(config).generate("wasm", tmp_path / "wasm")
+    js = (tmp_path / "wasm/demo.mjs").read_text(encoding="utf-8")
+
+    assert "() => provider.plan(polyglueReadTrip(" in js and "polyglueArgument" not in js
 
 
 def test_wasm_values_use_typed_accessors_and_shared_c_descriptors(tmp_path):

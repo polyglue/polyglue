@@ -108,7 +108,7 @@ function polyglueWrite{{ name }}(input, words, offset{% if record.type.owned_nam
 {% set all_fields = profile.layout.fields(record.fields) %}
 {% set required_fields = all_fields | rejectattr("0.omittable") | list %}
 {% set option_fields = all_fields | selectattr("0.omittable") | list %}
-const polyglue{{ record.type.cpp_name }}Instances = new globalThis.WeakSet();
+const polyglueInstances{{ record.type.cpp_name }} = new globalThis.WeakSet();
 
 export class {{ record.type.cpp_name }} {
     static [polyglueCodecKey] = {{ profile.codec_value(record.type.cpp_name, "record") }};
@@ -137,14 +137,14 @@ export class {{ record.type.cpp_name }} {
         const polyglueOption{{ loop.index }} = globalThis.Object.hasOwn(options, "{{ field.cpp_name }}") ? options.{{ field.cpp_name }} : {{ field | wasm_default }};
         this.{% if profile.copies_member(field.type) %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "polyglueOption" ~ loop.index) }};
 {% endfor %}
-        polyglue{{ record.type.cpp_name }}Instances.add(this);
+        polyglueInstances{{ record.type.cpp_name }}.add(this);
         globalThis.Object.freeze(this);
     }
 {% if not record.type.holds_capability %}
 {% set member = profile.copies_member %}
 
     equals(other) {
-        return polyglue{{ record.type.cpp_name }}Instances.has(other) && {% for field in record.fields %}structurallyEqual(this.{{ "#" if member(field.type) }}{{ field.cpp_name }}, other.{{ "#" if member(field.type) }}{{ field.cpp_name }}){% if not loop.last %} && {% endif %}{% endfor %};
+        return polyglueInstances{{ record.type.cpp_name }}.has(other) && {% for field in record.fields %}structurallyEqual(this.{{ "#" if member(field.type) }}{{ field.cpp_name }}, other.{{ "#" if member(field.type) }}{{ field.cpp_name }}){% if not loop.last %} && {% endif %}{% endfor %};
     }
 
     hashCode() {
@@ -254,7 +254,6 @@ return {{ body }};
 {% endif %}
 {% endfor %}
 {%- endmacro %}
-const polyglueProxyOwners = proxyOwners;
 const polyglueServiceKey = globalThis.Symbol.for("polyglue.service");
 
 {% for interface in plan.interfaces %}
@@ -393,7 +392,7 @@ export class {{ interface.cpp_name }} {
 
     // Only a reference that crosses as a native provider can be weakened, so a JavaScript object fails with InvalidArgument.
     static weaken(value) {
-        const owner = polyglueProxyOwners.get(value);
+        const owner = proxyOwners.get(value);
 
         if (owner === undefined) {
             throw new PolyGlueError(PolyGlueStatus.InvalidArgument);
@@ -411,7 +410,7 @@ function polyglueCast{{ interface.cpp_name }}(value) {
         return null;
     }
 
-    const owner = polyglueProxyOwners.get(value);
+    const owner = proxyOwners.get(value);
 
     if (owner === undefined) {
         return {% for operation in profile.operations_of(interface) %}typeof value.{{ operation.cpp_name }} === "function"{% if not loop.last %} && {% endif %}{% endfor %} ? value : null;
@@ -435,7 +434,7 @@ function polyglueProxy{{ interface.cpp_name }}(bridge, retained) {
 {% endfor %}
         release: () => retained.release(),
     }));
-    polyglueProxyOwners.set(proxy, { bridge, retained });
+    proxyOwners.set(proxy, { bridge, retained });
     return proxy;
 }
 
@@ -450,7 +449,7 @@ function polyglueRetain{{ interface.cpp_name }}(bridge, words, offset) {
 
 // A JavaScript implementation hands native code an owner for its result. A returned proxy retains a new owner and stays usable, and a JavaScript object becomes a new provider.
 function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
-    const owner = polyglueProxyOwners.get(value);
+    const owner = proxyOwners.get(value);
 
     if (owner !== undefined) {
         if (owner.bridge !== bridge) {
@@ -469,7 +468,7 @@ function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
 
 // A proxy lends its own owner, and a JavaScript implementation is bound as a provider that the caller releases after the call.
 function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
-    const owner = polyglueProxyOwners.get(value);
+    const owner = proxyOwners.get(value);
 
     if (owner !== undefined) {
         if (owner.bridge !== bridge) {
