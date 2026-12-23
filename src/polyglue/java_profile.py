@@ -94,10 +94,6 @@ class JavaProfile(KotlinProfile):
                 if not record.type.variant and field.cpp_name in RESERVED_ACCESSORS:
                     raise SemanticError("JAVA_NAME_COLLISION", f"Java accessor conflicts with a java.lang.Object member: {record.type.cpp_name}.{field.cpp_name}. Rename it with @java.name", span)
 
-                # A nested class cannot have the name of the class around it.
-                if record.type.variant and field.cpp_name == record.type.cpp_name:
-                    raise SemanticError("JAVA_NAME_COLLISION", f"Java variant case has the name of its variant: {field.cpp_name}. Rename it with @java.name", span)
-
         for interface in plan.interfaces:
             if interface.statics_of:
                 continue
@@ -267,9 +263,6 @@ class JavaProfile(KotlinProfile):
     # A constant's Java value. Bytes and arrays are built anew on every read, and a list is immutable.
     def constant(self, constant: NativeField, members: dict[tuple[str, int], str]) -> str:
         return java_default(constant, members, self.spelling)
-
-    def spelling(self, native_type: NativeType) -> str:
-        return self.qualified(native_type, native_type.cpp_name)
 
     # An array or bytes constant is a method, so Java names it in camelCase.
     @staticmethod

@@ -119,7 +119,7 @@ class KotlinProfile:
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         # Kotlin names each concrete generic instance after its C name, such as PageUser, and the JNI glue only uses C names.
         plan = InstanceNaming.plan(plan)
-        environment.filters["kotlin_default"] = lambda field, members: kotlin_default(field, members, lambda native_type: self.qualified(native_type, native_type.cpp_name))
+        environment.filters["kotlin_default"] = lambda field, members: kotlin_default(field, members, self.spelling)
         directory = "kotlin/" + self.package.replace(".", "/")
         record_template = environment.get_template("kotlin/record.kt.jinja")
         interface_template = environment.get_template("kotlin/interface.kt.jinja")
@@ -224,10 +224,12 @@ class KotlinProfile:
         ancestors = tuple(replace(ancestor, operations=operations(ancestor.operations)) for ancestor in interface.ancestors)
         return replace(interface, operations=operations(interface.operations), statics=operations(interface.statics), ancestors=ancestors)
 
+    def spelling(self, native_type: NativeType) -> str:
+        return self.qualified(native_type, native_type.cpp_name)
+
     # The default of a record field. A property named kotlin hides the package in the defaults of the class, which then use the names every file imports.
-    @staticmethod
-    def default(field: NativeField, fields: tuple[NativeField, ...], members: dict[tuple[str, int], str]) -> str:
-        value = kotlin_default(field, members)
+    def default(self, field: NativeField, fields: tuple[NativeField, ...], members: dict[tuple[str, int], str]) -> str:
+        value = kotlin_default(field, members, self.spelling)
         return value.replace("kotlin.collections.", "").replace("kotlin.", "") if any(item.cpp_name == "kotlin" for item in fields) else value
 
     # The bases another module declares, whose inherited operations a derived proxy of this module calls through this module's glue.

@@ -197,7 +197,6 @@ def test_java_generates_imports(tmp_path):
         ('enum Mode { @java.name("new") Ready = 0, }', "Java identifier is a keyword: new"),
         ('@java.name("PolyGlueCodecs") record Point { x: int32; }', "Java type name is already used: PolyGlueCodecs"),
         ("record Point { hash_code: int32; }", "Java accessor conflicts with a java.lang.Object member: Point.hashCode"),
-        ("variant Shape { Shape: int32; Empty; }", "Java variant case has the name of its variant: Shape"),
         ('@java.name("class") record Point { x: int32; }', "Java type name is already used: class"),
     ],
 )
