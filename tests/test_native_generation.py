@@ -1617,7 +1617,7 @@ def test_values_hold_callbacks_that_their_reader_retains_in_c_and_cpp(tmp_path):
         ("kotlin", ("StepBinding.read(words, offset + 0, polyglueExchange)", "StepBinding.write(value.`step`, polyglueExchange)")),
         ("java", ("StepBinding.read(words, offset + 0, polyglueExchange)", "StepBinding.write(value.step(), polyglueExchange)")),
         ("swift", ("public let step: @Sendable (Swift.Int32) throws -> Swift.Int32", "polyglue_swift_retained_demo_step(value.step)", "polyglueRetained(value.later)")),
-        ("python", ("polyglue_receive_demo_step((polyglue_token(words, offset + 0) if owned else polyglue_retained(polyglue_token(words, offset + 0))), True)",)),
+        ("python", ("polyglue_receive_demo_step((polyglue_token(words, offset + 0) if adoption.owned else polyglue_retained(polyglue_token(words, offset + 0))), True)",)),
         ("csharp", ("StepBinding.Decode(words, offset + 0, retain)", "StepBinding.Encode(value.Step, call, words, offset + 0)")),
         ("objc", ("ObjcCallback<demo_step_table>::wrap(value.step, true)", "@property (nonatomic, readonly, copy) DemoStep step;")),
         ("dart", ("exchange.implementation ? polyglueReadStep(exchange, words, offset + 0, true) : polyglueAdoptStep(exchange, words, offset + 0)", "exchange.implementation ? polyglueTransferStep(exchange, value.step, words, offset + 0) : polyglueWriteStep(exchange, value.step, words, offset + 0)")),

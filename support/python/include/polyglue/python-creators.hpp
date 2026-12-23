@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <new>
+#include <polyglue/python-failure.hpp>
 #include <polyglue/python-gil.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
@@ -24,7 +25,7 @@ class Creators {
     }
 
     // The implementation is a module path and a class, and the interface class lives in the generated bindings module of its package.
-    static Status create(const char* service, const char* implementation, const char* bindings, const char* interface, bool asynchronous, abi::ErrorDetails** details) noexcept {
+    static Status create(const char* service, const char* implementation, const char* bindings, const char* interface, bool looped, abi::ErrorDetails** details) noexcept {
         try {
             const std::string name(implementation);
 
@@ -34,9 +35,9 @@ class Creators {
 
             const Gil gil;
 
-            // The coroutines of an implementation run on the event loop of the thread that creates it. A thread without one leaves the slot empty, so a later call from the loop creates it.
-            if (asynchronous && !Creators::looping()) {
-                return fail(Status::NotReady, service, name + " implements async operations of " + std::string(service) + ", so the first call that creates it must come from a thread that runs an asyncio event loop, which then runs its coroutines. Call the service from the event loop first, or set it in its slot inside the loop", details);
+            // The coroutines of an implementation and the pumps of the streams it returns run on the event loop of the thread that creates it. A thread without one leaves the slot empty, so a later call from the loop creates it.
+            if (looped && !Creators::looping()) {
+                return fail(Status::NotReady, service, name + " implements operations of " + std::string(service) + " that are async or return streams, so the first call that creates it must come from a thread that runs an asyncio event loop, which then runs them. Call the service from the event loop first, or set it in its slot inside the loop", details);
             }
 
             const auto separator = name.rfind('.');
@@ -45,14 +46,14 @@ class Creators {
             const auto instance = type ? Ref::steal(PyObject_CallNoArgs(type.get())) : Ref();
 
             if (!instance) {
-                return fail(Status::ProviderFailed, service, "Creating " + name + " for " + std::string(service) + " failed: " + raised(), details);
+                return fail(Status::ProviderFailed, service, "Creating " + name + " for " + std::string(service) + " failed: " + described(Failure::take()), details);
             }
 
             const auto contract = Ref::steal(PyImport_ImportModule(bindings));
             const auto expected = contract ? Ref::steal(PyObject_GetAttrString(contract.get(), interface)) : Ref();
 
             if (!expected) {
-                return fail(Status::IncompatibleContract, service, "The generated Python package of " + std::string(service) + " cannot be imported: " + raised(), details);
+                return fail(Status::IncompatibleContract, service, "The generated Python package of " + std::string(service) + " cannot be imported: " + described(Failure::take()), details);
             }
 
             const auto matches = PyObject_IsInstance(instance.get(), expected.get());
@@ -66,8 +67,8 @@ class Creators {
             const auto set = slot ? Ref::steal(PyObject_CallMethod(slot.get(), "set", "O", instance.get())) : Ref();
 
             if (!set) {
-                const auto status = raisedStatus();
-                return fail(status, service, "Setting " + name + " for " + std::string(service) + " failed: " + raised(), details);
+                const auto failure = Failure::take();
+                return fail(failure.status(), service, "Setting " + name + " for " + std::string(service) + " failed: " + described(failure), details);
             }
 
             return Status::Ok;
@@ -84,16 +85,6 @@ class Creators {
         return status;
     }
 
-    // A PolyGlueError keeps its status, and any other exception is a provider failure. The exception stays raised for the message.
-    static Status raisedStatus() noexcept {
-        const auto error = Ref::steal(PyErr_GetRaisedException());
-        const auto status = error ? Ref::steal(PyObject_GetAttrString(error.get(), "status")) : Ref();
-        const auto code = status && PyLong_Check(status.get()) ? PyLong_AsUnsignedLong(status.get()) : 0UL;
-        PyErr_Clear();
-        PyErr_SetRaisedException(Ref::borrow(error.get()).release());
-        return code > 0 && code <= Status::MissingBinary ? static_cast<Status>(code) : Status::ProviderFailed;
-    }
-
     // Whether this thread runs an asyncio event loop.
     static bool looping() noexcept {
         const auto asyncio = Ref::steal(PyImport_ImportModule("asyncio"));
@@ -102,25 +93,10 @@ class Creators {
         return loop && loop.get() != Py_None;
     }
 
-    // The text of the raised exception is its type and message, and reading it clears the exception.
-    static std::string raised() {
-        const auto error = Ref::steal(PyErr_GetRaisedException());
-
-        if (!error) {
-            return "an exception without a description";
-        }
-
-        const auto text = Ref::steal(PyObject_Str(error.get()));
-        const auto utf8 = text ? PyUnicode_AsUTF8(text.get()) : nullptr;
-        std::string description = Py_TYPE(error.get())->tp_name;
-
-        if (utf8 != nullptr && *utf8 != '\0') {
-            description += ": ";
-            description += utf8;
-        }
-
-        PyErr_Clear();
-        return description;
+    // The type and the text of a failure.
+    static std::string described(const Failure& failure) {
+        const std::string type(failure.type());
+        return failure.text().empty() ? type : type + ": " + std::string(failure.text());
     }
 };
 

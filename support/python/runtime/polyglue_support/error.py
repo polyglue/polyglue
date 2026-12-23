@@ -1,3 +1,5 @@
+import contextlib
+
 from polyglue_support.status import PolyGlueStatus
 
 
@@ -12,7 +14,22 @@ class PolyGlueError(Exception):
         self.status = status
         self.message = message
 
+    # Copying and pickling build the error again from its status and message, so it survives a process pool.
+    def __reduce__(self) -> tuple[object, ...]:
+        return type(self), (self.status, self.message), self.__dict__
+
     @staticmethod
     def check(code: int, message: str | None = None) -> None:
         if code != PolyGlueStatus.OK:
             raise PolyGlueError(PolyGlueStatus.of(code), message)
+
+    # The status and the text an exception reports to native code. Only a PolyGlueError carries a status. The text is always valid UTF-8, and it is None when the exception cannot describe itself.
+    @staticmethod
+    def describe(error: BaseException) -> tuple[PolyGlueStatus, str | None]:
+        status = error.status if isinstance(error, PolyGlueError) else PolyGlueStatus.PROVIDER_FAILED
+
+        # The app's own __str__ may raise anything, and the status still reaches native code without the text.
+        with contextlib.suppress(Exception):
+            return status, str(error).encode("utf-8", "backslashreplace").decode("utf-8")
+
+        return status, None

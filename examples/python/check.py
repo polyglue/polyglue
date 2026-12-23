@@ -99,6 +99,7 @@ from atelier_potter import PythonPotter
 from atelier_tea_kettle import PythonTeaKettle
 from camera_checks import CameraChecks
 from framing.api import Frame, Hanger, Mat, Score, TallyInt32, Tone
+from lifecycle_checks import LifecycleChecks
 from polyglue_support.cancellation_source import CancellationSource
 from polyglue_support.data import PolyGlueData
 from polyglue_support.duration import PolyGlueDuration
@@ -1124,6 +1125,7 @@ class AtelierChecks:
         AtelierChecks.cancellation()
         AtelierChecks.asynchronous()
         AtelierChecks.buffers()
+        LifecycleChecks.run()
         CameraChecks.run()
         SubscriptionsChecks.run()
         # The studio still holds the guest of an earlier check.

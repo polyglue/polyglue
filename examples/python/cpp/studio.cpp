@@ -17,6 +17,7 @@
 #include "cpp-easel.hpp"
 #include "cpp-gallery.hpp"
 #include "cpp-kiln.hpp"
+#include "cpp-projector.hpp"
 #include "cpp-rail.hpp"
 #include "cpp-ruler.hpp"
 #include "cpp-store.hpp"
@@ -767,6 +768,10 @@ std::string atelier::Darkroom::retouch(std::shared_ptr<Retoucher> retoucher) {
     });
     // clang-format on
     return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
+}
+
+std::shared_ptr<atelier::Projector> atelier::Projector::create() {
+    return Projector::wrap(std::make_shared<CppProjector>());
 }
 
 std::shared_ptr<atelier::Kiln> atelier::Kiln::create() {

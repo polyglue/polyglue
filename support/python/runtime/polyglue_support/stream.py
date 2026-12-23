@@ -1,4 +1,3 @@
-import asyncio
 import typing
 import weakref
 from collections.abc import Callable
@@ -7,6 +6,7 @@ from polyglue_support.error import PolyGlueError
 from polyglue_support.native_binary import NativeBinary
 from polyglue_support.reference import Token
 from polyglue_support.status import PolyGlueStatus
+from polyglue_support.stream_watch import StreamWatch
 
 ITEM = 1
 
@@ -19,6 +19,7 @@ class PolyGlueStream[T]:
         self.take = take
         self.requested = False
         self.finished = False
+        self.watch = StreamWatch()
         # The finalizer shares these holders, so the collector releases the source or cancels the subscription the stream still holds.
         self.sources: list[Token | None] = [source]
         self.subscriptions: list[Token | None] = [None]
@@ -27,6 +28,7 @@ class PolyGlueStream[T]:
     def __aiter__(self) -> "PolyGlueStream[T]":
         return self
 
+    # A cancelled wait leaves the request and the watch in place, so the next call goes on with the same item.
     async def __anext__(self) -> T:
         if self.finished:
             raise StopAsyncIteration
@@ -39,10 +41,20 @@ class PolyGlueStream[T]:
                 self.check(native.stream_request(subscription, 1))
                 self.requested = True
 
-            status, kind, terminal, item, message = self.take(subscription)
+            try:
+                status, kind, terminal, item, message = self.take(subscription)
+            except BaseException:
+                # The item was consumed even though its adapter failed, so the next call requests another one.
+                self.requested = False
+                raise
 
             if status == PolyGlueStatus.NOT_READY:
-                await self.ready(subscription)
+                await self.watch.wait(lambda signal: native.stream_watch(subscription, signal))
+
+                # Another task may have closed the stream during the wait.
+                if self.finished:
+                    raise StopAsyncIteration
+
                 continue
 
             self.requested = False
@@ -68,10 +80,11 @@ class PolyGlueStream[T]:
     async def aclose(self) -> None:
         self.release()
 
-    # Releases the source or cancels the subscription at once. Calling it again does nothing.
+    # Releases the source or cancels the subscription at once and ends the iteration of a task that waits for an item. Calling it again does nothing.
     def release(self) -> None:
         self.finished = True
         self.finalizer()
+        self.watch.wake()
 
     # The first iteration consumes the source, so a stream subscribes once.
     def subscribe(self) -> Token:
@@ -90,25 +103,6 @@ class PolyGlueStream[T]:
         self.check(status)
         self.subscriptions[0] = subscription
         return subscription
-
-    async def ready(self, subscription: Token) -> None:
-        loop = asyncio.get_running_loop()
-        woken: asyncio.Future[None] = loop.create_future()
-
-        # A loop that closed has no iteration left to wake.
-        def signal() -> None:
-            try:
-                loop.call_soon_threadsafe(PolyGlueStream.wake, woken)
-            except RuntimeError:
-                return
-
-        self.check(NativeBinary.open().stream_watch(subscription, signal))
-        await woken
-
-    @staticmethod
-    def wake(woken: asyncio.Future[None]) -> None:
-        if not woken.done():
-            woken.set_result(None)
 
     def check(self, status: int) -> None:
         if status != PolyGlueStatus.OK:

@@ -10,6 +10,7 @@
 #include <cstring>
 #include <polyglue/data-lease.hpp>
 #include <polyglue/python-ref.hpp>
+#include <polyglue/python-unlocked.hpp>
 #include <polyglue/python-words.hpp>
 #include <polyglue/status.hpp>
 
@@ -158,7 +159,8 @@ class Data {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_data_release(owner, nullptr));
+        // The last release runs the deleter of the storage, which may be foreign code.
+        return PyLong_FromUnsignedLong(Unlocked::call(polyglue_data_release, owner, nullptr));
     }
 
    private:

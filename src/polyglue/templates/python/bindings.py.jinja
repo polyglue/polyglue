@@ -4,39 +4,31 @@
 {% for name, local in profile.hidden_arguments(operation) %}
 {{ local }} = {{ name }}
 {% endfor %}
-exchange = polyglue_exchange.Exchange(polyglue_native().release)
-
-try:
+with polyglue_exchange.Exchange(polyglue_native().release) as exchange:
     words: list[int] = [0] * {{ profile.argument_width(operation) }}
     values: list[bytes | None] = [None] * {{ profile.argument_width(operation) if profile.argument_slots(operation) else 0 }}
 {% for argument, offset in profile.fields(operation) %}
 {{ profile.encode(argument.type, profile.received(argument), offset | string) | indent(4, first=true) }}
 {% endfor %}
     call = polyglue_async_call.AsyncCall(lambda words, values: {{ profile.decode(operation.result, "0") if operation.result.c_name != "void" else "None" }}, {{ declared or "None" }})
-    started = polyglue_native().{{ "start_" ~ operation.function }}({{ "self.polyglue_token" if receiver else "None" }}, words, values, call.token.polyglue_token, call)
-finally:
-    exchange.close()
+    started, started_operation = polyglue_native().{{ "start_" ~ operation.function }}({{ "self.polyglue_token" if receiver else "None" }}, words, values, call)
 
 {% if operation.result.c_name != "void" %}
-return await call.result(started)
+return await call.result(started, started_operation)
 {% else %}
-await call.result(started)
+await call.result(started, started_operation)
 {% endif %}
 {% else %}
 {% for name, local in profile.hidden_arguments(operation) %}
 {{ local }} = {{ name }}
 {% endfor %}
-exchange = polyglue_exchange.Exchange(polyglue_native().release)
-
-try:
+with polyglue_exchange.Exchange(polyglue_native().release) as exchange:
     words: list[int] = [0] * {{ profile.argument_width(operation) }}
     values: list[bytes | None] = [None] * {{ profile.argument_width(operation) if profile.argument_slots(operation) else 0 }}
 {% for argument, offset in profile.fields(operation) %}
 {{ profile.encode(argument.type, profile.received(argument), offset | string) | indent(4, first=true) }}
 {% endfor %}
     status, words, values, message = polyglue_native().{{ ("invoke_" ~ operation.function) }}({{ "self.polyglue_token" if receiver else "None" }}, words, values)
-finally:
-    exchange.close()
 
 polyglue_error.PolyGlueError.check(status, message)
 {% if operation.result.c_name != "void" %}
@@ -44,36 +36,49 @@ return {{ profile.decode(operation.result, "0") }}
 {% endif %}
 {% endif %}
 {% endmacro %}
+{# The statements that write the result of an implementation. A result that holds references releases them when a later part fails to convert. #}
+{% macro transferred(operation, width) %}
+{% if operation.result.c_name != "void" and profile.exchanges(operation.result) %}
+
+{% filter indent(width, first=true) %}
+with polyglue_exchange.Exchange(polyglue_native().release) as exchange:
+{{ profile.encode(operation.result, "result", "0", "transfer") | indent(4, first=true) }}
+{% endfilter %}
+{% elif operation.result.c_name != "void" %}
+
+{{ profile.encode(operation.result, "result", "0", "transfer") | indent(width, first=true) }}
+{% endif %}
+{% endmacro %}
 {% macro signature(operation, receiver, implemented=false) %}{{ "async def " if operation.async_contract else "def " }}{{ operation.cpp_name }}({% if receiver %}self{% if operation.arguments %}, {% endif %}{% endif %}{% for argument in operation.arguments %}{{ argument.cpp_name }}: {{ profile.type_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> {{ profile.implementation_hint(operation.result) if implemented else profile.type_hint(operation.result) }}{% endmacro %}
 {% set provides = profile.provides(plan) %}
 {% set hinted = profile.hint_modules(plan) %}
-{% set weak_targets = plan.weak_targets %}
 {% if provides %}
-import abc
+import abc as polyglue_abc
+{% endif %}
+{% if profile.hidden %}
+import builtins as polyglue_builtins
 {% endif %}
 {% if "collections" in hinted %}
-import collections.abc
+import collections.abc as polyglue_collections
 {% endif %}
 {% if plan.records %}
-import dataclasses
+import dataclasses as polyglue_dataclasses
 {% endif %}
 {% if "date" in hinted %}
-import datetime
+import datetime as polyglue_datetime
 {% endif %}
 {% if plan.enums %}
-import enum
+import enum as polyglue_enum
 {% endif %}
-import types
+import types as polyglue_types
 {% if plan.constants %}
-import typing
+import typing as polyglue_typing
 {% endif %}
 {% if "uuid" in hinted %}
-import uuid
-{% endif %}
-{% if provides or plan.interfaces | selectattr("callback") | list %}
-from collections.abc import Callable
+import uuid as polyglue_uuid
 {% endif %}
 
+from polyglue_support import adoption as polyglue_adoption
 {% if plan.has_async %}
 from polyglue_support import async_call as polyglue_async_call
 {% endif %}
@@ -141,7 +146,7 @@ POLYGLUE_CONTRACT = ({% for word in profile.contract %}{{ word }}{% if not loop.
 
 
 # The glue of this module in the app binary, which the support imports on the first call.
-def polyglue_native() -> types.ModuleType:
+def polyglue_native() -> polyglue_types.ModuleType:
     return polyglue_native_binary.NativeBinary.module("{{ profile.glue_module }}", POLYGLUE_CONTRACT)
 
 
@@ -165,7 +170,7 @@ def polyglue_from_representation_{{ name }}(value: object) -> "{{ host }}":
 {% for definition in plan.enums %}
 
 
-{{ notes.doc(definition.type.c_name) }}{{ notes.deprecated(definition.type.c_name) }}class {{ definition.type.cpp_name }}({{ "enum.IntFlag, boundary=enum.STRICT" if definition.flags else "enum.Enum" }}):
+{{ notes.doc(definition.type.c_name) }}{{ notes.deprecated(definition.type.c_name) }}class {{ definition.type.cpp_name }}({{ "polyglue_enum.IntFlag, boundary=polyglue_enum.STRICT" if definition.flags else "polyglue_enum.Enum" }}):
 {% for member in definition.members %}
     {{ member.cpp_name }} = {{ member.value }}
 {% endfor %}
@@ -173,20 +178,17 @@ def polyglue_from_representation_{{ name }}(value: object) -> "{{ host }}":
 
 def polyglue_write_{{ definition.type.c_name }}(value: object) -> int:
     if not isinstance(value, {{ definition.type.cpp_name }}):
-        raise TypeError(f"Expected {{ definition.type.cpp_name }}, got {type(value).__name__}")
+        raise polyglue_words.Words.mismatch("{{ definition.type.cpp_name }}", value)
 
     return {{ "int(value)" if definition.flags else "value.value & 0xFFFFFFFF" }}
 
 
 def polyglue_read_{{ definition.type.c_name }}(word: int) -> {{ definition.type.cpp_name }}:
-    try:
-        return {{ definition.type.cpp_name }}(polyglue_words.Words.decode_integer(word, 32, {{ "False" if definition.flags else "True" }}))
-    except ValueError as error:
-        raise polyglue_error.PolyGlueError(polyglue_status.PolyGlueStatus.INVALID_DESCRIPTOR) from error
+    return polyglue_words.Words.decode_enum({{ definition.type.cpp_name }}, word, {{ "False" if definition.flags else "True" }})
 {% endfor %}
 {% for record in plan.records %}
 {% set writer_extra = ", exchange: polyglue_exchange.Exchange, transfer: bool" if profile.exchanges(record.type) else "" %}
-{% set reader_extra = ", owned: bool" if profile.exchanges(record.type) else "" %}
+{% set reader_extra = ", adoption: polyglue_adoption.Adoption" if profile.exchanges(record.type) else "" %}
 {% if record.type.variant %}
 
 
@@ -195,7 +197,7 @@ def polyglue_read_{{ definition.type.c_name }}(word: int) -> {{ definition.type.
 {% for case in record.fields %}
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@polyglue_dataclasses.dataclass(frozen=True, slots=True)
 class {{ profile.case_name(record.type, case.cpp_name) }}({{ record.type.cpp_name }}):
 {% if case.type.c_name != "void" %}
     value: {{ profile.type_hint(case.type) }}
@@ -214,13 +216,13 @@ def polyglue_write_{{ record.type.c_name }}(value: object, words: list[int], val
 {% endif %}
 {% endfor %}
     else:
-        raise TypeError(f"Expected {{ record.type.cpp_name }}, got {type(value).__name__}")
+        raise polyglue_words.Words.mismatch("{{ record.type.cpp_name }}", value)
 
 
 def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes | None], offset: int{{ reader_extra }}) -> {{ record.type.cpp_name }}:
     tag = polyglue_words.Words.decode_tag(words[offset], {{ record.fields | length }})
 {% for case in record.fields %}
-{% set built = profile.case_name(record.type, case.cpp_name) ~ "(" ~ (profile.decode(case.type, "offset + 1", "owned") if case.type.c_name != "void" else "") ~ ")" %}
+{% set built = profile.case_name(record.type, case.cpp_name) ~ "(" ~ (profile.decode(case.type, "offset + 1", profile.adopted(record.type)) if case.type.c_name != "void" else "") ~ ")" %}
 {% if not loop.last %}
 
     if tag == {{ loop.index0 }}:
@@ -233,7 +235,7 @@ def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes 
 {% else %}
 
 
-{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}@dataclasses.dataclass(frozen=True, slots=True{% if profile.keyword_only(record) %}, kw_only=True{% endif %})
+{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}@polyglue_dataclasses.dataclass(frozen=True, slots=True{% if profile.keyword_only(record) %}, kw_only=True{% endif %})
 class {{ record.type.cpp_name }}:
 {% for field in record.fields %}
 {{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    {{ field.cpp_name }}: {{ profile.type_hint(field.type) }}{% if field.default is not none %} = {{ profile.default(field) }}{% endif %}
@@ -245,7 +247,7 @@ class {{ record.type.cpp_name }}:
 
 def polyglue_write_{{ record.type.c_name }}(value: object, words: list[int], values: list[bytes | None], offset: int{{ writer_extra }}) -> None:
     if not isinstance(value, {{ record.type.cpp_name }}):
-        raise TypeError(f"Expected {{ record.type.cpp_name }}, got {type(value).__name__}")
+        raise polyglue_words.Words.mismatch("{{ record.type.cpp_name }}", value)
 {% for field, offset in profile.record_fields(record) %}
 
 {{ profile.encode(field.type, "value." ~ field.cpp_name, "offset + " ~ offset, "dynamic") | indent(4, first=true) }}
@@ -253,7 +255,7 @@ def polyglue_write_{{ record.type.c_name }}(value: object, words: list[int], val
 
 
 def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes | None], offset: int{{ reader_extra }}) -> {{ record.type.cpp_name }}:
-    return {{ record.type.cpp_name }}({% for field, offset in profile.record_fields(record) %}{{ field.cpp_name }}={{ profile.decode(field.type, "offset + " ~ offset, "owned") }}{% if not loop.last %}, {% endif %}{% endfor %})
+    return {{ record.type.cpp_name }}({% for field, offset in profile.record_fields(record) %}{{ field.cpp_name }}={{ profile.decode(field.type, "offset + " ~ offset, profile.adopted(record.type)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
 {% endfor %}
 {% for alias in plan.aliases %}
@@ -277,15 +279,11 @@ def polyglue_take_{{ stream.stream }}(subscription: polyglue_reference.Token) ->
 def polyglue_offer_{{ stream.stream }}(producer: polyglue_reference.Token, item: {{ profile.type_hint(stream.stream_element) }}) -> int:
     words: list[int] = [0] * {{ profile.width(stream.stream_element) }}
     values: list[bytes | None] = [None] * {{ profile.width(stream.stream_element) if profile.slots(stream.stream_element) else 0 }}
-{% if stream.stream_element.captures_tokens and not stream.stream_element.data_ref %}
+{% if profile.exchanges(stream.stream_element) %}
     # The item is lent for the offer, and the stream retains its own references and DataRef owners.
-    exchange = polyglue_exchange.Exchange(polyglue_native().release)
-
-    try:
+    with polyglue_exchange.Exchange(polyglue_native().release) as exchange:
 {{ profile.encode(stream.stream_element, "item", "0") | indent(8, first=true) }}
         return int(polyglue_native().{{ "offer_" ~ stream.stream }}(producer, words, values))
-    finally:
-        exchange.close()
 {% else %}
 {{ profile.encode(stream.stream_element, "item", "0") | indent(4, first=true) }}
     return int(polyglue_native().{{ "offer_" ~ stream.stream }}(producer, words, values))
@@ -306,7 +304,7 @@ def polyglue_write_{{ packed.c_name }}(value: object{% if profile.exchanges(pack
     return polyglue_words.Words.pack_records({{ gather }}(value), {{ width }}, ({% for slot in slots %}{{ slot }},{% if not loop.last %} {% endif %}{% endfor %}), write)
 
 
-def polyglue_read_{{ packed.c_name }}(data: bytes | None{% if profile.exchanges(packed) %}, owned: bool{% endif %}) -> {{ profile.type_hint(packed) }}:
+def polyglue_read_{{ packed.c_name }}(data: bytes | None{% if profile.exchanges(packed) %}, adoption: polyglue_adoption.Adoption{% endif %}) -> {{ profile.type_hint(packed) }}:
     def read(words: list[int], values: list[bytes | None]) -> object:
         return {{ read }}
 
@@ -319,7 +317,7 @@ def polyglue_read_{{ packed.c_name }}(data: bytes | None{% if profile.exchanges(
 
 {% endif %}
 {{ notes.doc(constant.c_name) }}{% if note and note.deprecated %}# Deprecated: {{ note.deprecated }}
-{% endif %}{{ constant.cpp_name }}: typing.Final[{{ profile.type_hint(constant.type) }}] = {{ profile.default(constant) }}
+{% endif %}{{ constant.cpp_name }}: polyglue_typing.Final[{{ profile.type_hint(constant.type) }}] = {{ profile.default(constant) }}
 {% endfor %}
 {% if profile.retains_callbacks(plan) %}
 
@@ -331,9 +329,11 @@ def polyglue_retained(token: polyglue_reference.Token) -> polyglue_reference.Tok
 {% endif %}
 {% for interface in plan.interfaces if interface.callback %}
 {% set operation = interface.operations[0] %}
+{% set note = notes.notes.get(interface.c_name) %}
 
 
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}type {{ interface.cpp_name }} = collections.abc.Callable[[{% for argument in operation.arguments %}{{ profile.bare_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}], {{ profile.produced_hint(operation.result) }}]
+{{ notes.doc(interface.c_name) }}{% if note and note.deprecated %}# Deprecated: {{ note.deprecated }}
+{% endif %}type {{ interface.cpp_name }} = polyglue_collections.Callable[[{% for argument in operation.arguments %}{{ profile.bare_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}], {{ profile.produced_hint(operation.result) }}]
 
 
 # A callback native code passes to a Python implementation. It calls the native function, and a lease that ended fails with a typed error.
@@ -348,7 +348,7 @@ class {{ interface.cpp_name }}Proxy(polyglue_reference.NativeReference):
 {% if operation.result.stream_element is not none %}
 # The pumps of the streams this function returns run on the event loop that was running when it was passed to native code.
 {% endif %}
-def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
+def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> polyglue_collections.Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
 {% if operation.result.stream_element is not none %}
     loop = polyglue_async_job.AsyncJob.loop("Pass a Python function that returns a stream inside a running asyncio event loop, which then runs the pumps of its streams")
 
@@ -357,13 +357,10 @@ def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_na
         if operation != 0:
             raise polyglue_error.PolyGlueError(polyglue_status.PolyGlueStatus.INVALID_ARGUMENT)
 
-        exchange = polyglue_exchange.Exchange(polyglue_native().release)
         {{ "result = " if operation.result.c_name != "void" else "" }}implementation({% for argument, offset in profile.fields(operation) %}{{ profile.decode(argument.type, offset | string, false) }}{% if not loop.last %}, {% endif %}{% endfor %})
         words = [0] * {{ profile.width(operation.result) }}
         values = [None] * {{ profile.width(operation.result) if profile.slots(operation.result) else 0 }}
-{% if operation.result.c_name != "void" %}
-{{ profile.encode(operation.result, "result", "0", "transfer") | indent(8, first=true) }}
-{% endif %}
+{{ transferred(operation, 8) }}
         return words, values
 
     return dispatch
@@ -379,12 +376,11 @@ def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_excha
         return list(value.polyglue_token)
 
     if not callable(value):
-        raise TypeError(f"Expected a callable {{ interface.cpp_name }}, got {type(value).__name__}")
+        raise polyglue_words.Words.mismatch("a callable {{ interface.cpp_name }}", value)
 
     status, token = polyglue_native().{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
     polyglue_error.PolyGlueError.check(status)
     return list(exchange.keep(token))
-{% if interface.c_name in profile.returned_callbacks(plan) %}
 
 
 # An implementation transfers an owner token for the function it returns. A received callback retains a new reference, and a Python function becomes a new provider.
@@ -392,15 +388,14 @@ def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_e
     if isinstance(value, {{ interface.cpp_name }}Proxy):
         status, token = polyglue_native().retain(value.polyglue_token)
         polyglue_error.PolyGlueError.check(status)
-        return list(token)
+        return list(exchange.give(token))
 
     if not callable(value):
-        raise TypeError(f"Expected a callable {{ interface.cpp_name }}, got {type(value).__name__}")
+        raise polyglue_words.Words.mismatch("a callable {{ interface.cpp_name }}", value)
 
     status, token = polyglue_native().{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
     polyglue_error.PolyGlueError.check(status)
-    return list(token)
-{% endif %}
+    return list(exchange.give(token))
 {% endfor %}
 {% for interface in plan.interfaces if not interface.callback %}
 {% set implementable = interface.implementable_in("python") %}
@@ -410,7 +405,7 @@ def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_e
 {% set base_name = profile.named(base.c_name, base.cpp_name) %}
 {% set bases = base_name if implementable or not base.implementable_in("python") else base_name ~ ", polyglue_reference.NativeReference" %}
 {% else %}
-{% set bases = "abc.ABC" if implementable else "polyglue_reference.NativeReference" if not pure else "" %}
+{% set bases = "polyglue_abc.ABC" if implementable else "polyglue_reference.NativeReference" if not pure else "" %}
 {% endif %}
 
 
@@ -421,7 +416,7 @@ def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_e
 {% endif %}
 {% for operation in profile.class_operations(interface) %}
 
-{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{% if implementable %}    @abc.abstractmethod
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{% if implementable %}    @polyglue_abc.abstractmethod
     {{ signature(operation, true, true) }}: ...
 {% else %}    {{ signature(operation, true) }}:
 {{ call(operation, true) | indent(8, first=true) }}
@@ -429,33 +424,30 @@ def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_e
 {% endfor %}
 {% for operation in interface.statics %}
 
-{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    @staticmethod
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    @{{ profile.builtin("staticmethod") }}
     {{ signature(operation, false) }}:
 {{ call(operation, false) | indent(8, first=true) }}
 {% endfor %}
-{% if interface.c_name in weak_targets %}
+{% if not pure %}
 
     # A weak reference to a {{ interface.cpp_name }}, which never keeps it alive. Only a reference that crosses as a native provider can be weakened, so a Python implementation fails with INVALID_ARGUMENT.
-    @staticmethod
+    @{{ profile.builtin("staticmethod") }}
     def weaken(value: "{{ interface.cpp_name }}") -> "polyglue_weak_ref.PolyGlueWeakRef[{{ interface.cpp_name }}]":
         return polyglue_weak_ref.PolyGlueWeakRef.weaken(value, lambda owner: polyglue_receive_{{ interface.c_name }}(owner, True))
 {% endif %}
 {% if implementable and not interface.callback %}
 
     # Binds an implementation as {{ interface.cpp_name }}. Each derived interface has its own, so an implementation crosses as the most derived interface it implements.
-    @staticmethod
-    def polyglue_bind(implementation: object) -> "polyglue_binding.Bound":
+    @{{ profile.builtin("staticmethod") }}
+    def polyglue_bind(implementation: {{ profile.builtin("object") }}) -> "polyglue_binding.Bound":
         return polyglue_native().{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(implementation))
 {% endif %}
 {% if interface.ancestors and not implementable %}
 
     # Reports whether a received reference also advertises {{ interface.cpp_name }}, so it becomes this class instead of a base.
-    @staticmethod
-    def polyglue_supports(token: polyglue_reference.Token) -> bool:
+    @{{ profile.builtin("staticmethod") }}
+    def polyglue_supports(token: polyglue_reference.Token) -> {{ profile.builtin("bool") }}:
         return polyglue_native().{{ "supports_" ~ interface.c_name }}(token)
-{% endif %}
-{% if not profile.class_operations(interface) and not interface.statics and not (not implementable and not pure and not (base and not base.implementable_in("python"))) and not (implementable and not interface.callback) and not (interface.ancestors and not implementable) %}
-    pass
 {% endif %}
 {% if not pure %}
 {% if implementable %}
@@ -467,8 +459,8 @@ class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, {{ profile.named(b
 {% if interface.ancestors %}
 
     # Reports whether a received reference also advertises {{ interface.cpp_name }}, so it becomes this proxy instead of a base one.
-    @staticmethod
-    def polyglue_supports(token: polyglue_reference.Token) -> bool:
+    @{{ profile.builtin("staticmethod") }}
+    def polyglue_supports(token: polyglue_reference.Token) -> {{ profile.builtin("bool") }}:
         return polyglue_native().{{ "supports_" ~ interface.c_name }}(token)
 {% endif %}
 {% for operation in interface.operations %}
@@ -480,7 +472,7 @@ class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, {{ profile.named(b
 
 {% if interface.has_async %}
 # Native code may start an async operation from any thread, so its coroutine runs on the event loop that was running when the implementation was set.{% if interface.operations | selectattr("result.stream_element") | list %} The pumps of the streams it returns run there too.{% endif +%}
-def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None], object], tuple[list[int], list[bytes | None]] | None]:
+def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> polyglue_collections.Callable[[int, list[int], list[bytes | None], object], tuple[list[int], list[bytes | None]] | None]:
     loop = polyglue_async_job.AsyncJob.loop("Set a Python implementation with async operations inside a running asyncio event loop, which then runs its coroutines")
 
     def dispatch(operation: int, words: list[int], values: list[bytes | None], job: object = None) -> tuple[list[int], list[bytes | None]] | None:
@@ -488,43 +480,37 @@ def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_na
 {% if profile.uses_loop(interface) %}
 # The pumps of the streams this implementation returns run on the event loop that was running when it was set.
 {% endif %}
-def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
+def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> polyglue_collections.Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
 {% if profile.uses_loop(interface) %}
     loop = polyglue_async_job.AsyncJob.loop("Set a Python implementation that returns streams inside a running asyncio event loop, which then runs their pumps")
 
 {% endif %}
     def dispatch(operation: int, words: list[int], values: list[bytes | None]) -> tuple[list[int], list[bytes | None]]:
 {% endif %}
-        exchange = polyglue_exchange.Exchange(polyglue_native().release)
 {% for operation in profile.operations(interface) %}
-{% if operation.async_contract %}
+{% if not loop.first %}
 
+{% endif %}
+{% if operation.async_contract %}
         if operation == {{ loop.index0 }}:
             def {{ ("encode_" ~ operation.cpp_name) }}({{ "result" if operation.result.c_name != "void" else "_" }}: object) -> tuple[list[int], list[bytes | None]]:
-                exchange = polyglue_exchange.Exchange(polyglue_native().release)
                 words: list[int] = [0] * {{ profile.width(operation.result) }}
                 values: list[bytes | None] = [None] * {{ profile.width(operation.result) if profile.slots(operation.result) else 0 }}
-{% if operation.result.c_name != "void" %}
-{{ profile.encode(operation.result, "result", "0", "transfer") | indent(16, first=true) }}
-{% endif %}
+{{ transferred(operation, 16) }}
                 return words, values
 
             polyglue_async_job.AsyncJob.start(loop, job, implementation.{{ operation.cpp_name }}({% for argument, offset in profile.fields(operation) %}{{ profile.decode(argument.type, offset | string, false) }}{% if not loop.last %}, {% endif %}{% endfor %}), {{ ("encode_" ~ operation.cpp_name) }})
             return None
 {% else %}
-
         if operation == {{ loop.index0 }}:
             {{ "result = " if operation.result.c_name != "void" else "" }}implementation.{{ operation.cpp_name }}({% for argument, offset in profile.fields(operation) %}{{ profile.decode(argument.type, offset | string, false) }}{% if not loop.last %}, {% endif %}{% endfor %})
             words = [0] * {{ profile.width(operation.result) }}
             values = [None] * {{ profile.width(operation.result) if profile.slots(operation.result) else 0 }}
-{% if operation.result.c_name != "void" %}
-{{ profile.encode(operation.result, "result", "0", "transfer") | indent(12, first=true) }}
-{% endif %}
+{{ transferred(operation, 12) }}
             return words, values
 {% endif %}
 {% endfor %}
 
-        exchange.close()
         raise polyglue_error.PolyGlueError(polyglue_status.PolyGlueStatus.INVALID_ARGUMENT)
 
     return dispatch
@@ -545,28 +531,28 @@ def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_excha
     bind = polyglue_binding.Binding.binder(value, {{ interface.cpp_name }})
 
     if bind is None:
-        raise TypeError(f"Expected {{ interface.cpp_name }}, got {type(value).__name__}")
+        raise polyglue_words.Words.mismatch("{{ interface.cpp_name }}", value)
 
     status, token = bind(value)
     polyglue_error.PolyGlueError.check(status)
     return list(exchange.keep(token))
 
 
-# An implementation hands a reference over to native code, which releases it after it keeps what it needs.
+# An implementation hands a reference over to native code, which releases it after it keeps what it needs. The exchange releases it when a later part of the value fails first.
 def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_exchange.Exchange) -> list[int]:
     if isinstance(value, {{ interface.cpp_name }}) and isinstance(value, polyglue_reference.NativeReference):
         status, token = polyglue_native().retain(value.polyglue_token)
         polyglue_error.PolyGlueError.check(status)
-        return list(token)
+        return list(exchange.give(token))
 
     bind = polyglue_binding.Binding.binder(value, {{ interface.cpp_name }})
 
     if bind is None:
-        raise TypeError(f"Expected {{ interface.cpp_name }}, got {type(value).__name__}")
+        raise polyglue_words.Words.mismatch("{{ interface.cpp_name }}", value)
 
     status, token = bind(value)
     polyglue_error.PolyGlueError.check(status)
-    return list(token)
+    return list(exchange.give(token))
 
 
 def polyglue_service_get_{{ interface.c_name }}() -> {{ interface.cpp_name }}:
@@ -583,7 +569,7 @@ def polyglue_service_set_{{ interface.c_name }}(implementation: object) -> None:
     bind = polyglue_binding.Binding.binder(implementation, {{ interface.cpp_name }})
 
     if bind is None:
-        raise TypeError(f"Expected {{ interface.cpp_name }}, got {type(implementation).__name__}")
+        raise polyglue_words.Words.mismatch("{{ interface.cpp_name }}", implementation)
 
     # The slot keeps the interface the implementation was bound as, so a caller of the slot can cast it down.
     status, token = bind(implementation)

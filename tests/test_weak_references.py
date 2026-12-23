@@ -129,8 +129,8 @@ def test_word_targets_pass_weak_references_inside_records_and_optionals(tmp_path
 
     assert "polyglue.support.PolyGlueWeakRef.fromWords(" in kotlin and "polyglue.support.PolyGlueWeakRef.toWords(" in kotlin
     assert "System.arraycopy(polyglue.support.PolyGlueWeakRef.toWords(" in java
-    assert "(polyglue_weak_ref.PolyGlueWeakRef.transfer if transfer else polyglue_weak_ref.PolyGlueWeakRef.lend)(" in python
-    assert " if owned else polyglue_weak_ref.PolyGlueWeakRef.retained(" in python
+    assert "polyglue_weak_ref.PolyGlueWeakRef.transfer(value.target, exchange) if transfer else polyglue_weak_ref.PolyGlueWeakRef.lend(value.target)" in python
+    assert " if adoption.owned else polyglue_weak_ref.PolyGlueWeakRef.retained(" in python
     assert "polyglue_provider_is_empty(value.target) ? ::polyglue::Status::Ok : static_cast<::polyglue::Status>(polyglue_weak_retain(value.target, &retained, nullptr))" in glue
     assert "polyglue::detail::WordReferences::forget(" in glue and "if (!polyglue_provider_is_empty(value.target)) {\n            polyglue_weak_release(value.target, nullptr);" in glue
 

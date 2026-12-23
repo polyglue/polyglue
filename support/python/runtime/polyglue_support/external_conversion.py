@@ -14,4 +14,4 @@ class ExternalConversion:
         except PolyGlueError:
             raise
         except Exception as error:
-            raise PolyGlueError(PolyGlueStatus.CONVERSION_FAILED, str(error)) from error
+            raise PolyGlueError(PolyGlueStatus.CONVERSION_FAILED, PolyGlueError.describe(error)[1]) from error

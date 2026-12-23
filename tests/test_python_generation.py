@@ -1,6 +1,8 @@
 import ast
 import dataclasses
 import enum
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +24,13 @@ def project(path: Path, source: str, settings: str = "") -> Path:
     return config
 
 
+# Runs a script against a generated package in its own process, which never needs the app binary until a native call.
+def run_package(bundle: Path, script: str) -> None:
+    environment = os.environ | {"PYTHONPATH": str(bundle / "python")}
+    completed = subprocess.run([sys.executable, "-B", "-c", script], env=environment, capture_output=True, text=True, timeout=60, check=False)
+    assert completed.returncode == 0, completed.stderr
+
+
 def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tmp_path):
     Compiler.from_file(EXAMPLES / "python/module.yaml").generate("python", tmp_path / "python")
     bundle = tmp_path / "python"
@@ -41,19 +50,19 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert '"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/atelier-python.cpp"' in integration
 
     # Records are frozen dataclasses, enums use SCREAMING_SNAKE_CASE members and flags reject unknown bits.
-    assert "@dataclasses.dataclass(frozen=True, slots=True)\nclass Profile:" in bindings
-    assert "class Mood(enum.Enum):\n    CALM = 0\n    BUSY = 1" in bindings
-    assert "class Sharing(enum.IntFlag, boundary=enum.STRICT):" in bindings
+    assert "@polyglue_dataclasses.dataclass(frozen=True, slots=True)\nclass Profile:" in bindings
+    assert "class Mood(polyglue_enum.Enum):\n    CALM = 0\n    BUSY = 1" in bindings
+    assert "class Sharing(polyglue_enum.IntFlag, boundary=polyglue_enum.STRICT):" in bindings
     assert "class ShapeCircle(Shape):\n    value: float" in bindings
     assert "# A profile that carries every value kind the Python bindings support." in bindings
 
     # An interface Python may implement is an ABC with a proxy, and one only C++ implements is a call-only class with its static factories.
-    assert "class Guest(abc.ABC):" in bindings
+    assert "class Guest(polyglue_abc.ABC):" in bindings
     assert "class GuestProxy(Guest, polyglue_reference.NativeReference):" in bindings
     assert "class Studio(polyglue_reference.NativeReference):" in bindings
     assert '    @staticmethod\n    def create(prefix: str) -> "Studio":' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
-    assert "polyglue_service_notify_atelier_store" in bindings and "polyglue_service_notify(atelier_store_service_key(), nullptr)" in extension
+    assert "polyglue_service_notify_atelier_store" in bindings and "polyglue_service_notify, atelier_store_service_key(), nullptr)" in extension
     assert "    async def hold(self, token: polyglue_cancellation_token.CancellationToken) -> str:" in bindings
     assert '    def fire(self, count: int) -> "polyglue_stream.PolyGlueStream[Point]":' in bindings
     assert "    def invert(self, photo: polyglue_data.PolyGlueData) -> None:" in bindings
@@ -67,16 +76,16 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "words[offset + 1 : offset + 1 + 4] = (polyglue_transfer_atelier_tool if transfer else polyglue_lend_atelier_tool)(value.tool, exchange)" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: polyglue_words.Words.decode_text(values[0]), token)" in bindings
     assert (
-        "from .bindings import Agenda, Aisle, Booking, Borrow, Brand, Brush, Cabinet, Caption, Courier, Crowd, Cupboard, Darkroom, DEFAULT_MOOD, Easel, Engraver, Forge, FRAMES, Gallery, Grip, GripBlob, GripBoard, GripEmpty, GripHeld, Gripper, GripPick, GripRack, GripShelved, GripSpare, GripTiers, Guest, Inventory, Kettle, Kiln, LARGEST, MAX_CANVASES, Mood, Mount, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Palette, Pegboard, Plaque, PlaqueCaptioned, PlaqueMany, PlaquePlain, PlaqueSpare, Point, PointPage, Postman, Potter, Printer, Profile, Progress, Proof, Rail, Reservation, Retoucher, Rigger, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, Sighting, SIZES, Spinner, STAMP, Steward, Store, Studio, Survey, TallyDataRef, TallyHanger, TallyListPoint, TallyOptionalPoint, TallyPoint, TeaKettle, Tint, Tool, Toolbox, WELCOME"
+        "from .bindings import Agenda, Aisle, Booking, Borrow, Brand, Brush, Cabinet, Caption, Courier, Crowd, Cupboard, Darkroom, DEFAULT_MOOD, Easel, Engraver, FilmLab, FilmValue, Forge, FRAMES, Gallery, Grip, GripBlob, GripBoard, GripEmpty, GripHeld, Gripper, GripPick, GripRack, GripShelved, GripSpare, GripTiers, Guest, Inventory, Kettle, Kiln, LARGEST, MAX_CANVASES, Mood, Mount, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Palette, Pegboard, Plaque, PlaqueCaptioned, PlaqueMany, PlaquePlain, PlaqueSpare, Point, PointPage, Postman, Potter, Printer, Profile, Progress, Projector, Proof, Rail, Reel, Reservation, Retoucher, Rigger, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, Sighting, SIZES, Spinner, STAMP, Steward, Store, Studio, Survey, TallyDataRef, TallyHanger, TallyListPoint, TallyOptionalPoint, TallyPoint, TeaKettle, Tint, Tool, Toolbox, WELCOME"
         in api
     )
 
     # Constants keep exact literals, and a record with defaults takes its fields by keyword because a dataclass cannot put a field without a default after one with a default.
-    assert "# The most canvases one order may ask for.\nMAX_CANVASES: typing.Final[int] = 12" in bindings and 'WELCOME: typing.Final[str] = "Ol\u00e1, atelier"' in bindings
-    assert 'STAMP: typing.Final[bytes] = b"\\x50\\x47\\xff"' in bindings and "NO_DISCOUNT: typing.Final[int | None] = None" in bindings and "OPEN_ON_SUNDAY: typing.Final[bool] = False" in bindings and 'DEFAULT_MOOD: typing.Final["Mood"] = Mood.BUSY' in bindings
+    assert "# The most canvases one order may ask for.\nMAX_CANVASES: polyglue_typing.Final[int] = 12" in bindings and 'WELCOME: polyglue_typing.Final[str] = "Ol\u00e1, atelier"' in bindings
+    assert 'STAMP: polyglue_typing.Final[bytes] = b"\\x50\\x47\\xff"' in bindings and "NO_DISCOUNT: polyglue_typing.Final[int | None] = None" in bindings and "OPEN_ON_SUNDAY: polyglue_typing.Final[bool] = False" in bindings and 'DEFAULT_MOOD: polyglue_typing.Final["Mood"] = Mood.BUSY' in bindings
     # Lists and arrays are sequences that read back as tuples, and lists of records, sets and maps cross as packed byte values through generated codecs.
-    assert "import collections.abc\n" in bindings and "SIZES: typing.Final[collections.abc.Sequence[int]] = (30, 40, 60)\n" in bindings and 'FRAMES: typing.Final[collections.abc.Sequence[str]] = ("oak",)\n' in bindings
-    assert '    points: "collections.abc.Sequence[Point]"\n' in bindings and "    tags: collections.abc.Set[str]\n    stock: collections.abc.Mapping[str, int]\n" in bindings
+    assert "import collections.abc as polyglue_collections\n" in bindings and "SIZES: polyglue_typing.Final[polyglue_collections.Sequence[int]] = (30, 40, 60)\n" in bindings and 'FRAMES: polyglue_typing.Final[polyglue_collections.Sequence[str]] = ("oak",)\n' in bindings
+    assert '    points: "polyglue_collections.Sequence[Point]"\n' in bindings and "    tags: polyglue_collections.Set[str]\n    stock: polyglue_collections.Mapping[str, int]\n" in bindings
     assert "return polyglue_words.Words.pack_records(polyglue_words.Words.map_items(value), 2, (0,), write)" in bindings and "return polyglue_words.Words.distinct_set(polyglue_words.Words.unpack_records(data, 1, (0,), read))" in bindings
     # A generic record instance is named after its type arguments, and its specialize name is an alias of the same class.
     assert "class PagePoint:\n" in bindings and "# The `specialize` name of PagePoint.\nPointPage = PagePoint\n" in bindings
@@ -85,7 +94,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "class Brush(Tool):\n" in bindings and "class BrushProxy(Brush, ToolProxy):\n" in bindings and "class Ruler(Tool, polyglue_reference.NativeReference):\n" in bindings
     assert "class Rail(polyglue_import_framing.Hanger):\n" in bindings and "class RailProxy(Rail, polyglue_import_framing.HangerProxy):\n" in bindings
     # A callback is a callable type alias, a Python function is bound as a provider for the call, and an implementation retains only a retained callback.
-    assert "type Progress = collections.abc.Callable[[int, int], bool]\n" in bindings and "class ProgressProxy(polyglue_reference.NativeReference):\n" in bindings
+    assert "type Progress = polyglue_collections.Callable[[int, int], bool]\n" in bindings and "class ProgressProxy(polyglue_reference.NativeReference):\n" in bindings
     assert "polyglue_receive_atelier_progress(polyglue_retained(polyglue_token(words, 0)), True)" in bindings and "polyglue_receive_atelier_caption(polyglue_token(words, 1), False)" in bindings
     assert "polyglue_service_get_atelier_progress" not in bindings
 
@@ -93,8 +102,8 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "from polyglue_support import cancellation_token as polyglue_cancellation_token\n" in bindings and "= polyglue_cancellation_token.CancellationToken.lend(token)" in bindings and "polyglue_cancellation_token.CancellationToken(polyglue_token(words, 1), False)" in bindings
 
     # A Python implementation returns any async iterable for a stream, which a pump on the loop it was set on offers to a new native stream.
-    assert '    def pieces(self, count: int) -> "collections.abc.AsyncIterable[Point]": ...\n' in bindings and "from polyglue_support import stream_producer as polyglue_stream_producer\n" in bindings
-    assert "type Spinner = collections.abc.Callable[[int], collections.abc.AsyncIterable[int]]\n" in bindings
+    assert '    def pieces(self, count: int) -> "polyglue_collections.AsyncIterable[Point]": ...\n' in bindings and "from polyglue_support import stream_producer as polyglue_stream_producer\n" in bindings
+    assert "type Spinner = polyglue_collections.Callable[[int], polyglue_collections.AsyncIterable[int]]\n" in bindings
     assert "words[0 : 0 + 4] = polyglue_stream_producer.StreamProducer.produce(loop, result, polyglue_offer_atelier_stream_point)" in bindings
     assert '{"offer_atelier_stream_point", Module::offerAtelierStreamPoint, METH_VARARGS, nullptr},' in extension
     # A reference or DataRef item is retained before its event is cleared, so Python owns its own reference.
@@ -104,10 +113,10 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "from polyglue_support import success as polyglue_success\n" in bindings and "from polyglue_support import failure as polyglue_failure\n" in bindings
     assert '    outcome: "polyglue_success.Success[str] | polyglue_failure.Failure[SeatError]"\n' in bindings and "polyglue_tag, polyglue_branch = polyglue_words.Words.result_branch(value.outcome)" in bindings
     # A date and a uuid are Python's own types, and an instant and a duration use the exact support wrappers.
-    assert "import datetime\n" in bindings and "import uuid\n" in bindings and "from polyglue_support import timestamp as polyglue_timestamp\n" in bindings and "from polyglue_support import duration as polyglue_duration\n" in bindings
-    assert "    id: uuid.UUID\n    day: datetime.date\n    start: polyglue_timestamp.PolyGlueTimestamp\n    length: polyglue_duration.PolyGlueDuration\n    reminder: polyglue_timestamp.PolyGlueTimestamp | None\n" in bindings
+    assert "import datetime as polyglue_datetime\n" in bindings and "import uuid as polyglue_uuid\n" in bindings and "from polyglue_support import timestamp as polyglue_timestamp\n" in bindings and "from polyglue_support import duration as polyglue_duration\n" in bindings
+    assert "    id: polyglue_uuid.UUID\n    day: polyglue_datetime.date\n    start: polyglue_timestamp.PolyGlueTimestamp\n    length: polyglue_duration.PolyGlueDuration\n    reminder: polyglue_timestamp.PolyGlueTimestamp | None\n" in bindings
     assert "words[offset + 0 : offset + 0 + 2] = polyglue_words.Words.encode_uuid(value.id)" in bindings and "day=polyglue_words.Words.decode_date(words[offset + 2])" in bindings
-    assert '@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)\nclass Order:\n    canvas: str\n    count: int = 1\n    mood: "Mood" = Mood.CALM\n    note: str = "none"\n' in bindings
+    assert '@polyglue_dataclasses.dataclass(frozen=True, slots=True, kw_only=True)\nclass Order:\n    canvas: str\n    count: int = 1\n    mood: "Mood" = Mood.CALM\n    note: str = "none"\n' in bindings
     assert "GuestProxy" not in api
 
     # The extension decodes on the interpreter lock, runs native code without it and binds Python providers through one dispatcher.
@@ -116,7 +125,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert 'NAME = "atelier_native"' in (bundle / "python/polyglue_support/binary.py").read_text(encoding="utf-8")
     assert 'PyMODINIT_FUNC PyInit_atelier_native() {\n    return ::polyglue::python::Modules::create("atelier_native");' in (bundle / "support/python/polyglue-binary.cpp").read_text(encoding="utf-8")
     assert 'polyglue_attach_binary(${target} atelier_native "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/support/python/polyglue-binary.cpp")' in integration
-    assert "auto* saved = PyEval_SaveThread();" in extension
+    assert "polyglue::python::Unlocked::call(Module::runAtelierStudioCreate, call.arguments()" in extension
     assert "polyglue::python::Provider::bind(dispatcher, WordBridge::atelier_guest_python_table, atelier_guest_bind, &owner)" in extension
     assert '{"invoke_atelier_studio_create", Module::invokeAtelierStudioCreate, METH_VARARGS, nullptr},' in extension
     assert "service_set_atelier_studio" not in extension
@@ -129,7 +138,7 @@ def test_python_names_documentation_and_deprecation_follow_pep_8(tmp_path):
     bindings = (tmp_path / "out/python/users/bindings.py").read_text(encoding="utf-8")
 
     assert "from polyglue_support import deprecation as polyglue_deprecation\n" in bindings
-    assert '# A user.\n@polyglue_deprecation.deprecated("Use Member")\n@dataclasses.dataclass(frozen=True, slots=True)\nclass UserProfile:\n    display_name: str' in bindings
+    assert '# A user.\n@polyglue_deprecation.deprecated("Use Member")\n@polyglue_dataclasses.dataclass(frozen=True, slots=True)\nclass UserProfile:\n    display_name: str' in bindings
     assert 'def find_user(self, user_id: int) -> "UserProfile":' in bindings
     assert 'def open_store() -> "Lookup":' in bindings
     assert "import abc" not in bindings and "import enum" not in bindings
@@ -167,6 +176,9 @@ def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
         ("record Item { pass: int32; }", "PYTHON_NAME_COLLISION", "pass is a Python keyword"),
         ("interface Listener +python { heard(): void; } record ListenerProxy { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ListenerProxy collides"),
         ("variant Shape { Circle; } record ShapeCircle { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ShapeCircle collides"),
+        ("interface Clock +cpp { weaken(): void; }", "PYTHON_NAME_COLLISION", "Clock.weaken collides with a member of the generated Python proxy"),
+        ('enum Order { @python.name("mro") First = 0, }', "PYTHON_NAME_COLLISION", "Order.mro is a name no Python enum member can have"),
+        ('@python.name("isinstance") record Item { x: int32; }', "PYTHON_NAME_COLLISION", "isinstance is a Python built-in the generated code uses"),
     ],
 )
 def test_python_rejects_what_it_does_not_implement_before_writing(tmp_path, source, code, message):
@@ -187,7 +199,7 @@ def test_python_arguments_may_have_the_names_of_the_locals_of_a_call(tmp_path):
     bindings = (tmp_path / "out/python/demo/bindings.py").read_text(encoding="utf-8")
 
     compile(bindings, "bindings.py", "exec")
-    assert "        polyglue_argument_words = words\n        polyglue_argument_values = values\n        polyglue_argument_exchange = exchange\n        exchange = polyglue_exchange.Exchange(polyglue_native().release)\n" in bindings
+    assert "        polyglue_argument_words = words\n        polyglue_argument_values = values\n        polyglue_argument_exchange = exchange\n        with polyglue_exchange.Exchange(polyglue_native().release) as exchange:\n" in bindings
     assert "values[0] = polyglue_words.Words.encode_text_list(polyglue_argument_words)" in bindings
     assert "values[1] = polyglue_words.Words.encode_bytes(polyglue_argument_values)" in bindings
     assert "values[2] = polyglue_words.Words.encode_text(polyglue_argument_exchange)" in bindings
@@ -289,6 +301,93 @@ def test_python_names_follow_python_annotations_and_the_target_naming(tmp_path):
 
     assert "class ClockApi:\n" in bindings
     assert "    def read_now() -> int:" in bindings
+
+
+# The generated module imports what it needs under reserved names, so a declaration or a member may take the name of a standard module, an exception or a built-in type.
+def test_python_declarations_may_have_the_names_the_generated_code_uses(tmp_path):
+    modules = ("abc", "collections", "dataclasses", "datetime", "enum", "types", "typing", "uuid", "TypeError", "ValueError", "Callable")
+    records = "".join(f'@python.name("{name}")\nrecord Item{index} {{ x: int32; }}\n' for index, name in enumerate(modules))
+    source = f"""{records}
+enum Mood {{ Calm = 0, }}
+const LIMITS: list<int32> = [1];
+record Parcel {{
+    @python.name("str")
+    raw: string = "a";
+    rest: string = "b";
+    day: date;
+    code: uuid;
+    @python.name("bool")
+    flag: bool = true;
+    open: bool = true;
+}}
+interface Reader +python {{
+    @python.name("int")
+    whole(): int32;
+    @python.name("staticmethod")
+    fixed(): bool;
+    @python.name("object")
+    thing(count: int32): list<int32>;
+}}
+interface Maker +cpp {{ static create(): Maker; @python.name("str") text(): string; name(): string; }}
+"""
+    Compiler.from_file(project(tmp_path / "demo", source)).generate("python", tmp_path / "out")
+
+    script = """
+import datetime, typing, uuid
+from demo import bindings
+from demo.api import Maker, Mood, Parcel, Reader
+
+parcel = Parcel(day=datetime.date(2026, 1, 1), code=uuid.UUID(int=1))
+assert (parcel.str, parcel.rest, parcel.bool, parcel.open) == ("a", "b", True, True)
+assert typing.get_type_hints(Parcel) == {"str": str, "rest": str, "day": datetime.date, "code": uuid.UUID, "bool": bool, "open": bool}
+assert typing.get_type_hints(Maker.name)["return"] is str and typing.get_type_hints(Reader.staticmethod)["return"] is bool
+assert bindings.polyglue_read_demo_mood(0) is Mood.CALM
+
+for action in (lambda: bindings.polyglue_write_demo_mood(3), lambda: bindings.polyglue_write_demo_parcel(3, [], [], 0)):
+    try:
+        action()
+    except TypeError as error:
+        assert "got int" in str(error)
+    else:
+        raise AssertionError("A wrong type raises TypeError")
+"""
+    run_package(tmp_path / "out", script)
+
+
+# A deprecated callback is a type alias, which no decorator can mark, a constant brings the modules its type names, and a module may export nothing.
+def test_python_packages_import_with_every_kind_of_declaration(tmp_path):
+    source = '@deprecated("Use Report")\ncallback Notice(code: int32): void;\nconst ORDERS: list<string> = ["a"];\n'
+    Compiler.from_file(project(tmp_path / "demo", source)).generate("python", tmp_path / "out")
+
+    assert "# Deprecated: Use Report\ntype Notice = " in (tmp_path / "out/python/demo/bindings.py").read_text(encoding="utf-8")
+    run_package(tmp_path / "out", "from demo.api import ORDERS, Notice\nassert ORDERS == ('a',)")
+
+    Compiler.from_file(project(tmp_path / "empty", "record Page<T> { items: list<T>; }")).generate("python", tmp_path / "none")
+    run_package(tmp_path / "none", "import demo.api\nassert demo.api.__all__ == []")
+
+
+# Another module may hold a weak reference to an interface or store a callback this module never does, so the package always offers both.
+def test_python_offers_what_an_importing_module_may_need(tmp_path):
+    shared = project(tmp_path / "shared", "callback Report(code: int32): int32;\ninterface Room +cpp { static create(): Room; size(): int32; }")
+    shared.write_text("module: {name: shared}\nsources: [demo.idl]\ntargets:\n  cpp:\n    include_prefix: shared\n", encoding="utf-8")
+    source = "import shared.{Report, Room};\nrecord Desk { report: Report; }\ninterface Hall +python { rooms(room: WeakRef<Room>): Desk; }"
+    config = project(tmp_path / "app", source, "dependencies:\n  shared: {path: ../shared/module.yaml}\n")
+    Compiler.from_file(shared).generate("python", tmp_path / "shared-out")
+    Compiler.from_file(config).generate("python", tmp_path / "out")
+    script = f"import sys\nsys.path.append({str(tmp_path / 'shared-out/python')!r})\nimport demo.bindings, shared.bindings\nfrom shared.api import Room\nassert callable(Room.weaken) and callable(shared.bindings.polyglue_transfer_shared_report)"
+
+    assert "polyglue_import_shared.polyglue_transfer_shared_report" in (tmp_path / "out/python/demo/bindings.py").read_text(encoding="utf-8")
+    run_package(tmp_path / "out", script)
+
+
+# The pumps of a named implementation need the event loop of the thread that creates it, like its coroutines.
+def test_python_creates_an_implementation_that_returns_streams_on_an_event_loop(tmp_path):
+    source = '@python.implementation("app.PyFeed")\ninterface Feed +python { items(): Stream<int32>; }\n@python.implementation("app.PyClock")\ninterface Clock +python { now(): int32; }\n'
+    Compiler.from_file(project(tmp_path / "demo", source)).generate("python", tmp_path / "out")
+    extension = (tmp_path / "out/demo-python.cpp").read_text(encoding="utf-8")
+
+    assert '"app.PyFeed", "demo.bindings", "Feed", true, details);' in extension
+    assert '"app.PyClock", "demo.bindings", "Clock", false, details);' in extension
 
 
 # Each construction warns once and keeps the initializers of every base of the class.

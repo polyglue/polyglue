@@ -1,6 +1,7 @@
 module:
   name: atelier
 sources: [atelier.idl]
+external_types: [types/film.yaml]
 dependencies:
   framing: {path: framing/module.yaml}
 targets:

@@ -30,6 +30,7 @@
 #include <polyglue/python-modules.hpp>
 #include <polyglue/python-provider.hpp>
 #include <polyglue/python-ref.hpp>
+#include <polyglue/python-unlocked.hpp>
 #include <polyglue/python-words.hpp>
 #include <polyglue/word-references.hpp>
 #include <utility>
@@ -96,10 +97,7 @@ class Module {
             return nullptr;
         }
 
-        auto* saved = PyEval_SaveThread();
-        const auto status = polyglue_provider_release(token, nullptr);
-        PyEval_RestoreThread(saved);
-        return PyLong_FromUnsignedLong(status);
+        return PyLong_FromUnsignedLong(polyglue::python::Unlocked::call(polyglue_provider_release, token, nullptr));
     }
 
     static PyObject* retain(PyObject*, PyObject* argument) noexcept {
@@ -146,16 +144,16 @@ class Module {
 
 {% endif %}
         {{ stream.stream }}_event taken{};
-        auto status = {{ stream.stream }}_take(subscription, &taken);
+        auto status = polyglue::python::Unlocked::call({{ stream.stream }}_take, subscription, &taken);
         std::uint32_t kind = 0;
         std::uint32_t terminal = 0;
-        const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(status == ::polyglue::Status::Ok ? &taken : nullptr, {{ stream.stream }}_event_clear);
+        const std::unique_ptr<{{ stream.stream }}_event, void (*)({{ stream.stream }}_event*)> owned(status == ::polyglue::Status::Ok ? &taken : nullptr, polyglue::python::Unlocked::clear<{{ stream.stream }}_event_clear>);
 
 {% set nested = element.captures_tokens and not element.owner_token %}
 {% if nested %}
         // The event lends the references and DataRef owners its item holds, so an owned copy in the process runtime retains them, and its writer retains them again for Python, which adopts them.
         {{ element.owned_name | cpp_abi }} item{};
-        const std::unique_ptr<{{ element.owned_name | cpp_abi }}, decltype(&{{ element.owned_name }}_clear)> ownedItem(&item, {{ element.owned_name }}_clear);
+        const std::unique_ptr<{{ element.owned_name | cpp_abi }}, void (*)({{ element.owned_name | cpp_abi }}*)> ownedItem(&item, polyglue::python::Unlocked::clear<{{ element.owned_name }}_clear>);
 {% endif %}
 
         if (status == ::polyglue::Status::Ok) {
@@ -220,7 +218,8 @@ class Module {
         auto status = read();
 
         if (status == ::polyglue::Status::Ok) {
-            status = static_cast<::polyglue::Status>({{ stream.stream }}_offer(*call.owner(), value));
+            // The reader's signal runs during the offer and may be foreign code.
+            status = static_cast<::polyglue::Status>(polyglue::python::Unlocked::call({{ stream.stream }}_offer, *call.owner(), value));
         }
 
         return PyLong_FromUnsignedLong(static_cast<unsigned long>(status));
@@ -260,30 +259,22 @@ class Module {
         }
 
         // The observers of the slot run during the change and may wait for another thread that runs Python.
-        auto* saved = PyEval_SaveThread();
-        const auto status = polyglue_service_set({{ interface.c_name }}_service_key(), owner, nullptr);
-        PyEval_RestoreThread(saved);
-        return PyLong_FromUnsignedLong(status);
+        return PyLong_FromUnsignedLong(polyglue::python::Unlocked::call(polyglue_service_set, {{ interface.c_name }}_service_key(), owner, nullptr));
     }
 
     static PyObject* {{ ("service_get_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
         ::polyglue::abi::Token owner{};
-        const auto status = polyglue_service_get({{ interface.c_name }}_service_key(), &owner, nullptr);
+        // The first call through an empty slot creates its implementation, in any language and on any thread it needs.
+        const auto status = polyglue::python::Unlocked::call(polyglue_service_get, {{ interface.c_name }}_service_key(), &owner, nullptr);
         return Module::tokenResult(status, owner);
     }
 
     static PyObject* {{ ("service_clear_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
-        auto* saved = PyEval_SaveThread();
-        const auto status = polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr);
-        PyEval_RestoreThread(saved);
-        return PyLong_FromUnsignedLong(status);
+        return PyLong_FromUnsignedLong(polyglue::python::Unlocked::call(polyglue_service_clear, {{ interface.c_name }}_service_key(), nullptr));
     }
 
     static PyObject* {{ ("service_notify_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
-        auto* saved = PyEval_SaveThread();
-        const auto status = polyglue_service_notify({{ interface.c_name }}_service_key(), nullptr);
-        PyEval_RestoreThread(saved);
-        return PyLong_FromUnsignedLong(status);
+        return PyLong_FromUnsignedLong(polyglue::python::Unlocked::call(polyglue_service_notify, {{ interface.c_name }}_service_key(), nullptr));
     }
 
     static PyObject* {{ ("service_observe_" ~ interface.c_name) | camel }}(PyObject*, PyObject* callback) noexcept {
@@ -366,7 +357,7 @@ class Module {
         return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, &call, details);
     }
 
-    static ::polyglue::abi::Status {{ ("begin_" ~ operation.function) | camel }}({% if receiver %}const ::polyglue::abi::Token* owner, {% endif %}[[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, ::polyglue::abi::Token cancellation, polyglue::python::AsyncCall* call) noexcept {
+    static ::polyglue::abi::Status {{ ("begin_" ~ operation.function) | camel }}({% if receiver %}const ::polyglue::abi::Token* owner, {% endif %}[[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue::python::AsyncCall* call, ::polyglue::abi::Token& operation) noexcept {
         if (!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
             return ::polyglue::Status::InvalidArgument;
         }
@@ -380,12 +371,10 @@ class Module {
             return runtime;
         }
 
-        ::polyglue::abi::Token operation{};
-        const auto started = {{ operation.async_prefix }}_observing(context, *owner, cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+        const auto started = {{ operation.function }}(context, *owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
 {% else %}
         // A static operation starts on its statics provider in the context of the process runtime.
-        ::polyglue::abi::Token operation{};
-        const auto started = {{ operation.function }}_observing(cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+        const auto started = {{ operation.function }}({% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}&operation);
 {% endif %}
 
         if (started != ::polyglue::Status::Ok) {
@@ -409,15 +398,15 @@ class Module {
             return nullptr;
         }
 
-        auto* saved = PyEval_SaveThread();
-        const auto status = Module::{{ ("begin_" ~ operation.function) | camel }}({% if receiver %}start.owner(), {% endif %}start.arguments(), start.inputValues(), start.cancellation(), call);
-        PyEval_RestoreThread(saved);
+        ::polyglue::abi::Token operation{};
+        const auto status = polyglue::python::Unlocked::call(Module::{{ ("begin_" ~ operation.function) | camel }}, {% if receiver %}start.owner(), {% endif %}start.arguments(), start.inputValues(), call, operation);
 
         if (status != ::polyglue::Status::Ok) {
             polyglue::python::AsyncCall::discard(call);
         }
 
-        return PyLong_FromUnsignedLong(status);
+        // Python cancels the operation through its token, which names nothing once the operation retired.
+        return Module::tokenResult(status, operation);
     }
 {% else %}
 
@@ -456,9 +445,7 @@ class Module {
             return nullptr;
         }
 
-        auto* saved = PyEval_SaveThread();
-        const auto status = Module::{{ ("run_" ~ operation.function) | camel }}({% if receiver %}call.owner(), {% endif %}call.arguments(), call.inputValues(), call.result(), call.outputValues(), call.details());
-        PyEval_RestoreThread(saved);
+        const auto status = polyglue::python::Unlocked::call(Module::{{ ("run_" ~ operation.function) | camel }}, {% if receiver %}call.owner(), {% endif %}call.arguments(), call.inputValues(), call.result(), call.outputValues(), call.details());
         return call.finish(status);
     }
 {% endif %}
@@ -516,7 +503,7 @@ class Creation {
    public:
 {% for interface in created %}
     static ::polyglue::abi::Status POLYGLUE_CALL {{ ("create_" ~ interface.c_name) | camel }}(::polyglue::abi::ErrorDetails** details) noexcept {
-        return polyglue::python::Creators::create("{{ interface.identity }}", "{{ interface.implementation }}", "{{ profile.package }}.bindings", "{{ interface.cpp_name }}", {{ "true" if interface.has_async else "false" }}, details);
+        return polyglue::python::Creators::create("{{ interface.identity }}", "{{ interface.implementation }}", "{{ profile.package }}.bindings", "{{ interface.cpp_name }}", {{ "true" if profile.uses_loop(interface) else "false" }}, details);
     }
 
 {% endfor %}

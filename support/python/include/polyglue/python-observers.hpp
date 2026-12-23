@@ -7,6 +7,7 @@
 #include <polyglue/python-gil.hpp>
 #include <polyglue/python-host.hpp>
 #include <polyglue/python-interpreter.hpp>
+#include <polyglue/python-unlocked.hpp>
 #include <polyglue/python-words.hpp>
 #include <polyglue/status.hpp>
 
@@ -47,7 +48,7 @@ class Observers {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_service_observation_close(observation, nullptr));
+        return PyLong_FromUnsignedLong(Unlocked::call(polyglue_service_observation_close, observation, nullptr));
     }
 
    private:

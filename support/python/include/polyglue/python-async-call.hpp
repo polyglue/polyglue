@@ -14,6 +14,7 @@
 #include <polyglue/python-gil.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
+#include <polyglue/python-unlocked.hpp>
 #include <polyglue/python-words.hpp>
 #include <polyglue/status.hpp>
 #include <span>
@@ -114,7 +115,8 @@ class AsyncCall {
 
         abi::ErrorDetails* details = nullptr;
         const auto status = storedDeliver(*this, storedOperation, &details);
-        const auto released = polyglue_async_operation_release(storedOperation, nullptr);
+        // The release drops the arguments and the result the operation holds, whose owners may be foreign code.
+        const auto released = Unlocked::call(polyglue_async_operation_release, storedOperation, nullptr);
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
         auto message = Ref::borrow(Py_None);
 

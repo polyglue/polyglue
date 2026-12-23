@@ -25,7 +25,13 @@ class Modules {
         return true;
     }
 
+    // Native threads enter Python through the main interpreter, and the state of the glue is one per process, so another interpreter cannot load the binary.
     static PyObject* create(const char* binary) noexcept {
+        if (PyInterpreterState_Get() != PyInterpreterState_Main()) {
+            PyErr_Format(PyExc_ImportError, "The PolyGlue app binary %s loads only in the main Python interpreter, not in a subinterpreter", binary);
+            return nullptr;
+        }
+
         static PyModuleDef definition = {PyModuleDef_HEAD_INIT, binary, nullptr, 0, Modules::methods, nullptr, nullptr, nullptr, nullptr};
         auto module = Ref::steal(PyModule_Create(&definition));
 
@@ -54,8 +60,7 @@ class Modules {
         {"cancel_token_requested", Cancellation::tokenRequested, METH_O, nullptr},
         {"cancel_token_retain", Cancellation::tokenRetain, METH_O, nullptr},
         {"cancel_token_release", Cancellation::tokenRelease, METH_O, nullptr},
-        {"cancel_link", Cancellation::link, METH_VARARGS, nullptr},
-        {"cancel_observer_release", Cancellation::observerRelease, METH_O, nullptr},
+        {"async_cancel", Cancellation::operation, METH_O, nullptr},
         {"host_close", Host::close, METH_O, nullptr},
         {"service_observation_close", Observers::close, METH_O, nullptr},
         {"data_allocate", Data::allocate, METH_O, nullptr},
@@ -76,6 +81,7 @@ class Modules {
         {"stream_release", Streams::release, METH_O, nullptr},
         {"stream_create", Streams::create, METH_NOARGS, nullptr},
         {"stream_producer_watch", Streams::producerWatch, METH_VARARGS, nullptr},
+        {"stream_producer_cancel_watch", Streams::producerCancelWatch, METH_VARARGS, nullptr},
         {"stream_end", Streams::end, METH_VARARGS, nullptr},
         {"stream_fail", Streams::fail, METH_VARARGS, nullptr},
         {"weak_weaken", Weak::weaken, METH_O, nullptr},

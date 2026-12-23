@@ -228,6 +228,42 @@ interface Darkroom +cpp {
     relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
 }
 
+/// The shared photo of a film. Python code holds a film as its own Film class, described in types/film.yaml.
+record FilmValue {
+    photo: DataRef;
+}
+
+/// A reel of film and the tool that cuts it.
+record Reel {
+    label: string;
+    film: Film;
+    tool: Tool;
+}
+
+/// Develops films, implemented in Python, so C++ reads the app's own films inside the reels a Python generator yields.
+interface FilmLab +python {
+    reels(): Stream<Reel>;
+}
+
+/// A projector implemented in C++, which reads the films Python hands over.
+interface Projector +cpp {
+    static create(): Projector;
+    /// Adds the bytes of a film.
+    measure(film: Film): uint32;
+    /// Adds the bytes of each film in order.
+    splice(films: list<Film>): uint32;
+    /// Returns the same reel.
+    rewind(reel: Reel): Reel;
+    /// Returns the same reel later.
+    async rewindLater(reel: Reel): Reel;
+    /// Adds the bytes of the film of each reel the lab streams.
+    screen(lab: FilmLab): uint32;
+    /// Returns a photo whose storage calls the alarm from another thread when its last owner releases it, and waits for it.
+    rented(@ownership("retained") alarm: Progress): DataRef;
+    /// Calls the alarm from another thread when the token is cancelled, and waits for it.
+    guard(token: CancellationToken, @ownership("retained") alarm: Progress): void;
+}
+
 /// A postman created the first time a call reaches its empty service slot. Its coroutines run on the event loop of the thread that made that call.
 @python.implementation("atelier_postman.PythonPostman")
 interface Postman +python {

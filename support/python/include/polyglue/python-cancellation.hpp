@@ -2,11 +2,12 @@
 #define POLYGLUE_PYTHON_CANCELLATION_HPP
 
 #include <Python.h>
+#include <polyglue/async.h>
 #include <polyglue/cancellation.h>
 #include <polyglue/service.h>
 
 #include <cstdint>
-#include <new>
+#include <polyglue/python-unlocked.hpp>
 #include <polyglue/python-words.hpp>
 #include <polyglue/status.hpp>
 
@@ -69,52 +70,16 @@ class Cancellation {
         return Cancellation::tokenResult(polyglue_cancel_token_retain(token, &retained, nullptr), retained);
     }
 
+    // Cancels an async operation Python awaits. An operation that already ended needs no action.
+    static PyObject* operation(PyObject*, PyObject* argument) noexcept {
+        return Cancellation::apply(argument, polyglue_async_cancel);
+    }
+
     static PyObject* tokenRelease(PyObject*, PyObject* argument) noexcept {
         return Cancellation::apply(argument, polyglue_cancel_token_release);
     }
 
-    // Requests a call's source when a declared token is cancelled, so an async call ends for either reason. It returns the observer that ends the link.
-    static PyObject* link(PyObject*, PyObject* arguments) noexcept {
-        PyObject* declaredWords = nullptr;
-        PyObject* sourceWords = nullptr;
-        abi::Token declared{};
-        abi::Token source{};
-
-        if (!PyArg_ParseTuple(arguments, "OO", &declaredWords, &sourceWords) || !Words::readToken(declaredWords, declared) || !Words::readToken(sourceWords, source)) {
-            return nullptr;
-        }
-
-        auto* target = new (std::nothrow) abi::Token(source);
-
-        if (target == nullptr) {
-            return PyErr_NoMemory();
-        }
-
-        abi::Notification notification{target, Cancellation::request, Cancellation::forget};
-        abi::Token observer{};
-        const auto status = polyglue_cancel_token_subscribe(declared, &notification, &observer, nullptr);
-
-        if (status != Status::Ok) {
-            delete target;
-        }
-
-        return Cancellation::tokenResult(status, observer);
-    }
-
-    static PyObject* observerRelease(PyObject*, PyObject* argument) noexcept {
-        return Cancellation::apply(argument, polyglue_cancel_observer_release);
-    }
-
    private:
-    // A source released after its call ended reports a stale handle, which needs no action.
-    static void POLYGLUE_CALL request(void* cookie) noexcept {
-        polyglue_cancel_source_request(*static_cast<abi::Token*>(cookie), nullptr);
-    }
-
-    static void POLYGLUE_CALL forget(void* cookie) noexcept {
-        delete static_cast<abi::Token*>(cookie);
-    }
-
     static PyObject* apply(PyObject* argument, abi::Status(POLYGLUE_CALL* action)(abi::Token, abi::ErrorDetails**)) noexcept {
         abi::Token token{};
 
@@ -122,7 +87,8 @@ class Cancellation {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(action(token, nullptr));
+        // A cancellation runs its observers, which may be foreign code.
+        return PyLong_FromUnsignedLong(Unlocked::call(action, token, nullptr));
     }
 
     static PyObject* tokenResult(abi::Status status, const abi::Token& token) noexcept {

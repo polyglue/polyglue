@@ -1,19 +1,16 @@
 import asyncio
-import typing
 from collections.abc import Callable, Coroutine
 
 from polyglue_support.error import PolyGlueError
+from polyglue_support.loop_task import LoopTask
 from polyglue_support.native_binary import NativeBinary
 from polyglue_support.status import PolyGlueStatus
 
 type Encode = Callable[[object], tuple[list[int], list[bytes | None]]]
 
 
-# Runs the async operations native code starts on a Python implementation. Each one runs as a task on the event loop the implementation was set on, and the task's outcome finishes the job native code handed over.
+# Runs the async operations native code starts on a Python implementation. Each one runs as a task on the event loop the implementation was set on, and the task's outcome finishes the job native code handed over. A loop that closes first ends the job with HOST_LOST.
 class AsyncJob:
-    # The tasks still running, kept here because the loop holds only weak references to its tasks.
-    running: typing.ClassVar[set[asyncio.Task[tuple[list[int], list[bytes | None]]]]] = set()
-
     # The event loop that runs the coroutines and stream pumps of an implementation or a function, taken when it is set or passed to native code. The message says what needs the running loop.
     @staticmethod
     def loop(message: str) -> asyncio.AbstractEventLoop:
@@ -40,9 +37,7 @@ class AsyncJob:
             native.job_finish(job, PolyGlueStatus.CANCELLED, None, None, None)
             return
 
-        task = loop.create_task(AsyncJob.run(coroutine, encode))
-        AsyncJob.running.add(task)
-        task.add_done_callback(lambda done: AsyncJob.settle(done, job))
+        LoopTask.start(loop, AsyncJob.run(coroutine, encode), lambda task: AsyncJob.settle(task, job), lambda: native.job_finish(job, PolyGlueStatus.HOST_LOST, None, None, "The event loop of the Python implementation is closed"))
 
     @staticmethod
     async def run(coroutine: Coroutine[object, object, object], encode: Encode) -> tuple[list[int], list[bytes | None]]:
@@ -51,7 +46,6 @@ class AsyncJob:
     # A PolyGlueError keeps its status, and any other exception becomes a provider failure whose message is its text.
     @staticmethod
     def settle(task: asyncio.Task[tuple[list[int], list[bytes | None]]], job: object) -> None:
-        AsyncJob.running.discard(task)
         native = NativeBinary.open()
 
         if task.cancelled():
@@ -65,5 +59,5 @@ class AsyncJob:
             native.job_finish(job, PolyGlueStatus.OK, words, values, None)
             return
 
-        status = error.status if isinstance(error, PolyGlueError) else PolyGlueStatus.PROVIDER_FAILED
-        native.job_finish(job, status, None, None, str(error))
+        status, message = PolyGlueError.describe(error)
+        native.job_finish(job, status, None, None, message)

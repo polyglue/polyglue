@@ -10,7 +10,9 @@
 #include <memory>
 #include <new>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/python-failure.hpp>
 #include <polyglue/python-ref.hpp>
+#include <polyglue/python-unlocked.hpp>
 #include <polyglue/python-words.hpp>
 #include <polyglue/status.hpp>
 #include <string_view>
@@ -51,11 +53,6 @@ class Job {
         return job.release();
     }
 
-    // A failure the implementation reported keeps its status. A status no completion may carry becomes a provider failure.
-    static Status terminal(Status status) noexcept {
-        return status > Status::Ok && status <= Status::MissingBinary && status != Status::DrainPending && status != Status::NotReady ? status : Status::ProviderFailed;
-    }
-
     // Hands the job to a capsule, which owns it from here. Without a capsule the job is deleted unended, and the provider entry reports the failure, so the runtime keeps the operation.
     static Ref capsule(Job* job) noexcept {
         auto capsule = Ref::steal(PyCapsule_New(job, Job::name, Job::destroy));
@@ -70,7 +67,7 @@ class Job {
 
     // Ends a job Python never received, because its dispatcher failed, with the failure the dispatcher reported.
     static void fail(PyObject* capsule, Status status, abi::ErrorDetails* details) noexcept {
-        (void)Job::from(capsule)->end(Job::terminal(status), details);
+        (void)Job::from(capsule)->end(Failure::terminal(status), details);
     }
 
     abi::BytesView operationName() const noexcept {
@@ -94,7 +91,7 @@ class Job {
         return PyBool_FromLong(status != Status::Ok || cancelled != 0 ? 1 : 0);
     }
 
-    // Finishes the job with the outcome Python reports: a status, the result words and byte slots on success, and the message of a failure. Native code completes the operation without the interpreter lock.
+    // Finishes the job with the outcome Python reports: a status, the result words and byte slots on success, and the message of a failure.
     static PyObject* finish(PyObject*, PyObject* arguments) noexcept {
         PyObject* capsule = nullptr;
         unsigned int code = 0;
@@ -120,7 +117,7 @@ class Job {
             status = Status::ProviderFailed;
             polyglue_error_details_publish(&details, status, job->operationName(), polyglue_error_text("result"), polyglue_error_text("The Python implementation returned a value of the wrong type"));
         } else if (status != Status::Ok) {
-            status = Job::terminal(status);
+            status = Failure::terminal(status);
             Py_ssize_t size = 0;
             const char* text = message != Py_None ? PyUnicode_AsUTF8AndSize(message, &size) : nullptr;
 
@@ -131,10 +128,7 @@ class Job {
             }
         }
 
-        auto* saved = PyEval_SaveThread();
-        const auto ended = job->end(status, details);
-        PyEval_RestoreThread(saved);
-        return PyLong_FromUnsignedLong(ended);
+        return PyLong_FromUnsignedLong(job->end(status, details));
     }
 
     abi::Token completion() const noexcept {
@@ -152,7 +146,7 @@ class Job {
    private:
     Job(abi::Token completion, abi::Token execution, Finish finish, std::string_view operation) noexcept : storedCompletion(completion), storedExecution(execution), storedFinish(finish), storedOperation(operation) {}
 
-    // Completes or fails the operation once and ends the implementation's execution. A second end only releases its details.
+    // Completes or fails the operation once and ends the implementation's execution. A second end only releases its details. The completion may continue foreign code on this thread, so it runs without the interpreter lock.
     Status end(Status status, abi::ErrorDetails* details) noexcept {
         if (storedEnded) {
             polyglue_error_details_destroy(details);
@@ -160,6 +154,7 @@ class Job {
         }
 
         storedEnded = true;
+        const Unlocked unlocked;
         const auto finished = static_cast<Status>(storedFinish(*this, status, details));
         (void)polyglue_async_execution_end(storedExecution, nullptr);
         (void)polyglue_async_execution_release(storedExecution, nullptr);

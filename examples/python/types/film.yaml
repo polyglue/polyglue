@@ -1,0 +1,17 @@
+schema_version: 1
+name: Film
+version: "1.0.0"
+representation: atelier.FilmValue
+semantics: value
+ownership: value
+targets:
+  cpp:
+    expose_representation: true
+  python:
+    type: Film
+    imports: [atelier_film]
+    adapter:
+      type: FilmAdapter
+      imports: [atelier_film_adapter]
+      to_representation: to_representation
+      from_representation: from_representation

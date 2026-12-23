@@ -1,8 +1,10 @@
 from collections.abc import Buffer
 
 from polyglue_support.error import PolyGlueError
+from polyglue_support.exchange import Exchange
 from polyglue_support.native_binary import NativeBinary
 from polyglue_support.reference import NativeReference, Token
+from polyglue_support.words import Words
 
 
 # Shared native bytes that several languages read and write without copying. Python fills and reads them only through explicit copies, which the runtime counts. The collector releases a buffer Python owns, and release() releases it at once.
@@ -13,7 +15,7 @@ class PolyGlueData(NativeReference):
     # New zero-filled shared storage of a size.
     @staticmethod
     def allocate(size: int) -> "PolyGlueData":
-        status, token = NativeBinary.open().data_allocate(size)
+        status, token = NativeBinary.open().data_allocate(Words.checked_integer(size, 64, False))
         PolyGlueError.check(status)
         return PolyGlueData(token, True)
 
@@ -44,11 +46,11 @@ class PolyGlueData(NativeReference):
 
     # Copies bytes into the shared storage at an offset. Bytes past its end fail with INVALID_ARGUMENT, and storage another owner shares is read-only and fails with INVALID_STATE.
     def write(self, data: Buffer, offset: int = 0) -> None:
-        PolyGlueError.check(NativeBinary.open().data_write(self.polyglue_token, offset, data))
+        PolyGlueError.check(NativeBinary.open().data_write(self.polyglue_token, Words.checked_integer(offset, 64, False), data))
 
     # A buffer that shares a range of these bytes.
     def slice(self, offset: int, length: int) -> "PolyGlueData":
-        status, token = NativeBinary.open().data_slice(self.polyglue_token, offset, length)
+        status, token = NativeBinary.open().data_slice(self.polyglue_token, Words.checked_integer(offset, 64, False), Words.checked_integer(length, 64, False))
         PolyGlueError.check(status)
         return PolyGlueData(token, True)
 
@@ -59,15 +61,15 @@ class PolyGlueData(NativeReference):
         PolyGlueError.check(status)
         return PolyGlueData(retained, True)
 
-    # The words of a new reference a Python implementation hands its native caller, which owns it from then on.
+    # The words of a new reference a Python implementation hands its native caller, which owns it once the call succeeds.
     @staticmethod
-    def transfer(value: object) -> list[int]:
+    def transfer(value: object, exchange: Exchange) -> list[int]:
         if not isinstance(value, PolyGlueData):
             raise TypeError(f"Expected PolyGlueData, got {type(value).__name__}")
 
         status, token = NativeBinary.open().data_retain(value.polyglue_token)
         PolyGlueError.check(status)
-        return list(token)
+        return list(exchange.give(token, NativeBinary.open().data_release))
 
     # The words a call lends to native code. The buffer stays owned by its holder, which keeps it alive for the call.
     @staticmethod

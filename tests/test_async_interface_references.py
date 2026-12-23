@@ -72,5 +72,5 @@ def test_python_awaits_the_async_interface_a_static_returns(tmp_path):
 
     assert "    async def fetch(self) -> int:" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: " in bindings
-    assert "polyglue_native().start_shop_client_fetch(self.polyglue_token, words, values, call.token.polyglue_token, call)" in bindings
+    assert "polyglue_native().start_shop_client_fetch(self.polyglue_token, words, values, call)" in bindings
     assert '{"start_shop_client_fetch", Module::startShopClientFetch, METH_VARARGS, nullptr},' in glue

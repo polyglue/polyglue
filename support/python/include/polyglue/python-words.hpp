@@ -9,6 +9,7 @@
 #include <memory>
 #include <new>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/python-failure.hpp>
 #include <polyglue/python-ref.hpp>
 #include <span>
 #include <vector>
@@ -115,7 +116,7 @@ class Words {
             const abi::BytesView view{reinterpret_cast<const std::uint8_t*>(data), static_cast<std::uint64_t>(size)};
 
             if (values->borrow(index, view) != Status::Ok) {
-                PyErr_SetString(PyExc_ValueError, "A PolyGlue byte slot exceeds the value limits");
+                Failure::raise(Status::InvalidArgument, "The text and bytes of one call exceed the value limits");
                 return false;
             }
         }
@@ -148,7 +149,7 @@ class Words {
             abi::BytesView output{};
 
             if (values->allocate(index, static_cast<std::uint64_t>(size), output) != Status::Ok) {
-                PyErr_SetString(PyExc_ValueError, "A PolyGlue byte slot exceeds the value limits");
+                Failure::raise(Status::InvalidArgument, "The text and bytes of one call exceed the value limits");
                 return false;
             }
 

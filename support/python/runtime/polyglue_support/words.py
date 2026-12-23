@@ -1,5 +1,6 @@
 import collections.abc
 import datetime
+import enum
 import math
 import struct
 import types
@@ -21,6 +22,19 @@ EPOCH_ORDINAL = datetime.date(1970, 1, 1).toordinal()
 
 # Converts Python values to the 64-bit words and byte slots the native glue reads, and back. A wrong type raises TypeError and a value out of range raises PolyGlueError, because typing never replaces boundary validation.
 class Words:
+    # The error of a value of another type than its declaration.
+    @staticmethod
+    def mismatch(expected: str, value: object) -> TypeError:
+        return TypeError(f"Expected {expected}, got {type(value).__name__}")
+
+    # A word that names no member, or a flag the declaration lacks, is an invalid descriptor.
+    @staticmethod
+    def decode_enum[T: enum.Enum](declared: type[T], word: int, signed: bool) -> T:
+        try:
+            return declared(Words.decode_integer(word, 32, signed))
+        except ValueError as error:
+            raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR) from error
+
     @staticmethod
     def encode_bool(value: object) -> int:
         return int(Words.checked_bool(value))
@@ -28,7 +42,7 @@ class Words:
     @staticmethod
     def checked_bool(value: object) -> bool:
         if not isinstance(value, bool):
-            raise TypeError(f"Expected bool, got {type(value).__name__}")
+            raise Words.mismatch("bool", value)
 
         return value
 
@@ -46,7 +60,7 @@ class Words:
     @staticmethod
     def checked_integer(value: object, width: int, signed: bool) -> int:
         if not isinstance(value, int) or isinstance(value, bool):
-            raise TypeError(f"Expected int, got {type(value).__name__}")
+            raise Words.mismatch("int", value)
 
         low, high = Words.integer_range(width, signed)
 
@@ -84,9 +98,12 @@ class Words:
     @staticmethod
     def checked_float(value: object, width: int) -> float:
         if not isinstance(value, float | int) or isinstance(value, bool):
-            raise TypeError(f"Expected float, got {type(value).__name__}")
+            raise Words.mismatch("float", value)
 
-        number = float(value)
+        try:
+            number = float(value)
+        except OverflowError as error:
+            raise PolyGlueError(PolyGlueStatus.INVALID_ARGUMENT, "The integer is outside the range of a float") from error
 
         if width == 64:
             return number
@@ -111,12 +128,19 @@ class Words:
     @staticmethod
     def encode_text(value: object) -> bytes:
         if not isinstance(value, str):
-            raise TypeError(f"Expected str, got {type(value).__name__}")
+            raise Words.mismatch("str", value)
 
         try:
-            return value.encode("utf-8")
+            return Words.bounded(value.encode("utf-8"))
         except UnicodeEncodeError as error:
             raise PolyGlueError(PolyGlueStatus.INVALID_ARGUMENT) from error
+
+    @staticmethod
+    def bounded(data: bytes) -> bytes:
+        if len(data) > MAX_VALUE_BYTES:
+            raise PolyGlueError(PolyGlueStatus.INVALID_ARGUMENT, f"A text or bytes value holds at most {MAX_VALUE_BYTES} bytes")
+
+        return data
 
     @staticmethod
     def decode_text(data: bytes | None) -> str:
@@ -132,9 +156,9 @@ class Words:
     @staticmethod
     def encode_bytes(value: object) -> bytes:
         if not isinstance(value, bytes | bytearray | memoryview):
-            raise TypeError(f"Expected bytes, got {type(value).__name__}")
+            raise Words.mismatch("bytes", value)
 
-        return bytes(value)
+        return Words.bounded(bytes(value))
 
     @staticmethod
     def decode_bytes(data: bytes | None) -> bytes:
@@ -154,7 +178,7 @@ class Words:
     @staticmethod
     def encode_date(value: object) -> int:
         if not isinstance(value, datetime.date) or isinstance(value, datetime.datetime):
-            raise TypeError(f"Expected date, got {type(value).__name__}")
+            raise Words.mismatch("date", value)
 
         return (value.toordinal() - EPOCH_ORDINAL) & WORD_MASK
 
@@ -171,7 +195,7 @@ class Words:
     @staticmethod
     def encode_timestamp(value: object) -> int:
         if not isinstance(value, PolyGlueTimestamp):
-            raise TypeError(f"Expected PolyGlueTimestamp, got {type(value).__name__}")
+            raise Words.mismatch("PolyGlueTimestamp", value)
 
         return value.microseconds & WORD_MASK
 
@@ -182,7 +206,7 @@ class Words:
     @staticmethod
     def encode_duration(value: object) -> int:
         if not isinstance(value, PolyGlueDuration):
-            raise TypeError(f"Expected PolyGlueDuration, got {type(value).__name__}")
+            raise Words.mismatch("PolyGlueDuration", value)
 
         return value.nanoseconds & WORD_MASK
 
@@ -194,7 +218,7 @@ class Words:
     @staticmethod
     def encode_uuid(value: object) -> tuple[int, int]:
         if not isinstance(value, uuid.UUID):
-            raise TypeError(f"Expected UUID, got {type(value).__name__}")
+            raise Words.mismatch("UUID", value)
 
         return value.int >> 64, value.int & WORD_MASK
 
@@ -206,7 +230,7 @@ class Words:
     @staticmethod
     def sequence(value: object) -> list | tuple:
         if not isinstance(value, list | tuple):
-            raise TypeError(f"Expected list or tuple, got {type(value).__name__}")
+            raise Words.mismatch("list or tuple", value)
 
         return value
 
@@ -220,15 +244,17 @@ class Words:
 
         return struct.pack(f"={len(items)}{code}", *items)
 
+    # The optional converter checks each element, because not every native word is a bool, enum or flags value.
     @staticmethod
-    def decode_array(data: bytes | None, code: str) -> tuple:
+    def decode_array(data: bytes | None, code: str, convert: collections.abc.Callable[[int], object] | None = None) -> tuple:
         packed = Words.decode_bytes(data)
         width = struct.calcsize(f"={code}")
 
         if len(packed) % width != 0:
             raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
 
-        return struct.unpack(f"={len(packed) // width}{code}", packed)
+        items = struct.unpack(f"={len(packed) // width}{code}", packed)
+        return items if convert is None else tuple(convert(item) for item in items)
 
     @staticmethod
     def encode_text_list(value: object) -> bytes:
@@ -360,14 +386,14 @@ class Words:
     @staticmethod
     def set_items(value: object) -> list[object]:
         if not isinstance(value, collections.abc.Set):
-            raise TypeError(f"Expected set, got {type(value).__name__}")
+            raise Words.mismatch("set", value)
 
         return list(value)
 
     @staticmethod
     def map_items(value: object) -> list[tuple[object, object]]:
         if not isinstance(value, collections.abc.Mapping):
-            raise TypeError(f"Expected mapping, got {type(value).__name__}")
+            raise Words.mismatch("mapping", value)
 
         return list(value.items())
 
@@ -399,4 +425,4 @@ class Words:
         if isinstance(value, Failure):
             return 1, value.error
 
-        raise TypeError(f"Expected Success or Failure, got {type(value).__name__}")
+        raise Words.mismatch("Success or Failure", value)

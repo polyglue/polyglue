@@ -8,16 +8,17 @@
 #include <polyglue/stream.h>
 
 #include <cstdint>
-#include <new>
+#include <polyglue/python-failure.hpp>
 #include <polyglue/python-gil.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
+#include <polyglue/python-unlocked.hpp>
 #include <polyglue/python-words.hpp>
 #include <polyglue/status.hpp>
 
 namespace polyglue::python {
 
-// The stream functions of the support runtime. A Python stream subscribes to its source, requests one item at a time, takes events through the generated glue of its item type and watches the subscription when no event is ready.
+// The stream functions of the support runtime. A Python stream subscribes to its source, requests one item at a time, takes events through the generated glue of its item type and watches the subscription when no event is ready. A stream call may signal the other side or release its items, which can run foreign code, so it runs without the interpreter lock.
 class Streams {
    public:
     // Consumes the source ticket whether or not the subscription succeeds.
@@ -29,15 +30,21 @@ class Streams {
         }
 
         abi::Token subscription{};
-        auto status = polyglue_stream_subscribe(source, &subscription, nullptr);
-        const auto released = polyglue_stream_release(source, nullptr);
+        // clang-format off
+        const auto status = Unlocked::call([&]() noexcept -> abi::Status {
+            const auto subscribed = polyglue_stream_subscribe(source, &subscription, nullptr);
+            const auto released = polyglue_stream_release(source, nullptr);
 
-        if (status == Status::Ok && released != Status::Ok) {
+            if (subscribed != Status::Ok || released == Status::Ok) {
+                return subscribed;
+            }
+
             polyglue_stream_cancel(subscription, nullptr);
             polyglue_stream_release(subscription, nullptr);
             subscription = abi::Token{};
-            status = released;
-        }
+            return released;
+        });
+        // clang-format on
 
         auto words = Words::token(subscription);
 
@@ -57,28 +64,12 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_request(subscription, count, nullptr));
+        return PyLong_FromUnsignedLong(Unlocked::call(polyglue_stream_request, subscription, count, nullptr));
     }
 
-    // Calls the signal once when the subscription has an event. The notification keeps the signal alive and may fire on any thread, before the watch returns too.
+    // Calls the signal once when the subscription has an event.
     static PyObject* watch(PyObject*, PyObject* arguments) noexcept {
-        PyObject* words = nullptr;
-        PyObject* signal = nullptr;
-        abi::Token subscription{};
-
-        if (!PyArg_ParseTuple(arguments, "OO", &words, &signal) || !Words::readToken(words, subscription)) {
-            return nullptr;
-        }
-
-        Py_INCREF(signal);
-        abi::Notification notification{signal, Streams::notify, Streams::forget};
-        const auto status = polyglue_stream_watch(subscription, &notification, nullptr);
-
-        if (status != Status::Ok) {
-            Py_DECREF(signal);
-        }
-
-        return PyLong_FromUnsignedLong(status);
+        return Streams::arm(arguments, polyglue_stream_watch);
     }
 
     static PyObject* cancel(PyObject*, PyObject* argument) noexcept {
@@ -88,7 +79,7 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_cancel(subscription, nullptr));
+        return PyLong_FromUnsignedLong(Unlocked::call(polyglue_stream_cancel, subscription, nullptr));
     }
 
     static PyObject* release(PyObject*, PyObject* argument) noexcept {
@@ -98,7 +89,7 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_release(ticket, nullptr));
+        return PyLong_FromUnsignedLong(Unlocked::call(polyglue_stream_release, ticket, nullptr));
     }
 
     // Creates a stream for a Python producer in the process runtime and returns its producer and source tickets.
@@ -128,25 +119,14 @@ class Streams {
         return Py_BuildValue("(INN)", static_cast<unsigned int>(status), producerWords.release(), sourceWords.release());
     }
 
-    // Calls the signal once when the producer has demand or its subscriber goes away, like watch.
+    // Calls the signal once when the producer has demand or its subscriber goes away.
     static PyObject* producerWatch(PyObject*, PyObject* arguments) noexcept {
-        PyObject* words = nullptr;
-        PyObject* signal = nullptr;
-        abi::Token producer{};
+        return Streams::arm(arguments, polyglue_stream_producer_watch);
+    }
 
-        if (!PyArg_ParseTuple(arguments, "OO", &words, &signal) || !Words::readToken(words, producer)) {
-            return nullptr;
-        }
-
-        Py_INCREF(signal);
-        abi::Notification notification{signal, Streams::notify, Streams::forget};
-        const auto status = polyglue_stream_producer_watch(producer, &notification, nullptr);
-
-        if (status != Status::Ok) {
-            Py_DECREF(signal);
-        }
-
-        return PyLong_FromUnsignedLong(status);
+    // Calls the signal once when the subscriber goes away, even while it still has demand.
+    static PyObject* producerCancelWatch(PyObject*, PyObject* arguments) noexcept {
+        return Streams::arm(arguments, polyglue_stream_producer_cancel_watch);
     }
 
     static PyObject* end(PyObject*, PyObject* arguments) noexcept {
@@ -158,7 +138,8 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_end(producer, static_cast<Status>(status), nullptr));
+        const auto terminal = status == Status::Ok ? Status::Ok : Failure::terminal(static_cast<Status>(status));
+        return PyLong_FromUnsignedLong(Unlocked::call(polyglue_stream_end, producer, terminal, nullptr));
     }
 
     // Ends a stream whose Python producer failed with the text of its exception as the message. Without memory for the message the stream still ends with the status.
@@ -172,6 +153,7 @@ class Streams {
             return nullptr;
         }
 
+        const auto terminal = Failure::terminal(static_cast<Status>(status));
         Py_ssize_t size = 0;
         const char* text = PyUnicode_AsUTF8AndSize(message, &size);
 
@@ -181,16 +163,37 @@ class Streams {
 
         const abi::BytesView view{reinterpret_cast<const std::uint8_t*>(text), static_cast<std::uint64_t>(size)};
         abi::ErrorDetails* details = nullptr;
-        polyglue_error_details_publish(&details, static_cast<Status>(status), polyglue_error_text(""), polyglue_error_text("provider"), view);
+        polyglue_error_details_publish(&details, terminal, polyglue_error_text(""), polyglue_error_text("provider"), view);
 
         if (details == nullptr) {
-            return PyLong_FromUnsignedLong(polyglue_stream_end(producer, static_cast<Status>(status), nullptr));
+            return PyLong_FromUnsignedLong(Unlocked::call(polyglue_stream_end, producer, terminal, nullptr));
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_fail(producer, details, nullptr));
+        return PyLong_FromUnsignedLong(Unlocked::call(polyglue_stream_fail, producer, details, nullptr));
     }
 
    private:
+    // The notification keeps the signal alive and may fire on any thread, before the watch returns too.
+    static PyObject* arm(PyObject* arguments, abi::Status(POLYGLUE_CALL* action)(abi::Token, abi::Notification*, abi::ErrorDetails**)) noexcept {
+        PyObject* words = nullptr;
+        PyObject* signal = nullptr;
+        abi::Token ticket{};
+
+        if (!PyArg_ParseTuple(arguments, "OO", &words, &signal) || !Words::readToken(words, ticket)) {
+            return nullptr;
+        }
+
+        Py_INCREF(signal);
+        abi::Notification notification{signal, Streams::notify, Streams::forget};
+        const auto status = Unlocked::call(action, ticket, &notification, nullptr);
+
+        if (status != Status::Ok) {
+            Py_DECREF(signal);
+        }
+
+        return PyLong_FromUnsignedLong(status);
+    }
+
     static void POLYGLUE_CALL notify(void* cookie) noexcept {
         if (!Interpreter::running()) {
             return;

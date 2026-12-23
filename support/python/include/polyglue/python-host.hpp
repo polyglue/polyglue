@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <polyglue/host-attachment.hpp>
+#include <polyglue/python-unlocked.hpp>
 #include <polyglue/status.hpp>
 
 namespace polyglue::python {
@@ -24,9 +25,13 @@ class Host {
             return nullptr;
         }
 
-        auto* saved = PyEval_SaveThread();
-        const auto status = attachment().close(static_cast<std::uint64_t>(timeoutMilliseconds));
-        PyEval_RestoreThread(saved);
+        Status status{};
+
+        {
+            const Unlocked unlocked;
+            status = attachment().close(static_cast<std::uint64_t>(timeoutMilliseconds));
+        }
+
         return PyLong_FromUnsignedLong(static_cast<unsigned long>(status));
     }
 

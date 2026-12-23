@@ -14,20 +14,19 @@
 
 namespace polyglue::python {
 
-// The start of one async call from Python: the receiver, the argument words and byte slots, the cancellation token the call observes and the Python consumer that receives its result.
+// The start of one async call from Python: the receiver, the argument words and byte slots and the Python consumer that receives its result.
 class AsyncStart {
    public:
     bool parse(PyObject* arguments, bool receiver, std::uint32_t inputWidth, std::uint32_t inputSlots) noexcept {
         PyObject* owner = nullptr;
         PyObject* words = nullptr;
         PyObject* values = nullptr;
-        PyObject* cancellation = nullptr;
 
-        if (!PyArg_ParseTuple(arguments, "OOOOO", &owner, &words, &values, &cancellation, &storedConsumer)) {
+        if (!PyArg_ParseTuple(arguments, "OOOO", &owner, &words, &values, &storedConsumer)) {
             return false;
         }
 
-        if ((receiver && !Words::readToken(owner, storedOwner)) || !Words::readToken(cancellation, storedCancellation)) {
+        if (receiver && !Words::readToken(owner, storedOwner)) {
             return false;
         }
 
@@ -62,17 +61,12 @@ class AsyncStart {
         return storedInputValues.get();
     }
 
-    abi::Token cancellation() const noexcept {
-        return storedCancellation;
-    }
-
     PyObject* consumer() const noexcept {
         return storedConsumer;
     }
 
    private:
     abi::Token storedOwner{};
-    abi::Token storedCancellation{};
     PyObject* storedConsumer = nullptr;
     std::vector<std::uint64_t> storedInput;
     std::unique_ptr<detail::ByteValues> storedInputValues;

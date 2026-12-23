@@ -22,14 +22,18 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # A date and a uuid are Python's own types, and the exact wrappers of the support runtime hold an instant and a duration, whose range and precision datetime and timedelta do not cover.
-TEMPORAL_HINTS = {"date": "datetime.date", "timestamp": "polyglue_timestamp.PolyGlueTimestamp", "duration": "polyglue_duration.PolyGlueDuration"}
+TEMPORAL_HINTS = {"date": "polyglue_datetime.date", "timestamp": "polyglue_timestamp.PolyGlueTimestamp", "duration": "polyglue_duration.PolyGlueDuration"}
 INTEGERS = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", True), ("u", False)) for width in (8, 16, 32, 64)}
 FLOATS = {"float": 32, "double": 64}
 # The struct format of each scalar array element in native byte order. A bool is one byte and an enum or flags value a 32-bit word.
 ARRAY_CODES = {"int8_t": "b", "uint8_t": "B", "int16_t": "h", "uint16_t": "H", "int32_t": "i", "uint32_t": "I", "int64_t": "q", "uint64_t": "Q", "float": "f", "double": "d", "bool": "B"}
 # The members every generated proxy has, so an operation cannot take one of these names.
-RESERVED_MEMBERS = frozenset({"polyglue_owned", "polyglue_release", "polyglue_service", "polyglue_stored_token", "polyglue_token", "release"})
+RESERVED_MEMBERS = frozenset({"polyglue_owned", "polyglue_release", "polyglue_service", "polyglue_stored_token", "polyglue_token", "release", "weaken"})
+# The expression that tells inside a value of several parts whether its reader owns the references.
+ADOPTED = "adoption.owned"
 CALL_LOCALS = frozenset({"exchange", "values", "words"})
+# The built-in names the generated code uses. A declaration of the module cannot take one, and a member that takes one hides it from the rest of its class.
+BUILTIN_NAMES = frozenset({"bool", "bytes", "callable", "float", "int", "isinstance", "list", "object", "staticmethod", "str", "tuple"})
 
 
 # The Python target: a package of frozen dataclasses, enums, interface classes and service slots over one generated CPython extension. Values cross as the 64-bit words and byte slots of the shared word glue.
@@ -55,6 +59,8 @@ class PythonProfile:
         self.adapters = plan.adapters
         self.hosts = self.host_modules()
         self.members = plan.enum_member_names
+        # The built-in names a member of a generated class hides.
+        self.hidden = BUILTIN_NAMES & ({field.cpp_name for record in plan.records for field in record.fields} | {operation.cpp_name for interface in plan.interfaces for operation in (*interface.operations, *interface.statics)})
         self.layout = PackedListLayout(self.glue, span, "PYTHON")
         self.contract = contract_words(plan)
         self.check_plan(plan)
@@ -130,13 +136,13 @@ class PythonProfile:
         names = {record.type.cpp_name for record in plan.records} | {definition.type.cpp_name for definition in plan.enums} | {interface.cpp_name for interface in plan.interfaces}
 
         for alias in plan.aliases:
-            self.check_name(alias.cpp_name)
+            self.check_declaration(alias.cpp_name)
 
         for constant in plan.constants:
-            self.check_name(constant.cpp_name)
+            self.check_declaration(constant.cpp_name)
 
         for record in plan.records:
-            self.check_name(record.type.cpp_name)
+            self.check_declaration(record.type.cpp_name)
 
             for field in record.fields:
                 if not record.type.variant:
@@ -146,16 +152,19 @@ class PythonProfile:
                 self.check_generated(PythonProfile.case_name(record.type, case.cpp_name), names)
 
         for definition in plan.enums:
-            self.check_name(definition.type.cpp_name)
+            self.check_declaration(definition.type.cpp_name)
 
             for member in definition.members:
                 self.check_name(member.cpp_name)
+
+                if member.cpp_name == "mro":
+                    raise SemanticError("PYTHON_NAME_COLLISION", f"{definition.type.cpp_name}.{member.cpp_name} is a name no Python enum member can have. Rename it with @python.name", self.span)
 
         for interface in plan.interfaces:
             self.check_interface(interface, names)
 
     def check_interface(self, interface: NativeInterface, names: set[str]) -> None:
-        self.check_name(interface.cpp_name)
+        self.check_declaration(interface.cpp_name)
 
         if interface.implementable_in("python"):
             self.check_generated(f"{interface.cpp_name}Proxy", names)
@@ -185,9 +194,19 @@ class PythonProfile:
         if name in names:
             raise SemanticError("PYTHON_NAME_COLLISION", f"The generated Python name {name} collides with a declaration of the module", self.span)
 
+    def check_declaration(self, name: str) -> None:
+        self.check_name(name)
+
+        if name in BUILTIN_NAMES:
+            raise SemanticError("PYTHON_NAME_COLLISION", f"{name} is a Python built-in the generated code uses. Rename it with @python.name", self.span)
+
     def check_name(self, name: str) -> None:
         if keyword.iskeyword(name):
             raise SemanticError("PYTHON_NAME_COLLISION", f"{name} is a Python keyword. Rename it with @python.name", self.span)
+
+    # The built-in name, or its name through the builtins module when a member of a generated class hides it.
+    def builtin(self, name: str) -> str:
+        return f"polyglue_builtins.{name}" if name in self.hidden else name
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)
@@ -207,7 +226,7 @@ class PythonProfile:
     def uses_loop(interface: NativeInterface) -> bool:
         return interface.has_async or any(operation.result.stream_element is not None for operation in interface.operations)
 
-    # The declared CancellationToken argument of an async operation, which the call links to its own source, so either one cancels it.
+    # The declared CancellationToken argument of an async operation, which the native operation observes by itself.
     @staticmethod
     def declared_token(operation: NativeOperation) -> str | None:
         return next((PythonProfile.received(argument) for argument in operation.arguments if argument.type.cancellation), None)
@@ -215,7 +234,7 @@ class PythonProfile:
     # The modules the type hints of the package name: collections.abc, datetime, uuid and the support wrappers of an instant and a duration.
     @staticmethod
     def hint_modules(plan: NativePlan) -> set[str]:
-        types = [field.type for record in plan.records for field in record.fields]
+        types = [field.type for record in plan.records for field in record.fields] + [constant.type for constant in plan.constants]
         types.extend(item for interface in plan.interfaces for operation in (*interface.operations, *interface.statics) for item in (operation.result, *(argument.type for argument in operation.arguments)))
         nested = [item for native_type in types for item in PythonProfile.nested_types(native_type)]
         modules = {native_type.temporal for native_type in nested if native_type.temporal}
@@ -224,8 +243,8 @@ class PythonProfile:
         modules |= {"cancellation"} if any(native_type.cancellation for native_type in nested) else set()
         modules |= {"stream"} if plan.streams else set()
         modules |= {"data"} if any(native_type.buffer for native_type in nested) else set()
-        modules |= {"weak"} if any(native_type.weak_target is not None for native_type in nested) else set()
-        modules |= {"collections"} if any(interface.callback for interface in plan.interfaces) or PythonProfile.produced_streams(plan) else set()
+        modules |= {"weak"} if any(native_type.weak_target is not None for native_type in nested) or any(not interface.callback and not interface.pure_static for interface in plan.interfaces) else set()
+        modules |= {"collections"} if any(interface.callback for interface in plan.interfaces) or PythonProfile.provides(plan) else set()
         return modules | ({"collections"} if any(PythonProfile.collection(native_type) for native_type in nested) else set())
 
     # A type and every type it holds as an optional payload, a collection element, a key or a value.
@@ -251,6 +270,13 @@ class PythonProfile:
     def case_name(variant: NativeType, case: str) -> str:
         return variant.cpp_name + NAME_WORDS.resolve(case, "PascalCase")
 
+    # The names the package exports, which api.py imports in order.
+    @staticmethod
+    def public_names(plan: NativePlan) -> list[str]:
+        cases = [PythonProfile.case_name(record.type, case.cpp_name) for record in plan.records if record.type.variant for case in record.fields]
+        types = [definition.type.cpp_name for definition in plan.enums] + [record.type.cpp_name for record in plan.records]
+        return sorted([*types, *cases, *(item.cpp_name for item in (*plan.interfaces, *plan.constants, *plan.aliases))], key=str.lower)
+
     @staticmethod
     def provides(plan: NativePlan) -> bool:
         return any(interface.implementable_in("python") and not interface.callback for interface in plan.interfaces)
@@ -272,7 +298,7 @@ class PythonProfile:
         if native_type.stream_element is None:
             return self.bare_hint(native_type)
 
-        return f"collections.abc.AsyncIterable[{self.bare_hint(native_type.stream_element)}]"
+        return f"polyglue_collections.AsyncIterable[{self.bare_hint(native_type.stream_element)}]"
 
     # A hint that names a generated type is quoted, so a type declared later in the module resolves.
     def quoted(self, native_type: NativeType, hint: str) -> str:
@@ -299,25 +325,25 @@ class PythonProfile:
         element = native_type.record_element or native_type.array_element or native_type.list_element
 
         if element is not None:
-            return f"collections.abc.Sequence[{self.bare_hint(element)}]"
+            return f"polyglue_collections.Sequence[{self.bare_hint(element)}]"
 
         if native_type.map_value is not None:
-            return f"collections.abc.Mapping[{self.bare_hint(native_type.set_key)}, {self.bare_hint(native_type.map_value)}]"
+            return f"polyglue_collections.Mapping[{self.bare_hint(native_type.set_key)}, {self.bare_hint(native_type.map_value)}]"
 
         if native_type.set_key is not None:
-            return f"collections.abc.Set[{self.bare_hint(native_type.set_key)}]"
+            return f"polyglue_collections.Set[{self.bare_hint(native_type.set_key)}]"
 
         if native_type.boolean:
-            return "bool"
+            return self.builtin("bool")
 
         if native_type.float_width:
-            return "float"
+            return self.builtin("float")
 
         if native_type.value_kind == "POLYGLUE_VALUE_UTF8":
-            return "str"
+            return self.builtin("str")
 
         if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
-            return "bytes"
+            return self.builtin("bytes")
 
         # A view borrows the storage of a PolyGlueData the caller owns for the call, and a DataRef owns shared native bytes.
         if native_type.buffer:
@@ -337,9 +363,9 @@ class PythonProfile:
             return "polyglue_cancellation_token.CancellationToken"
 
         if native_type.uuid:
-            return "uuid.UUID"
+            return "polyglue_uuid.UUID"
 
-        return "int"
+        return self.builtin("int")
 
     def width(self, native_type: NativeType) -> int:
         return self.layout.width(native_type)
@@ -371,7 +397,10 @@ class PythonProfile:
     # The Python statement that writes one value at a word offset. Text and bytes go to the byte slot of the same index. A caller lends the references it writes, an implementation transfers them, and a record codec decides at run time through its transfer argument.
     def encode(self, native_type: NativeType, value: str, offset: str, mode: str = "lend") -> str:
         if native_type.external in self.adapters:
-            return self.encode(replace(native_type, external=()), f"polyglue_to_representation_{'_'.join(native_type.external)}({value})", offset, mode)
+            converted = f"polyglue_to_representation_{'_'.join(native_type.external)}({value})"
+            representation = replace(native_type, external=())
+            # Native code borrows the references of the new representation, so the exchange keeps it until the call ends.
+            return self.encode(representation, f"exchange.hold({converted})" if PythonProfile.exchanges(representation) else converted, offset, mode)
 
         if native_type.optional_payload is not None:
             payload = self.encode(native_type.optional_payload, "polyglue_present", f"{offset} + 1", mode)
@@ -427,17 +456,17 @@ class PythonProfile:
 
         # A DataRef inside a value a codec writes is lent or transferred as the call that carries it decides at run time.
         if native_type.data_ref and mode == "dynamic":
-            return f"words[{offset} : {offset} + 4] = (polyglue_data.PolyGlueData.transfer if transfer else polyglue_data.PolyGlueData.lend)({value})"
+            return f"words[{offset} : {offset} + 4] = polyglue_data.PolyGlueData.transfer({value}, exchange) if transfer else polyglue_data.PolyGlueData.lend({value})"
 
         if native_type.buffer:
-            return f"words[{offset} : {offset} + 4] = polyglue_data.PolyGlueData.{'transfer' if mode == 'transfer' else 'lend'}({value})"
+            return f"words[{offset} : {offset} + 4] = polyglue_data.PolyGlueData.{f'transfer({value}, exchange)' if mode == 'transfer' else f'lend({value})'}"
 
         # A WeakRef inside a value a codec writes follows the call at run time like a DataRef.
         if native_type.weak_target is not None and mode == "dynamic":
-            return f"words[{offset} : {offset} + 4] = (polyglue_weak_ref.PolyGlueWeakRef.transfer if transfer else polyglue_weak_ref.PolyGlueWeakRef.lend)({value})"
+            return f"words[{offset} : {offset} + 4] = polyglue_weak_ref.PolyGlueWeakRef.transfer({value}, exchange) if transfer else polyglue_weak_ref.PolyGlueWeakRef.lend({value})"
 
         if native_type.weak_target is not None:
-            return f"words[{offset} : {offset} + 4] = polyglue_weak_ref.PolyGlueWeakRef.{'transfer' if mode == 'transfer' else 'lend'}({value})"
+            return f"words[{offset} : {offset} + 4] = polyglue_weak_ref.PolyGlueWeakRef.{f'transfer({value}, exchange)' if mode == 'transfer' else f'lend({value})'}"
 
         if native_type.record and PythonProfile.exchanges(native_type):
             transfer = {"lend": "False", "transfer": "True"}.get(mode, "transfer")
@@ -457,10 +486,21 @@ class PythonProfile:
         width, signed = INTEGERS[native_type.c_name]
         return f"words[{offset}] = polyglue_words.Words.encode_integer({value}, {width}, {signed})"
 
-    # The Python expression that reads one value at a word offset. A received reference is owned by a caller and borrowed by an implementation, and a record codec decides at run time through its owned argument.
+    # Who owns the references inside a value its codec reads.
+    @staticmethod
+    def adopted(native_type: NativeType) -> bool | str:
+        return ADOPTED if PythonProfile.exchanges(native_type) else True
+
+    # The Python expression that reads one value at a word offset. A received reference is owned by a caller and borrowed by an implementation, and a value of several parts decides at run time through its adoption.
     def decode(self, native_type: NativeType, offset: str, owned: bool | str = True) -> str:
         if native_type.external in self.adapters:
-            return f"polyglue_from_representation_{'_'.join(native_type.external)}({self.decode(replace(native_type, external=()), offset, owned)})"
+            representation = self.decode(replace(native_type, external=()), offset, owned)
+            convert = f"polyglue_from_representation_{'_'.join(native_type.external)}"
+            return f"{convert}({representation})" if isinstance(owned, bool) else f"adoption.convert({convert}, {representation})"
+
+        # A value of several parts adopts every reference it holds before the failure of one part is raised.
+        if isinstance(owned, bool) and PythonProfile.exchanges(native_type) and not native_type.owner_token:
+            return f"polyglue_adoption.Adoption.read({owned}, lambda adoption: {self.decode(native_type, offset, ADOPTED)})"
 
         if native_type.stream_element is not None:
             return f"polyglue_stream.PolyGlueStream(polyglue_token(words, {offset}), polyglue_take_{native_type.stream})"
@@ -481,7 +521,7 @@ class PythonProfile:
             return f"polyglue_words.Words.decode_{kind}_list(values[{offset}])"
 
         if (native_type.record_element is not None or native_type.set_key is not None) and PythonProfile.exchanges(native_type):
-            return f"polyglue_read_{native_type.c_name}(values[{offset}], {owned})"
+            return f"polyglue_read_{native_type.c_name}(values[{offset}], adoption)"
 
         if native_type.record_element is not None or native_type.set_key is not None:
             return f"polyglue_read_{native_type.c_name}(values[{offset}])"
@@ -514,7 +554,7 @@ class PythonProfile:
         if native_type.data_ref and owned is False:
             return f"polyglue_data.PolyGlueData.retained(polyglue_token(words, {offset}))"
 
-        # A record codec decides at run time through its owned argument.
+        # A value of several parts decides at run time through its adoption.
         if native_type.data_ref:
             return f"(polyglue_data.PolyGlueData(polyglue_token(words, {offset}), True) if {owned} else polyglue_data.PolyGlueData.retained(polyglue_token(words, {offset})))"
 
@@ -534,7 +574,7 @@ class PythonProfile:
             return f"polyglue_cancellation_token.CancellationToken(polyglue_token(words, {offset}), False)"
 
         if native_type.record and PythonProfile.exchanges(native_type):
-            return f"{self.named(native_type.c_name, f'polyglue_read_{native_type.c_name}')}(words, values, {offset}, {owned})"
+            return f"{self.named(native_type.c_name, f'polyglue_read_{native_type.c_name}')}(words, values, {offset}, adoption)"
 
         if native_type.record:
             return f"{self.named(native_type.c_name, f'polyglue_read_{native_type.c_name}')}(words, values, {offset})"
@@ -554,12 +594,6 @@ class PythonProfile:
 
         width, signed = INTEGERS[native_type.c_name]
         return f"polyglue_words.Words.decode_integer(words[{offset}], {width}, {signed})"
-
-    # The callbacks a Python implementation returns, which it transfers to native code as new providers.
-    @staticmethod
-    def returned_callbacks(plan: NativePlan) -> set[str]:
-        provided = [operation for interface in plan.interfaces if interface.implementable_in("python") for operation in interface.operations]
-        return {operation.result.interface for operation in provided if operation.result.callback} | PythonProfile.stored_callbacks(plan)
 
     # The callbacks that values hold, which their reader retains and an implementation transfers.
     @staticmethod
@@ -613,15 +647,15 @@ class PythonProfile:
 
     # A scalar array reads back as a tuple. A bool, enum or flags element is checked, because not every native word is one of its values.
     def array_read(self, element: NativeType, data: str) -> str:
-        items = f'polyglue_words.Words.decode_array({data}, "{PythonProfile.array_code(element)}")'
+        code = PythonProfile.array_code(element)
 
         if element.nominal:
-            return f"tuple({self.named(element.c_name, f'polyglue_read_{element.c_name}')}(item) for item in {items})"
+            return f'polyglue_words.Words.decode_array({data}, "{code}", {self.named(element.c_name, f"polyglue_read_{element.c_name}")})'
 
         if element.boolean:
-            return f"tuple(polyglue_words.Words.decode_bool(item) for item in {items})"
+            return f'polyglue_words.Words.decode_array({data}, "{code}", polyglue_words.Words.decode_bool)'
 
-        return items
+        return f'polyglue_words.Words.decode_array({data}, "{code}")'
 
     # The statements that write one packed element at word offset 0 of its own words, and the expression that reads it back.
     def element_codec(self, native_type: NativeType) -> tuple[str, str, int, tuple[int, ...]]:
@@ -629,7 +663,7 @@ class PythonProfile:
         assert key is not None
 
         # A packed value that holds references lends or transfers them, and borrows or adopts them, as the call that carries it does.
-        mode, owned = ("dynamic", "owned") if PythonProfile.exchanges(native_type) else ("transfer", True)
+        mode, owned = "dynamic" if PythonProfile.exchanges(native_type) else "transfer", PythonProfile.adopted(native_type)
 
         if native_type.map_value is None:
             slots = tuple(self.layout.element_slots(key)) if native_type.record_element is not None else tuple(self.layout.entry_slots(native_type))

@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
 from polyglue_support.error import PolyGlueError
+from polyglue_support.exchange import Exchange
 from polyglue_support.native_binary import NativeBinary
 from polyglue_support.reference import NativeReference, Token
 from polyglue_support.status import PolyGlueStatus
@@ -49,9 +50,9 @@ class PolyGlueWeakRef[T](NativeReference):
         PolyGlueError.check(status)
         return PolyGlueWeakRef(weak, True, opener)
 
-    # The words of a new weak ticket a Python implementation hands its native caller, which owns it from then on.
+    # The words of a new weak ticket a Python implementation hands its native caller, which owns it once the call succeeds.
     @staticmethod
-    def transfer(value: object) -> list[int]:
+    def transfer(value: object, exchange: Exchange) -> list[int]:
         if not isinstance(value, PolyGlueWeakRef):
             raise TypeError(f"Expected PolyGlueWeakRef, got {type(value).__name__}")
 
@@ -60,7 +61,7 @@ class PolyGlueWeakRef[T](NativeReference):
 
         status, weak = NativeBinary.open().weak_retain(value.polyglue_token)
         PolyGlueError.check(status)
-        return list(weak)
+        return list(exchange.give(weak, NativeBinary.open().weak_release))
 
     # The words a call lends to native code. The weak reference stays owned by its holder, which keeps it alive for the call.
     @staticmethod

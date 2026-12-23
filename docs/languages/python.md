@@ -56,7 +56,7 @@ set_target_properties(atelier_native PROPERTIES LIBRARY_OUTPUT_DIRECTORY "$<1:${
 
 To add a second module, generate it from a project file with `--module`, include its `polyglue-integration.cmake` too and call its attach function on the same target. The [example](../../examples/python) builds `atelier` and `framing` into one `atelier_native`.
 
-Put the bundle's `python` folder and the folder of the extension module on the import path, for example with `PYTHONPATH=build/python/python:build/extension/modules`. The first call imports the app binary. When it is missing, that call and every later one raise `PolyGlueError` with `MISSING_BINARY`, and the message names it. When the binary does not link this module, or links it from another generation, the call raises `PolyGlueError` with `INCOMPATIBLE_CONTRACT`. Run Python with `-B` or `PYTHONDONTWRITEBYTECODE=1` while it imports from the generated bundle, because a `__pycache__` folder inside the bundle is a file PolyGlue does not own, and the next generation stops with `OUTPUT_UNOWNED`. An installed copy of the package has no such limit.
+Put the bundle's `python` folder and the folder of the extension module on the import path, for example with `PYTHONPATH=build/python/python:build/extension/modules`. The first call imports the app binary. When it is missing, that call and every later one raise `PolyGlueError` with `MISSING_BINARY`, and the message names it. When the binary does not link this module, or links it from another generation, the call raises `PolyGlueError` with `INCOMPATIBLE_CONTRACT`. Run Python with `-B` or `PYTHONDONTWRITEBYTECODE=1` while it imports from the generated bundle, because a `__pycache__` folder inside the bundle is a file PolyGlue does not own, and the next generation stops with `OUTPUT_UNOWNED`. An installed copy of the package has no such limit. The app binary loads only in the main Python interpreter, so a call from a subinterpreter fails with `MISSING_BINARY` and a message that says so.
 
 ## 🔌 Call C++ from Python
 
@@ -135,7 +135,7 @@ An interface without markers can be implemented in any language, so it is both a
 
 A failed call raises `PolyGlueError`. Its `status` is a `PolyGlueStatus`, such as `PolyGlueStatus.MISSING_SERVICE`, and its `message` carries the details the failing side published, when there are any.
 
-A Python implementation raises `PolyGlueError` to report a specific status. Any other exception reaches the caller as `PROVIDER_FAILED`, with the exception text as the message. Python exceptions never cross into C++.
+A Python implementation raises `PolyGlueError` to report a specific status. Any other exception reaches the caller as `PROVIDER_FAILED`, with the exception text as the message, also when the exception has a `status` of its own. Text that is not valid Unicode, such as a file name with unknown bytes, arrives with those characters escaped. Python exceptions never cross into C++.
 
 🐍 **Python · Raise a PolyGlue Error With a Status**
 
@@ -146,7 +146,7 @@ from polyglue_support.status import PolyGlueStatus
 raise PolyGlueError(PolyGlueStatus.NOT_READY)
 ```
 
-A wrong argument type raises `TypeError` before the call reaches native code. A value out of range raises `PolyGlueError` with `INVALID_ARGUMENT`, and a `float32` that would lose precision raises it with `PRECISION_LOSS`.
+A wrong argument type raises `TypeError` before the call reaches native code. A value out of range raises `PolyGlueError` with `INVALID_ARGUMENT`, such as an integer too large for a `float64` or a text or bytes value over 64 MiB. A `float32` that would lose precision raises it with `PRECISION_LOSS`, and a list over 64 MiB raises it with `RESOURCE_EXHAUSTED`.
 
 ## 🗂️ Services
 
@@ -217,7 +217,7 @@ class PythonPrinter(Printer):
         return f"[{text}]"
 ```
 
-PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is a `Printer`, holding the interpreter lock on the calling thread. The module must be importable from `sys.path`. An import error or an exception in the constructor fails the call with `PROVIDER_FAILED` and the exception's text, and the class is not created again. Interfaces with async operations cannot name a Python class yet.
+PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is a `Printer`, holding the interpreter lock on the calling thread. The module must be importable from `sys.path`. An import error or an exception in the constructor fails the call with `PROVIDER_FAILED` and the exception's text, and the class is not created again.
 
 ## 🔢 Types
 
@@ -359,7 +359,7 @@ async for piece in kiln.fire(3):
     print(piece)
 ```
 
-Keep the object that produces the stream, `kiln` here, while you read it. To stop early, call `await stream.aclose()` or use `async with`. Stopping cancels the subscription, so the producer's next item fails and it stops. A stream subscribes once, and the collector releases a stream nobody finished.
+Keep the object that produces the stream, `kiln` here, while you read it. To stop early, call `await stream.aclose()` or use `async with`. Stopping cancels the subscription, so the producer's next item fails and it stops, and a task that waits for an item leaves its loop. A read that ends early, such as one inside `asyncio.wait_for`, keeps its place, so the next read returns the same item. One task reads a stream at a time, and a second one gets `INVALID_STATE`. A stream subscribes once, and the collector releases a stream nobody finished.
 
 🐍 **Python · Stop a Stream Early**
 
@@ -370,7 +370,7 @@ async with kiln.fire(1000) as pieces:
 
 ## 🌊 Send Streams
 
-A Python implementation returns any async iterable for a `Stream<T>`, usually an async generator. Set the implementation inside a running event loop. The generator runs on that loop, and PolyGlue asks it for the next item only when the reader wants one. When the reader cancels, the generator is closed, so its `finally` blocks run. A generator that raises `PolyGlueError` ends the stream with its status, and any other exception ends it with `PROVIDER_FAILED`. Either way the reader receives the text of the exception. An `async` operation that returns a stream is a coroutine that returns the async iterable. This code comes from [examples/python](../../examples/python).
+A Python implementation returns any async iterable for a `Stream<T>`, usually an async generator. Set the implementation inside a running event loop. The generator runs on that loop at most one item ahead of the reader, and it waits there until the reader wants that item. When the reader cancels, the generator stops at once, also while it waits for its own work, and its `finally` blocks run. A loop that closes first ends the stream with `HOST_LOST`. A generator that raises `PolyGlueError` ends the stream with its status, and any other exception ends it with `PROVIDER_FAILED`. Either way the reader receives the text of the exception. An `async` operation that returns a stream is a coroutine that returns the async iterable. This code comes from [examples/python](../../examples/python).
 
 🐍 **Python · Send Pieces as a Stream**
 
@@ -676,7 +676,7 @@ async def main() -> None:
 
 ## ⏳ Implement Async Operations
 
-A Python class implements an `async` operation with an `async def` method. Set it in its service slot inside a running event loop. Its coroutines run on that loop, whichever thread starts them. A `PolyGlueError` keeps its status, and any other exception reaches the caller as `PROVIDER_FAILED`.
+A Python class implements an `async` operation with an `async def` method. Set it in its service slot inside a running event loop. Its coroutines run on that loop, whichever thread starts them. A `PolyGlueError` keeps its status, and any other exception reaches the caller as `PROVIDER_FAILED`. A loop that closes before a coroutine ends fails its caller with `HOST_LOST`.
 
 🐍 **Python · Implement a Courier**
 
@@ -700,7 +700,7 @@ async def main() -> None:
 
 C++ waits for the result with `.get()`, so `Studio.send` runs on a worker thread through `asyncio.to_thread`. Blocking the loop's own thread would stop the coroutine it waits for. Setting the implementation outside a running loop fails with `INVALID_STATE`.
 
-An `@python.implementation` class can have async operations too. Its coroutines run on the event loop of the thread whose call creates it, so make the first call from the loop. A first call from a thread without a running loop fails with `NOT_READY` and creates nothing, so a later call from the loop still works.
+An `@python.implementation` class can have async operations and return streams too. Its coroutines and generators run on the event loop of the thread whose call creates it, so make the first call from the loop. A first call from a thread without a running loop fails with `NOT_READY` and creates nothing, so a later call from the loop still works.
 
 🐍 **Python · Create a Named Postman From the Loop**
 
@@ -1106,7 +1106,7 @@ def notice(self, room: PolyGlueWeakRef[Darkroom]) -> PolyGlueWeakRef[Darkroom]:
     return room
 ```
 
-Each interface that a `WeakRef` names gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Weakening a Python implementation fails with `PolyGlueStatus.INVALID_ARGUMENT`, because it has no native owner to weaken. The object `lock()` returns is a strong reference, so the implementation stays alive until Python frees it or you call its `release()`. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+Each interface has a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Weakening a Python implementation fails with `PolyGlueStatus.INVALID_ARGUMENT`, because it has no native owner to weaken. The object `lock()` returns is a strong reference, so the implementation stays alive until Python frees it or you call its `release()`. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
 
 A record field or an optional value holds a weak reference the same way, and an absent optional is `None`.
 

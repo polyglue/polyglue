@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <new>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/python-failure.hpp>
 #include <polyglue/python-gil.hpp>
 #include <polyglue/python-host.hpp>
 #include <polyglue/python-interpreter.hpp>
@@ -142,33 +143,11 @@ class Provider {
     }
 
    private:
-    // A PolyGlueError keeps its status. Any other exception becomes a provider failure, because Python exceptions never cross the C ABI. The exception text becomes the message of the details.
+    // Python exceptions never cross the C ABI, so the raised one becomes a status and the message of the details.
     static Status failure(abi::ErrorDetails** details, abi::BytesView name) noexcept {
-        auto* raised = PyErr_GetRaisedException();
-        auto exception = Ref::steal(raised);
-        auto status = Status::ProviderFailed;
-
-        if (exception && PyObject_HasAttrString(exception.get(), "status") != 0) {
-            auto value = Ref::steal(PyObject_GetAttrString(exception.get(), "status"));
-            const auto code = value ? PyLong_AsLong(value.get()) : -1;
-
-            if (code > 0 && code <= static_cast<long>(Status::MissingBinary)) {
-                status = static_cast<Status>(code);
-            }
-        }
-
-        if (exception) {
-            auto text = Ref::steal(PyObject_Str(exception.get()));
-            Py_ssize_t size = 0;
-            const char* message = text ? PyUnicode_AsUTF8AndSize(text.get(), &size) : nullptr;
-
-            if (message != nullptr) {
-                polyglue_error_details_publish(details, status, name, polyglue_error_text("provider"), abi::BytesView{reinterpret_cast<const std::uint8_t*>(message), static_cast<std::uint64_t>(size)});
-            }
-        }
-
-        PyErr_Clear();
-        return status;
+        const auto raised = Failure::take();
+        polyglue_error_details_publish(details, raised.status(), name, polyglue_error_text("provider"), raised.message());
+        return raised.status();
     }
 
     PyObject* storedDispatcher;

@@ -649,7 +649,7 @@ def test_python_converts_external_types_and_loads_the_adapter_with_the_first_con
     assert "\nimport maps.geo_point as polyglue_host_0\n" in source
     assert "\nimport maps.geo_point_adapter" not in source and "\n    import maps.geo_point_adapter as adapter\n" in source
     assert 'point: "polyglue_host_0.GeoPoint"' in source
-    assert 'def trail(points: "collections.abc.Sequence[polyglue_host_0.GeoPoint]") -> "polyglue_host_0.GeoPoint | None":' in source.replace("self, ", "")
+    assert 'def trail(points: "polyglue_collections.Sequence[polyglue_host_0.GeoPoint]") -> "polyglue_host_0.GeoPoint | None":' in source.replace("self, ", "")
     assert "polyglue_write_geo_geo_point_value(polyglue_to_representation_geo_GeoPoint(value.point), words, values, offset + 0)" in source
     assert "point=polyglue_from_representation_geo_GeoPoint(polyglue_read_geo_geo_point_value(words, values, offset + 0))" in source
 
