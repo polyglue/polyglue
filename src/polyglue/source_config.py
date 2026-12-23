@@ -547,7 +547,7 @@ def header_settings(document: ConfigDocument, block: dict[str, ConfigValue], lab
         path = f"{label}.{key}"
 
         if key in {"copyright", "license"}:
-            if not isinstance(value, str) or not value.strip() or "\n" in value or "\r" in value:
+            if not isinstance(value, str) or len(value.strip().splitlines()) != 1:
                 raise document.error("CONFIG_VALUE", f"{path} must be one nonempty line of text", path)
 
             parsed[key] = value.strip()

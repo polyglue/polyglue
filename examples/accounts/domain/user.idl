@@ -8,6 +8,7 @@ enum UserStatus {
 record User {
     id: int64;
     name: string;
+    /// The pages under /users/* show it. It is absent for an account imported from C:\users\
     email: optional<string>;
     loggedIn: bool = false;
     status: UserStatus = UserStatus.Active;

@@ -1,7 +1,9 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from polyglue.comment_text import block_comment_lines, comment_lines
 from polyglue.native_note import NativeNote
+from polyglue.string_literal import string_literal
 
 # Each target's documentation comment: `///` lines where the toolchain reads them, and a block comment for KDoc and JSDoc.
 LINE_STYLES = frozenset({"c", "cpp", "swift", "objc", "dart"})
@@ -27,14 +29,17 @@ class NoteRenderer:
         if note is None:
             return ""
 
-        lines = [documentation_text(line) for line in note.documentation]
+        texts = [documentation_text(line) for line in note.documentation]
 
         # C and Objective-C share the C header with every target's glue, which would report its own uses, so their documentation records the deprecation instead of an attribute. JSDoc marks it with a tag.
         if note.deprecated is not None and self.style in {"c", "java", "objc", "typescript"}:
-            lines.append(f"@deprecated {note.deprecated}")
+            texts.append(f"@deprecated {note.deprecated}")
 
-        if not lines:
+        if not texts:
             return ""
+
+        encode = block_comment_lines if self.style in BLOCK_STYLES else comment_lines
+        lines = [line for text in texts for line in encode(text, self.style)]
 
         # C# reads XML documentation comments, so the text is escaped and wrapped in a summary element.
         if self.style == "csharp":
@@ -47,8 +52,7 @@ class NoteRenderer:
         if self.style in HASH_STYLES:
             return "".join(f"{indent}# {line}".rstrip() + "\n" for line in lines)
 
-        # A block comment ends at the first `*/`, so a documentation line that contains one is split before it can close the comment.
-        body = "".join(f"{indent} * {line.replace('*/', '*\\/')}".rstrip() + "\n" for line in lines)
+        body = "".join(f"{indent} * {line}".rstrip() + "\n" for line in lines)
         return f"{indent}/**\n{body}{indent} */\n"
 
     # Swift names the platforms in its own spelling, and Objective-C uses the API_AVAILABLE macro.
@@ -89,41 +93,36 @@ class NoteRenderer:
         if note is None or note.deprecated is None:
             return ""
 
-        message = note.deprecated
+        message = string_literal(note.deprecated, self.style)
 
         if self.style == "cpp":
-            return f'[[deprecated("{escape(message)}")]] '
+            return f"[[deprecated({message})]] "
 
         if self.style == "swift":
-            return f'{indent}@available(*, deprecated, message: "{escape(message)}")\n'
+            return f"{indent}@available(*, deprecated, message: {message})\n"
 
         if self.style == "csharp":
-            return f'{indent}[global::System.Obsolete("{escape(message)}")]\n'
+            return f"{indent}[global::System.Obsolete({message})]\n"
 
         if self.style == "kotlin":
-            return f'{indent}@Deprecated("{escape(message).replace("$", "\\$")}")\n'
+            return f"{indent}@Deprecated({message})\n"
 
         # Java's annotation takes no message, so the documentation tag carries it.
         if self.style == "java":
             return f"{indent}@java.lang.Deprecated\n"
 
         if self.style == "dart":
-            text = message.replace("\\", "\\\\").replace("'", "\\'").replace("$", "\\$")
-            return f"{indent}@Deprecated('{text}')\n"
+            return f"{indent}@Deprecated({message})\n"
 
         # warnings.deprecated only exists from Python 3.13, so the support runtime provides the decorator for every supported version.
         if self.style == "python":
-            return f'{indent}@polyglue_deprecation.deprecated("{escape(message)}")\n'
+            return f"{indent}@polyglue_deprecation.deprecated({message})\n"
 
         return ""
 
 
 def xml_text(line: str) -> str:
     return line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def escape(message: str) -> str:
-    return message.replace("\\", "\\\\").replace('"', '\\"')
 
 
 # The parser keeps each documentation comment with its `///` marker, so only the text after it is rendered.

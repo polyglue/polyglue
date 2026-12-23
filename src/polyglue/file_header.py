@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from polyglue.comment_text import comment_lines
+
 # Comment syntax by generated file extension. JSON has no comments, so a JSON file never gets a header.
 LINE_COMMENTS = {
     ".h": "//",
@@ -26,6 +28,8 @@ LINE_COMMENTS = {
     ".cs": "//",
     ".gradle": "//",
 }
+# The comment rules a file follows when its language reads more than the marker. Groovy resolves unicode escapes in comments like Java.
+COMMENT_STYLES = {".h": "c", ".hpp": "c", ".c": "c", ".cpp": "c", ".m": "c", ".mm": "c", ".modulemap": "c", ".java": "java", ".gradle": "java"}
 KEYS = ("generated_warning", "copyright", "license", "include_generator_version", "include_source_path")
 
 
@@ -59,13 +63,15 @@ class FileHeader:
         return tuple(lines)
 
     def apply(self, name: str, contents: bytes, lines: tuple[str, ...]) -> bytes:
-        marker = LINE_COMMENTS.get(PurePosixPath(name).suffix)
+        suffix = PurePosixPath(name).suffix
+        marker = LINE_COMMENTS.get(suffix)
 
         # A package marker stays completely empty (section 15.8).
         if marker is None or not lines or PurePosixPath(name).name == "__init__.py":
             return contents
 
-        header = "".join(f"{marker} {line}\n" for line in lines) + "\n"
+        encoded = [text for line in lines for text in comment_lines(line, COMMENT_STYLES.get(suffix, ""))]
+        header = "".join(f"{marker} {line}".rstrip() + "\n" for line in encoded) + "\n"
 
         # SwiftPM reads the tools version from the first line of a manifest, so the header follows that line.
         if PurePosixPath(name).name == "Package.swift":
