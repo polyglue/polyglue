@@ -138,6 +138,11 @@ set_target_properties(service-creation PROPERTIES CXX_STANDARD 20 CXX_STANDARD_R
 target_link_libraries(service-creation PRIVATE polyglue::runtime Threads::Threads)
 add_test(NAME service-creation COMMAND service-creation)
 
+add_executable(service-exit service-exit.cpp)
+set_target_properties(service-exit PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(service-exit PRIVATE polyglue::runtime)
+add_test(NAME service-exit COMMAND service-exit)
+
 add_executable(record-list-words record-list-words.cpp)
 set_target_properties(record-list-words PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(record-list-words PRIVATE polyglue::cpp)

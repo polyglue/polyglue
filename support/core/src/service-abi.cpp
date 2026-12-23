@@ -135,6 +135,8 @@ polyglue::abi::Status polyglue::CoreFunctions::serviceDeclareFunction(polyglue::
 polyglue::abi::Status polyglue::CoreFunctions::serviceBindCreator(uint32_t language, void* host, polyglue::abi::ServiceCreator create) {
     try {
         return polyglue::ServiceDeclarations::instance().bind(language, host, create);
+    } catch (const std::bad_alloc&) {
+        return polyglue::Status::ResourceExhausted;
     } catch (...) {
         return polyglue::Status::InternalError;
     }

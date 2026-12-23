@@ -5,9 +5,10 @@
 
 namespace polyglue {
 
+// The declarations are never destroyed, like the runtime, because exit handlers and static destructors of the app may still call or set a service.
 ServiceDeclarations& ServiceDeclarations::instance() {
-    static ServiceDeclarations declarations;
-    return declarations;
+    static auto* const declarations = new ServiceDeclarations();
+    return *declarations;
 }
 
 Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t language, std::string implementation, abi::ServiceFunction function) {
@@ -106,34 +107,40 @@ Status ServiceDeclarations::create(const ServiceKey& key, bool& created, std::st
     service.creator = std::this_thread::get_id();
     lock.unlock();
 
+    Creation creation{*this, service};
     const abi::ServiceKey abiKey{{reinterpret_cast<const std::uint8_t*>(key.identity.data()), key.identity.size()}, key.contract, key.tableSize};
     const abi::BytesView implementation{reinterpret_cast<const std::uint8_t*>(declaration.implementation.data()), declaration.implementation.size()};
-    abi::ErrorDetails* details = nullptr;
-    const auto reported = static_cast<Status>(declaration.function != nullptr ? declaration.function(&details) : create(host, abiKey, implementation, &details));
-    std::string failure;
+    creation.reported = static_cast<Status>(declaration.function != nullptr ? declaration.function(&creation.details) : create(host, abiKey, implementation, &creation.details));
 
-    if (reported != Status::Ok) {
-        const auto text = details == nullptr ? abi::BytesView{nullptr, 0} : polyglue_error_details_message(details);
-        failure = text.size == 0 ? "Creating " + describe(key.identity, declaration) + " failed with " + polyglue_status_name(reported) : std::string(reinterpret_cast<const char*>(text.data), static_cast<std::size_t>(text.size));
-    }
-
-    polyglue_error_details_destroy(details);
-
-    // A failed creator is not retried, so later calls find the slot empty and fail with MissingService and the same explanation. A creator that is not ready yet, such as a JavaScript module the app has not imported, lets a later call try again.
-    lock.lock();
-    service.phase = reported == Status::NotReady ? Phase::notStarted : Phase::done;
-    service.creator = {};
-    service.failure = reported == Status::NotReady ? std::string() : failure;
-    lock.unlock();
-    storedSettled.notify_all();
-
-    if (reported != Status::Ok) {
-        message = failure;
+    // The creation settles when it leaves this scope, so a failed allocation here still wakes every caller that waits for it.
+    if (creation.reported != Status::Ok) {
+        const auto reported = creation.reported;
+        const auto text = creation.details == nullptr ? abi::BytesView{nullptr, 0} : polyglue_error_details_message(creation.details);
+        creation.failure = text.size == 0 ? "Creating " + describe(key.identity, declaration) + " failed with " + polyglue_status_name(reported) : std::string(reinterpret_cast<const char*>(text.data), static_cast<std::size_t>(text.size));
+        message = creation.failure;
         return reported == Status::MissingService || reported == Status::NotReady || reported == Status::ResourceExhausted ? reported : Status::ProviderFailed;
     }
 
     created = true;
     return Status::Ok;
+}
+
+// A failed creator is not retried, so later calls find the slot empty and fail with MissingService and the same explanation. A creator that is not ready yet, such as a JavaScript module the app has not imported, lets a later call try again.
+ServiceDeclarations::Creation::~Creation() {
+    polyglue_error_details_destroy(details);
+
+    {
+        const std::lock_guard lock(declarations.storedMutex);
+        service.phase = reported == Status::NotReady ? Phase::notStarted : Phase::done;
+        service.creator = {};
+        service.failure.clear();
+
+        if (reported != Status::NotReady) {
+            service.failure.swap(failure);
+        }
+    }
+
+    declarations.storedSettled.notify_all();
 }
 
 std::string ServiceDeclarations::implementation(const std::string& identity) {

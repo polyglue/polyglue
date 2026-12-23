@@ -30,6 +30,7 @@ class ServiceCreation {
         reportsReentrantCreation();
         keepsAnImplementationSetFirst();
         neverRecreatesAClearedService();
+        createsAfterAClearOfTheEmptySlot();
         reportsAFailedCreatorOnce();
         reportsAnEmptySlotAfterCreation();
         waitsForABoundCreator();
@@ -44,6 +45,7 @@ class ServiceCreation {
     static constexpr auto reentrant = "creation.Reentrant";
     static constexpr auto presetName = "creation.Preset";
     static constexpr auto cleared = "creation.Cleared";
+    static constexpr auto untouched = "creation.Untouched";
     static constexpr auto failing = "creation.Failing";
     static constexpr auto empty = "creation.Empty";
     static constexpr auto unbound = "creation.Unbound";
@@ -243,6 +245,14 @@ class ServiceCreation {
         check(call(cleared) == Status::Ok);
         check(polyglue_service_clear(key(cleared), nullptr) == Status::Ok);
         check(call(cleared) == Status::MissingService && creations.load() == 1);
+    }
+
+    // A clear before the first call finds an empty slot and does nothing, so the first call still creates the service.
+    void createsAfterAClearOfTheEmptySlot() {
+        creations.store(0);
+        declare(untouched);
+        check(polyglue_service_clear(key(untouched), nullptr) == Status::Ok);
+        check(call(untouched) == Status::Ok && creations.load() == 1);
     }
 
     void reportsAFailedCreatorOnce() {

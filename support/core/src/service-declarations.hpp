@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_SERVICE_DECLARATIONS_HPP
 #define POLYGLUE_SERVICE_DECLARATIONS_HPP
 
+#include <polyglue/error-details.h>
 #include <polyglue/service.h>
 
 #include <condition_variable>
@@ -58,6 +59,17 @@ class ServiceDeclarations {
         std::thread::id creator;
         // Why the one creation failed, repeated to every later call that finds the slot empty.
         std::string failure;
+    };
+
+    // One running creation. Its end settles the service and wakes the callers that wait for it on every path, without an allocation.
+    struct Creation {
+        ServiceDeclarations& declarations;
+        Service& service;
+        Status reported = Status::InternalError;
+        abi::ErrorDetails* details = nullptr;
+        std::string failure{};
+
+        ~Creation();
     };
 
     struct Creator {
