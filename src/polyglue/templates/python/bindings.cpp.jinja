@@ -41,7 +41,7 @@
 #include <polyglue/record-list-words.hpp>
 {% endif %}
 
-namespace {{ plan.namespace }}::detail {
+namespace {{ plan.namespace }}::detail::python {
 
 // The Python glue of this module: the codecs between C values and Python words and the provider entry of every operation Python implements.
 class WordBridge {
@@ -533,4 +533,4 @@ class Creation {
 const bool Creation::declared = Creation::declare();
 {% endif %}
 
-}  // namespace {{ plan.namespace }}::detail
+}  // namespace {{ plan.namespace }}::detail::python

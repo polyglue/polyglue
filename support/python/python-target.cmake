@@ -1,6 +1,6 @@
 # The CPython extension support is header-only. The consumer finds Python with Development.Module before attaching it.
 if(NOT TARGET Python3::Module)
-    find_package(Python3 3.13 REQUIRED COMPONENTS Interpreter Development.Module)
+    find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
 endif()
 
 add_library(polyglue-python INTERFACE)

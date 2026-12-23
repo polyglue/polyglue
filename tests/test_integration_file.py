@@ -1,4 +1,7 @@
+import re
 from pathlib import Path
+
+import pytest
 
 from polyglue.compiler import Compiler
 
@@ -13,6 +16,18 @@ def generate(tmp_path: Path, config: Path, target: str) -> Path:
 
 def integration(bundle: Path) -> str:
     return (bundle / "polyglue-integration.cmake").read_text(encoding="utf-8")
+
+
+# One app binary links the glue of every language, and the linker keeps one of two classes with the same qualified name.
+@pytest.mark.parametrize("target", ["csharp", "dart", "java", "kotlin", "python", "wasm"])
+def test_the_glue_of_each_language_has_its_own_namespace(tmp_path, target):
+    config = tmp_path / "module.yaml"
+    config.write_text(f"module:\n  name: shop\nsources: [shop.idl]\ntargets:\n  {target}: {{}}\n", encoding="utf-8")
+    (tmp_path / "shop.idl").write_text("interface Cart { add(price: int32): int32; }\n", encoding="utf-8")
+    bundle = generate(tmp_path, config, target)
+    glue = "\n".join(path.read_text(encoding="utf-8") for path in bundle.glob("*.cpp"))
+
+    assert re.findall(r"^namespace (shop::detail\S*) \{$", glue, re.MULTILINE) == [f"shop::detail::{target}"]
 
 
 def test_a_native_bundle_attaches_its_sources_and_only_the_support_it_needs(tmp_path):

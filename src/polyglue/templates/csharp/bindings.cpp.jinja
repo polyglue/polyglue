@@ -33,7 +33,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL {{ profile.contr
     return supplied == expected ? ::polyglue::Status::Ok : ::polyglue::Status::IncompatibleContract;
 }
 
-namespace {{ plan.namespace }}::detail {
+namespace {{ plan.namespace }}::detail::csharp {
 
 // The C# glue of this module: the codecs between C values and .NET words and the provider entry of every operation C# implements.
 class WordBridge {
@@ -76,20 +76,20 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_csharp_t
 {% endfilter %}
 };
 
-}  // namespace {{ plan.namespace }}::detail
+}  // namespace {{ plan.namespace }}::detail::csharp
 
-using ::{{ plan.namespace }}::detail::WordBridge;
+using ::{{ plan.namespace }}::detail::csharp::WordBridge;
 {% set created = plan.interfaces | selectattr("implementation") | list %}
 {% if created %}
 
-namespace {{ plan.namespace }}::detail {
+namespace {{ plan.namespace }}::detail::csharp {
 
 // The implementations the IDL names in C#, declared while the app binary loads. C# binds its creator on its first PolyGlue call.
 {% for interface in created %}
 const polyglue::csharp::Declaration {{ (interface.c_name ~ "_creator") | camel }}{ {{- interface.c_name }}_service_key(), "{{ interface.implementation }}"};
 {% endfor %}
 
-}  // namespace {{ plan.namespace }}::detail
+}  // namespace {{ plan.namespace }}::detail::csharp
 {% endif %}
 
 {% for interface in plan.interfaces %}

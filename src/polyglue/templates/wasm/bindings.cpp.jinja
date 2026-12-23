@@ -296,7 +296,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status {{ profile.contract_entry }}(std
     return supplied == expected ? ::polyglue::Status::Ok : ::polyglue::Status::IncompatibleContract;
 }
 
-namespace {{ plan.namespace }}::detail {
+namespace {{ plan.namespace }}::detail::wasm {
 
 // The WASM glue of this module: the codecs between C values and linear memory words and the provider entry of every operation.
 class WordBridge {
@@ -349,9 +349,9 @@ const polyglue::wasm::Creation::Declaration {{ (interface.c_name ~ "_dart_creato
 {% endfor %}
 {% endif %}
 
-}  // namespace {{ plan.namespace }}::detail
+}  // namespace {{ plan.namespace }}::detail::wasm
 
-using ::{{ plan.namespace }}::detail::WordBridge;
+using ::{{ plan.namespace }}::detail::wasm::WordBridge;
 
 {% for interface in plan.interfaces %}
 {% if interface.hosted_in_js() %}

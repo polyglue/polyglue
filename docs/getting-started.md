@@ -197,7 +197,7 @@ Each module gets a `generated` folder with one folder per target, such as `shop/
 | `generated/python` | The `shop` Python package |
 | `generated/csharp` | The C# sources |
 
-Every target folder also has a `polyglue-integration.cmake` file. It adds the generated glue and the PolyGlue support to your CMake target.
+Every target folder also has a `polyglue-integration.cmake` file. It adds the generated glue and the PolyGlue support to your CMake target. One app binary can include the files of several languages.
 
 ## 🟦 Step 5: Implement the Shop in C++
 

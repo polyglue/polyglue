@@ -20,6 +20,9 @@ if(NOT polyglueKnownRoot)
     set_property(GLOBAL PROPERTY POLYGLUE_SUPPORT_ROOT "${polyglueSupportRoot}")
 endif()
 
+# The bundle of each language brings only its own component, so an app with several languages finds each one in the tree that has it.
+set_property(GLOBAL APPEND PROPERTY POLYGLUE_COMPONENT_ROOTS "${polyglueSupportRoot}")
+
 function(polyglue_attach_support target)
     cmake_parse_arguments(PARSE_ARGV 1 polyglue "" "" "COMPONENTS")
 
@@ -39,6 +42,7 @@ function(polyglue_attach_support target)
     endif()
 
     get_property(root GLOBAL PROPERTY POLYGLUE_SUPPORT_ROOT)
+    get_property(componentRoots GLOBAL PROPERTY POLYGLUE_COMPONENT_ROOTS)
 
     if(NOT TARGET polyglue-runtime)
         if(mode STREQUAL "shared")
@@ -73,11 +77,20 @@ function(polyglue_attach_support target)
             target_link_libraries(${target} PRIVATE polyglue::cpp)
         elseif(component MATCHES "^(jni|objc|dart|wasm|csharp|python)$")
             if(NOT TARGET polyglue-${component})
-                if(NOT EXISTS "${root}/${component}/${component}-target.cmake")
-                    message(FATAL_ERROR "polyglue_attach_support: the ${component} component is not part of this support tree")
+                set(componentFile "")
+
+                foreach(componentRoot IN LISTS componentRoots)
+                    if(EXISTS "${componentRoot}/${component}/${component}-target.cmake")
+                        set(componentFile "${componentRoot}/${component}/${component}-target.cmake")
+                        break()
+                    endif()
+                endforeach()
+
+                if(NOT componentFile)
+                    message(FATAL_ERROR "polyglue_attach_support: the ${component} component is not part of any included support tree")
                 endif()
 
-                include("${root}/${component}/${component}-target.cmake")
+                include("${componentFile}")
             endif()
 
             target_link_libraries(${target} PRIVATE polyglue::${component})

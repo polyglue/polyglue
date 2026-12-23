@@ -38,7 +38,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL {{ profile.contrac
     return supplied == expected ? ::polyglue::Status::Ok : ::polyglue::Status::IncompatibleContract;
 }
 
-namespace {{ plan.namespace }}::detail {
+namespace {{ plan.namespace }}::detail::dart {
 
 // The Dart glue of this module: the codecs between C values and Dart words and the provider entry of every operation.
 class WordBridge {
@@ -87,9 +87,9 @@ const polyglue::dart::Creators::Declaration {{ (interface.c_name ~ "_creator") |
 {% endfor %}
 {% endif %}
 
-}  // namespace {{ plan.namespace }}::detail
+}  // namespace {{ plan.namespace }}::detail::dart
 
-using ::{{ plan.namespace }}::detail::WordBridge;
+using ::{{ plan.namespace }}::detail::dart::WordBridge;
 
 {% for interface in plan.interfaces %}
 {% if interface.implementable_in("dart") and not interface.callback %}
