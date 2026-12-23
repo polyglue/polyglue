@@ -6,7 +6,7 @@ from polyglue.config_setting import ConfigSetting
 from polyglue.naming_policy import CASES, CATEGORIES, LABEL_POLICIES
 
 SCHEMA_FORMAT = 1
-TARGETS = ("c", "cpp", "swift", "objc", "java", "kotlin", "dart", "flutter", "wasm", "python", "csharp")
+TARGETS = ("c", "cpp", "swift", "objc", "java", "kotlin", "dart", "flutter", "wasm", "javascript", "typescript", "python", "csharp")
 NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
 PLACEHOLDERS = {"<target>": "|".join(TARGETS), "<named>": "|".join(NAMED_TARGETS), "<alias>": "[^.]+", "<category>": "|".join(CATEGORIES), "<template>": ".+", "<header>": "generated_warning|copyright|license|include_generator_version|include_source_path"}
 
@@ -35,6 +35,9 @@ SETTINGS = (
     ConfigSetting("targets.wasm.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.dart.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.wasm.module", "target", "string", "ESM package name or relative path", None, "The module name in kebab-case", False, "replace"),
+    ConfigSetting("targets.javascript.module", "target", "string", "npm package name", None, "The module name in kebab-case", False, "replace"),
+    ConfigSetting("targets.typescript.module", "target", "string", "npm package name, only in a package of its own", None, "The module name in kebab-case", False, "replace"),
+    ConfigSetting("targets.typescript.implementation_source", "target", "string", "`javascript` or `typescript`", None, "`javascript` when the module also declares JavaScript, otherwise `typescript`", False, "replace"),
     ConfigSetting("targets.cpp.namespace", "target", "string", "C++ namespace of identifiers, no reserved names", None, "The module name, with `.` replaced by `::`", False, "replace"),
     ConfigSetting("naming.<category>", "module", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "See [Naming](#-naming)", False, "inherit"),
     ConfigSetting("targets.<named>.naming.<category>", "target", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "The module `naming`, see [Naming](#-naming)", False, "inherit"),

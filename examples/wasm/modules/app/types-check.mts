@@ -1,7 +1,7 @@
-import { Account, Accounts, PolyGlue, TallyAccount, TallyClock, TallyListAccount, TallyOptionalAccount } from "./accounts/accounts.mjs";
-import { Clock, Role, Score, ServiceRegistry, TallyInt32, User } from "./domain/domain.mjs";
+import { Account, Accounts, PolyGlue, TallyAccount, TallyClock, TallyListAccount, TallyOptionalAccount } from "@accounts/accounts";
+import { Clock, Role, Score, ServiceRegistry, TallyInt32, User } from "@accounts/domain";
 
-// The accounts declarations use the domain types, and both modules reach the one app binary that PolyGlue loads.
+// The declarations of the accounts package use the types of the domain package, and both packages reach the one app binary that PolyGlue loads.
 export async function check(): Promise<number> {
     await PolyGlue.load();
     const service = Accounts.create();

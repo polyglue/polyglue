@@ -6,3 +6,5 @@ dependencies:
 targets:
   cpp: {namespace: app::accounts, include_prefix: app/accounts}
   wasm: {include_prefix: app/accounts}
+  javascript: {module: "@accounts/accounts"}
+  typescript: {}

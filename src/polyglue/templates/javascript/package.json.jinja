@@ -1,0 +1,23 @@
+{
+  "name": {{ profile.name | tojson }},
+{% if profile.version is not none %}
+  "version": {{ profile.version | tojson }},
+{% endif %}
+  "type": "module",
+  "exports": {
+    ".": {
+{% if profile.declarations %}
+      "types": "./{{ stem }}.d.mts",
+{% endif %}
+      "default": "./{{ stem }}.mjs"
+    },
+    "./package.json": "./package.json"
+  }{{ "," if profile.peers }}
+{% if profile.peers %}
+  "peerDependencies": {
+{% for name, version in profile.peers.items() %}
+    {{ name | tojson }}: {{ version | tojson }}{{ "" if loop.last else "," }}
+{% endfor %}
+  }
+{% endif %}
+}

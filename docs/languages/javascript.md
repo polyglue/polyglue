@@ -143,6 +143,52 @@ await PolyGlue.load();
 const reply: string = ServiceRegistry.get(Store).text("hello");
 ```
 
+## 📦 npm Packages
+
+Add a `javascript` block to get an npm package that your app imports by name. Add a `typescript` block too, and the package holds the TypeScript declarations.
+
+📄 **YAML · Name the Package**
+
+```yaml
+targets:
+  cpp: {}
+  wasm: {}
+  javascript: {module: "@app/messages"}
+  typescript: {}
+```
+
+PolyGlue writes the package to `generated/javascript`: `package.json`, the JavaScript module, its declarations and the helpers it imports. `generated/wasm` then holds only the C++ files you compile. The package name is the module name in kebab-case when you leave `module` out, and the package version is the `version` of the module YAML.
+
+💻 **Shell · Install the Package in Your App**
+
+```bash
+npm install --install-links ./messages/generated/javascript
+```
+
+The `--install-links` option copies the package into `node_modules`. Without it, npm creates a link, and Node.js then does not find the packages of other modules that this one imports.
+
+🟨 **JavaScript · Import the Package by Name**
+
+```js
+import { PolyGlue, ServiceRegistry, Store } from "@app/messages";
+
+await PolyGlue.load(new URL("./messages_native.wasm", import.meta.url));
+const store = ServiceRegistry.get(Store);
+```
+
+Pass `PolyGlue.load` the place of the app binary, because the default place is inside the package folder. The import works in Node.js and with every bundler that reads the `exports` of a package. A page without a bundler names the file in an import map.
+
+🌐 **HTML · Use the Package Without a Bundler**
+
+```html
+<script type="importmap">
+  { "imports": { "@app/messages": "/node_modules/@app/messages/messages.mjs" } }
+</script>
+```
+
+- A module that declares only `typescript` gets a package in `generated/typescript`, with the declarations and the JavaScript they describe.
+- To publish two packages, one for JavaScript and one for TypeScript, set `targets.typescript.implementation_source` to `typescript` and give each package its own name.
+
 ## 🧩 Implement and Call an Interface
 
 An object that implements an interface is a provider. Setting it as a service lets every layer call it. Getting a service gives you an object whose calls reach the provider in whichever language it lives.
@@ -1664,16 +1710,18 @@ A module can use the types of another module. Both modules share one WebAssembly
 ```yaml
 # domain/module.yaml
 targets:
-  wasm: {include_prefix: app/domain, module: ../domain/domain.mjs}
+  wasm: {include_prefix: app/domain}
+  javascript: {module: "@accounts/domain"}
+  typescript: {}
 ```
 
-`targets.wasm.module` is the specifier the importing module writes in its `import` statement: a package name, or a path relative to the importing bundle. Both modules compile into one app binary, named once in the project YAML, and one `PolyGlue.load` serves every module. The importing module also checks the native glue of every module it imports on its first call.
+The importing module writes the package name in its `import` statement, and its own package lists that package under `peerDependencies`, so install both in your app. Without a `javascript` or `typescript` block, set `targets.wasm.module` to the specifier: a package name, or a path relative to the importing bundle, such as `../domain/domain.mjs`. Both modules compile into one app binary, named once in the project YAML, and one `PolyGlue.load` serves every module. The importing module also checks the native glue of every module it imports on its first call.
 
 🟨 **TypeScript · Use Accounts and the Domain Together**
 
 ```ts
-import { Account, Accounts, PolyGlue } from "./accounts/accounts.mjs";
-import { Clock, Role, ServiceRegistry, User } from "./domain/domain.mjs";
+import { Account, Accounts, PolyGlue } from "@accounts/accounts";
+import { Clock, Role, ServiceRegistry, User } from "@accounts/domain";
 
 await PolyGlue.load();
 const role = Accounts.create().save(new Account(new User(1n, "ann"), Role.Member));
@@ -1682,7 +1730,7 @@ ServiceRegistry.set(Clock, { now: () => 1n });
 
 `PolyGlueError`, `PolyGlueDate`, `PolyGlueData` and `PolyGlueWeakRef` are the same classes in every module, so you may import them from any one, and `instanceof PolyGlueError` also finds an error of another module.
 
-The full example is [modules/modules-check.mjs](../../examples/wasm/modules/modules-check.mjs).
+The full example is [verify-modules.mjs](../../examples/wasm/modules/app/verify-modules.mjs), which runs in Node.js and Chromium.
 
 #### 🧬 Inherit an Interface of Another Module
 

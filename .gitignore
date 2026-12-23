@@ -63,6 +63,8 @@ __pycache__/
 /examples/accounts/*/generated/
 /examples/accounts/dart/.dart_tool/
 /examples/dart/web/generated/
+/examples/wasm/modules/*/generated/
+/examples/wasm/modules/app/node_modules/
 /examples/login/generated/
 /examples/audio/generated/
 /examples/dart/web/atlas/generated/

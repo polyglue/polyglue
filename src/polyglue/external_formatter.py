@@ -9,7 +9,21 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The generated sources a formatter for each target receives. Support files, manifests and data files are never passed to it.
-SOURCE_SUFFIXES = {"c": (".c", ".h"), "cpp": (".cpp", ".h", ".hpp"), "objc": (".h", ".m", ".mm"), "swift": (".swift",), "java": (".java",), "kotlin": (".kt",), "dart": (".dart",), "flutter": (".dart",), "wasm": (".js", ".mjs", ".mts", ".ts"), "python": (".py",), "csharp": (".cs",)}
+SOURCE_SUFFIXES = {
+    "c": (".c", ".h"),
+    "cpp": (".cpp", ".h", ".hpp"),
+    "objc": (".h", ".m", ".mm"),
+    "swift": (".swift",),
+    "java": (".java",),
+    "kotlin": (".kt",),
+    "dart": (".dart",),
+    "flutter": (".dart",),
+    "wasm": (".js", ".mjs", ".mts", ".ts"),
+    "javascript": (".mjs", ".mts"),
+    "typescript": (".mjs", ".mts"),
+    "python": (".py",),
+    "csharp": (".cs",),
+}
 
 # Only these variables reach the formatter, so the rest of the caller's environment cannot change its output.
 ENVIRONMENT = ("HOME", "LANG", "LC_ALL", "PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR")

@@ -11,6 +11,7 @@ from polyglue.csharp_profile import CsharpProfile
 from polyglue.dart_implementations import DartImplementations
 from polyglue.dart_profile import DartProfile
 from polyglue.dart_web import DartWebProfile
+from polyglue.esm_package import EsmPackage
 from polyglue.file_header import FileHeader
 from polyglue.flutter_plugins import FlutterPlugins
 from polyglue.flutter_profile import FlutterProfile
@@ -56,6 +57,8 @@ ADAPTER_TARGETS = frozenset({"cpp", "kotlin", "java", "swift", "objc", "dart", "
 CONVERTED_POSITIONS = frozenset({"operation", "field", "nested"})
 POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside a container", "generic": "as a type argument of a generic record"}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
+# The targets that generate an npm package.
+ESM_TARGETS = frozenset({"javascript", "typescript"})
 BINARY_FILES = {
     "csharp": {"support/csharp/runtime/PolyGlueBinary.cs": "csharp-binary.cs.jinja"},
     "dart": {"dart-support/lib/polyglue_binary.dart": "dart-binary.dart.jinja"},
@@ -91,7 +94,7 @@ class Compiler:
 
     def declared_targets(self, module: tuple[str, ...] | None = None) -> tuple[str, ...]:
         _, manifests, selected = load_source_config(self.config)
-        return manifests[self.select(selected, module)].targets
+        return manifests[self.select(selected, module)].generated_targets
 
     def prepare_output(self, target: str, module: tuple[str, ...] | None = None) -> Path:
         _, manifests, selected = load_source_config(self.config)
@@ -127,7 +130,7 @@ class Compiler:
 
     # A Dart module that does not own the support package depends on the package of its owner, so its bundle carries no copy of its own. The files that name the app binary belong to the support, so their templates are not part of the template catalog and no override reaches them.
     @staticmethod
-    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str) -> dict[str, bytes]:
+    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | EsmPackage | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str) -> dict[str, bytes]:
         environment = Environment(loader=PackageLoader("polyglue", "support_templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
 
         # The plugin runs no native code of its own, because the Dart package carries the support sources.
@@ -136,14 +139,22 @@ class Compiler:
             templates = FLUTTER_SUPPORT | android if profile.owns_support else {}
             return {name: environment.get_template(template).render(binary=binary, version=version("polyglue"), profile=profile).encode("utf-8") for name, template in templates.items()}
 
-        files = load_native_support(span, target=target)
+        source = "wasm" if isinstance(profile, EsmPackage) else target
+        files = load_native_support(span, target=source)
 
         if isinstance(profile, DartProfile) and not profile.owns_support:
             return {name: contents for name, contents in files.items() if not name.startswith("dart-support/")}
 
         scripts = profile.scripts if isinstance(profile, DartProfile) else {}
-        named = {name: environment.get_template(template).render(binary=binary, scripts=scripts).encode("utf-8") for name, template in BINARY_FILES.get(target, {}).items()}
-        return files | named
+        named = {name: environment.get_template(template).render(binary=binary, scripts=scripts).encode("utf-8") for name, template in BINARY_FILES.get(source, {}).items()}
+        files |= named
+
+        # A package carries only the support modules its JavaScript imports, and the WebAssembly bundle beside it only the native support.
+        if isinstance(profile, EsmPackage) or (isinstance(profile, WasmProfile) and not profile.owns_scripts):
+            packaged = isinstance(profile, EsmPackage)
+            return {name: contents for name, contents in files.items() if name.endswith(".mjs") == packaged}
+
+        return files
 
     # The generated JavaScript and Dart import the classes the IDL names from one library the module YAML names, so a named class without that library cannot be created.
     @staticmethod
@@ -225,9 +236,12 @@ class Compiler:
             )
             raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. Set targets.{language}.expose_representation in its descriptor to use the representation there.", span)
 
-    def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
+    def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | EsmPackage | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         if target == "flutter":
             return self.prepare_flutter(module, output)
+
+        if target in ESM_TARGETS:
+            return self.prepare_package(target, module)
 
         span = self.config_span()
 
@@ -380,10 +394,10 @@ class Compiler:
 
             # A dependency keeps its own bundle and ESM specifier, so the importing glue carries its codecs and the importing JavaScript imports its helpers. The cache holds a dependency before the modules that import it.
             for name, item in cache.items():
-                modules[name] = WasmProfile(item.plan, span, imports=dict(modules), header=self.c_include(manifests[name], target), specifier=manifests[name].wasm_module)
+                modules[name] = WasmProfile(item.plan, span, imports=dict(modules), header=self.c_include(manifests[name], target), specifier=manifests[name].esm_specifier("wasm"))
 
             Compiler.check_implementations(plan, span, "wasm", manifest.wasm_implementations)
-            profile = WasmProfile(plan, span, imports=modules, header=self.c_include(manifest, target), specifier=manifest.wasm_module, implementations=manifest.wasm_implementations)
+            profile = WasmProfile(plan, span, imports=modules, header=self.c_include(manifest, target), implementations=manifest.wasm_implementations, owns_scripts=not manifest.esm_packages)
 
         if target == "python":
             packages: dict[tuple[str, ...], PythonProfile] = {}
@@ -408,6 +422,31 @@ class Compiler:
         assert isinstance(dart, DartProfile)
         folder = (output if output is not None else manifest.folder("flutter")).resolve()
         profile = FlutterPlugins(manifests, selected, span).profile(manifest, dart, folder)
+        return plan, span, profile, manifest, dependencies, analysis
+
+    # A package has the JavaScript of the WebAssembly bundle and is planned from it. It imports the packages of its dependencies.
+    def prepare_package(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, EsmPackage, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
+        _, manifests, selected = load_source_config(self.config)
+        manifest = manifests[self.select(selected, module)]
+
+        if target not in manifest.esm_packages:
+            shared = target in manifest.targets
+            message = "targets.javascript generates the package with the TypeScript declarations. Choose --target javascript" if shared else f"Declare targets.{target} and targets.wasm in the module YAML of {'.'.join(manifest.name)} to generate its package"
+            raise SemanticError("TARGET_UNSUPPORTED", message, self.config_span())
+
+        plan, span, wasm, _, dependencies, analysis = self.prepare("wasm", manifest.name)
+        assert isinstance(wasm, WasmProfile)
+        peers = {}
+
+        for name, dependency in wasm.imports.items():
+            dependency.specifier = manifests[name].esm_specifier(target)
+            package = EsmPackage.package_of(dependency.specifier)
+
+            if package is not None:
+                peers[package] = manifests[name].version or "*"
+
+        declarations = target == "typescript" or manifest.shares_declarations
+        profile = EsmPackage(manifest.esm_specifier(target), manifest.version, wasm, declarations, dict(sorted(peers.items())))
         return plan, span, profile, manifest, dependencies, analysis
 
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False, cleanup_retired: bool = False) -> tuple[str, ...]:
@@ -456,7 +495,7 @@ class Compiler:
             "templates": templates,
             "support": {"files": len(support), "sha256": inputs.support},
             "public_api": PublicApi.digest(plan),
-            "abi": sha256(files["polyglue-abi.json"]).hexdigest() if target != "flutter" else None,
+            "abi": sha256(files["polyglue-abi.json"]).hexdigest() if "polyglue-abi.json" in files else None,
             "generic_owners": owners,
             "capabilities": PublicApi.capabilities(plan),
             "external_types": {external.name: external.manifest_entry() for external in manifest.external_types},
@@ -569,9 +608,18 @@ class Compiler:
         plans = {"h": unit.plan, "hpp": public}
         return {f"{path}.{extension}": environment.get_template(f"native/declarations.{extension}.jinja").render({**scope, "plan": plans[extension]}, c_header=f'"{unit.name}.h"', statics=statics).encode("utf-8") for extension in extensions}
 
-    def render(self, target: str, plan: NativePlan, profile: CsharpProfile | DartProfile | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
+    # The plan without the hidden contracts of the static operations.
+    @staticmethod
+    def public_plan(plan: NativePlan) -> NativePlan:
+        return replace(plan, interfaces=tuple(interface for interface in plan.interfaces if not interface.statics_of))
+
+    def render(self, target: str, plan: NativePlan, profile: CsharpProfile | DartProfile | EsmPackage | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
         if isinstance(profile, FlutterProfile):
             return profile.render(environment, plan)
+
+        if isinstance(profile, EsmPackage):
+            environment.globals["notes"] = NoteRenderer(plan.notes, "typescript")
+            return profile.render(environment, Compiler.public_plan(plan))
 
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
@@ -597,7 +645,7 @@ class Compiler:
 
         # The hidden statics contracts exist only in the C header and the C++ statics bridge. Every other template sees the public interfaces.
         statics = tuple(interface for interface in plan.interfaces if interface.statics_of)
-        plan = replace(plan, interfaces=tuple(interface for interface in plan.interfaces if not interface.statics_of))
+        plan = Compiler.public_plan(plan)
         context["plan"] = plan
 
         if headers is not None:

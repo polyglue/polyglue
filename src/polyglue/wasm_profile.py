@@ -84,9 +84,11 @@ RESERVED_PARAMETERS = frozenset(
 
 
 class WasmProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: "Mapping[tuple[str, ...], WasmProfile] | None" = None, header: str | None = None, specifier: str | None = None, implementations: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: "Mapping[tuple[str, ...], WasmProfile] | None" = None, header: str | None = None, specifier: str | None = None, implementations: str | None = None, owns_scripts: bool = True) -> None:
         self.imports = dict(imports or {})
         self.implementations = implementations
+        # A module that declares an ESM package keeps its JavaScript and declarations there, so the bundle holds only the native sources.
+        self.owns_scripts = owns_scripts
         # The external types whose JS/TS mapping names a host type and adapter, which the public API uses in place of the representation.
         self.adapters = plan.adapters
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
@@ -266,12 +268,15 @@ class WasmProfile:
         return bool(plan.lists) or bool(WasmProfile.packed(plan))
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        scripts = self.render_scripts(environment, plan, declarations=True) if self.owns_scripts else {}
+        adapter = environment.get_template("wasm/bindings.cpp.jinja").render(plan=plan, profile=self)
+        return {f"{module_file_stem(plan.module)}-wasm.cpp": adapter.encode("utf-8")} | scripts
+
+    def render_scripts(self, environment: Environment, plan: NativePlan, *, declarations: bool) -> dict[str, bytes]:
         environment.filters["wasm_default"] = wasm_default
         script = WasmProfile.script_plan(plan)
-        plans = {"cpp": plan, "mjs": script, "d.mts": script}
-        stem = module_file_stem(plan.module)
-        names = {"cpp": f"{stem}-wasm.cpp", "mjs": f"{stem}.mjs", "d.mts": f"{stem}.d.mts"}
-        return {names[extension]: environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=plans[extension], profile=self).encode("utf-8") for extension in plans}
+        extensions = ("mjs", "d.mts") if declarations else ("mjs",)
+        return {f"{module_file_stem(plan.module)}.{extension}": environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=script, profile=self).encode("utf-8") for extension in extensions}
 
     # JavaScript has no generic records, so the script side names each concrete instance after its C name, and the C++ glue keeps the C++ names.
     @staticmethod

@@ -1,0 +1,9 @@
+{
+  "name": "accounts-app",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@accounts/accounts": "file:../accounts/generated/javascript",
+    "@accounts/domain": "file:../domain/generated/javascript"
+  }
+}

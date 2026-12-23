@@ -1292,10 +1292,9 @@ targets:                        # Declared targets and their settings (section 6
   javascript:
     module: "@app/repository"
   typescript:
-    module: "@app/repository"
     implementation_source: javascript  # Default: javascript when javascript is declared.
   wasm:
-    module: app_repository
+    include_prefix: app/repository
 ```
 
 The minimal useful module manifest is often empty or a single override.
@@ -1321,7 +1320,7 @@ targets:
 | `excludes` | `[]` | Accepted |
 | `dependencies.<alias>.path` | No default, required per entry | Accepted |
 | `dependencies.<alias>.version` | No constraint | Accepted |
-| `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `flutter`, `wasm`, `python` and `csharp`. A `flutter` block needs a `dart` block. `javascript` and `typescript` blocks are planned |
+| `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `flutter`, `wasm`, `javascript`, `typescript`, `python` and `csharp`. A `flutter` block needs a `dart` block, and a `javascript` or `typescript` block needs a `wasm` block |
 | `targets.<id>.output` | `generated/<target>` relative to the manifest. Plain directory names inside the module directory only. The CLI `--output` overrides it | Accepted |
 | `targets.c.prefix` | The module segments in snake_case, joined by `_`. It prefixes every C ABI symbol, so it applies to every target of the module. `polyglue` and every prefix that starts with `polyglue_` are reserved for the support library | Accepted |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | Files at the output root | Accepted. Publishes `include/<prefix>/<module>.h` and `.hpp` umbrella headers, with the declaration headers in `include/<prefix>/<module>/` |
@@ -1343,9 +1342,9 @@ targets:
 | `targets.flutter.package` | Dart package name plus `_flutter` | A lowercase Dart package name that differs from the Dart package, `polyglue_flutter` and `polyglue_support` |
 | `targets.python.package` | Module name in snake_case | Accepted |
 | `targets.csharp.namespace` | Module name in PascalCase | Accepted. `targets.csharp.assembly` is planned |
-| `targets.wasm.module` | Module name in kebab-case | Accepted. The ESM specifier that importing modules write |
-| `targets.javascript.module`, `targets.typescript.module` | Module name in kebab-case | Planned |
-| `targets.typescript.implementation_source` | `javascript` when `javascript` is also declared | Planned |
+| `targets.wasm.module` | Module name in kebab-case | Accepted without a `javascript` or `typescript` block. The ESM specifier that importing modules write |
+| `targets.javascript.module`, `targets.typescript.module` | Module name in kebab-case | Accepted. The npm package name |
+| `targets.typescript.implementation_source` | `javascript` when `javascript` is also declared, otherwise `typescript` | Accepted |
 | `naming.*`, `targets.<id>.naming.*` | Section 7.2 | Accepted for C++, Swift, Objective-C, Kotlin, Dart and JS/TS, with module-level naming that each target overrides one property at a time. C names follow only `@c.name` and the C ABI rules |
 | `formatting.*`, `targets.<id>.formatting.*` | Section 7.6 | `indent`, `indent_style`, `line_endings` and `final_newline` are accepted. Line length, brace style and the other overrides are planned |
 | `file_header.*`, `targets.<id>.file_header.*` | Generated warning on, other header fields off | Accepted |
@@ -1456,7 +1455,7 @@ The `targets` mapping declares the module's targets and holds their settings. An
 - The CLI chooses only the configuration path, the target and the output directory. Every other setting lives in YAML.
 - Internal bridge representations never imply a public target.
 
-Target IDs are `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `python`, `dart`, `flutter`, `csharp`, `javascript`, `typescript` and `wasm`. The current generator implements `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `dart`, `flutter`, `python`, `csharp` and `wasm`, where `wasm` also emits the JavaScript module and TypeScript declarations.
+Target IDs are `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `python`, `dart`, `flutter`, `csharp`, `javascript`, `typescript` and `wasm`. The generator implements all of them. A module that declares only `wasm` gets the JavaScript module and TypeScript declarations in its WebAssembly bundle, and `javascript` and `typescript` move them to an npm package (section 9.5).
 
 ### 6.9 The app binary
 
@@ -2027,7 +2026,7 @@ Status: Swift generates references to declarations of another module too. The im
 
 Status: Objective-C generates references to declarations of another module. A dependency sets `targets.objc.include_prefix`, and keeps its own prefix and Clang module. The importing module's public headers import the umbrella header of the dependency, such as `pantry-objc.h`, which Clang turns into a module import. The importing module's private conversions reach the dependency's through a private header named after its module, such as `pantry-bindings-private.h`.
 
-Status: JS/TS generates references to declarations of another module. A dependency sets `targets.wasm.include_prefix` and is imported under `targets.wasm.module`, an ESM package name or a path relative to the importing bundle that defaults to the module name in kebab-case. The importing JavaScript imports only the dependency's declarations from that specifier and binds their private codecs, which each declaration carries under a symbol key the module never exports, so the public exports hold only declarations and the support API. The importing TypeScript imports its types, and the importing glue includes the dependency's published header and carries the codecs of its values. Both modules link into one WebAssembly instance, each glue exports its contract check under its own module name, and each module checks its own glue and that of every imported module on its first call after one `PolyGlue.load`.
+Status: JS/TS generates references to declarations of another module. A dependency sets `targets.wasm.include_prefix` and is imported under the name of its npm package, or without one under `targets.wasm.module`, an ESM package name or a path relative to the importing bundle that defaults to the module name in kebab-case. The importing JavaScript imports only the dependency's declarations from that specifier and binds their private codecs, which each declaration carries under a symbol key the module never exports, so the public exports hold only declarations and the support API. The importing TypeScript imports its types, and the importing glue includes the dependency's published header and carries the codecs of its values. Both modules link into one WebAssembly instance, each glue exports its contract check under its own module name, and each module checks its own glue and that of every imported module on its first call after one `PolyGlue.load`.
 
 ### 9.3 Output directories and integration files
 
@@ -2068,7 +2067,7 @@ generated/dart/
 
 Status: each current profile writes a fixed set of files with a `polyglue-manifest.json` into the target output directory, for example `shop.h` for C in the module `shop`.
 
-Status: a Swift bundle of a module without Swift dependencies is one Swift package. Its `Package.swift` declares a library product named after `targets.swift.module` and compiles the generated Swift, the `PolyGlue` support module and the PolyGlue runtime, which publishes the C headers as the `polyglue` Clang module, so a clean consumer depends on the folder, imports the module and links only its own C++ implementation, as `examples/greetings/swift` does in CI. A module that imports another Swift module gets no package yet, because both modules must share one `PolyGlue` support module, and a module with Swift adapters for external types gets none, because they compile inside it against the app's modules. A Kotlin bundle carries `polyglue-integration.gradle`, a Gradle snippet that adds its Kotlin sources and, once per build, the Kotlin support sources of the same generator version, and the Android and desktop JVM examples apply it. A Dart package names its entry file after the package and takes its pubspec version from `module.version`, with no version for an unversioned module, while the `polyglue_support` package takes the generator version. The `javascript` and `typescript` target IDs with `package.json` metadata are planned.
+Status: a Swift bundle of a module without Swift dependencies is one Swift package. Its `Package.swift` declares a library product named after `targets.swift.module` and compiles the generated Swift, the `PolyGlue` support module and the PolyGlue runtime, which publishes the C headers as the `polyglue` Clang module, so a clean consumer depends on the folder, imports the module and links only its own C++ implementation, as `examples/greetings/swift` does in CI. A module that imports another Swift module gets no package yet, because both modules must share one `PolyGlue` support module, and a module with Swift adapters for external types gets none, because they compile inside it against the app's modules. A Kotlin bundle carries `polyglue-integration.gradle`, a Gradle snippet that adds its Kotlin sources and, once per build, the Kotlin support sources of the same generator version, and the Android and desktop JVM examples apply it. A Dart package names its entry file after the package and takes its pubspec version from `module.version`, with no version for an unversioned module, while the `polyglue_support` package takes the generator version. A JavaScript or TypeScript bundle is one npm package whose `package.json` has the package name, `module.version`, `type: module`, an export map with the module entry and its `types`, and the packages of imported modules as `peerDependencies`.
 
 ### 9.4 Module public entry points
 
@@ -2125,6 +2124,8 @@ DOMProduct *product = [[DOMProduct alloc] initWithId:10];
 ```
 
 **JS and TS.** One ESM runtime, package metadata and loader exist per shared artifact. The `.d.ts` matches real exports and descriptor values. TypeScript-only output still supplies executable JavaScript. A declaration file alone is not a provider.
+
+Status: `targets.javascript` generates the package with the JavaScript module and the support modules it imports, and the WebAssembly bundle then keeps only native sources, so each file has one owner. With `targets.typescript` the package also holds the declarations, and TypeScript writes no bundle of its own: selecting it fails with `TARGET_UNSUPPORTED`, and a setting in its block that the shared package would ignore fails with `CONFIG_VALUE`. A module that declares only TypeScript, or sets `implementation_source: typescript`, gets a TypeScript package with the declarations and their JavaScript. Two packages of one module need different names. `examples/wasm/modules` installs two generated packages with npm, imports them by name in Node and Chromium and checks their types.
 
 **Dart and Flutter.** One canonical Dart API serves native FFI and web adapters. Adapter selection never duplicates models.
 

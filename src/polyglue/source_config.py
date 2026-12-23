@@ -21,7 +21,7 @@ from polyglue.invocation import Invocation
 from polyglue.name_words import NameWords
 from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, JVM_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
-from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
+from polyglue.native_names import module_file_stem, reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.objc_swift_names import ObjcSwiftNames
 from polyglue.parser import valid_identifier
 from polyglue.source_analysis import SourceAnalysis
@@ -56,11 +56,16 @@ TARGET_KEYS = {
     "dart": {"file_header", "implementations", "include_prefix", "integer_profile", "naming", "package", "web"},
     "flutter": {"file_header", "package"},
     "wasm": {"file_header", "implementations", "include_prefix", "module", "naming"},
+    "javascript": {"file_header", "module"},
+    "typescript": {"file_header", "implementation_source", "module"},
     "python": {"file_header", "naming", "package"},
     "csharp": {"file_header", "namespace", "naming"},
 }
 # The targets whose public names follow a naming policy. C names come only from @c.name and the C ABI rules.
 NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
+# The targets that package the bindings of another target, whose external types they reach through it.
+PACKAGE_TARGETS = frozenset({"flutter", "javascript", "typescript"})
+IMPLEMENTATION_SOURCES = frozenset({"javascript", "typescript"})
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 EXTERNAL_KEYS = frozenset({"schema_version", "name", "version", "representation", "semantics", "ownership", "targets"})
 # A value type is carried by value, and a resource is an owned reference to an interface.
@@ -72,6 +77,7 @@ HOST_TYPE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z][A-Za-z0-9_]*)
 HOST_REFERENCE = re.compile(r"[A-Za-z0-9_@.:+-]+(?:/[A-Za-z0-9_@.:+-]+)*")
 MAX_MANIFESTS = 256
 AFFIX = re.compile(r"[A-Za-z0-9_]*")
+NPM_PACKAGE = re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*")
 DART_PUBSPEC_NAME = re.compile(r"^name:[ \t]*([a-z][a-z0-9_]*)[ \t]*$", re.MULTILINE)
 INCLUDE_PREFIX = re.compile(r"[a-z0-9][a-z0-9_-]*(?:/[a-z0-9][a-z0-9_-]*){0,7}")
 
@@ -206,6 +212,9 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     dart_web = parse_dart_web(document, blocks.get("dart", {}), dart_integer_profile)
     flutter_package = parse_flutter_package(document, blocks)
     wasm_module = setting(document, blocks, "wasm", "module", valid_esm_specifier)
+    javascript_module = setting(document, blocks, "javascript", "module", valid_npm_package)
+    typescript_module = setting(document, blocks, "typescript", "module", valid_npm_package)
+    shares_declarations = parse_esm_packages(document, blocks, module_file_stem(tuple(name.split("."))))
     wasm_implementations = setting(document, blocks, "wasm", "implementations", valid_esm_specifier)
     dart_implementations = parse_dart_implementations(document, blocks.get("dart", {}))
     python_package = setting(document, blocks, "python", "package", valid_python_package)
@@ -216,7 +225,7 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     module_naming = naming_rules(document, config, "naming")
     target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), TARGET_DEFAULTS.get(target, CPP_DEFAULTS)) for target in NAMED_TARGETS}
     target_naming["swift"] = replace(target_naming["swift"], labels=label_policy(document, blocks.get("swift", {})))
-    external_types = parse_external_types(document, config.get("external_types", []), tuple(target for target in blocks if target != "flutter"))
+    external_types = parse_external_types(document, config.get("external_types", []), tuple(target for target in blocks if target not in PACKAGE_TARGETS))
     module_header = header_settings(document, config, "file_header")
     module_formatting = formatting_settings(document, config, "formatting")
     formatting = {target: Formatting(**(module_formatting | formatting_settings(document, blocks.get(target, {}), f"targets.{target}.formatting"))) for target in TARGET_KEYS}
@@ -246,6 +255,9 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         kotlin_min_sdk,
         swift_module,
         wasm_module=wasm_module,
+        javascript_module=javascript_module,
+        typescript_module=typescript_module,
+        shares_declarations=shares_declarations,
         file_headers=file_headers,
         python_package=python_package,
         java_package=java_package,
@@ -408,6 +420,41 @@ def parse_dart_implementations(document: ConfigDocument, block: dict[str, Config
         raise document.error("CONFIG_VALUE", f"{label} must name a library of a package whose pubspec.yaml has a name: {value}", label)
 
     return DartImplementations(name.group(1), f"package:{name.group(1)}/{Path(*parts[folder + 1 :]).as_posix()}", root)
+
+
+# The packages hold the JavaScript of the WebAssembly bundle, so the module declares both. JavaScript and TypeScript share the JavaScript package unless TypeScript has an implementation of its own, and a shared package has no other settings to read.
+def parse_esm_packages(document: ConfigDocument, blocks: dict[str, dict[str, ConfigValue]], default: str) -> bool:
+    declared = [target for target in ("javascript", "typescript") if target in blocks]
+
+    if not declared:
+        return False
+
+    if "wasm" not in blocks:
+        raise document.error("CONFIG_VALUE", f"targets.{declared[0]} needs targets.wasm, because the package calls the WebAssembly bindings of the module", f"targets.{declared[0]}")
+
+    if "module" in blocks["wasm"]:
+        raise document.error("CONFIG_VALUE", f"Other modules import the package, so name it in targets.{declared[0]}.module", "targets.wasm.module")
+
+    source = setting(document, blocks, "typescript", "implementation_source", IMPLEMENTATION_SOURCES.__contains__)
+
+    if source == "javascript" and "javascript" not in blocks:
+        raise document.error("CONFIG_VALUE", "targets.typescript.implementation_source is javascript, but the module declares no javascript target", "targets.typescript.implementation_source")
+
+    if len(declared) == 1:
+        return False
+
+    if source == "typescript":
+        if blocks["javascript"].get("module", default) == blocks["typescript"].get("module", default):
+            raise document.error("CONFIG_VALUE", "The JavaScript and TypeScript packages need different names. Set targets.typescript.module", "targets.typescript")
+
+        return False
+
+    unused = sorted(blocks["typescript"].keys() - {"implementation_source"})
+
+    if unused:
+        raise document.error("CONFIG_VALUE", f"The JavaScript package holds the TypeScript declarations, so set {unused[0]} in targets.javascript", f"targets.typescript.{unused[0]}")
+
+    return True
 
 
 # The Flutter plugin exports the Dart package of the module, so the module declares both.
@@ -694,6 +741,10 @@ def valid_kotlin_package(package: str) -> bool:
 # An ESM specifier is a package name or a relative path that importing modules write in their import statements, never an absolute machine path.
 def valid_esm_specifier(specifier: str) -> bool:
     return re.fullmatch(r"(?:@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*", specifier) is not None or re.fullmatch(r"\.{1,2}(?:/[A-Za-z0-9._-]+)+", specifier) is not None
+
+
+def valid_npm_package(package: str) -> bool:
+    return len(package) <= 214 and NPM_PACKAGE.fullmatch(package) is not None
 
 
 def valid_dart_package(package: str) -> bool:

@@ -2,13 +2,14 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (5 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (1 task) | TESTING (0 tasks) | DONE (224 tasks, 30 days) |
+| TODO (4 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (1 task) | TESTING (0 tasks) | DONE (225 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
@@ -2503,21 +2504,22 @@ The Dart entry is `lib/polyglue.dart`, files use C names, and the pubspec always
 ### KB-415
 
 - **Title:** Add the `javascript` and `typescript` target IDs with package metadata
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
-- **Progress:** Not started: the split into `javascript` and `typescript` targets changes the WASM outputs, steps and type checks, and needs emcc to prove it.
+- **Finished:** 2026-12-23
+- **Progress:** `targets.javascript` and `targets.typescript` generate one npm package per module, and the WebAssembly bundle then keeps only native sources. The modules example installs two generated packages with npm and imports them by name in Node, Chromium 159 and strict TypeScript, locally on macOS.
 
 #### Description
 
-Accept `targets.javascript`, `targets.typescript` and `targets.wasm.module` with ESM package metadata (sections 6 and 9).
+Accept `targets.javascript` and `targets.typescript` with ESM package metadata (sections 6 and 9).
 
 #### Acceptance criteria
 
-- [ ] `package.json` has an ESM export map, and module names default to kebab-case.
-- [ ] `typescript.implementation_source` is accepted, and TS-only output still ships JS.
-- [ ] `import { X } from "<module>"` works in Node and a browser.
+- [x] `package.json` has an ESM export map, and module names default to kebab-case.
+- [x] `typescript.implementation_source` is accepted, and TS-only output still ships JS.
+- [x] `import { X } from "<module>"` works in Node and a browser.
 
 #### Attachments
 

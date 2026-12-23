@@ -57,6 +57,7 @@ The render model is the set of variables, filters and macros a template family r
 | `flutter` | `flutter/...` | 1 |
 | `csharp` | `csharp/...` | 1 |
 | `wasm` | `wasm/...` | 1 |
+| `javascript` | `javascript/...` | 1 |
 | `python` | `python/...` | 1 |
 
 A family's version changes when its variables, filters or macros change. A custom template without the line, or with another version, stops generation with `TEMPLATE_CONTRACT`. Update the template for the new model, then change its version line.
@@ -165,6 +166,7 @@ Every template can also use these helpers:
 | `dart/web/interface.dart.jinja` | `dart` | One file per interface with `targets.dart.web` | `interface`, `profile`, `web` |
 | `flutter/barrel.dart.jinja` | `flutter` | One file per module | `plan`, `profile` |
 | `flutter/pubspec.yaml.jinja` | `flutter` | One file per module | `plan`, `profile` |
+| `javascript/package.json.jinja` | `javascript` or `typescript` | One file per module | `profile`, `stem` |
 | `java/binding.java.jinja` | `java` | One file per interface | `interface`, `profile` |
 | `java/callback-binding.java.jinja` | `java` | One file per callback | `interface`, `profile` |
 | `java/callback.java.jinja` | `java` | One file per callback | `interface`, `profile` |
@@ -296,8 +298,8 @@ Every template can also use these helpers:
 | `swift/variant.swift.jinja` | `swift` | Partial | The including template's variables |
 | `tagged-word-codecs.cpp.jinja` | `kotlin`, `dart`, `wasm`, `python`, `csharp` | Partial | The including template's variables |
 | `wasm/bindings.cpp.jinja` | `wasm` | One file per module | `plan`, `profile` |
-| `wasm/bindings.d.mts.jinja` | `wasm` | One file per module | `plan`, `profile` |
-| `wasm/bindings.mjs.jinja` | `wasm` | One file per module | `plan`, `profile` |
+| `wasm/bindings.d.mts.jinja` | `wasm`, or the `javascript` or `typescript` package | One file per module | `plan`, `profile` |
+| `wasm/bindings.mjs.jinja` | `wasm`, or the `javascript` or `typescript` package | One file per module | `plan`, `profile` |
 | `wasm/enums.d.mts.jinja` | `wasm` | Partial | The including template's variables |
 | `wasm/enums.mjs.jinja` | `wasm` | Partial | The including template's variables |
 

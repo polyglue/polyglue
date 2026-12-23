@@ -1,6 +1,9 @@
 module:
   name: domain
+  version: 1.0.0
 sources: [domain.idl]
 targets:
   cpp: {namespace: app::domain, include_prefix: app/domain}
-  wasm: {include_prefix: app/domain, module: ../domain/domain.mjs}
+  wasm: {include_prefix: app/domain}
+  javascript: {module: "@accounts/domain"}
+  typescript: {}
