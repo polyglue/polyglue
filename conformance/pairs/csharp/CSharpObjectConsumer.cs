@@ -1,4 +1,3 @@
-using System;
 using Conformance.Pairs;
 using PolyGlue;
 
@@ -59,11 +58,9 @@ internal sealed class CSharpObjectConsumer
     private void VerifyCallbacks()
     {
         var calls = 0;
-        var thread = 0;
         Step step = value =>
         {
             ++calls;
-            thread = Environment.CurrentManagedThreadId;
             return value + 10;
         };
         RequireCallback(partner.CallScoped(step) == 36 && calls == 3 && partner.RefusesLateStep() && calls == 3, "scoped");
@@ -72,7 +69,6 @@ internal sealed class CSharpObjectConsumer
         partner.Forget();
         RequireCallback(kept && CSharpRecorder.Failure(() => partner.CallKept(7)) != PolyGlueStatus.Ok && calls == 4, "retained");
         RequireCallback(partner.CallOnce(step, 1) && calls == 5, "one-shot");
-        RequireCallback(partner.CallFromThread(step, 8) == 18 && calls == 6 && thread != Environment.CurrentManagedThreadId, "thread-affinity");
         var created = partner.CreateStep(20);
         RequireCallback(created(2) == 22 && partner.CallScoped(created) == 66, "return-values");
     }

@@ -1,8 +1,6 @@
 package conformance.pairs.kotlin
 
 import polyglue.support.PolyGlueRuntimeError
-import java.util.concurrent.CompletableFuture
-import kotlin.concurrent.thread
 
 /** The partner that Kotlin implements for interface references and callbacks. */
 internal class KotlinObjectPartner : ObjectPartner {
@@ -41,12 +39,6 @@ internal class KotlinObjectPartner : ObjectPartner {
     override fun callOnce(step: Step, value: Int): Boolean {
         step(value)
         return refuses(step)
-    }
-
-    override fun callFromThread(step: Step, value: Int): Int {
-        val answer = CompletableFuture<Int>()
-        thread { runCatching { step(value) }.fold(answer::complete, answer::completeExceptionally) }
-        return answer.join()
     }
 
     override fun createStep(amount: Int): Step = { it + amount }

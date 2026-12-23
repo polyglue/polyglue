@@ -60,11 +60,9 @@ class CppObjectConsumer {
 
     void verifyCallbacks() const {
         int calls = 0;
-        std::thread::id thread;
         // clang-format off
         const Step step = [&](int32_t value) {
             ++calls;
-            thread = std::this_thread::get_id();
             return value + 10;
         };
         // clang-format on
@@ -75,7 +73,6 @@ class CppObjectConsumer {
         const auto forgotten = CppRecorder::failure([this] { storedPartner->callKept(7); });
         requireCallback(kept && forgotten != polyglue::Status::Ok && calls == 4, "retained");
         requireCallback(storedPartner->callOnce(step, 1) && calls == 5, "one-shot");
-        requireCallback(storedPartner->callFromThread(step, 8) == 18 && calls == 6 && thread != std::this_thread::get_id(), "thread-affinity");
         const Step created = storedPartner->createStep(20);
         requireCallback(created(2) == 22 && storedPartner->callScoped(created) == 66, "return-values");
     }

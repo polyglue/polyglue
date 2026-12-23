@@ -32,6 +32,9 @@ internal sealed class CSharpFlowPartner : FlowPartner
 
     public Task AnswerNothingAsync(CancellationToken cancellationToken) => Task.Delay(1, CancellationToken.None);
 
+    // A long-running task gets a thread of its own.
+    public Task<int> CallFromThreadAsync(Step step, int value, CancellationToken cancellationToken) => Task.Factory.StartNew(() => step(value), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
     public Task<int> AnswerAtOnceAsync(int value, CancellationToken cancellationToken) => Task.FromResult(value);
 
     public async Task<int> AnswerWhenOpenAsync(int value, CancellationToken cancellationToken)

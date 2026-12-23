@@ -50,6 +50,9 @@ class PythonFlowPartner(FlowPartner):
     async def answer_nothing(self) -> None:
         await asyncio.sleep(0.001)
 
+    async def call_from_thread(self, step: Step, value: int) -> int:
+        return await asyncio.to_thread(step, value)
+
     async def answer_at_once(self, value: int) -> int:
         return value
 

@@ -23,6 +23,7 @@ class CppFlowConsumer {
 
     void verify() const {
         verifyCategories();
+        verifyThread();
         verifyCompletion();
         verifyCancellation();
         verifyEnds();
@@ -42,6 +43,18 @@ class CppFlowConsumer {
         const bool references = storedPartner->answerCounter("late").get()->add(6) == 6 && storedPartner->answerStep(30).get()(3) == 33;
         storedPartner->answerNothing().get();
         requireAsync(values && wrapped && references, "every-return-category");
+    }
+
+    void verifyThread() const {
+        std::thread::id thread;
+        // clang-format off
+        const Step step = [&thread](int32_t value) {
+            thread = std::this_thread::get_id();
+            return value + 10;
+        };
+        // clang-format on
+        const bool answered = storedPartner->callFromThread(step, 8).get() == 18;
+        storedRecorder.require(answered && thread != std::thread::id() && thread != std::this_thread::get_id(), "callbacks.callback.thread-affinity", "callback-and-stream");
     }
 
     void verifyCompletion() const {

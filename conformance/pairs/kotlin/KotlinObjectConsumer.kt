@@ -46,10 +46,8 @@ internal class KotlinObjectConsumer(private val partner: ObjectPartner, provider
 
     private fun verifyCallbacks() {
         var calls = 0
-        var thread: Thread? = null
         val step: Step = { value ->
             ++calls
-            thread = Thread.currentThread()
             value + 10
         }
         requireCallback(partner.callScoped(step) == 36 && calls == 3 && partner.refusesLateStep() && calls == 3, "scoped")
@@ -58,7 +56,6 @@ internal class KotlinObjectConsumer(private val partner: ObjectPartner, provider
         partner.forget()
         requireCallback(kept && recorder.failure { partner.callKept(7) } != PolyGlueStatus.Ok && calls == 4, "retained")
         requireCallback(partner.callOnce(step, 1) && calls == 5, "one-shot")
-        requireCallback(partner.callFromThread(step, 8) == 18 && calls == 6 && thread != Thread.currentThread(), "thread-affinity")
         val created = partner.createStep(20)
         requireCallback(created(2) == 22 && partner.callScoped(created) == 66, "return-values")
     }

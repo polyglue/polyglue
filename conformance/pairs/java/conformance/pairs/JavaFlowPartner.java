@@ -57,6 +57,11 @@ final class JavaFlowPartner implements FlowPartner {
     }
 
     @Override
+    public CompletableFuture<Integer> callFromThread(Step step, int value) {
+        return CompletableFuture.supplyAsync(() -> step.invoke(value), work -> new Thread(work).start());
+    }
+
+    @Override
     public CompletableFuture<Integer> answerAtOnce(int value) {
         return CompletableFuture.completedFuture(value);
     }

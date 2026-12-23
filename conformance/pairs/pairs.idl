@@ -260,8 +260,6 @@ interface ObjectPartner {
     forget(): void;
     /// Calls the step once and reports whether a second call failed.
     callOnce(@ownership("one-shot") step: Step, value: int32): bool;
-    /// Calls the step from a thread that this host starts and returns its answer.
-    callFromThread(step: Step, value: int32): int32;
     /// Returns a function of this host that adds the amount to its argument.
     createStep(amount: int32): Step;
 }
@@ -279,6 +277,8 @@ interface FlowPartner {
     /// Answers with a function that adds the amount to its argument.
     async answerStep(amount: int32): Step;
     async answerNothing(): void;
+    /// Calls the step from another thread than the one that started this operation, and answers with what it returns.
+    async callFromThread(step: Step, value: int32): int32;
     /// Answers with the value without waiting for anything.
     async answerAtOnce(value: int32): int32;
     /// Answers with the value after one call of open, which can also come first.

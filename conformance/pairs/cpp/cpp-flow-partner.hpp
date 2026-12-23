@@ -61,6 +61,10 @@ class CppFlowPartner final : public FlowPartner::Provider {
         launch([completion = std::move(completion)]() mutable { completion.complete(); });
     }
 
+    void callFromThread(Step step, int32_t value, polyglue::Completion<int32_t> completion) override {
+        launch([step = std::move(step), value, completion = std::move(completion)]() mutable { completion.complete(step(value)); });
+    }
+
     void answerAtOnce(int32_t value, polyglue::Completion<int32_t> completion) override {
         completion.complete(value);
     }

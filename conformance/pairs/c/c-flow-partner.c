@@ -10,6 +10,7 @@
 typedef struct c_pending {
     polyglue_token completion;
     polyglue_token execution;
+    polyglue_token step;
     int32_t value;
 } c_pending;
 
@@ -81,6 +82,43 @@ static polyglue_status POLYGLUE_CALL answer_step(void* cookie, polyglue_token co
 static polyglue_status POLYGLUE_CALL answer_nothing(void* cookie, polyglue_token completion, polyglue_token execution) {
     (void)cookie;
     return finish(completion, execution, pairs_flow_partner_answer_nothing_complete(completion));
+}
+
+/* The operation keeps the step until its execution ends, so the thread calls it before that. */
+static void invoke_on_thread(void* argument) {
+    c_pending* const pending = (c_pending*)argument;
+    int32_t answer = 0;
+    const polyglue_status status = pairs_step_invoke(pending->step, pending->value, &answer, NULL);
+
+    if (status == POLYGLUE_OK) {
+        pairs_flow_partner_call_from_thread_complete(pending->completion, answer);
+    } else {
+        pairs_flow_partner_call_from_thread_fail(pending->completion, status);
+    }
+
+    finish(pending->completion, pending->execution, status);
+    free(pending);
+}
+
+static polyglue_status POLYGLUE_CALL call_from_thread(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_token step, int32_t value) {
+    (void)cookie;
+    c_pending* const pending = (c_pending*)calloc(1, sizeof(*pending));
+
+    if (!pending) {
+        return finish(completion, execution, POLYGLUE_RESOURCE_EXHAUSTED);
+    }
+
+    pending->completion = completion;
+    pending->execution = execution;
+    pending->step = step;
+    pending->value = value;
+
+    if (!c_thread_start(invoke_on_thread, pending)) {
+        free(pending);
+        return finish(completion, execution, POLYGLUE_RESOURCE_EXHAUSTED);
+    }
+
+    return POLYGLUE_OK;
 }
 
 static polyglue_status POLYGLUE_CALL answer_at_once(void* cookie, polyglue_token completion, polyglue_token execution, int32_t value) {
@@ -317,6 +355,7 @@ polyglue_status c_host_flow_partner(polyglue_token* partner) {
         answer_counter,
         answer_step,
         answer_nothing,
+        call_from_thread,
         answer_at_once,
         answer_when_open,
         open_gate,

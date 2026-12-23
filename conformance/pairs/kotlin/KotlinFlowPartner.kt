@@ -7,9 +7,11 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import polyglue.support.CancellationToken
 import polyglue.support.kotlin.PolyGlueResult
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 /** The partner that Kotlin implements for async operations and streams. */
 internal class KotlinFlowPartner : FlowPartner {
@@ -38,6 +40,11 @@ internal class KotlinFlowPartner : FlowPartner {
     override suspend fun answerStep(amount: Int): Step = later { { value: Int -> value + amount } }
 
     override suspend fun answerNothing() = later { }
+
+    // A thread of its own calls the step, because a dispatcher may choose the thread that started the operation.
+    override suspend fun callFromThread(step: Step, value: Int): Int = suspendCancellableCoroutine { answer ->
+        thread { answer.resumeWith(runCatching { step(value) }) }
+    }
 
     override suspend fun answerAtOnce(value: Int): Int = value
 

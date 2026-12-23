@@ -1,5 +1,3 @@
-import threading
-
 from pairs.api import NamedCounter, ObjectPartner
 from polyglue_support.status import PolyGlueStatus
 from python_counter import PythonCounter
@@ -48,20 +46,19 @@ class PythonObjectConsumer:
         self.require_round_trip(echoed.add(6) == 6 and created.add(1) == 7 and derived, "inheritance")
 
     def verify_callbacks(self) -> None:
-        threads: list[int] = []
+        calls: list[int] = []
 
         def step(value: int) -> int:
-            threads.append(threading.get_ident())
+            calls.append(value)
             return value + 10
 
-        scoped = self.partner.call_scoped(step) == 36 and len(threads) == 3
-        self.require_callback(scoped and self.partner.refuses_late_step() and len(threads) == 3, "scoped")
+        scoped = self.partner.call_scoped(step) == 36 and len(calls) == 3
+        self.require_callback(scoped and self.partner.refuses_late_step() and len(calls) == 3, "scoped")
         self.partner.keep(step)
-        kept = self.partner.call_kept(7) == 17 and len(threads) == 4
+        kept = self.partner.call_kept(7) == 17 and len(calls) == 4
         self.partner.forget()
-        self.require_callback(kept and self.recorder.failure(lambda: self.partner.call_kept(7)) != PolyGlueStatus.OK and len(threads) == 4, "retained")
-        self.require_callback(self.partner.call_once(step, 1) and len(threads) == 5, "one-shot")
-        self.require_callback(self.partner.call_from_thread(step, 8) == 18 and len(threads) == 6 and threads[-1] != threading.get_ident(), "thread-affinity")
+        self.require_callback(kept and self.recorder.failure(lambda: self.partner.call_kept(7)) != PolyGlueStatus.OK and len(calls) == 4, "retained")
+        self.require_callback(self.partner.call_once(step, 1) and len(calls) == 5, "one-shot")
         created = self.partner.create_step(20)
         self.require_callback(created(2) == 22 and self.partner.call_scoped(created) == 66, "return-values")
 

@@ -1,6 +1,4 @@
 using System;
-using System.Threading;
-using System.Threading.Tasks;
 using Conformance.Pairs;
 using PolyGlue;
 
@@ -49,9 +47,6 @@ internal sealed class CSharpObjectPartner : ObjectPartner
         step(value);
         return Refuses(step);
     }
-
-    // A long-running task gets a thread of its own.
-    public int CallFromThread(Step step, int value) => Task.Factory.StartNew(() => step(value), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).GetAwaiter().GetResult();
 
     public Step CreateStep(int amount) => value => value + amount;
 

@@ -4,6 +4,7 @@
 #include "c-host.h"
 #include "c-model-equality.h"
 #include "c-model-rules.h"
+#include "c-objects.h"
 #include "c-thread.h"
 
 #define C_PATIENCE 10000
@@ -113,6 +114,25 @@ static polyglue_status verify_scalars(const c_run* run, polyglue_token context) 
     }
 
     return passed(run, c_every_category, c_async_usage);
+}
+
+static polyglue_status verify_thread(const c_run* run, polyglue_token context) {
+    static const char* const id = "callbacks.callback.thread-affinity";
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    c_step* step = NULL;
+    int32_t answer = 0;
+    C_EXPECT(c_step_create(10, &owner, &step));
+    polyglue_status status = pairs_flow_partner_call_from_thread(context, run->partner, owner, 8, &operation);
+
+    if (status == POLYGLUE_OK) {
+        C_AWAIT(status, pairs_flow_partner_call_from_thread_take(operation, &answer, NULL));
+        end_operation(&operation);
+    }
+
+    const int called = status == POLYGLUE_OK && answer == 18 && step->calls == 1 && !c_thread_same(step->thread, c_thread_current());
+    polyglue_provider_clear(&owner);
+    return called ? passed(run, id, c_stream_usage) : fail(run, id, c_stream_usage, status);
 }
 
 static polyglue_status verify_completion(const c_run* run, polyglue_token context) {
@@ -322,6 +342,7 @@ polyglue_status c_host_verify_flows(polyglue_token partner, const char* provider
     C_EXPECT(verify_values(run, context));
     C_EXPECT(verify_references(run, context));
     C_EXPECT(verify_scalars(run, context));
+    C_EXPECT(verify_thread(run, context));
     C_EXPECT(verify_completion(run, context));
     C_EXPECT(verify_cancellation(run, context));
     C_EXPECT(verify_ends(run));

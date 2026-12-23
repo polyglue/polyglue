@@ -1,6 +1,5 @@
 package conformance.pairs;
 
-import java.util.concurrent.CompletableFuture;
 import polyglue.support.PolyGlueStatus;
 
 /** The partner that Java implements for interface references and callbacks. */
@@ -68,13 +67,6 @@ final class JavaObjectPartner implements ObjectPartner {
     public boolean callOnce(Step step, int value) {
         step.invoke(value);
         return JavaRecorder.failure(() -> step.invoke(value)) != PolyGlueStatus.Ok;
-    }
-
-    @Override
-    public int callFromThread(Step step, int value) {
-        CompletableFuture<Integer> answer = new CompletableFuture<>();
-        new Thread(() -> answer.completeAsync(() -> step.invoke(value), Runnable::run)).start();
-        return answer.join();
     }
 
     @Override

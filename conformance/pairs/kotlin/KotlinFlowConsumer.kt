@@ -15,6 +15,7 @@ import polyglue.support.CancellationSource
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 import polyglue.support.kotlin.PolyGlueResult
+import java.util.concurrent.atomic.AtomicReference
 
 /** Awaits the operations and reads the streams of a partner from Kotlin and records each passed case. */
 internal class KotlinFlowConsumer(private val partner: FlowPartner, provider: String) {
@@ -22,6 +23,7 @@ internal class KotlinFlowConsumer(private val partner: FlowPartner, provider: St
 
     fun verify(): Unit = runBlocking(Dispatchers.Default) {
         verifyCategories()
+        verifyThread()
         verifyCompletion()
         verifyCancellation()
         verifyEnds()
@@ -38,6 +40,16 @@ internal class KotlinFlowConsumer(private val partner: FlowPartner, provider: St
         val references = partner.answerCounter("late").add(6) == 6 && partner.answerStep(30)(3) == 33
         partner.answerNothing()
         requireAsync(values && wrapped && references, "every-return-category")
+    }
+
+    private suspend fun verifyThread() {
+        val caller = Thread.currentThread()
+        val thread = AtomicReference<Thread>()
+        val answer = partner.callFromThread({ value ->
+            thread.set(Thread.currentThread())
+            value + 10
+        }, 8)
+        recorder.require(answer == 18 && thread.get() != null && thread.get() != caller, "callbacks.callback.thread-affinity", "callback-and-stream")
     }
 
     private suspend fun CoroutineScope.verifyCompletion() {

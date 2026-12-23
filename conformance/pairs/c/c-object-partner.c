@@ -178,31 +178,6 @@ static polyglue_status POLYGLUE_CALL call_once(void* cookie, polyglue_token step
     return POLYGLUE_OK;
 }
 
-typedef struct c_thread_call {
-    polyglue_token step;
-    int32_t value;
-    int32_t answer;
-    polyglue_status status;
-} c_thread_call;
-
-static void invoke_on_thread(void* argument) {
-    c_thread_call* const call = (c_thread_call*)argument;
-    call->status = pairs_step_invoke(call->step, call->value, &call->answer, NULL);
-}
-
-static polyglue_status POLYGLUE_CALL call_from_thread(void* cookie, polyglue_token step, int32_t value, int32_t* result, polyglue_error_details** details) {
-    (void)cookie;
-    (void)details;
-    c_thread_call call = {step, value, 0, POLYGLUE_PROVIDER_FAILED};
-
-    if (!c_thread_run(invoke_on_thread, &call)) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    }
-
-    *result = call.answer;
-    return call.status;
-}
-
 static polyglue_status POLYGLUE_CALL create_step(void* cookie, int32_t amount, pairs_object_partner_create_step_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)cookie;
     (void)details;
@@ -230,7 +205,6 @@ polyglue_status c_host_object_partner(polyglue_token* partner) {
         call_kept,
         forget,
         call_once,
-        call_from_thread,
         create_step,
     };
     polyglue_token context = POLYGLUE_TOKEN_INIT;

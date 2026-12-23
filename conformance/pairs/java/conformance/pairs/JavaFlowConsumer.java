@@ -2,6 +2,7 @@ package conformance.pairs;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import polyglue.support.CancellationSource;
 import polyglue.support.PolyGlueResult;
@@ -20,6 +21,7 @@ final class JavaFlowConsumer {
 
     void verify() {
         verifyCategories();
+        verifyThread();
         verifyCompletion();
         verifyCancellation();
         verifyEnds();
@@ -36,6 +38,16 @@ final class JavaFlowConsumer {
         boolean references = partner.answerCounter("late").join().add(6) == 6 && partner.answerStep(30).join().invoke(3) == 33;
         boolean nothing = partner.answerNothing().join() == null;
         requireAsync(values && wrapped && references && nothing, "every-return-category");
+    }
+
+    private void verifyThread() {
+        AtomicReference<Thread> thread = new AtomicReference<>();
+        Step step = value -> {
+            thread.set(Thread.currentThread());
+            return value + 10;
+        };
+        boolean answered = partner.callFromThread(step, 8).join() == 18;
+        recorder.require(answered && thread.get() != null && thread.get() != Thread.currentThread(), "callbacks.callback.thread-affinity", "callback-and-stream");
     }
 
     private void verifyCompletion() {

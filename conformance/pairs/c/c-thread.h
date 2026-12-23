@@ -1,6 +1,8 @@
 #ifndef CONFORMANCE_PAIRS_C_THREAD_H
 #define CONFORMANCE_PAIRS_C_THREAD_H
 
+#include <stdlib.h>
+
 /* C11 threads are missing on Apple systems, so this host uses the threads of the platform. */
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -73,37 +75,35 @@ typedef struct c_thread_work {
 
 #ifdef _WIN32
 static inline DWORD WINAPI c_thread_main(void* cookie) {
-    const c_thread_work* const work = (const c_thread_work*)cookie;
-    work->run(work->argument);
+#else
+static inline void* c_thread_main(void* cookie) {
+#endif
+    const c_thread_work work = *(const c_thread_work*)cookie;
+    free(cookie);
+    work.run(work.argument);
     return 0;
 }
 
-/* Runs the function on a new thread and waits for its end. The answer is zero when no thread could start. */
-static inline int c_thread_run(void (*run)(void* argument), void* argument) {
-    c_thread_work work = {run, argument};
-    const HANDLE thread = CreateThread(NULL, 0, c_thread_main, &work, 0, NULL);
+/* Runs the function on a new thread that nobody waits for. The answer is zero when no thread could start. */
+static inline int c_thread_start(void (*run)(void* argument), void* argument) {
+    c_thread_work* const work = (c_thread_work*)malloc(sizeof(*work));
 
-    if (!thread) {
+    if (!work) {
         return 0;
     }
 
-    WaitForSingleObject(thread, INFINITE);
-    CloseHandle(thread);
-    return 1;
-}
+    work->run = run;
+    work->argument = argument;
+#ifdef _WIN32
+    const HANDLE thread = CreateThread(NULL, 0, c_thread_main, work, 0, NULL);
+    const int started = thread != NULL;
+    started ? (void)CloseHandle(thread) : free(work);
 #else
-static inline void* c_thread_main(void* cookie) {
-    const c_thread_work* const work = (const c_thread_work*)cookie;
-    work->run(work->argument);
-    return NULL;
-}
-
-/* Runs the function on a new thread and waits for its end. The answer is zero when no thread could start. */
-static inline int c_thread_run(void (*run)(void* argument), void* argument) {
-    c_thread_work work = {run, argument};
     pthread_t thread;
-    return pthread_create(&thread, NULL, c_thread_main, &work) == 0 && pthread_join(thread, NULL) == 0;
-}
+    const int started = pthread_create(&thread, NULL, c_thread_main, work) == 0;
+    started ? (void)pthread_detach(thread) : free(work);
 #endif
+    return started;
+}
 
 #endif

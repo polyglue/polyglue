@@ -1,7 +1,6 @@
 package conformance.pairs;
 
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import polyglue.support.PolyGlueStatus;
 
 /** Exchanges objects and callbacks with a partner from Java and records each passed case. */
@@ -54,10 +53,8 @@ final class JavaObjectConsumer {
 
     private void verifyCallbacks() {
         AtomicInteger calls = new AtomicInteger();
-        AtomicReference<Thread> thread = new AtomicReference<>();
         Step step = value -> {
             calls.incrementAndGet();
-            thread.set(Thread.currentThread());
             return value + 10;
         };
         requireCallback(partner.callScoped(step) == 36 && calls.get() == 3 && partner.refusesLateStep() && calls.get() == 3, "scoped");
@@ -66,7 +63,6 @@ final class JavaObjectConsumer {
         partner.forget();
         requireCallback(kept && JavaRecorder.failure(() -> partner.callKept(7)) != PolyGlueStatus.Ok && calls.get() == 4, "retained");
         requireCallback(partner.callOnce(step, 1) && calls.get() == 5, "one-shot");
-        requireCallback(partner.callFromThread(step, 8) == 18 && calls.get() == 6 && thread.get() != Thread.currentThread(), "thread-affinity");
         Step created = partner.createStep(20);
         requireCallback(created.invoke(2) == 22 && partner.callScoped(created) == 66, "return-values");
     }

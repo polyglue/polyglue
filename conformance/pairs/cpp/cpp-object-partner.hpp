@@ -1,10 +1,8 @@
 #ifndef CONFORMANCE_PAIRS_CPP_OBJECT_PARTNER_HPP
 #define CONFORMANCE_PAIRS_CPP_OBJECT_PARTNER_HPP
 
-#include <exception>
 #include <memory>
 #include <string>
-#include <thread>
 #include <utility>
 
 #include "cpp-counter.hpp"
@@ -67,27 +65,6 @@ class CppObjectPartner final : public ObjectPartner {
     bool callOnce(Step step, int32_t value) override {
         step(value);
         return refuses(step);
-    }
-
-    int32_t callFromThread(Step step, int32_t value) override {
-        int32_t answer = 0;
-        std::exception_ptr failure;
-        // clang-format off
-        std::thread worker([&] {
-            try {
-                answer = step(value);
-            } catch (...) {
-                failure = std::current_exception();
-            }
-        });
-        // clang-format on
-        worker.join();
-
-        if (failure) {
-            std::rethrow_exception(failure);
-        }
-
-        return answer;
     }
 
     Step createStep(int32_t amount) override {

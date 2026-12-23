@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from collections.abc import Awaitable, Callable
 
 from pairs.api import Buyer, BuyerPage, FlowPartner, Level
@@ -18,6 +19,7 @@ class PythonFlowConsumer:
 
     async def verify(self) -> None:
         await self.verify_categories()
+        await self.verify_thread()
         await self.verify_completion()
         await self.verify_cancellation()
         await self.verify_ends()
@@ -35,6 +37,16 @@ class PythonFlowConsumer:
         step = await partner.answer_step(30)
         nothing = await partner.answer_nothing()
         self.require_async(values and wrapped and counter.add(6) == 6 and step(3) == 33 and nothing is None, "every-return-category")
+
+    async def verify_thread(self) -> None:
+        threads: list[int] = []
+
+        def step(value: int) -> int:
+            threads.append(threading.get_ident())
+            return value + 10
+
+        answer = await self.partner.call_from_thread(step, 8)
+        self.recorder.require(answer == 18 and len(threads) == 1 and threads[0] != threading.get_ident(), "callbacks.callback.thread-affinity", "callback-and-stream")
 
     async def verify_completion(self) -> None:
         self.require_async(await self.partner.answer_at_once(7) == 7, "inline-completion")

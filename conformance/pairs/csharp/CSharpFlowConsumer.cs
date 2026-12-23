@@ -23,6 +23,7 @@ internal sealed class CSharpFlowConsumer
     internal async Task VerifyAsync()
     {
         await VerifyCategoriesAsync();
+        await VerifyThreadAsync();
         await VerifyCompletionAsync();
         await VerifyCancellationAsync();
         await VerifyEndsAsync();
@@ -40,6 +41,18 @@ internal sealed class CSharpFlowConsumer
         var references = (await partner.AnswerCounterAsync("late")).Add(6) == 6 && (await partner.AnswerStepAsync(30))(3) == 33;
         await partner.AnswerNothingAsync();
         RequireAsync(values && wrapped && references, "every-return-category");
+    }
+
+    private async Task VerifyThreadAsync()
+    {
+        var caller = Environment.CurrentManagedThreadId;
+        var thread = 0;
+        var answer = await partner.CallFromThreadAsync(value =>
+        {
+            thread = Environment.CurrentManagedThreadId;
+            return value + 10;
+        }, 8);
+        recorder.Require(answer == 18 && thread != 0 && thread != caller, "callbacks.callback.thread-affinity", "callback-and-stream");
     }
 
     private async Task VerifyCompletionAsync()

@@ -98,8 +98,6 @@ static polyglue_status verify_callbacks(const c_run* run, c_objects* objects) {
     refused = 0;
     C_REQUIRE(pairs_object_partner_call_once(run->partner, objects->step, 1, &refused, NULL) == POLYGLUE_OK && refused == 1 && step->calls == 5, "callbacks.callback.one-shot", usage);
     C_EXPECT(passed(run, "callbacks.callback.one-shot", usage));
-    C_REQUIRE(pairs_object_partner_call_from_thread(run->partner, objects->step, 8, &answer, NULL) == POLYGLUE_OK && answer == 18 && step->calls == 6 && !c_thread_same(step->thread, c_thread_current()), "callbacks.callback.thread-affinity", usage);
-    C_EXPECT(passed(run, "callbacks.callback.thread-affinity", usage));
     C_EXPECT(pairs_object_partner_create_step(run->partner, 20, &objects->createdStep, NULL));
     C_REQUIRE(pairs_step_invoke(objects->createdStep, 2, &answer, NULL) == POLYGLUE_OK && answer == 22, "callbacks.callback.return-values", usage);
     C_REQUIRE(pairs_object_partner_call_scoped(run->partner, objects->createdStep, &answer, NULL) == POLYGLUE_OK && answer == 66, "callbacks.callback.return-values", usage);
