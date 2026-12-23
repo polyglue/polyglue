@@ -1,3 +1,4 @@
+import Foundation
 import Playback
 
 // Dart calls this C entry point once, so the Swift host sets its player in the shared slot. It returns the C ABI status code.
@@ -24,4 +25,14 @@ public func setFlutterPlaybackOwner() -> UInt32 {
     } catch {
         return PolyGlueStatus.providerFailed.rawValue
     }
+}
+
+// The iOS app calls this C entry point on its main thread to read the playback owner through the Swift bindings. The caller frees the name, and null means that no layer set an owner.
+@_cdecl("flutter_owner_name")
+public func readFlutterPlaybackOwner() -> UnsafeMutablePointer<CChar>? {
+    guard let name = try? ServiceRegistry.get(PlaybackOwner.self).owner() else {
+        return nil
+    }
+
+    return strdup(name)
 }

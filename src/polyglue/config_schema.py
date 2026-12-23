@@ -6,7 +6,7 @@ from polyglue.config_setting import ConfigSetting
 from polyglue.naming_policy import CASES, CATEGORIES, LABEL_POLICIES
 
 SCHEMA_FORMAT = 1
-TARGETS = ("c", "cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
+TARGETS = ("c", "cpp", "swift", "objc", "java", "kotlin", "dart", "flutter", "wasm", "python", "csharp")
 NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
 PLACEHOLDERS = {"<target>": "|".join(TARGETS), "<named>": "|".join(NAMED_TARGETS), "<alias>": "[^.]+", "<category>": "|".join(CATEGORIES), "<template>": ".+", "<header>": "generated_warning|copyright|license|include_generator_version|include_source_path"}
 
@@ -63,6 +63,7 @@ SETTINGS = (
     ConfigSetting("targets.kotlin.model_source", "target", "string", "`java` or `kotlin`", None, "`java` when the module also declares Java, otherwise `kotlin`", False, "replace"),
     ConfigSetting("targets.kotlin.min_sdk", "target", "integer", "Android API level of at least 21", 26, "`26`", False, "replace"),
     ConfigSetting("targets.dart.package", "target", "string", "lowercase Dart package name", None, "The module name in snake_case, with `.` replaced by `_`", False, "replace"),
+    ConfigSetting("targets.flutter.package", "target", "string", "lowercase Dart package name that differs from the Dart package", None, "The Dart package name plus `_flutter`", False, "replace"),
     ConfigSetting("targets.objc.swift_names", "target", "mapping", "enabled, remove_prefix and remove_suffix", None, "All `true`", False, "merge"),
     ConfigSetting("targets.objc.swift_names.enabled", "target", "boolean", "true or false", True, "`true`", False, "replace"),
     ConfigSetting("targets.objc.swift_names.remove_prefix", "target", "boolean", "true or false", True, "`true`", False, "replace"),

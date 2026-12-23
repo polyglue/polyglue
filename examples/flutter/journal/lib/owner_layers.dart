@@ -1,6 +1,6 @@
 import 'dart:js_interop';
 
-import 'package:journal/journal.dart';
+import 'package:journal_flutter/journal_flutter.dart';
 import 'package:polyglue_dart_web_example/journal_checks.dart';
 
 import 'dart_page_owner.dart';

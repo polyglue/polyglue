@@ -1,4 +1,4 @@
-import 'package:auth/auth.dart';
+import 'package:auth_flutter/auth_flutter.dart';
 
 // A Dart login service that the hot restart check sets in the slot, so the slot holds an implementation of the isolate that the restart ends.
 final class RestartLoginService implements LoginService {

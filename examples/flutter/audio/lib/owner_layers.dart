@@ -1,7 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:playback/playback.dart';
+import 'package:playback_flutter/playback_flutter.dart';
 
 import 'owner_providers.dart';
 

@@ -17,6 +17,7 @@ from polyglue.file_header import KEYS as HEADER_KEYS
 from polyglue.file_header import FileHeader
 from polyglue.formatting import INDENT_STYLES, LINE_ENDINGS, Formatting
 from polyglue.formatting import KEYS as FORMATTING_KEYS
+from polyglue.invocation import Invocation
 from polyglue.name_words import NameWords
 from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, JVM_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
@@ -53,6 +54,7 @@ TARGET_KEYS = {
     "java": {"file_header", "include_prefix", "naming", "package"},
     "kotlin": {"file_header", "include_prefix", "min_sdk", "model_source", "naming", "package"},
     "dart": {"file_header", "implementations", "include_prefix", "integer_profile", "naming", "package", "web"},
+    "flutter": {"file_header", "package"},
     "wasm": {"file_header", "implementations", "include_prefix", "module", "naming"},
     "python": {"file_header", "naming", "package"},
     "csharp": {"file_header", "namespace", "naming"},
@@ -144,7 +146,8 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
             raise manifest.document.error("CONFIG_VALUE", "Name the app binary only in project.binary" if is_project else "Name the app binary only in the module YAML that is generated", "module.binary")
 
     binary = declared or default_binary(document, project_name, manifests[root_paths[0]].name)
-    owners_binary = {name: replace(manifests[path], binary=binary) for name, path in owners.items()}
+    invocation = Invocation({name: manifests[path].document for name, path in owners.items()}, tuple(manifests[path].name for path in root_paths))
+    owners_binary = {name: replace(manifests[path], binary=binary, invocation=invocation) for name, path in owners.items()}
     roots = tuple(dict.fromkeys(manifests[path].name for path in root_paths))
     limits = CompilerLimits().tighten(project_limits)
 
@@ -201,6 +204,7 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     dart_package = setting(document, blocks, "dart", "package", valid_dart_package)
     dart_integer_profile = setting(document, blocks, "dart", "integer_profile", DART_INTEGER_PROFILES.__contains__) or "portable"
     dart_web = parse_dart_web(document, blocks.get("dart", {}), dart_integer_profile)
+    flutter_package = parse_flutter_package(document, blocks)
     wasm_module = setting(document, blocks, "wasm", "module", valid_esm_specifier)
     wasm_implementations = setting(document, blocks, "wasm", "implementations", valid_esm_specifier)
     dart_implementations = parse_dart_implementations(document, blocks.get("dart", {}))
@@ -212,7 +216,7 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     module_naming = naming_rules(document, config, "naming")
     target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), TARGET_DEFAULTS.get(target, CPP_DEFAULTS)) for target in NAMED_TARGETS}
     target_naming["swift"] = replace(target_naming["swift"], labels=label_policy(document, blocks.get("swift", {})))
-    external_types = parse_external_types(document, config.get("external_types", []), tuple(blocks))
+    external_types = parse_external_types(document, config.get("external_types", []), tuple(target for target in blocks if target != "flutter"))
     module_header = header_settings(document, config, "file_header")
     module_formatting = formatting_settings(document, config, "formatting")
     formatting = {target: Formatting(**(module_formatting | formatting_settings(document, blocks.get(target, {}), f"targets.{target}.formatting"))) for target in TARGET_KEYS}
@@ -254,6 +258,7 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         dart_web=dart_web,
         wasm_implementations=wasm_implementations,
         dart_implementations=dart_implementations,
+        flutter_package=flutter_package,
         declared_binary=parse_binary(document, metadata, "module.binary"),
         external_types=external_types,
     )
@@ -403,6 +408,14 @@ def parse_dart_implementations(document: ConfigDocument, block: dict[str, Config
         raise document.error("CONFIG_VALUE", f"{label} must name a library of a package whose pubspec.yaml has a name: {value}", label)
 
     return DartImplementations(name.group(1), f"package:{name.group(1)}/{Path(*parts[folder + 1 :]).as_posix()}", root)
+
+
+# The Flutter plugin exports the Dart package of the module, so the module declares both.
+def parse_flutter_package(document: ConfigDocument, blocks: dict[str, dict[str, ConfigValue]]) -> str | None:
+    if "flutter" in blocks and "dart" not in blocks:
+        raise document.error("CONFIG_VALUE", "targets.flutter needs targets.dart, because the plugin exports the Dart package of the module", "targets.flutter")
+
+    return setting(document, blocks, "flutter", "package", valid_dart_package)
 
 
 # Dart Web has no 64-bit int, so a package that also runs on the Web keeps the portable BigInt mapping.

@@ -7,6 +7,7 @@ from polyglue.external_formatter import ExternalFormatter
 from polyglue.external_type import ExternalType
 from polyglue.file_header import FileHeader
 from polyglue.formatting import Formatting
+from polyglue.invocation import Invocation
 from polyglue.naming_policy import NamingPolicy
 from polyglue.objc_swift_names import ObjcSwiftNames
 from polyglue.template_settings import TemplateSettings
@@ -51,11 +52,17 @@ class SourceManifest:
     # The libraries the generated JavaScript and Dart import the implementation classes the IDL names from.
     wasm_implementations: str | None = None
     dart_implementations: DartImplementations | None = None
+    flutter_package: str | None = None
     # The app binary the module YAML declares, and once the configuration is loaded, the binary every module of the invocation compiles into.
     declared_binary: str | None = None
     binary: str = ""
+    invocation: Invocation = field(default_factory=Invocation)
     # The types the module adds from external type descriptors.
     external_types: tuple[ExternalType, ...] = ()
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")
+
+    # The absolute folder a target is written to, which another bundle names by a relative path.
+    def folder(self, target: str) -> Path:
+        return self.path.parent.joinpath(*self.output(target).split("/")).resolve()

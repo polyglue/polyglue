@@ -1,0 +1,14 @@
+name: {{ profile.package }}
+publish_to: none
+{% if profile.version is not none %}
+version: {{ profile.version }}
+{% endif %}
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  polyglue_flutter:
+    path: {{ profile.support }}
+  {{ profile.dart_package }}:
+    path: {{ profile.dart }}

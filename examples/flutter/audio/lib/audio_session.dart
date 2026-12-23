@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:playback/playback.dart';
+import 'package:playback_flutter/playback_flutter.dart';
 
 typedef _SetNative = Uint32 Function();
 typedef _SetDart = int Function();

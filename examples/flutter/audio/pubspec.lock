@@ -34,7 +34,7 @@ packages:
     source: hosted
     version: "1.1.3"
   code_assets:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: code_assets
       sha256: "828110d598123b5ea96c00c9f3c72105bf79f8ee36c20a39b26209ade421ec57"
@@ -115,7 +115,7 @@ packages:
     source: sdk
     version: "0.0.0"
   hooks:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: hooks
       sha256: eaac480a35ec0814146c2c48d96aaa829e0e44a7662c88ae84c9edf4bc35651f
@@ -232,16 +232,30 @@ packages:
     source: hosted
     version: "3.2.0"
   playback:
-    dependency: "direct main"
+    dependency: transitive
     description:
-      path: "../bundle/dart"
+      path: "../../../examples/audio/generated/dart/dart"
       relative: true
     source: path
     version: "0.0.0"
+  playback_flutter:
+    dependency: "direct main"
+    description:
+      path: "../../../examples/audio/generated/flutter/flutter"
+      relative: true
+    source: path
+    version: "0.0.0"
+  polyglue_flutter:
+    dependency: transitive
+    description:
+      path: "../../../examples/audio/generated/flutter/flutter-support"
+      relative: true
+    source: path
+    version: "0.0.1"
   polyglue_support:
     dependency: transitive
     description:
-      path: "../bundle/dart-support"
+      path: "../../../examples/audio/generated/dart/dart-support"
       relative: true
     source: path
     version: "0.0.1"

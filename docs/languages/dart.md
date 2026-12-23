@@ -260,7 +260,7 @@ If the Dart implementation throws, C++ receives a `polyglue::RuntimeError`. A th
 PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../../examples/dart/interop_check.dart).
 
 - Each isolate attaches to the app binary on its own first call. The services it sets belong to its own attachment.
-- A Dart provider runs only on its own isolate thread. A call during an FFI call that the isolate started runs inline.
+- A Dart provider runs only on its own isolate thread. A call during an FFI call that the isolate started runs inline. Flutter keeps its main isolate on the main thread of the app, so native code on that thread runs Dart at once too.
 - A call from another native thread waits while the isolate runs it on its event loop, then receives the result or the failure, like a call in any other language. A call that arrives after the isolate ended fails with `PolyGlueStatus.closedContext`.
 - An isolate can call a Dart implementation of another isolate and pass it a callback. While it waits for the result, it still answers the synchronous calls that arrive for it.
 - Never hold the isolate inside your own native code that waits for a worker thread that calls the isolate, because that worker waits for the isolate.
@@ -348,17 +348,123 @@ When an isolate first uses the module, it offers the class. The first native cal
 
 On Dart Web, the module offers the class on its first use after `PolyGlue.load()`, through the same WebAssembly instance as JavaScript, so an interface cannot name both a Dart and a JavaScript class there. [studio_check.dart](../../examples/dart/studio/studio_check.dart) checks the creation on a worker isolate, the second creation after the worker closes and a failing constructor.
 
-## 🛠️ Flutter
+## 🐦 Flutter
 
-Two Flutter apps run in CI on macOS, on an iOS simulator and on an Android emulator, and the login app also runs on Linux and Windows. Each one generates the bindings, builds the native library with CMake and bundles it with a Flutter build hook in `hook/build.dart`. A third app runs in Chromium on Flutter Web.
+A Flutter app uses a generated plugin. The plugin exports the Dart package of your module, so the types and the calls are the ones this page shows. It also adds your native library to the app.
+
+### 1. Declare the Plugin
+
+Add a `flutter` block next to the `dart` block:
+
+📄 **YAML · Generate a Flutter Plugin**
+
+```yaml
+module:
+  name: shop
+sources:
+  - shop.idl
+targets:
+  dart: {}
+  flutter: {}
+```
+
+The command `polyglue generate` writes the plugin `shop_flutter` to `generated/flutter/flutter`. The setting `targets.flutter.package` chooses another name. The folder `generated/flutter/flutter-support` holds the support plugin `polyglue_flutter`. An app with several modules has one support plugin, and every generated plugin depends on it.
+
+### 2. Add It to the App
+
+📄 **YAML · Use the Plugin in the Pubspec of the App**
+
+```yaml
+dependencies:
+  flutter:
+    sdk: flutter
+  shop_flutter:
+    path: ../shop/generated/flutter/flutter
+hooks:
+  user_defines:
+    polyglue_flutter:
+      binaries: native
+```
+
+The `binaries` setting names the folder that holds your built native libraries, relative to the pubspec. When you leave it out, the plugin bundles nothing, and your own Gradle or Xcode build adds the library.
+
+### 3. Build the Native Library
+
+Build the app binary with your own toolchain and put each file in its place. The name comes from the [`binary` setting](../configuration.md), here `shop_native`:
+
+| Platform | File in the `binaries` Folder |
+| --- | --- |
+| Android | `android/<architecture>/libshop_native.so` |
+| iOS device | `ios/iphoneos/arm64/libshop_native.dylib` |
+| iOS simulator | `ios/iphonesimulator/<architecture>/libshop_native.dylib` |
+| Linux | `linux/<architecture>/libshop_native.so` |
+| macOS | `macos/<architecture>/libshop_native.dylib` |
+| Windows | `windows/<architecture>/shop_native.dll` |
+
+The architecture is `arm`, `arm64` or `x64`. A missing file stops the Flutter build with a message that names it. Flutter makes a framework of the library on iOS and macOS, such as `shop_native.framework`.
+
+### 4. Call It
+
+💙 **Dart · Use a Cart in a Flutter App**
+
+```dart
+import 'package:shop_flutter/shop_flutter.dart';
+
+final cart = Cart.create();
+cart.add(const Product(name: 'Coffee'));
+```
+
+The app reaches its own exports of the same library through `PolyGlue.library`, as in [main.dart](../../examples/flutter/login/lib/main.dart).
+
+### Add Kotlin or Java on Android
+
+Declare a `kotlin` or `java` block in the same module, and the support plugin compiles the generated Kotlin and Java in your app. Your own Kotlin code in the Android app then sees every generated type. The plugin also opens the native library before your Dart code runs, so you write no loading code.
+
+📄 **YAML · Use Dart and Kotlin in One Flutter App**
+
+```yaml
+targets:
+  dart: {}
+  flutter: {}
+  kotlin: {}
+```
+
+The app needs the Android version the generated Kotlin needs. Set `minSdk = 26` in `android/app/build.gradle.kts`, or set [`targets.kotlin.min_sdk`](../configuration.md) to a lower level when your module has no dates.
+
+🤖 **Kotlin · Set a Player From the Android App**
+
+```kotlin
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import playback.PlaybackOwner
+import playback.set
+import polyglue.support.kotlin.ServiceRegistry
+
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        ServiceRegistry.set(PlaybackOwner::class, KotlinPlaybackOwner())
+    }
+}
+```
+
+On iOS and macOS, compile your Swift code into the native library, as the [audio example](../../examples/flutter/audio/README.md) does.
+
+### Run on the Web
+
+Set `targets.dart.web` to `true` and declare a `wasm` block. Put the files that [Dart Web](#-dart-web) needs in the `web` folder of your app: the binary, its loader, the JavaScript module of each module and the `support/wasm` folder. Flutter serves them next to the page.
+
+### Several Flutter Engines
+
+Each engine runs its own isolate, and the services an isolate sets belong to it. When an engine ends, only its own services are cleared, and the other engines keep working. Kotlin, Swift and other engines can call your Dart implementation on the main thread at any time, also while no Dart code runs.
+
+### Flutter Examples
+
+Two Flutter apps run in CI on macOS, on an iOS simulator and on an Android emulator, and the login app also runs on Linux and Windows. A third app runs in Chromium on Flutter Web. All three use their generated plugins.
 
 - [examples/flutter/login](../../examples/flutter/login/README.md) shows a sign-in form. It calls the generated `LoginService`, and a C++ provider sends the request to an HTTP API.
-- [examples/flutter/journal](../../examples/flutter/journal/README.md) runs the Dart Web journal checks in a Flutter Web app. It calls `await PolyGlue.load()` before `runApp`, and its build folder holds the app binary and the JavaScript module of each module next to the page.
-- [examples/flutter/audio](../../examples/flutter/audio/README.md) shows a player. Dart calls the generated `AudioPlayer`. Kotlin provides it with `MediaPlayer` on Android, and Swift provides it with `AVAudioPlayer` on Apple platforms.
-
-The plugin's native library is the app binary, so the build names it after the `binary` setting, such as `libauth_native.so` on Android, and Flutter bundles it as `auth_native.framework` on iOS and macOS. The app reaches its own exports through `PolyGlue.library`, as in [main.dart](../../examples/flutter/login/lib/main.dart).
-
-On Linux, add the line of [A Flutter App on Linux Aborts on a C++ Exception](../troubleshooting.md#-a-flutter-app-on-linux-aborts-on-a-c-exception) to the CMake file of your app, so C++ code can throw and catch exceptions.
+- [examples/flutter/journal](../../examples/flutter/journal/README.md) runs the Dart Web journal checks in a Flutter Web app. It calls `await PolyGlue.load()` before `runApp`, and its `web` folder holds the app binary and the JavaScript module of each module.
+- [examples/flutter/audio](../../examples/flutter/audio/README.md) shows a player. Dart calls the generated `AudioPlayer`. Kotlin provides it with `MediaPlayer` on Android, and Swift provides it with `AVAudioPlayer` on Apple platforms. On Android and iOS it also starts and ends a second Flutter engine.
 
 Run an example from the repository root with `sh examples/flutter/login/check.sh`. Each README lists the Flutter version and the iOS and Android options.
 

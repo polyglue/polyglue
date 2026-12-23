@@ -64,7 +64,7 @@ PolyGlue owns the files it writes. If you edit a generated file, the next `gener
 
 `validate` also plans every file the targets would write. Two declarations whose files differ only by letter case, or a file name Windows reserves such as `Con.kt`, fail before anything is written.
 
-`generate` records an input fingerprint in `polyglue-manifest.json`. It covers the IDL files, the settings, every template it loaded, the support files, the generator version and the public names of the modules you depend on. When nothing changed and the generated files are intact, `generate` leaves the output untouched.
+`generate` records an input fingerprint in `polyglue-manifest.json`. It covers the IDL files, the settings, every template it loaded, the support files, the generator version, the public names of the modules you depend on, and their settings and folders. For Dart and Flutter, it covers every module in the project. When nothing changed and the generated files are intact, `generate` leaves the output untouched.
 
 When a new IDL no longer produces a file, PolyGlue keeps the old file as retired and lists it under `retired` in the manifest. Pass `--cleanup-retired` to `generate` to delete retired files. A retired file you edited is never deleted.
 
@@ -93,7 +93,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 
 ## ⚙️ Target Settings
 
-Each block under `targets` turns on one language. An empty block such as `swift: {}` uses all defaults. The target names are `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `wasm`, `python` and `csharp`. The `wasm` target also writes the JavaScript module and TypeScript declarations.
+Each block under `targets` turns on one language. An empty block such as `swift: {}` uses all defaults. The target names are `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `flutter`, `wasm`, `python` and `csharp`. The `flutter` target needs a `dart` block, because its plugin exports the Dart package. The `wasm` target also writes the JavaScript module and TypeScript declarations.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -126,6 +126,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.dart.integer_profile` | `portable` | `portable` maps `int64` and `uint64` to `BigInt` on every platform. `native` maps `int64` to `int` for a package that only runs on native platforms, while `uint64` stays `BigInt`. |
 | `targets.dart.web` | `false` | Also generates the Dart Web implementation, which reaches the same WASM core through the generated JavaScript bundle. The package then compiles for native and Web through conditional exports. See [Dart Web](languages/dart.md#-dart-web). |
 | `targets.dart.implementations` | None | The Dart library that defines the classes the IDL names with `@dart.implementation`, as a path relative to the module YAML. It must sit in the `lib` folder of the app package, and the generated package depends on that package by path. Required when the module names a Dart implementation or has a Dart adapter for an external type. See [Named Implementations](languages/dart.md#-named-implementations). |
+| `targets.flutter.package` | The Dart package name plus `_flutter` | Name of the generated Flutter plugin, a lowercase Dart package name that differs from the Dart package. See [Flutter](languages/dart.md#-flutter). |
 | `targets.python.package` | The module name in snake_case | The Python package name. It must be snake_case and not a Python keyword. |
 | `targets.csharp.namespace` | The module name in PascalCase | C# namespace of the generated types. |
 | `targets.dart.include_prefix` | None | Writes the C header of the Dart bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Dart. |

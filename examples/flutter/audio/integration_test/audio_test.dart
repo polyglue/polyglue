@@ -1,11 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:polyglue_flutter_audio/audio_page.dart';
 import 'package:polyglue_flutter_audio/audio_session.dart';
 import 'package:polyglue_flutter_audio/owner_layers.dart';
+import 'package:polyglue_flutter_audio/second_engine.dart';
 import 'package:polyglue_flutter_audio/tone.dart';
-import 'package:playback/playback.dart';
+import 'package:playback_flutter/playback_flutter.dart';
 
 Future<void> _expectStatus(WidgetTester tester, String message) async {
   final expected = find.text(message);
@@ -29,6 +32,19 @@ Future<void> _expectProviders(WidgetTester tester, OwnerLayers layers, int basel
   }
 
   expect(layers.liveProviders, baseline, reason: 'Every layer released its provider after the slot was cleared');
+}
+
+// The second engine starts and ends in its own time, so the platform layer reads the slot until it shows the change.
+Future<void> _expectOwner(WidgetTester tester, SecondEngine engine, String? expected) async {
+  final elapsed = Stopwatch()..start();
+  var read = await engine.readOwner();
+
+  while (read != expected && elapsed.elapsed < const Duration(seconds: 30)) {
+    await tester.pump(const Duration(milliseconds: 20));
+    read = await engine.readOwner();
+  }
+
+  expect(read, expected);
 }
 
 Matcher _fails(PolyGlueStatus status) => throwsA(isA<PolyGlueError>().having((error) => error.status, 'status', status));
@@ -62,6 +78,30 @@ void main() {
     await reopened.pause();
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('A second engine sets a service, and its end clears only what it set', (tester) async {
+    final engine = SecondEngine();
+    addTearDown(engine.stop);
+    final owner = ServiceRegistry.get<PlaybackOwner>();
+    ServiceRegistry.set<AudioPlayer>(SilentPlayer());
+    addTearDown(ServiceRegistry.clear<AudioPlayer>);
+
+    for (var generation = 0; generation < 3; ++generation) {
+      expect(await engine.readOwner(), isNull, reason: 'Generation $generation starts with an empty slot');
+      await engine.start();
+      await _expectOwner(tester, engine, 'second engine');
+      expect(owner.owner(), 'second engine', reason: 'The first engine reaches the implementation of the second one');
+
+      await engine.stop();
+      await _expectOwner(tester, engine, null);
+      expect(owner.owner, _fails(PolyGlueStatus.missingService), reason: 'The engine that ended leaves its slot empty');
+      await ServiceRegistry.get<AudioPlayer>().pause();
+    }
+
+    ServiceRegistry.set<PlaybackOwner>(DartPlaybackOwner());
+    expect(await engine.readOwner(), 'dart', reason: 'The platform layer calls Dart on the main thread while no Dart code runs');
+    ServiceRegistry.clear<PlaybackOwner>();
+  }, skip: !(Platform.isAndroid || Platform.isIOS));
 
   testWidgets('C++, the platform and Dart take turns as the playback owner', (tester) async {
     final layers = OwnerLayers.open();

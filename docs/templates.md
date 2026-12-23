@@ -54,6 +54,7 @@ The render model is the set of variables, filters and macros a template family r
 | `java` | `java/...` | 1 |
 | `kotlin` | `kotlin/...` | 1 |
 | `dart` | `dart/...` | 1 |
+| `flutter` | `flutter/...` | 1 |
 | `csharp` | `csharp/...` | 1 |
 | `wasm` | `wasm/...` | 1 |
 | `python` | `python/...` | 1 |
@@ -162,6 +163,8 @@ Every template can also use these helpers:
 | `dart/variant.dart.jinja` | `dart` | One file per variant | `members`, `profile`, `record` |
 | `dart/web/bindings.dart.jinja` | `dart` | One file per module with `targets.dart.web` | `plan`, `web` |
 | `dart/web/interface.dart.jinja` | `dart` | One file per interface with `targets.dart.web` | `interface`, `profile`, `web` |
+| `flutter/barrel.dart.jinja` | `flutter` | One file per module | `plan`, `profile` |
+| `flutter/pubspec.yaml.jinja` | `flutter` | One file per module | `plan`, `profile` |
 | `java/binding.java.jinja` | `java` | One file per interface | `interface`, `profile` |
 | `java/callback-binding.java.jinja` | `java` | One file per callback | `interface`, `profile` |
 | `java/callback.java.jinja` | `java` | One file per callback | `interface`, `profile` |

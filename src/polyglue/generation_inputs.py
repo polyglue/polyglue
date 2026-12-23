@@ -11,6 +11,8 @@ from polyglue.source_discovery import discover_sources
 from polyglue.source_manifest import SourceManifest
 
 FORMAT = 1
+# Targets whose modules share one support package per project, so every module of the project decides where it is.
+PROJECT_TARGETS = frozenset({"dart", "flutter"})
 
 
 # Everything that can change generated output except the templates, which are known only after lookup. The fingerprint adds the template hashes.
@@ -20,6 +22,8 @@ class GenerationInputs:
     target: str
     targets: tuple[str, ...]
     settings: ConfigValue
+    modules: dict[str, ConfigValue]
+    selected: list[str]
     sources: list[str]
     dependencies: dict[str, dict[str, str]]
     support: str
@@ -31,8 +35,12 @@ class GenerationInputs:
         # The contents in their stable order, because a source may live outside the module folder, where its path depends on the machine.
         sources = [sha256(path.read_bytes()).hexdigest() for path in discover_sources(manifest.path, manifest.sources, excludes=manifest.excludes)]
         dependency_identities = {".".join(item.plan.module): {"header": item.header, "namespace": item.namespace, "public_api": PublicApi.digest(item.plan), "abi": sha256(item.inventory.document()).hexdigest()} for item in dependencies}
+        # A bundle names the packages and folders of the modules it uses, so their settings and places change its output.
+        whole = target in PROJECT_TARGETS
+        modules = manifest.invocation.identity(manifest.invocation.documents if whole else (item.plan.module for item in dependencies), manifest.path.parent)
+        selected = sorted(".".join(name) for name in manifest.invocation.selected) if whole else []
         external_types = {external.descriptor: external.digest for external in manifest.external_types}
-        return cls(generator_version, target, manifest.targets, manifest.document.value, sources, dependency_identities, GenerationInputs.support_identity(support), formatter, external_types or None)
+        return cls(generator_version, target, manifest.targets, manifest.document.value, modules, selected, sources, dependency_identities, GenerationInputs.support_identity(support), formatter, external_types or None)
 
     @staticmethod
     def support_identity(support: dict[str, bytes]) -> str:
@@ -46,7 +54,20 @@ class GenerationInputs:
         return GenerationInputs.support_identity({item.name: item.read_bytes() for item in files("polyglue").iterdir() if item.name.endswith((".py", ".lark"))})
 
     def fingerprint(self, templates: dict[str, dict[str, str]]) -> str:
-        document = {"format": FORMAT, "generator_version": self.generator_version, "generator": self.generator_identity(), "target": self.target, "targets": list(self.targets), "settings": self.settings, "sources": self.sources, "dependencies": self.dependencies, "support": self.support, "templates": templates}
+        document = {
+            "format": FORMAT,
+            "generator_version": self.generator_version,
+            "generator": self.generator_identity(),
+            "target": self.target,
+            "targets": list(self.targets),
+            "settings": self.settings,
+            "modules": self.modules,
+            "selected": self.selected,
+            "sources": self.sources,
+            "dependencies": self.dependencies,
+            "support": self.support,
+            "templates": templates,
+        }
 
         if self.formatter is not None:
             document["formatter"] = self.formatter

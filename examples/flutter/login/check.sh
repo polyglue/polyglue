@@ -3,6 +3,7 @@ set -eu
 
 example=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 repo=$(CDPATH='' cd -- "$example/../../.." && pwd -P)
+# The pubspec of the app reaches the generated plugin through a relative path, so the build folder is a folder of build/.
 work=${1:-"$repo/build/flutter-login"}
 . "$example/../target.sh"
 select_flutter_target "${2:-macos}"
@@ -15,21 +16,21 @@ if [ "$platform" = windows ]; then
 fi
 
 cd "$repo"
-uv run --locked polyglue generate --target dart --config examples/login/module.yaml --output "$work/bundle"
+uv run --locked polyglue generate --config examples/login/module.yaml
+bundle="$repo/examples/login/generated/dart"
 uv run --locked polyglue generate --target cpp --config examples/login/module.yaml --output "$work/cpp"
 native="$work/native"
 built="$native"
-# On Apple platforms CMake builds the app binary as a framework, and the build hook hands its library to Flutter, which bundles it as auth_native.framework again.
+# On Apple platforms CMake builds the app binary as a framework, and the generated plugin hands its library to Flutter, which bundles it as auth_native.framework again.
 library=auth_native.framework/auth_native
 staged=libauth_native.dylib
-assets="$work/app/native"
+assets="$work/app/native/$(flutter_binary_folder)"
 case "$platform" in
     android)
         native="$work/native-$architecture"
         built="$native"
         library=libauth_native.so
         staged=$library
-        assets="$assets/$architecture"
         ;;
     linux)
         library=libauth_native.so
@@ -42,25 +43,20 @@ case "$platform" in
         ;;
 esac
 
-configure_flutter_native_target -S examples/login -B "$native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp"
+configure_flutter_native_target -S examples/login -B "$native" -DPOLYGLUE_DART_BUNDLE="$bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp"
 cmake --build "$native" --config Release --parallel
 
 if [ ! -d "$work/app/$platform" ]; then
     flutter create --platforms="$platform" --empty --no-pub --project-name polyglue_flutter_login "$work/app"
-
-    if [ "$platform" = linux ]; then
-        link_flutter_linux_unwinder "$work/app"
-    fi
 fi
 
 if [ "$platform" = android ]; then
     align_flutter_android_ndk "$work/app"
 fi
 
-mkdir -p "$work/app/hook" "$work/app/integration_test" "$assets"
+mkdir -p "$work/app/integration_test" "$assets"
 cp "$example/pubspec.yaml" "$example/pubspec.lock" "$work/app/"
 cp "$example/lib/"*.dart "$repo/examples/login/login_session.dart" "$work/app/lib/"
-cp "$example/hook/build.dart" "$work/app/hook/"
 cp "$example/integration_test/login_test.dart" "$work/app/integration_test/"
 cp "$built/$library" "$assets/$staged"
 

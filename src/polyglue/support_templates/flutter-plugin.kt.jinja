@@ -1,0 +1,15 @@
+package polyglue.support.flutter
+
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import polyglue.support.PolyGlueBinary
+
+/**
+ * Opens the app binary through the class loader of the app before the first Dart code of an engine runs. Dart would open it without the JVM, and native code could then not reach the Kotlin and Java classes.
+ *
+ * The plugin keeps nothing for an engine. Each isolate owns its attachment, so an engine that ends clears only the services its own isolates set.
+ */
+class PolyGluePlugin : FlutterPlugin {
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) = PolyGlueBinary.load()
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) = Unit
+}

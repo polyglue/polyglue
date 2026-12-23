@@ -43,6 +43,7 @@ DIAGNOSTICS = (
     Diagnostic("EXTERNAL_TYPE_REPRESENTATION", ERROR, "The representation of an external type is missing or of the wrong kind", "Name a scalar, or a value type or interface of the same module as module.Name."),
     Diagnostic("EXTERNAL_TYPE_TARGET", ERROR, "An external type has no mapping for a target that is generated", "Add a mapping for the target to the descriptor, or expose the representation there."),
     Diagnostic("FLOAT_RANGE", ERROR, "A floating point literal is outside the range of its type", "Use a value the target type can represent."),
+    Diagnostic("FLUTTER_SUPPORT", ERROR, "The Flutter plugins of an app cannot share one support plugin", "Generate the modules from one project file, which gives them one support plugin."),
     Diagnostic("FORMATTER_FAILED", ERROR, "The configured formatter failed or timed out on the staged output", "Fix the formatter options or raise targets.<target>.formatter.timeout. Nothing was published."),
     Diagnostic("FORMATTER_MISSING", ERROR, "The configured formatter cannot be found or started", "Install the formatter or fix targets.<target>.formatter.command."),
     Diagnostic("GENERIC_OWNER", ERROR, "A generic parameter is used outside the declaration that owns it", "Use the parameter only inside its generic record."),

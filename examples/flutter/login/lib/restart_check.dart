@@ -1,4 +1,4 @@
-import 'package:auth/auth.dart';
+import 'package:auth_flutter/auth_flutter.dart';
 import 'package:flutter/widgets.dart';
 
 import 'restart_login_service.dart';

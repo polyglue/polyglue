@@ -1,6 +1,6 @@
 import 'dart:ui' show AppExitResponse;
 
-import 'package:auth/auth.dart';
+import 'package:auth_flutter/auth_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'login_page.dart';

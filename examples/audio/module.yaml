@@ -5,3 +5,7 @@ sources:
 targets:
   swift:
     module: Playback
+  dart: {}
+  flutter: {}
+  kotlin:
+    min_sdk: 24

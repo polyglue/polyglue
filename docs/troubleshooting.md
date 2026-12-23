@@ -198,7 +198,7 @@ You can also use a newer JDK, such as Corretto 17.0.21, which brings a current r
 
 The app prints `terminate called after throwing an instance of` and stops, even when the C++ code catches the exception. The Flutter engine for Linux exports some of the functions that unwind the stack, and they take the place of the ones in `libgcc_s`. The C++ runtime then works with two different unwinders.
 
-Add one line at the end of `linux/runner/CMakeLists.txt` in your Flutter app. The program then loads `libgcc_s` before the engine:
+The generated [Flutter plugin](languages/dart.md#-flutter) fixes this. An app that uses the Dart package without the plugin adds one line at the end of `linux/runner/CMakeLists.txt`. The program then loads `libgcc_s` before the engine:
 
 🧰 **CMake · Load the Unwinder of GCC First**
 

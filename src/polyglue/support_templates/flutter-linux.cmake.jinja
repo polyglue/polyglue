@@ -1,0 +1,3 @@
+# The Flutter engine exports a part of an unwinder, so the program loads the whole one of GCC first and C++ exceptions keep working.
+target_link_options(${BINARY_NAME} PRIVATE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+set(polyglue_flutter_bundled_libraries "" PARENT_SCOPE)

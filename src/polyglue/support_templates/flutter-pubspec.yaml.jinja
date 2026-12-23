@@ -1,0 +1,20 @@
+name: polyglue_flutter
+publish_to: none
+version: {{ version }}
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+dependencies:
+  code_assets: ^2.1.0
+  flutter:
+    sdk: flutter
+  hooks: ^2.2.0
+flutter:
+  plugin:
+    platforms:
+{% if profile.sources %}
+      android:
+        package: polyglue.support.flutter
+        pluginClass: PolyGluePlugin
+{% endif %}
+      linux:
+        ffiPlugin: true

@@ -286,7 +286,7 @@ Every language acts as a consumer and as a provider wherever its runtime permits
 | Swift | Native Apple adapter | async throws |
 | Python | CPython adapter | awaitable and async def |
 | Dart | Dart FFI or web adapter | Future |
-| Flutter | Dart bindings plus native plugin integration | Future |
+| Flutter | Dart bindings plus native plugin integration | Implemented on Android, iOS, macOS, Linux, Windows and the web |
 | C# | .NET interop | Task |
 | JavaScript | WebAssembly and JS adapter | Promise |
 | TypeScript | JS implementation plus type declarations | Promise |
@@ -1321,7 +1321,7 @@ targets:
 | `excludes` | `[]` | Accepted |
 | `dependencies.<alias>.path` | No default, required per entry | Accepted |
 | `dependencies.<alias>.version` | No constraint | Accepted |
-| `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `wasm`, `python` and `csharp`. `flutter`, `javascript` and `typescript` blocks are planned |
+| `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `flutter`, `wasm`, `python` and `csharp`. A `flutter` block needs a `dart` block. `javascript` and `typescript` blocks are planned |
 | `targets.<id>.output` | `generated/<target>` relative to the manifest. Plain directory names inside the module directory only. The CLI `--output` overrides it | Accepted |
 | `targets.c.prefix` | The module segments in snake_case, joined by `_`. It prefixes every C ABI symbol, so it applies to every target of the module. `polyglue` and every prefix that starts with `polyglue_` are reserved for the support library | Accepted |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | Files at the output root | Accepted. Publishes `include/<prefix>/<module>.h` and `.hpp` umbrella headers, with the declaration headers in `include/<prefix>/<module>/` |
@@ -1340,7 +1340,7 @@ targets:
 | `targets.dart.web` | `false` | Accepted. `true` also generates Dart Web over the JavaScript bundle |
 | `targets.dart.implementations` | None | Accepted. A Dart library inside the `lib` folder of a package, relative to the module YAML |
 | `targets.wasm.implementations` | None | Accepted. An ESM package name or relative path, resolved from the generated JavaScript |
-| `targets.flutter.package` | Dart package name plus `_flutter` | Planned |
+| `targets.flutter.package` | Dart package name plus `_flutter` | A lowercase Dart package name that differs from the Dart package, `polyglue_flutter` and `polyglue_support` |
 | `targets.python.package` | Module name in snake_case | Accepted |
 | `targets.csharp.namespace` | Module name in PascalCase | Accepted. `targets.csharp.assembly` is planned |
 | `targets.wasm.module` | Module name in kebab-case | Accepted. The ESM specifier that importing modules write |
@@ -1456,7 +1456,7 @@ The `targets` mapping declares the module's targets and holds their settings. An
 - The CLI chooses only the configuration path, the target and the output directory. Every other setting lives in YAML.
 - Internal bridge representations never imply a public target.
 
-Target IDs are `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `python`, `dart`, `flutter`, `csharp`, `javascript`, `typescript` and `wasm`. The current generator implements `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `dart`, `python`, `csharp` and `wasm`, where `wasm` also emits the JavaScript module and TypeScript declarations.
+Target IDs are `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `python`, `dart`, `flutter`, `csharp`, `javascript`, `typescript` and `wasm`. The current generator implements `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `dart`, `flutter`, `python`, `csharp` and `wasm`, where `wasm` also emits the JavaScript module and TypeScript declarations.
 
 ### 6.9 The app binary
 
@@ -2195,7 +2195,7 @@ The generation input fingerprint covers the generator and schema version, the co
 - Identical output and an identical manifest are not rewritten, so bytes and timestamps are preserved.
 - A target filter generates or verifies a shared artifact only as a whole. It never marks unselected plans complete or erases their ownership.
 
-Status: `generate` records an input fingerprint over the generator version and format, the target and declared target set, the module's effective settings, its relative source inventory with content hashes, the header, namespace, public API digest and ABI hash of every dependency, the support resource identity and the source and hash of every loaded template. Before rendering, it re-resolves every template the previous manifest recorded, and it reuses the output without rendering or writing when the fingerprint matches and every owned file is intact, with no unowned entry or pending backup. A changed dependency name changes its public API digest and invalidates the importing plan. External descriptor metadata and formatter identity join the fingerprint when those features exist.
+Status: `generate` records an input fingerprint over the generator version and format, the target and declared target set, the module's effective settings, the settings and relative place of every module it depends on, or of every module of the project and the selected modules for Dart and Flutter, whose modules share one support package, its relative source inventory with content hashes, the header, namespace, public API digest and ABI hash of every dependency, the support resource identity and the source and hash of every loaded template. Before rendering, it re-resolves every template the previous manifest recorded, and it reuses the output without rendering or writing when the fingerprint matches and every owned file is intact, with no unowned entry or pending backup. A changed dependency name changes its public API digest and invalidates the importing plan. External descriptor metadata and formatter identity join the fingerprint when those features exist.
 
 ### 10.4 Output ownership and publication
 
@@ -3065,7 +3065,7 @@ interface Downloader {
 
 - A plain callback is synchronous even when it returns void. It runs inline on an allowed domain, may use borrowed parameters during the call and never dispatches and waits.
 - An async callback completes through the same contract as an async method, may dispatch to its owner and retains arguments until execution ends. Borrowed views are never queued.
-- A synchronous callback is never turned into fire-and-forget work. A native thread that calls a Dart implementation or callback queues the call for the isolate and waits for its result, the pattern ffigen uses for blocking Objective-C blocks, so every return type and failure reaches the caller. The isolate thread itself calls inline and never waits on its own queue. While it waits for the result of a call to another isolate, it runs the synchronous calls queued to itself, so two isolates that call each other never wait forever. Async operations stay queued for its event loop, and an isolate that ended fails the call with `CLOSED_CONTEXT`. Code that holds the isolate inside a synchronous native call while that call waits for the same worker thread deadlocks, as it would with any thread-bound runtime.
+- A synchronous callback is never turned into fire-and-forget work. A native thread that calls a Dart implementation or callback queues the call for the isolate and waits for its result, the pattern ffigen uses for blocking Objective-C blocks, so every return type and failure reaches the caller. The isolate thread itself calls inline and never waits on its own queue. That includes a thread the isolate is pinned to, such as the main thread of a Flutter app: while the thread runs no Dart code, or runs another isolate inside a native call, it enters the isolate for the call and then runs the previous one again, as ffigen does. A finalizer or a leaf call on that thread cannot run Dart code and fails with `INVALID_STATE`. While it waits for the result of a call to another isolate, it runs the synchronous calls queued to itself, so two isolates that call each other never wait forever. Async operations stay queued for its event loop, and an isolate that ended fails the call with `CLOSED_CONTEXT`. Code that holds the isolate inside a synchronous native call while that call waits for the same worker thread deadlocks, as it would with any thread-bound runtime.
 - Failure goes to the invoker. The bridge never ignores or retries.
 - In the example, the Kotlin provider may await each Dart progress completion to keep order without blocking the isolate.
 
@@ -3832,6 +3832,8 @@ final users = await repo.findAll();
 ```
 
 ### 15.10 Flutter integration
+
+Status: `targets.flutter` generates one plugin per module, a pubspec and `lib/<package>.dart`, which exports the Dart package of the module and declares no model of its own. All plugins of an app depend on one support plugin, `polyglue_flutter`, which the first module by name without Flutter dependencies owns. Its build hook bundles the app binary for Android, iOS, macOS, Linux and Windows from the folder that the app names in `hooks.user_defines.polyglue_flutter.binaries`, by operating system and architecture, and a missing file fails the build with its path. Without the setting, the app bundles the binary itself. On Android, the support plugin is one library that compiles the JVM support and the Java and Kotlin sources of every module of the invocation, because the Kotlin support is internal to its Gradle module, and it opens the binary with `System.loadLibrary` when an engine attaches, before Dart runs. On Linux, its CMake file links `libgcc_s` before the engine, so C++ exceptions keep working. Apple hosts compile Swift and Objective-C into the app binary, and Windows needs only the bundled library. On the web, the app serves the files of `PolyGlue.load()` from its `web` folder. The plugin keeps no state for an engine: each isolate owns the attachment that its first call opens, and the end of the isolate closes it, so an engine that ends clears only the services its isolates set. `examples/flutter/audio` starts and ends a second engine three times on Android and iOS while a service of the first engine stays, and no primary call uses a MethodChannel. A module with Java or Kotlin that reaches the support plugin of another module is generated from one project file, or generation fails with `FLUTTER_SUPPORT`.
 
 Flutter reuses the generated Dart contracts and emits plugin integration: pubspec, `lib`, Android Gradle and JNI, iOS and macOS Apple integration, Windows and Linux CMake and a web adapter as selected. The plugin owns runtime initialization and attachment tokens, not all application services. One public Dart API is exposed with platform adapters and the portable integer profile whenever Web is selected. Selecting a different adapter never changes a dependency's public signatures.
 

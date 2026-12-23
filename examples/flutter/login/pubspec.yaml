@@ -4,13 +4,17 @@ version: 0.0.1+1
 environment:
   sdk: ">=3.14.0 <4.0.0"
 dependencies:
-  code_assets: 2.1.0
-  hooks: 2.2.0
   flutter:
     sdk: flutter
   material_ui: 1.11.1
   auth:
-    path: ../bundle/dart
+    path: ../../../examples/login/generated/dart/dart
+  auth_flutter:
+    path: ../../../examples/login/generated/flutter/flutter
+hooks:
+  user_defines:
+    polyglue_flutter:
+      binaries: native
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:

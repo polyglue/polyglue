@@ -17,9 +17,11 @@ select_flutter_target() {
             platform=macos
             deployment=15.0
             deployment_setting=MACOSX_DEPLOYMENT_TARGET
+            architecture=$(uname -m)
             ;;
         linux | windows)
             platform=$device
+            architecture=$(uname -m)
             ;;
         *)
             platform=ios
@@ -60,9 +62,18 @@ align_flutter_android_ndk() {
     fi
 }
 
-# The Flutter engine exports a part of an unwinder, so the program loads the whole one of GCC first and C++ exceptions keep working.
-link_flutter_linux_unwinder() {
-    printf '\n%s\n' 'target_link_options(${BINARY_NAME} PRIVATE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")' >>"$1/linux/runner/CMakeLists.txt"
+# The support plugin finds the app binary of each platform and architecture in this folder, below the one the pubspec of the app names.
+flutter_binary_folder() {
+    case "$architecture" in
+        aarch64) binary_architecture=arm64 ;;
+        x86_64) binary_architecture=x64 ;;
+        *) binary_architecture=$architecture ;;
+    esac
+
+    case "$platform" in
+        ios) printf 'ios/iphonesimulator/%s' "$binary_architecture" ;;
+        *) printf '%s/%s' "$platform" "$binary_architecture" ;;
+    esac
 }
 
 select_flutter_xcode_deployment() {

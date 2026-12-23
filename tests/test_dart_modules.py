@@ -101,6 +101,21 @@ def test_every_dart_module_of_a_project_uses_one_support_package(tmp_path):
     assert "polyglue_support:\n    path: ../dart-support\n" in read(tmp_path / "catalog/generated/dart/dart/pubspec.yaml")
 
 
+def test_a_new_owner_of_the_support_package_reaches_every_module(tmp_path):
+    for name in ("shop", "audio", "account"):
+        module(tmp_path, name, "record Entry { name: string; }", "{}")
+
+    project = tmp_path / "polyglue.yaml"
+
+    for names in (("shop", "audio"), ("shop", "audio", "account")):
+        project.write_text(f"project: {{name: app}}\nmodules: [{', '.join(f'{name}/module.yaml' for name in names)}]\n", encoding="utf-8")
+        compiler = Compiler.from_file(project)
+        compiler.generate("dart", compiler.prepare_output("dart", ("shop",)), module=("shop",))
+
+    # No input of the shop module changed, but its package names the folder of the first module.
+    assert "path: ../../../../account/generated/dart/dart-support\n" in read(tmp_path / "shop/generated/dart/dart/pubspec.yaml")
+
+
 def test_the_project_support_package_lists_the_script_of_every_dart_web_module(tmp_path):
     module(tmp_path, "atlas", "record Place { name: string; }", "{package: atlas, include_prefix: atlas, web: true}")
     module(tmp_path, "journal", "import atlas.Place; record Visit { place: Place; }", "{package: journal, web: true}", "dependencies: {atlas: {path: ../atlas/module.yaml}}\n")

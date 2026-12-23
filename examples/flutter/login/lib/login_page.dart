@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:auth/auth.dart';
+import 'package:auth_flutter/auth_flutter.dart';
 
 final class LoginPage extends StatefulWidget {
   const LoginPage({required this.login, super.key});

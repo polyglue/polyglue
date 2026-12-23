@@ -2,15 +2,17 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (7 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (1 task) | TESTING (0 tasks) | DONE (222 tasks, 30 days) |
+| TODO (5 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (1 task) | TESTING (0 tasks) | DONE (224 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
+| — | — | — | — | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
+| — | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
+| — | — | — | — | — | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 |
@@ -3744,10 +3746,12 @@ One public Dart API should work on native and Web (sections 2, 5 and 15).
 ### KB-462
 
 - **Title:** Add the Flutter target with generated plugin metadata
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
+- **Finished:** 2026-12-23
+- **Progress:** The generated plugin exports the Dart package, and one support plugin per app bundles the app binary and links the GCC unwinder on Linux. The login and audio apps use it and passed on macOS, including the hot restart. The Linux link option passed in a container. Android, iOS, Linux and Windows run in `flutter.yml`.
 
 #### Description
 
@@ -3755,9 +3759,9 @@ Accept `targets.flutter` and generate a plugin that re-exports the Dart API (sec
 
 #### Acceptance criteria
 
-- [ ] `targets.flutter.package` defaults to the Dart package plus `_flutter`.
-- [ ] The plugin re-exports the Dart API without duplicating models.
-- [ ] The Flutter example uses the generated plugin.
+- [x] `targets.flutter.package` defaults to the Dart package plus `_flutter`.
+- [x] The plugin re-exports the Dart API without duplicating models.
+- [x] The Flutter example uses the generated plugin.
 
 #### Attachments
 
@@ -3766,20 +3770,22 @@ Accept `targets.flutter` and generate a plugin that re-exports the Dart API (sec
 ### KB-463
 
 - **Title:** Generate Flutter platform glue with engine-scoped attachments
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 8
+- **Finished:** 2026-12-23
+- **Progress:** The support plugin compiles the JVM support and sources of every module on Android and opens the app binary when an engine attaches. Isolates own their attachments, so the plugin keeps no token. Native code on the thread an isolate is pinned to, and another engine on the same thread, now enter the isolate instead of failing with `INVALID_STATE`, which the new `dart-visit` native test covers under ASan and UBSan. The audio app starts and ends a second engine three times and passed on an Android emulator and an iPhone simulator. The journal app uses the plugins in Chromium.
 
 #### Description
 
-The Flutter examples are wired by hand today (section 15). Depends on [KB-462](#kb-462) and [KB-442](#kb-442).
+The Flutter examples were wired by hand (section 15). Depends on [KB-462](#kb-462) and [KB-442](#kb-442).
 
 #### Acceptance criteria
 
-- [ ] The plugin owns attachment tokens and the Android, Apple, Windows, Linux and Web glue.
-- [ ] No primary call uses MethodChannel.
-- [ ] Plugin detach and multiple engines clean up only their generation.
+- [x] The plugin supplies the Android, Apple, Windows, Linux and Web integration, and each isolate owns its attachment.
+- [x] No primary call uses MethodChannel.
+- [x] Plugin detach and multiple engines clean up only their generation.
 
 #### Attachments
 

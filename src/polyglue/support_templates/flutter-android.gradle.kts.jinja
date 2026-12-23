@@ -1,0 +1,37 @@
+plugins {
+    id("com.android.library")
+}
+
+android {
+    namespace = "polyglue.support.flutter"
+    compileSdk = 36
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        minSdk = {{ profile.min_sdk }}
+    }
+
+    sourceSets {
+        getByName("main") {
+            java.srcDirs("src/main/kotlin")
+{% for folder in profile.sources %}
+            java.srcDirs("{{ folder }}")
+{% endfor %}
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    // The generated Kotlin exposes Flow and suspend functions, so every plugin and the app see the coroutines.
+    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+}

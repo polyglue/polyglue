@@ -42,6 +42,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `EXTERNAL_TYPE_REPRESENTATION` | error | The representation of an external type is missing or of the wrong kind. | Name a scalar, or a value type or interface of the same module as module.Name. |
 | `EXTERNAL_TYPE_TARGET` | error | An external type has no mapping for a target that is generated. | Add a mapping for the target to the descriptor, or expose the representation there. |
 | `FLOAT_RANGE` | error | A floating point literal is outside the range of its type. | Use a value the target type can represent. |
+| `FLUTTER_SUPPORT` | error | The Flutter plugins of an app cannot share one support plugin. | Generate the modules from one project file, which gives them one support plugin. |
 | `FORMATTER_FAILED` | error | The configured formatter failed or timed out on the staged output. | Fix the formatter options or raise targets.<target>.formatter.timeout. Nothing was published. |
 | `FORMATTER_MISSING` | error | The configured formatter cannot be found or started. | Install the formatter or fix targets.<target>.formatter.command. |
 | `GENERIC_OWNER` | error | A generic parameter is used outside the declaration that owns it. | Use the parameter only inside its generic record. |

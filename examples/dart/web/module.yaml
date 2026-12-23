@@ -9,3 +9,4 @@ targets:
   wasm: {}
   dart:
     web: true
+  flutter: {}

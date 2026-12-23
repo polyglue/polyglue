@@ -610,7 +610,7 @@ def test_rejects_wrong_targets_empty_selection_and_ambiguous_module_choice(tmp_p
     first = tmp_path / "first"
     config = project(first)
     with pytest.raises(SemanticError) as raised:
-        Compiler.from_file(config).validate("flutter")
+        Compiler.from_file(config).validate("ruby")
     assert raised.value.code == "TARGET_UNSUPPORTED"
 
     (first / "main.idl").unlink()

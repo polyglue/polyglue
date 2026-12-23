@@ -1,6 +1,6 @@
 # Sign in from Flutter
 
-The sign-in form calls the generated `LoginService`. A C++ provider posts the credentials to a loopback HTTP API. The service returns a session or a typed login error.
+The sign-in form calls the generated `LoginService`. A C++ provider posts the credentials to a loopback HTTP API. The service returns a session or a typed login error. The app uses the generated `auth_flutter` plugin, which exports the Dart API and bundles the native library.
 
 ```text
 Flutter → Dart FFI → C++ LoginService → HTTP API

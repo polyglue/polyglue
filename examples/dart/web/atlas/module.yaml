@@ -11,3 +11,4 @@ targets:
   dart:
     include_prefix: app/atlas
     web: true
+  flutter: {}

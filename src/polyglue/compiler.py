@@ -12,6 +12,8 @@ from polyglue.dart_implementations import DartImplementations
 from polyglue.dart_profile import DartProfile
 from polyglue.dart_web import DartWebProfile
 from polyglue.file_header import FileHeader
+from polyglue.flutter_plugins import FlutterPlugins
+from polyglue.flutter_profile import FlutterProfile
 from polyglue.formatting import Formatting
 from polyglue.generated_output import publish_native, reusable_manifest
 from polyglue.generation_inputs import GenerationInputs
@@ -42,6 +44,9 @@ from polyglue.swift_profile import swift_arena_values, swift_argument, swift_cal
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
+# The one support plugin of a Flutter app, which every generated plugin depends on.
+FLUTTER_SUPPORT = {"flutter-support/pubspec.yaml": "flutter-pubspec.yaml.jinja", "flutter-support/hook/build.dart": "flutter-hook.dart.jinja", "flutter-support/linux/CMakeLists.txt": "flutter-linux.cmake.jinja"}
+FLUTTER_ANDROID_SUPPORT = {"flutter-support/android/build.gradle.kts": "flutter-android.gradle.kts.jinja", "flutter-support/android/src/main/kotlin/polyglue/support/flutter/PolyGluePlugin.kt": "flutter-plugin.kt.jinja"}
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
 # The targets whose adapters convert values but no reference to an interface.
@@ -122,13 +127,20 @@ class Compiler:
 
     # A Dart module that does not own the support package depends on the package of its owner, so its bundle carries no copy of its own. The files that name the app binary belong to the support, so their templates are not part of the template catalog and no override reaches them.
     @staticmethod
-    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str) -> dict[str, bytes]:
+    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str) -> dict[str, bytes]:
+        environment = Environment(loader=PackageLoader("polyglue", "support_templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
+
+        # The plugin runs no native code of its own, because the Dart package carries the support sources.
+        if isinstance(profile, FlutterProfile):
+            android = FLUTTER_ANDROID_SUPPORT if profile.sources else {}
+            templates = FLUTTER_SUPPORT | android if profile.owns_support else {}
+            return {name: environment.get_template(template).render(binary=binary, version=version("polyglue"), profile=profile).encode("utf-8") for name, template in templates.items()}
+
         files = load_native_support(span, target=target)
 
         if isinstance(profile, DartProfile) and not profile.owns_support:
             return {name: contents for name, contents in files.items() if not name.startswith("dart-support/")}
 
-        environment = Environment(loader=PackageLoader("polyglue", "support_templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
         scripts = profile.scripts if isinstance(profile, DartProfile) else {}
         named = {name: environment.get_template(template).render(binary=binary, scripts=scripts).encode("utf-8") for name, template in BINARY_FILES.get(target, {}).items()}
         return files | named
@@ -213,7 +225,10 @@ class Compiler:
             )
             raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. Set targets.{language}.expose_representation in its descriptor to use the representation there.", span)
 
-    def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
+    def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
+        if target == "flutter":
+            return self.prepare_flutter(module, output)
+
         span = self.config_span()
 
         if target not in {"c", "cpp", "dart", "swift", "java", "kotlin", "objc", "wasm", "python", "csharp"}:
@@ -291,7 +306,7 @@ class Compiler:
 
         if target == "dart":
             packages: dict[tuple[str, ...], DartProfile] = {}
-            folders = {name: manifests[name].path.parent.joinpath(*manifests[name].output(target).split("/")).resolve() for name in cache}
+            folders = {name: manifests[name].folder(target) for name in cache}
 
             # Each dependency package lives in that module's configured Dart output, and the support package comes from the modules without Dart dependencies. The cache holds a dependency before the modules that import it.
             def support_folder(name: tuple[str, ...]) -> Path:
@@ -301,7 +316,7 @@ class Compiler:
             for name, item in cache.items():
                 packages[name] = DartProfile(item.plan, span, package=manifests[name].dart_package, imports=dict(packages), header=self.c_include(manifests[name], target), integer_profile=manifests[name].dart_integer_profile)
 
-            folder = (output if output is not None else manifest.path.parent.joinpath(*manifest.output(target).split("/"))).resolve()
+            folder = (output if output is not None else manifest.folder(target)).resolve()
             located = {packages[item.module].package: Path(relpath(folders[item.module] / "dart", folder / "dart")).as_posix() for item in plan.imports}
 
             # An invocation that generates every module it reaches, such as a project, gives all of them the support package of one owner, a module without dependencies first by name. A module whose dependencies are generated on their own uses the support package of their root.
@@ -309,7 +324,7 @@ class Compiler:
                 candidates = {name for name, item in manifests.items() if "dart" in item.targets} | {manifest.name}
                 owner = min(candidates, key=lambda name: (bool(manifests[name].dependencies), name))
                 owns_support = owner == manifest.name
-                owner_folder = folder if owns_support else manifests[owner].path.parent.joinpath(*manifests[owner].output(target).split("/")).resolve()
+                owner_folder = folder if owns_support else manifests[owner].folder(target)
                 support_package = owner_folder / "dart-support"
                 served = [name for name in candidates if manifests[name].dart_web]
             else:
@@ -381,6 +396,20 @@ class Compiler:
 
         return plan, span, profile, manifest, dependencies, analysis
 
+    # The plugin has the names and checks of the Dart package it exports, so it is planned from the Dart target.
+    def prepare_flutter(self, module: tuple[str, ...] | None, output: Path | None) -> tuple[NativePlan, SourceSpan, FlutterProfile, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
+        _, manifests, selected = load_source_config(self.config)
+        manifest = manifests[self.select(selected, module)]
+
+        if "flutter" not in manifest.targets:
+            raise SemanticError("TARGET_UNSUPPORTED", f"Declare targets.flutter and targets.dart in the module YAML of {'.'.join(manifest.name)} to generate its Flutter plugin", self.config_span())
+
+        plan, span, dart, _, dependencies, analysis = self.prepare("dart", manifest.name)
+        assert isinstance(dart, DartProfile)
+        folder = (output if output is not None else manifest.folder("flutter")).resolve()
+        profile = FlutterPlugins(manifests, selected, span).profile(manifest, dart, folder)
+        return plan, span, profile, manifest, dependencies, analysis
+
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False, cleanup_retired: bool = False) -> tuple[str, ...]:
         plan, span, profile, manifest, dependencies, analysis = self.prepare(target, module, output)
         support = Compiler.support(target, span, profile, manifest.binary)
@@ -427,7 +456,7 @@ class Compiler:
             "templates": templates,
             "support": {"files": len(support), "sha256": inputs.support},
             "public_api": PublicApi.digest(plan),
-            "abi": sha256(files["polyglue-abi.json"]).hexdigest(),
+            "abi": sha256(files["polyglue-abi.json"]).hexdigest() if target != "flutter" else None,
             "generic_owners": owners,
             "capabilities": PublicApi.capabilities(plan),
             "external_types": {external.name: external.manifest_entry() for external in manifest.external_types},
@@ -540,7 +569,10 @@ class Compiler:
         plans = {"h": unit.plan, "hpp": public}
         return {f"{path}.{extension}": environment.get_template(f"native/declarations.{extension}.jinja").render({**scope, "plan": plans[extension]}, c_header=f'"{unit.name}.h"', statics=statics).encode("utf-8") for extension in extensions}
 
-    def render(self, target: str, plan: NativePlan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
+    def render(self, target: str, plan: NativePlan, profile: CsharpProfile | DartProfile | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
+        if isinstance(profile, FlutterProfile):
+            return profile.render(environment, plan)
+
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
         external = {native_type.identity: dependency.namespace for dependency in dependencies for item in plan.imports if item.module == dependency.plan.module for native_type in item.types}
