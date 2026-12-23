@@ -25,7 +25,7 @@ class WeakRef {
    public:
     WeakRef() = default;
 
-    // Only a reference that crosses as a provider can be weakened, such as a reference received from another language or a wrapped local provider.
+    // Only a reference that crosses as a provider can be weakened, such as a reference received from another language or a wrapped local provider. A service reference gives the implementation its slot holds now.
     explicit WeakRef(const std::shared_ptr<T>& strong) {
         const auto* proxy = dynamic_cast<const detail::ProviderProxy*>(strong.get());
 

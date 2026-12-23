@@ -2834,6 +2834,7 @@ Any future unsafe allocation must block reads until all bytes are initialized. U
 | Released | Cleanup acknowledged |
 
 - Weak upgrade pins only an Alive resource with a live strong count. A last release racing with access waits for the last lease.
+- Weakening a service reference names the implementation its slot holds at that moment, created first when the IDL names one, so a later set or clear never moves the weak reference, and an empty slot fails like a call through it.
 - A closing host's resource keeps inert wrappers with access revoked. A destroyed host can make cleanup irrecoverable, reported distinctly, never as Released. Native memory with an independent deleter may survive.
 - Library code, function tables, deleters and trampolines stay leased through every dependent owner and execution. No unload while dependent code can run. External forced unload is unsupported.
 

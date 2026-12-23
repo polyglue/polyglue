@@ -524,10 +524,18 @@ Status Runtime::retain(detail::Token owner, detail::Token& retained) {
     return Status::Ok;
 }
 
+// A weak reference names one implementation, so a service reference gives the one its slot holds now, which the first call through the slot would create.
 Status Runtime::weaken(detail::Token owner, detail::Token& weak) {
+    const auto created = createService(owner, nullptr);
+
+    if (created != Status::Ok) {
+        return created;
+    }
+
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Provider> provider;
-    const auto status = findProvider(owner, TicketKind::provider, provider);
+    const auto dynamic = check(owner, TicketKind::service) == Status::Ok;
+    const auto status = dynamic ? findCallable(owner, provider) : findProvider(owner, TicketKind::provider, provider);
 
     if (status != Status::Ok) {
         return status;

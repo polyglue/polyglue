@@ -289,7 +289,7 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_create(polyglue_tok
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_retain(polyglue_token owner, polyglue_token* retained, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_release(polyglue_token owner, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_lease(polyglue_token owner, uint32_t flags, polyglue_token* lease, polyglue_error_details** details);
-/* A weak reference names a provider without keeping it alive. An upgrade sets present to 1 and returns a new owner, or sets it to 0 once every owner has gone. */
+/* A weak reference names a provider without keeping it alive. Weakening a service reference names the implementation its slot holds at that moment, and an empty slot fails like a call through it. An upgrade sets present to 1 and returns a new owner, or sets it to 0 once every owner has gone. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_weaken(polyglue_token owner, polyglue_token* weak, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_upgrade(polyglue_token weak, polyglue_token* owner, uint32_t* present, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_retain(polyglue_token weak, polyglue_token* retained, polyglue_error_details** details);
