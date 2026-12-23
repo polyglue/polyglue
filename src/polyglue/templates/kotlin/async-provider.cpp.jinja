@@ -20,10 +20,9 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ ("provide_" ~ provided_suffix) |
     ::polyglue::abi::ErrorDetails* details = nullptr;
     const auto status = provider->call({{ operation_index }}, input, output, {{ input_refs }}, 0, send, receive, &completion, &execution, &details, "{{ operation_label }}");
 
-    // The JVM describes a call whose arguments it cannot read, and the operation that failed carries that description.
+    // The JVM describes a call whose arguments it cannot read, and the operation that failed carries that description. The runtime then ends the refused operation as it ends any other.
     if (details != nullptr) {
         fail_{{ provided_suffix }}(completion, status, details);
-        return ::polyglue::Status::Ok;
     }
 
     return status;

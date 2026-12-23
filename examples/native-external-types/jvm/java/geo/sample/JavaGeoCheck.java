@@ -14,6 +14,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
+import polyglue.support.ServiceRegistry;
 
 // Java calls the C++ location service with the app's own GeoPoint and implements a tracker that C++ calls, each side converting through its adapter.
 public final class JavaGeoCheck {
@@ -56,6 +57,9 @@ public final class JavaGeoCheck {
         // The adapter refuses the length before the courier runs, and C++ reads which operation failed and why.
         check(TripPlanner.send(CompletableFuture::completedFuture, 1000.0).isEmpty(), "a delivered parcel");
         check(TripPlanner.send(CompletableFuture::completedFuture, 50_000_000.0).equals("geo.Courier.deliver|conversion|The distance is longer than the equator"), "the details of a delivery longer than the equator");
+
+        // The JVM closes only when native code holds none of its objects, so neither the odometers nor the couriers of a refused call stay behind.
+        ServiceRegistry.close(10_000L);
     }
 
     private static ExecutionException failure(Future<?> pending) throws InterruptedException {
