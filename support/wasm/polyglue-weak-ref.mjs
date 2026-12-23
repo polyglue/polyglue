@@ -1,8 +1,9 @@
 import { PolyGlueError } from "./polyglue-error.mjs";
 import { PolyGlueStatus } from "./polyglue-status.mjs";
 
-// Only the support code creates PolyGlueWeakRef. Every module of an app has its own support copy, so the states live on the global object and a weak reference from one module crosses through another.
-const creation = globalThis.Symbol("PolyGlueWeakRef");
+// Only the support code creates PolyGlueWeakRef. Every module of an app has its own support copy, so the first one defines the class for all of them, the states live on the global object and a weak reference from one module crosses through another.
+const classKey = globalThis.Symbol.for("polyglue.weak-class");
+const creation = globalThis.Symbol.for("polyglue.weak-creation");
 const statesKey = globalThis.Symbol.for("polyglue.weak");
 globalThis[statesKey] ??= new globalThis.WeakMap();
 const states = globalThis[statesKey];
@@ -23,7 +24,7 @@ function stateOf(value) {
  *
  * The garbage collector releases the weak ticket when nothing uses this object. Call release() to free it at once, which never affects the implementation.
  */
-export class PolyGlueWeakRef {
+globalThis[classKey] ??= class PolyGlueWeakRef {
     constructor(key, bridge, token, open) {
         if (key !== creation) {
             throw new globalThis.TypeError("Create a PolyGlueWeakRef with the weaken function of an interface");
@@ -54,7 +55,9 @@ export class PolyGlueWeakRef {
     release() {
         stateOf(this).token?.release();
     }
-}
+};
+
+export const PolyGlueWeakRef = globalThis[classKey];
 
 // A weak reference to the implementation an owning token names. Generated code calls it from the weaken function of an interface.
 export function weakenReference(bridge, token, open) {

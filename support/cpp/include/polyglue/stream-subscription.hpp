@@ -4,6 +4,8 @@
 #include <polyglue/stream.h>
 
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <polyglue/error-details-abi.hpp>
 #include <polyglue/runtime-call.hpp>
@@ -85,7 +87,24 @@ class StreamSubscription {
         }
     }
 
+    // Calls ready once when next has an answer, so a reader without a thread, as in WebAssembly, reads then instead of waiting in next. It requests one item itself when no earlier request is outstanding. It runs at once when the answer is already there, and it must not throw.
+    void watch(std::function<void()> ready) {
+        if (outstandingDemand == 0) {
+            request(1);
+        }
+
+        auto owned = std::make_unique<std::function<void()>>(std::move(ready));
+        abi::Notification notification{owned.get(), StreamSubscription::notify, StreamSubscription::forget};
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_stream_watch(storedSubscription, &notification, runtime.details()));
+        (void)owned.release();
+    }
+
    private:
+    static void POLYGLUE_CALL notify(void* data) noexcept { (*static_cast<std::function<void()>*>(data))(); }
+
+    static void POLYGLUE_CALL forget(void* data) noexcept { const std::unique_ptr<std::function<void()>> owned(static_cast<std::function<void()>*>(data)); }
+
     friend class StreamSource<T, Traits>;
 
     struct EventGuard {

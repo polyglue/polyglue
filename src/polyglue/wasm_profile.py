@@ -344,16 +344,16 @@ class WasmProfile:
 
         return "bigint" if TYPES[native_type.c_name][0] == 64 else "number"
 
-    # A returned interface reference is a proxy that the caller may release before the garbage collector does.
-    def js_result_type(self, native_type: NativeType) -> str:
+    # A returned interface reference is a proxy that the caller may release before the garbage collector does. A JavaScript implementation returns its own object, which needs no release.
+    def js_result_type(self, native_type: NativeType, *, implemented: bool = False) -> str:
         if native_type.interface:
-            return f"{native_type.cpp_name} & {{ release(): void }}"
+            return f"{native_type.cpp_name} & {{ {'release?' if implemented else 'release'}(): void }}"
 
         return self.js_type(native_type)
 
     # An async operation answers with a promise of its result.
-    def js_operation_type(self, operation: NativeOperation) -> str:
-        result = self.js_result_type(operation.result)
+    def js_operation_type(self, operation: NativeOperation, *, implemented: bool = False) -> str:
+        result = self.js_result_type(operation.result, implemented=implemented)
         return f"globalThis.Promise<{result}>" if operation.async_contract else result
 
     # The adapter converts a value of an adapted external type, and a failure it throws becomes a PolyGlueError with the conversionFailed status.

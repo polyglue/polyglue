@@ -528,7 +528,7 @@ final left = service.remaining(leg, const Distance(400.0));
 
 ### 🟨 JavaScript and TypeScript
 
-Keep both modules next to the generated module, or name a package. The host type and the adapter come from one ES module each.
+Keep both modules next to the generated module, or name a package. The host type and the adapter come from one ES module each. When several modules of one app use the type, name a package, such as `maps/distance.mjs`, so every generated module imports the same class.
 
 📄 **YAML · Map the Type for JavaScript**
 

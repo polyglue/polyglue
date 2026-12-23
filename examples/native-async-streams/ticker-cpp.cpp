@@ -1,7 +1,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <future>
 #include <memory>
+#include <polyglue/service-registry.hpp>
 #include <span>
 #include <string>
 #include <thread>
@@ -9,8 +11,6 @@
 #include <vector>
 
 #include "ticker.hpp"
-
-#include <polyglue/service-registry.hpp>
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -106,8 +106,8 @@ class Exchange final : public ticker::Exchange {
 
 }  // namespace ticker::check
 
-using ticker::check::Ticker;
 using ticker::check::Exchange;
+using ticker::check::Ticker;
 
 // An async operation returns a stream source that moves to the caller once, and an unclaimed source is released.
 int main() {
@@ -124,6 +124,18 @@ int main() {
         }
 
         CHECK(!quotes.next());
+
+        // A reader that never waits in next asks for one quote with its watch, which runs on the worker that sends it, or at once when the quote is already there.
+        auto watched = client->quotes(2).get().subscribe();
+
+        for (const int32_t price : {0, 100}) {
+            const auto ready = std::make_shared<std::promise<void>>();
+            watched.watch([ready] { ready->set_value(); });
+            ready->get_future().wait();
+            CHECK(watched.next()->price == price);
+        }
+
+        CHECK(!watched.next());
 
         {
             auto unclaimed = client->quotes(5);

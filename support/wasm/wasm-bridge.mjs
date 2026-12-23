@@ -34,6 +34,15 @@ function failureCode(error) {
     return error?.name === "AbortError" ? codeOf(PolyGlueStatus.Cancelled) : providerFailed;
 }
 
+// A value of a JavaScript implementation that cannot be encoded is the implementation failing, whatever error the encoder raised. Only an adapter that rejects the value keeps its own status.
+function encodingFailure(error) {
+    if (error instanceof PolyGlueError && error.status === PolyGlueStatus.ConversionFailed) {
+        return error;
+    }
+
+    return new PolyGlueError(PolyGlueStatus.ProviderFailed, { operation: "", phase: "provider", message: String(error?.message ?? error) });
+}
+
 // Why no creator exists yet for a class the IDL names. Dart Web declares its creators when an isolate first uses the module, and JavaScript when the app imports the module.
 function unready(language, service, name) {
     const dot = service.lastIndexOf(".");
@@ -465,7 +474,7 @@ export class WasmBridge {
         } finally {
             // A subscriber that cancelled already ended the stream, so only a producer that finished or failed ends it, and a failure passes its message to the reader.
             if (!stopped && failure !== null && status !== cancelled) {
-                this.#failStream(producer, status, failure);
+                this.#withFailure(status, failure, (details) => this.#module._polyglue_wasm_stream_fail(...producer, status, details));
             } else if (!stopped) {
                 this.#module._polyglue_wasm_stream_end(...producer, status);
             }
@@ -474,25 +483,25 @@ export class WasmBridge {
         }
     }
 
-    // Ends a stream with the details of a JavaScript failure. Without memory for them the stream still ends with the status.
-    #failStream(producer, status, error) {
+    // Publishes the details of a JavaScript failure and hands their address to native code, which takes them. Without memory for them the address is zero, and the failure still carries its status.
+    #withFailure(status, error, use) {
         const slot = this.#module._malloc(4) >>> 0;
 
         if (slot === 0) {
-            this.#module._polyglue_wasm_stream_end(...producer, status);
+            use(0);
             return;
         }
 
         try {
             new Uint32Array(this.#module.HEAPU8.buffer, slot, 1)[0] = 0;
             this.#reportFailure(slot, status, error);
-            this.#module._polyglue_wasm_stream_fail(...producer, status, new Uint32Array(this.#module.HEAPU8.buffer, slot, 1)[0]);
+            use(new Uint32Array(this.#module.HEAPU8.buffer, slot, 1)[0]);
         } finally {
             this.#module._free(slot);
         }
     }
 
-    // An item the producer yielded that cannot be encoded is the producer failing, so it ends the stream as a provider failure.
+    // An item the producer yielded that cannot be encoded is the producer failing, so it ends the stream.
     #offer(producer, offerPoint, width, values, encode, value) {
         return this.#withWords(tokenWidth + width + 1, (address) => this.#withValues(values ? width : 0, (inputHandle) => {
             const itemAt = address + tokenWidth * wordBytes;
@@ -503,8 +512,8 @@ export class WasmBridge {
             // An item that lends references returns how to release them, which runs once native code has copied the item.
             try {
                 settle = encode(value, words, ByteValues.native(this.#module, inputHandle, descriptor)) ?? null;
-            } catch {
-                return providerFailed;
+            } catch (error) {
+                throw encodingFailure(error);
             }
 
             try {
@@ -749,8 +758,8 @@ export class WasmBridge {
         }
 
         work.then(
-            (value) => this.#finish(tokens, finishPoint, 0, outputWidth, outputValues, (output, values) => encode(value, output, values)),
-            (error) => this.#finish(tokens, finishPoint, failureCode(error), 0, false, null),
+            (value) => this.#complete(tokens, finishPoint, outputWidth, outputValues, (output, values) => encode(value, output, values)),
+            (error) => this.#fail(tokens, finishPoint, error),
         ).finally(() => {
             for (const held of lent) {
                 held.release();
@@ -848,28 +857,40 @@ export class WasmBridge {
         });
     }
 
-    #finish(tokens, finishPoint, failed, outputWidth, outputValues, encode) {
+    // Completes an operation of a JavaScript implementation with the value its promise resolved with. A value that cannot be encoded fails the operation.
+    #complete(tokens, finishPoint, outputWidth, outputValues, encode) {
         const width = 2 * tokenWidth + Math.max(outputWidth, 1) + (outputValues ? 1 : 0);
 
-        this.#withWords(width, (address) => this.#withValues(outputValues ? outputWidth : 0, (outputHandle) => {
+        const failure = this.#withWords(width, (address) => this.#withValues(outputValues ? outputWidth : 0, (outputHandle) => {
             const resultAt = address + 2 * tokenWidth * wordBytes;
             const descriptor = outputValues ? resultAt + outputWidth * wordBytes : 0;
-            let status = failed;
             this.#write(address, tokens);
 
-            // A value the implementation resolved with that cannot be encoded is the implementation failing, whatever error the encoder raised.
-            if (status === 0) {
-                try {
-                    const words = new BigUint64Array(outputWidth);
-                    encode(words, ByteValues.native(this.#module, outputHandle, descriptor));
-                    this.#write(resultAt, words);
-                } catch {
-                    status = providerFailed;
-                }
+            try {
+                const words = new BigUint64Array(outputWidth);
+                encode(words, ByteValues.native(this.#module, outputHandle, descriptor));
+                this.#write(resultAt, words);
+            } catch (error) {
+                return encodingFailure(error);
             }
 
-            this.#module[finishPoint](address, status, resultAt, status === 0 ? outputHandle : 0);
+            this.#module[finishPoint](address, 0, resultAt, outputHandle, 0);
+            return null;
         }));
+
+        if (failure !== null) {
+            this.#fail(tokens, finishPoint, failure);
+        }
+    }
+
+    // Fails an operation of a JavaScript implementation, whose caller receives the status and the message.
+    #fail(tokens, finishPoint, error) {
+        const status = failureCode(error);
+
+        this.#withWords(2 * tokenWidth, (address) => {
+            this.#write(address, tokens);
+            this.#withFailure(status, error, (details) => this.#module[finishPoint](address, status, 0, 0, details));
+        });
     }
 
     #call(owner, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {

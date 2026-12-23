@@ -190,13 +190,14 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie, ::polyglue
 {% macro finish(operation) %}
 {% set output_width = profile.layout.width(operation.result) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
-// Completes the operation with the result a JavaScript implementation settled, then ends and releases its execution and completion.
-extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function }}(std::uint32_t tokens, std::uint32_t outcome, std::uint32_t result, std::uint32_t outputHandle) {
+// Completes the operation with the result a JavaScript implementation settled, or fails it with the details it published, then ends and releases its execution and completion.
+extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function }}(std::uint32_t tokens, std::uint32_t outcome, std::uint32_t result, std::uint32_t outputHandle, polyglue_error_details* details) {
     const auto status = static_cast<::polyglue::Status>(outcome);
     ::polyglue::abi::Token completion{};
     ::polyglue::abi::Token execution{};
 
     if (!polyglue::wasm::Values::readToken(tokens, completion) || !polyglue::wasm::Values::readToken(tokens + sizeof(::polyglue::abi::Token), execution)) {
+        polyglue_error_details_destroy(details);
         return;
     }
 
@@ -243,7 +244,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function 
     };
     const auto failed = settle();
 
-    if (failed != ::polyglue::Status::Ok) {
+    // The failed operation takes the details in every case.
+    if (details != nullptr) {
+        (void){{ operation.async_prefix }}_fail_details(completion, details);
+    } else if (failed != ::polyglue::Status::Ok) {
         (void){{ operation.async_prefix }}_fail(completion, failed);
     }
 

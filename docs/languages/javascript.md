@@ -803,6 +803,7 @@ const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.
 - JavaScript can only pass an object that implements an interface marked `+js`, or a proxy that a PolyGlue call returned. Anything else throws `TypeError`.
 - A JavaScript implementation can take and return interfaces. It receives a C++ object as a proxy that it may keep. Returning a proxy hands its reference to the caller, so do not use or release it afterwards.
 - A call-only interface such as `Greeter` declares `release()` in TypeScript, because every value of it comes from a PolyGlue call.
+- An operation of an interface that JavaScript may implement returns references with an optional `release` in TypeScript, because your implementation returns its own object there. Call it as `item.release?.()`.
 - An interface can also sit inside a record or an optional. The implementations in a record you pass stay bound until the call returns, and a record a call returns holds proxies that the garbage collector releases like any other.
 - An interface with only static operations is a class of static functions, with no instances and no service slot.
 - The class, such as `Greeter`, also names the service slot. `ServiceRegistry.set` accepts only an interface JavaScript may implement, so TypeScript rejects `ServiceRegistry.set(Greeter, ...)` for a `+cpp` interface, and a class implemented in another language cannot be extended or constructed.
@@ -839,7 +840,7 @@ ServiceRegistry.set(Courier, {
 ```
 
 - A failed C++ operation rejects with a `PolyGlueError` that has its status. An invalid argument rejects before the operation starts.
-- A JavaScript implementation returns a promise. When it rejects with a `PolyGlueError`, C++ receives that status. When it rejects with an error named `AbortError`, C++ receives `PolyGlueStatus.Cancelled`. Any other error, or a value of the wrong type, becomes `PolyGlueStatus.ProviderFailed`.
+- A JavaScript implementation returns a promise. When it rejects with a `PolyGlueError`, C++ receives that status. When it rejects with an error named `AbortError`, C++ receives `PolyGlueStatus.Cancelled`. Any other error, or a value of the wrong type, becomes `PolyGlueStatus.ProviderFailed`, and a value that the adapter of an external type rejects becomes `PolyGlueStatus.ConversionFailed`. The caller also receives the message of the error.
 - When C++ cancelled the call before it reached JavaScript, the implementation is not called.
 - Interfaces passed to an async operation stay bound until its promise settles.
 
@@ -1285,7 +1286,7 @@ const size: number = await call.promise;
 
 ### 🌊 Streams
 
-A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription, a failed stream throws a `PolyGlueError` with its status and the producer's message in `details`, and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`.
+A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription, a failed stream throws a `PolyGlueError` with its status and the producer's message in `details`, and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`, or as `ConversionFailed` when the adapter of an external type rejects it.
 
 🟨 **JavaScript · Read Each Number From a Stream**
 
@@ -1678,6 +1679,8 @@ await PolyGlue.load();
 const role = Accounts.create().save(new Account(new User(1n, "ann"), Role.Member));
 ServiceRegistry.set(Clock, { now: () => 1n });
 ```
+
+`PolyGlueError`, `PolyGlueDate`, `PolyGlueData` and `PolyGlueWeakRef` are the same classes in every module, so you may import them from any one, and `instanceof PolyGlueError` also finds an error of another module.
 
 The full example is [modules/modules-check.mjs](../../examples/wasm/modules/modules-check.mjs).
 

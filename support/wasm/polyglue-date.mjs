@@ -4,9 +4,10 @@ import { PolyGlueStatus } from "./polyglue-status.mjs";
 const minimumDays = -719162;
 const maximumDays = 2932896;
 const instances = new WeakSet();
+const classKey = globalThis.Symbol.for("polyglue.date-class");
 
-// A calendar date in the proleptic Gregorian calendar, years 0001 to 9999. It is never a local-midnight instant, so no time zone changes its day.
-export class PolyGlueDate {
+// A calendar date in the proleptic Gregorian calendar, years 0001 to 9999. It is never a local-midnight instant, so no time zone changes its day. Every module of an app has its own support copy, so the first one defines the class for all of them, and a date of one module crosses through another.
+globalThis[classKey] ??= class PolyGlueDate {
     #epochDays;
 
     constructor(year, month, day) {
@@ -104,4 +105,6 @@ export class PolyGlueDate {
         const month = monthIndex < 10 ? monthIndex + 3 : monthIndex - 9;
         return [yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, day];
     }
-}
+};
+
+export const PolyGlueDate = globalThis[classKey];

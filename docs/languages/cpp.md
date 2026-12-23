@@ -1231,6 +1231,36 @@ This comes from [archive-cpp.cpp](../../examples/native-data-values/archive-cpp.
 
 Without a worker thread, as in WebAssembly, `send` cannot wait. Offer each value with `producer.offer(value)`, which returns `Status::NotReady` while the reader has not asked for more, and call `producer.watch(ready)` so `ready` runs once when the reader asks again or cancels. [stream-pump.hpp](../../examples/dart/web/cpp/stream-pump.hpp) produces the streams of the Dart Web journal this way.
 
+`next` cannot wait there either. Call `subscription.watch(ready)`, which asks for one value when no earlier request is waiting and runs `ready` once when `next` has an answer.
+
+🟦 **C++ · Read a Stream Without a Thread**
+
+```cpp
+// The reader keeps itself alive until the stream ends.
+class SensorReader : public std::enable_shared_from_this<SensorReader> {
+   public:
+    using Subscription = decltype(std::declval<Sensor&>().readings(0).subscribe());
+
+    explicit SensorReader(Subscription subscription) : subscription(std::move(subscription)) {}
+
+    void read() {
+        subscription.watch([self = shared_from_this()] { self->take(); });
+    }
+
+   private:
+    void take() {
+        if (const auto value = subscription.next()) {
+            std::printf("%f\n", *value);
+            read();
+        }
+    }
+
+    Subscription subscription;
+};
+
+std::make_shared<SensorReader>(sensor->readings(10).subscribe())->read();
+```
+
 ### 🧱 Buffers
 
 📄 **IDL · Describe an Image That Reads and Changes Pixels**

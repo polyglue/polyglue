@@ -94,7 +94,7 @@ async function verifyCourier(api, services, postOffice) {
         services.set(api.Courier, { deliver: async () => 7, check: async () => undefined });
         postOffice.send(new api.Parcel("bad", 1), 0);
         await turn();
-        throws(hasStatus(api.PolyGlueStatus.ProviderFailed), () => postOffice.collect(), "A JavaScript result of the wrong type fails the operation");
+        throws((error) => hasStatus(api.PolyGlueStatus.ProviderFailed)(error) && error.details?.message === "PolyGlue status invalidDescriptor", () => postOffice.collect(), "A JavaScript result of the wrong type fails the operation and says why");
     } finally {
         services.clear(api.Courier);
     }

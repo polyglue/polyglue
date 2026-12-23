@@ -19,6 +19,7 @@ try {
     early = error;
 }
 
+check(["PolyGlueError", "PolyGlueDate", "PolyGlueData", "PolyGlueWeakRef"].every((name) => accounts[name] === domain[name]), "The support classes are the same in every module, so instanceof works across modules");
 check(early instanceof domain.PolyGlueError && early.status === domain.PolyGlueStatus.NotReady && early.message.includes("module domain"), "A call before PolyGlue.load names its module");
 await accounts.PolyGlue.load(pathToFileURL(resolve(wasmPath)));
 check(accounts.PolyGlue.load(pathToFileURL(resolve(wasmPath))) === accounts.PolyGlue.load(pathToFileURL(resolve(wasmPath))), "Loading again returns the same promise");

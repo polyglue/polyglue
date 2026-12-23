@@ -56,7 +56,7 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     assert 'bridge.serve(input.subarray(2, 10), "_polyglue_wasm_finish_tasks_courier_deliver", 1, true, () => provider.deliver(polyglueArgument1), (value, output, outputValues) => {' in js
     assert "std::memcpy(input.data() + 2, &completion, sizeof(completion));" in cpp
     assert "std::memcpy(input.data() + 6, &execution, sizeof(execution));" in cpp
-    assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_tasks_courier_deliver(std::uint32_t tokens, std::uint32_t outcome, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
+    assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_tasks_courier_deliver(std::uint32_t tokens, std::uint32_t outcome, std::uint32_t result, std::uint32_t outputHandle, polyglue_error_details* details) {' in cpp
     assert "(void)tasks_courier_deliver_complete(completion, value);" in cpp
     assert "(void)tasks_courier_check_complete(completion);" in cpp
     assert "(void)polyglue_async_completion_release(completion, nullptr);" in cpp
@@ -64,12 +64,17 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
 
 
 def test_wasm_async_operations_lend_and_hand_over_interface_references(tmp_path):
-    source = "interface Label +js +cpp { text(): string; }\ninterface Store +js +cpp { async wrap(label: Label): Label; }\n"
-    js, _, cpp = generate(module(tmp_path, "labels", source, "{}"), tmp_path / "bundle")
+    source = "interface Label +js +cpp { text(): string; }\ninterface Store +js +cpp { async wrap(label: Label): Label; pick(): Label; }\ninterface Shelf +cpp { pick(): Label; }\n"
+    js, types, cpp = generate(module(tmp_path, "labels", source, "{}"), tmp_path / "bundle")
 
     assert "}, (output, outputValues) => polyglueReadLabel(polyglueExchange, output, 0), polyglueExchange.lent);" in js
     assert "polyglueWriteLabel(polyglueExchange, value)" in js
     assert "(void)polyglue_private_labels_store_wrap_complete_owned(completion, value);" in cpp
+
+    # An implementation returns its own object, which needs no release, while only PolyGlue returns the reference of an interface JavaScript cannot implement.
+    assert "wrap(label: Label): globalThis.Promise<Label & { release?(): void }>;" in types
+    assert "pick(): Label & { release?(): void };" in types
+    assert "pick(): Label & { release(): void };" in types
 
 
 def test_wasm_callbacks_are_functions_with_their_declared_lifetimes(tmp_path):

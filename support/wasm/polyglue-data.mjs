@@ -2,8 +2,9 @@ import { PolyGlueError } from "./polyglue-error.mjs";
 import { PolyGlueStatus } from "./polyglue-status.mjs";
 import { polyglueRuntime } from "./polyglue.mjs";
 
-// Only the support code creates PolyGlueData, so a token always belongs to a live bridge. Every module of an app has its own support copy, so the owners live on the global object and a buffer from one module crosses through another.
-const creation = globalThis.Symbol("PolyGlueData");
+// Only the support code creates PolyGlueData, so a token always belongs to a live bridge. Every module of an app has its own support copy, so the first one defines the class for all of them, the owners live on the global object and a buffer from one module crosses through another.
+const classKey = globalThis.Symbol.for("polyglue.data-class");
+const creation = globalThis.Symbol.for("polyglue.data-creation");
 const ownersKey = globalThis.Symbol.for("polyglue.data");
 globalThis[ownersKey] ??= new globalThis.WeakMap();
 const owners = globalThis[ownersKey];
@@ -23,7 +24,7 @@ function ownerOf(data) {
  *
  * The garbage collector releases the reference when nothing uses this object. Call release() to free large buffers at once.
  */
-export class PolyGlueData {
+globalThis[classKey] ??= class PolyGlueData {
     constructor(key, bridge, token) {
         if (key !== creation) {
             throw new globalThis.TypeError("Create a PolyGlueData with PolyGlueData.allocate or PolyGlueData.copyOf");
@@ -86,7 +87,9 @@ export class PolyGlueData {
     release() {
         ownerOf(this).token.release();
     }
-}
+};
+
+export const PolyGlueData = globalThis[classKey];
 
 // Takes over the DataRef owner a call result or a stream item carries.
 function adoptData(bridge, words, offset) {
