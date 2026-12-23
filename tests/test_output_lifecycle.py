@@ -229,3 +229,133 @@ def test_an_inconsistent_retired_inventory_is_never_trusted(tmp_path):
 def test_windows_reserved_names_include_device_names_with_any_extension_and_trailing_dots():
     assert OutputInventory.reserved("COM1.h") and OutputInventory.reserved("nul") and OutputInventory.reserved("name.")
     assert not OutputInventory.reserved("console.h") and not OutputInventory.reserved("COM10.h")
+
+
+def dependent(root: Path, target: str, dependency: str, source: str) -> Path:
+    settings = f"targets: {{{target}: {{}}}}\n"
+    prefix = "" if target in ("swift", "python", "csharp") else "include_prefix: dep"
+    owner = f"targets: {{cpp: {{include_prefix: dep}}, {target}: {{{prefix}}}}}\n" if target != "cpp" else "targets: {cpp: {include_prefix: dep}}\n"
+    (root / "dep").mkdir(parents=True)
+    (root / "app").mkdir()
+    (root / "dep/module.yaml").write_text(f"module: {{name: dep}}\nsources: [dep.idl]\n{owner}", encoding="utf-8")
+    (root / "dep/dep.idl").write_text(dependency, encoding="utf-8")
+    (root / "app/module.yaml").write_text(f"module: {{name: app}}\nsources: [app.idl]\ndependencies: {{dep: {{path: ../dep/module.yaml}}}}\n{settings}", encoding="utf-8")
+    (root / "app/app.idl").write_text(source, encoding="utf-8")
+    return root / "app/module.yaml"
+
+
+def bundle(root: Path) -> dict[str, bytes]:
+    return {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
+
+@pytest.mark.parametrize("target", ["cpp", "swift", "kotlin", "dart"])
+def test_a_changed_constant_of_a_dependency_reaches_the_importing_output(tmp_path, target):
+    config = dependent(tmp_path, target, "const Max: int32 = 100; record User { id: int32; }", "import dep.Max;\nimport dep.User;\nrecord Page { limit: int32 = Max; user: User; }")
+    root = tmp_path / "out"
+    Compiler.from_file(config).generate(target, root)
+    (tmp_path / "dep/dep.idl").write_text("const Max: int32 = 777; record User { id: int32; }", encoding="utf-8")
+    Compiler.from_file(config).generate(target, root)
+    Compiler.from_file(config).generate(target, tmp_path / "new")
+
+    assert bundle(root) == bundle(tmp_path / "new")
+    assert any(b"777" in contents for name, contents in bundle(root).items() if name != "polyglue-manifest.json" and not name.startswith(("support/", "dart-support/")))
+
+
+def test_a_changed_generic_record_of_a_dependency_reaches_its_instances(tmp_path):
+    config = dependent(tmp_path, "cpp", "record Page<T> { items: list<T>; }", "import dep.Page;\nrecord User { id: int32; }\ninterface Users { find(): Page<User>; }")
+    root = tmp_path / "out"
+    Compiler.from_file(config).generate("cpp", root)
+    (tmp_path / "dep/dep.idl").write_text("record Page<T> { items: list<T>; grandSum: int64; }", encoding="utf-8")
+    Compiler.from_file(config).generate("cpp", root)
+
+    assert "grandSum" in (root / "app/page-user.hpp").read_text(encoding="utf-8")
+
+
+def test_a_changed_descriptor_of_a_dependency_reaches_the_importing_output(tmp_path):
+    config = dependent(tmp_path, "cpp", "record Point { x: float64; }", "import dep.Location;\ninterface Map { move(to: Location): Location; }")
+    owner = tmp_path / "dep/module.yaml"
+    owner.write_text(owner.read_text(encoding="utf-8") + "external_types: [location.yaml]\n", encoding="utf-8")
+    descriptor = tmp_path / "dep/location.yaml"
+    mapping = '{type: "host::Location", includes: ["location.hpp"], adapter: {type: "host::OldAdapter", includes: ["adapter.hpp"], to_representation: encode, from_representation: decode}}'
+    descriptor.write_text(f'schema_version: 1\nname: Location\nversion: "1.0.0"\nrepresentation: dep.Point\nsemantics: value\nownership: value\ntargets:\n  cpp: {mapping}\n', encoding="utf-8")
+    root = tmp_path / "out"
+    Compiler.from_file(config).generate("cpp", root)
+    descriptor.write_text(descriptor.read_text(encoding="utf-8").replace("OldAdapter", "NewAdapter"), encoding="utf-8")
+    Compiler.from_file(config).generate("cpp", root)
+    generated = (root / "app/map.hpp").read_text(encoding="utf-8")
+
+    assert "NewAdapter" in generated and "OldAdapter" not in generated
+
+
+def test_a_renamed_app_package_reaches_the_dart_output(tmp_path):
+    config = module(tmp_path / "module", '@dart.implementation("Store")\ninterface Shop { open(): void; }', "{dart: {implementations: app/lib/shop.dart}}")
+    library = tmp_path / "module/app/lib/shop.dart"
+    library.parent.mkdir(parents=True)
+    library.write_text("", encoding="utf-8")
+    pubspec = tmp_path / "module/app/pubspec.yaml"
+    pubspec.write_text("name: first\n", encoding="utf-8")
+    root = tmp_path / "out"
+    Compiler.from_file(config).generate("dart", root)
+    pubspec.write_text("name: second\n", encoding="utf-8")
+    Compiler.from_file(config).generate("dart", root)
+    generated = b"".join(contents for name, contents in bundle(root).items() if name.startswith("dart/"))
+
+    assert b"package:second/shop.dart" in generated and b"package:first/" not in generated
+
+
+def test_a_source_that_changes_during_generation_is_generated_by_the_next_run(tmp_path, monkeypatch):
+    config = module(tmp_path / "module", "record User { before: int32; }", "{c: {}}")
+    root = tmp_path / "out"
+    render = Compiler.render
+
+    def edited(*arguments):
+        (tmp_path / "module/main.idl").write_text("record User { after: int32; }", encoding="utf-8")
+        return render(*arguments)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Compiler, "render", edited)
+        Compiler.from_file(config).generate("c", root)
+
+    assert "before" in read_header(root / "demo.h")
+
+    Compiler.from_file(config).generate("c", root)
+
+    assert "after" in read_header(root / "demo.h")
+
+
+def test_an_edited_retired_file_is_replaced_only_with_authorization(tmp_path):
+    both = "record First { id: uint64; } record Second { id: uint64; }"
+    config = module(tmp_path / "module", both, "{c: {}}")
+    source = tmp_path / "module/main.idl"
+    root = tmp_path / "out"
+    compiler = Compiler.from_file(config)
+    compiler.generate("c", root)
+    source.write_text("record Second { id: uint64; }", encoding="utf-8")
+    compiler.generate("c", root)
+    retired = root / "demo/first.h"
+    retired.write_text(retired.read_text(encoding="utf-8") + "// Mine\n", encoding="utf-8")
+    source.write_text(both, encoding="utf-8")
+
+    with pytest.raises(SemanticError) as raised:
+        compiler.generate("c", root)
+
+    assert raised.value.code == "OUTPUT_MODIFIED"
+    assert retired.read_text(encoding="utf-8").endswith("// Mine\n")
+
+    compiler.generate("c", root, overwrite_owned=True)
+
+    assert "Mine" not in retired.read_text(encoding="utf-8")
+    assert manifest(root)["retired"] == {}
+
+
+def test_a_large_module_generates_and_is_reused(tmp_path, monkeypatch):
+    config = module(tmp_path / "module", " ".join(f"record CustomerRecord{index} {{ id: int32; }}" for index in range(2500)), "{c: {}}")
+    root = tmp_path / "out"
+    compiler = Compiler.from_file(config)
+    generated = compiler.generate("c", root)
+
+    assert (root / "polyglue-manifest.json").stat().st_size > 262_144
+
+    forbid_render(monkeypatch)
+
+    assert set(compiler.generate("c", root)) == set(generated)

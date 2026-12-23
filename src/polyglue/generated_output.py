@@ -6,11 +6,13 @@ from tempfile import TemporaryDirectory
 
 from filelock import FileLock, Timeout
 
+from polyglue.compiler_limits import DEFAULT_LIMITS
 from polyglue.output_inventory import MANIFEST, OutputInventory
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-MAX_MANIFEST_BYTES = 262_144
+# A manifest entry is a path and a digest, about 128 bytes, so every declaration the limits allow has room for 32 generated files.
+MAX_MANIFEST_BYTES = DEFAULT_LIMITS.max_declarations * 32 * 128
 SHA256 = re.compile(r"[a-f0-9]{64}")
 
 
@@ -227,6 +229,13 @@ def existing(root: Path, identity: dict, overwrite_owned: bool, *, replaced: set
             raise output_error("OUTPUT_MODIFIED", path, "Owned file was edited. Use --overwrite-owned to replace it")
 
         intact = False
+
+    # A retired file that the new plan emits again is replaced like any other, so an edit needs the same authorization.
+    for name in sorted(data["retired"].keys() & (replaced or set())):
+        path = root / name
+
+        if path.exists() and sha256(path.read_bytes()).hexdigest() != data["retired"][name] and not overwrite_owned:
+            raise output_error("OUTPUT_MODIFIED", path, "Retired file was edited. Use --overwrite-owned to replace it")
 
     return data, manifest.read_bytes(), intact
 
