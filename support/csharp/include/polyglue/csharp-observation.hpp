@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <new>
+#include <polyglue/csharp-attachment.hpp>
 #include <polyglue/csharp-host.hpp>
 
 namespace polyglue::csharp {
@@ -14,17 +15,17 @@ class Observation {
    public:
     explicit Observation(std::intptr_t key) noexcept : storedKey(key) {}
 
-    // Opens an observation of one slot on the process runtime. A failure leaves the handle with .NET, which frees it.
+    // Opens an observation of one slot in the attachment of .NET. A failure leaves the handle with .NET, which frees it.
     static abi::Status open(abi::ServiceKey service, std::intptr_t key, abi::Token* observation) noexcept {
         if (key == 0 || observation == nullptr) {
             return Status::InvalidArgument;
         }
 
-        abi::Token context{};
-        const auto runtime = polyglue_runtime_context(&context, nullptr);
+        abi::Token scope{};
+        const auto opened = Attachment::scope(scope);
 
-        if (runtime != Status::Ok) {
-            return runtime;
+        if (opened != Status::Ok) {
+            return opened;
         }
 
         auto* watch = new (std::nothrow) Observation(key);
@@ -35,7 +36,7 @@ class Observation {
 
         abi::Notification notification{watch, Observation::notify, Observation::destroy};
         *observation = {};
-        const auto status = polyglue_service_observe(context, service, &notification, observation, nullptr);
+        const auto status = polyglue_service_observe(scope, service, &notification, observation, nullptr);
 
         if (status != Status::Ok) {
             delete watch;

@@ -292,6 +292,14 @@ using var observation = ServiceRegistry.Observe<Clock>(() => Console.WriteLine("
 
 A listener that throws during a change does not stop the observation. Its exception is rethrown on the thread pool, where .NET treats it as unhandled.
 
+`Close` detaches C# from the app binary. It clears the services C# set, ends its observations and waits until native code has released every C# object. The time is the longest wait. Most programs never call it, because the process ends. [Detach a Language](../threading.md#-detach-a-language) explains when to use it.
+
+🟪 **C# · Detach C#**
+
+```csharp
+ServiceRegistry.Close(TimeSpan.FromSeconds(5));
+```
+
 ## 🗂️ Create a Service on First Use
 
 Name your C# class in the IDL, and PolyGlue creates it the first time any language calls the service. You never call `Set` for it.

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <new>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/csharp-attachment.hpp>
 #include <polyglue/csharp-cancel-watch.hpp>
 #include <polyglue/csharp-host.hpp>
 #include <polyglue/data-lease.hpp>
@@ -40,11 +41,16 @@ class ReadyWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 9;
+    return 10;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Signal signal, csharp::Create create) {
     return csharp::Host::attach(dispatch, start, release, ready, signal, create);
+}
+
+// Closes the attachment of .NET and waits up to the time limit until native code released every C# object it holds.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_detach(std::uint64_t timeoutMilliseconds) {
+    return csharp::Attachment::close(timeoutMilliseconds);
 }
 
 // Ends an async operation C# started, once its task finished. The words C# wrote into the job's output are its result.

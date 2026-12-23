@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <new>
+#include <polyglue/csharp-attachment.hpp>
 #include <polyglue/csharp-host.hpp>
 #include <span>
 #include <string_view>
@@ -56,7 +57,7 @@ class Provider {
         return Status::Ok;
     }
 
-    // Binds a managed implementation on the process runtime. Native code owns the key from here on, so every failure frees the managed handle too.
+    // Binds a managed implementation in the attachment of .NET. Native code owns the key from here on, so every failure frees the managed handle too.
     template <typename Table, typename Bind>
     static abi::Status bind(std::intptr_t key, abi::Token* output, const Table& table, Bind bindNative) noexcept {
         if (key == 0) {
@@ -68,12 +69,12 @@ class Provider {
             return Status::InvalidArgument;
         }
 
-        abi::Token context{};
-        const auto runtime = polyglue_runtime_context(&context, nullptr);
+        abi::Token scope{};
+        const auto opened = Attachment::scope(scope);
 
-        if (runtime != Status::Ok) {
+        if (opened != Status::Ok) {
             Host::release(key);
-            return runtime;
+            return opened;
         }
 
         auto* provider = new (std::nothrow) Provider(key);
@@ -84,7 +85,7 @@ class Provider {
         }
 
         *output = {};
-        const auto status = bindNative(context, &table, provider, Provider::destroy, output);
+        const auto status = bindNative(scope, &table, provider, Provider::destroy, output);
 
         if (status != Status::Ok) {
             delete provider;

@@ -38,6 +38,7 @@ public static class Program
         await VerifyStreams();
         CameraChecks.Verify();
         SubscriptionsChecks.Verify();
+        VerifyDetach();
         Console.WriteLine("C# ledger checks passed");
         return 0;
     }
@@ -394,6 +395,28 @@ public static class Program
         ServiceRegistry.Clear<Auditor>();
     }
 
+    // Closing detaches C# alone, and the next implementation attaches it again.
+    private static void VerifyDetach()
+    {
+        var signals = 0;
+        using var observation = ServiceRegistry.Observe<Clock>(() => signals++);
+        ServiceRegistry.Set<Clock>(new FixedClock(1));
+        var scheduler = Scheduler.Create();
+        scheduler.Keep((_, _) => true);
+        var pending = Expect.Throws<PolyGlueException>(() => ServiceRegistry.Close(TimeSpan.FromMilliseconds(10)));
+        Expect.True(pending.Status == PolyGlueStatus.DrainPending && !ServiceRegistry.Contains<Clock>(), "C# clears its services and cannot detach while C++ holds its function");
+        scheduler.Dispose();
+        // The collector releases the references that earlier checks held to C# objects.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        ServiceRegistry.Close(TimeSpan.FromSeconds(10));
+
+        var seen = signals;
+        ServiceRegistry.Set<Clock>(new FixedClock(2));
+        Expect.True(signals == seen && ServiceRegistry.Contains<Clock>(), "The closed observation is silent, and the next implementation attaches C# again");
+        ServiceRegistry.Clear<Clock>();
+    }
+
     // Waits until no C++ payment stream produces. A stream nobody refers to ends only when the collector runs.
     private static async Task<bool> TickerStopped()
     {
@@ -537,6 +560,8 @@ public static class Program
         Expect.True(Ledger.TallyFirst() == "1", "C++ reads the first amount of a long C# stream");
         await CountingAuditor.TallyStopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
         ServiceRegistry.Clear<Auditor>();
+        // The ticker keeps a C# caption, which would stop C# from detaching later.
+        ticker.Dispose();
     }
 
     // C++ reads and writes shared bytes in place, so a call copies nothing, and only filling and reading them from C# copies.
