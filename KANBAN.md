@@ -1510,7 +1510,7 @@ The Support workflow's Linux jobs generate every C and C++ example and run its f
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** The run of `232030bc` passed every job that got a machine, and GitHub cancelled five macOS jobs for lack of runners before they started, so they were started again. The final revision still needs its own run. On `149da1e` all sixteen workflows passed in hosted CI: Apple, C, C#, Compilers, CXX, Dart, Docs, Flutter, Java, Kotlin, Objective-C, Python, Python bindings, Support, Swift and WASM, with the Flutter macOS job rerun after a runner capacity cancellation. `tools/evidence-report.py` lists the evidence of a revision by kind and fails for a missing one. It accepts `149da1e` and names every workflow of `02fab76f` that a later push or a missing macOS runner cancelled. No push may follow the final revision until its macOS jobs end.
+- **Progress:** The run of `232030bc` ended with every job that got a machine passed. GitHub cancelled the macOS jobs of Dart, Support, Objective-C and Interop before their first step for lack of runners, and the Interop result job failed because the Apple pairs were missing. The final revision still needs its own run. `tools/evidence-report.py` lists the evidence of a revision by kind and fails for a missing one. No push may follow the final revision until its macOS jobs end.
 
 #### Description
 
@@ -1558,7 +1558,7 @@ Source analysis validates every annotation against one catalog for every target:
 - **Type:** test
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** 2026-12-23: The ten line-by-line reviews of revision `232030bc` are done, one per area: the front end, lowering with C and C++, the native runtime, Swift and Objective-C, Kotlin, Java and JNI, Dart and Flutter, WebAssembly with JS/TS and Dart Web, Python, C#, and workflows, tools and documentation. They confirmed more than 130 findings, most of them in inputs the samples did not use: names that hide each other, types that a module names in one position only, values that fail in the middle of a conversion, and readers or implementations that leave early. The fixes run per area, each with a test that failed before. The specification now states what exists, and what is still planned there is real: defaults for dates, uuids and durations, more external type positions, line length and brace style settings, file naming, a configurable acronym list, warnings and digests of the managed APIs in the manifest.
+- **Progress:** 2026-12-23: The ten line-by-line reviews of revision `232030bc` are done, one per area, and confirmed more than 130 findings. Every area has its fixes, each with a test that failed before. The last ones let a derived interface use the containers, streams and callbacks of an operation another module declares, on every target. On `3e38bdb7` the generator suite passes with exact 100% coverage, and these checks pass on macOS: the Java and Kotlin desktop workflows, the Swift workflow, twelve runs of the ordered pairs with Flutter, Objective-C and Swift, and the Android instrumentation with CheckJNI on an arm64 emulator. Next: the other workflows on the same revision, Windows, and the section 20 gates in hosted CI.
 
 #### Description
 
@@ -1566,7 +1566,7 @@ Complete at least ten distinct full reviews of the implementation against the sp
 
 #### Acceptance criteria
 
-- [ ] Ten review reports exist with confirmed findings fixed and regression tests added.
+- [x] Ten review reports exist with confirmed findings fixed and regression tests added.
 - [ ] Every gate in section 20 is proven on the exact final revision.
 
 #### Attachments
