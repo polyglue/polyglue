@@ -1558,7 +1558,7 @@ Source analysis validates every annotation against one catalog for every target:
 - **Type:** test
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** 2026-12-23: The ten line-by-line reviews of revision `232030bc` are done, one per area, and confirmed more than 130 findings. Every area has its fixes, each with a test that failed before. The last ones let a derived interface use the containers, streams and callbacks of an operation another module declares, on every target. On `3e38bdb7` the generator suite passes with exact 100% coverage, and these checks pass on macOS: the Java and Kotlin desktop workflows, the Swift workflow, twelve runs of the ordered pairs with Flutter, Objective-C and Swift, and the Android instrumentation with CheckJNI on an arm64 emulator. Next: the other workflows on the same revision, Windows, and the section 20 gates in hosted CI.
+- **Progress:** 2026-12-23: The ten line-by-line reviews of revision `232030bc` are done, one per area, and confirmed more than 130 findings. Every area has its fixes, each with a test that failed before. The last ones let a derived interface use the containers, streams and callbacks of an operation another module declares, on every target. On `3e38bdb7` the generator suite passes with exact 100% coverage, and these checks pass on macOS: the Java and Kotlin desktop workflows, the Swift workflow, eleven runs in a row of the ordered pairs with Objective-C and Swift, one of them with Flutter, and the Android instrumentation with CheckJNI on an arm64 emulator. Next: the other workflows on the same revision, Windows, and the section 20 gates in hosted CI.
 
 #### Description
 
