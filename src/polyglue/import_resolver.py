@@ -10,6 +10,8 @@ from polyglue.source_span import SourceSpan
 
 def bind_imports(header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declaration], modules: AbstractSet[tuple[str, ...]], reachable: AbstractSet[tuple[str, ...]]) -> dict[str, ImportBinding]:
     bindings: dict[str, ImportBinding] = {}
+    # A module that is not a dependency never changes what an import means.
+    visible = modules & (reachable | {header.name})
 
     for declaration in header.imports:
         path = declaration.path
@@ -25,10 +27,10 @@ def bind_imports(header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declara
 
             continue
 
-        if declaration.alias is not None and path in modules and path in symbols:
+        if declaration.alias is not None and path in visible and path in symbols and path[:-1] in visible:
             raise SemanticError("AMBIGUOUS_IMPORT", f"Import identifies both a module and a symbol: {'.'.join(path)}", span, (symbols[path].span,))
 
-        if path in modules and path not in symbols:
+        if path in modules and (path not in symbols or path[:-1] not in visible):
             if declaration.alias is None:
                 raise SemanticError("MODULE_ALIAS_REQUIRED", f"Module import requires an alias: {'.'.join(path)}", span)
 
@@ -57,7 +59,7 @@ def resolve_symbol(name: tuple[str, ...], header: ModuleHeader, bindings: Mappin
     elif len(name) == 2 and binding is not None and binding.is_module:
         identity = (*binding.identity, *name[1:])
 
-        if name in symbols and name != identity:
+        if name in symbols and name[:-1] in reachable | {header.name} and name != identity:
             raise SemanticError("AMBIGUOUS_REFERENCE", f"Reference matches a module alias and a qualified symbol: {'.'.join(name)}", span, (binding.span, symbols[name].span))
     else:
         identity = name

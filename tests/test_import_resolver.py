@@ -74,6 +74,19 @@ def test_ambiguous_module_and_symbol_import():
     assert error.value.related == (symbols[("domain", "User")].span,)
 
 
+def test_a_module_that_is_not_a_dependency_does_not_change_an_import():
+    header, symbols, modules = make_scope("import domain.User as Person;")
+    modules.add(("domain", "User"))
+    assert bind_imports(header, symbols, modules, {("domain",)})["Person"].identity == ("domain", "User")
+    with pytest.raises(SemanticError) as error:
+        bind_imports(header, symbols, modules, set())
+    assert error.value.code == "UNDECLARED_DEPENDENCY"
+
+    header, symbols, modules = make_scope("import domain as other;")
+    bindings = bind_imports(header, symbols, modules, {("domain",)})
+    assert resolve_symbol(("other", "User"), header, bindings, symbols, modules, {("domain",)}, header.span) == ("domain", "User")
+
+
 def test_qualified_module_import_requires_alias():
     header, symbols, modules = make_scope("import domain.nested;")
     modules.add(("domain", "nested"))
