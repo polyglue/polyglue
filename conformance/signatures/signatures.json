@@ -157,7 +157,8 @@
         "PolyGlueWeakRef",
         "ServiceRegistry",
         "Survey",
-        "Terrain"
+        "Terrain",
+        "Visit"
       ],
       "Survey statics": [
         "create/1",
