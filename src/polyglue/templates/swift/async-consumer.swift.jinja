@@ -40,7 +40,8 @@
                 let status = {{ op.async_prefix }}_take(operation, &details)
                 try PolyGlueSupport.AsyncNotification.check(status, details: details)
 {% else %}
-                var output: {{ "(" ~ op.result | swift_type(sendable=True) ~ ")" if op.result.callback else op.result | swift_type }}?
+                {% set output_type = op.result | swift_type(sendable=op.result.callback) %}
+                var output: {{ "(" ~ output_type ~ ")" if " " in output_type else output_type }}?
                 var details: Swift.OpaquePointer?
                 let status = Swift.withUnsafeMutablePointer(to: &output) { output in
                     polyglue_private_{{ op.async_prefix }}_deliver(operation, { cookie, _, value in

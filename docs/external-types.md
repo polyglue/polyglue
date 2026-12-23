@@ -867,7 +867,7 @@ catch (PolyGlueException error) when (error.Status == PolyGlueStatus.ConversionF
 
 ## 🍎 Build a Swift Module With Adapters
 
-A Swift adapter compiles inside the generated module, next to the generated source, and imports the module of your app that declares the host type. The generated folder cannot know that module, so it has no `Package.swift` when the module has a Swift adapter. Your app declares the target in its own package, with the generated folder inside it.
+A Swift adapter compiles inside the generated module, next to the generated source, and imports the module of your app that declares the host type. Only the module that declares the external type compiles its adapter. A module that imports the type uses that conversion and imports only the module of the host type. The generated folder cannot know that module, so it has no `Package.swift` when the module has a Swift adapter. Your app declares the target in its own package, with the generated folder inside it.
 
 🍎 **Swift · Describe the App Package** (`Package.swift`)
 

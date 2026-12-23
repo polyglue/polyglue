@@ -51,7 +51,7 @@ final class _StreamFeed<T> {
   }
 
   void _fail(Object error) {
-    _finish(error is PolyGlueError ? error.providerCode : PolyGlueStatus.providerFailed.code, error);
+    _finish(error is PolyGlueError ? error.completionCode : PolyGlueStatus.providerFailed.code, error);
   }
 
   void _deliver() {

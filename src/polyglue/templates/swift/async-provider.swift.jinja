@@ -5,17 +5,20 @@ package func polyglue_swift_{{ thunk_owner ~ "_" if thunk_owner is defined else 
     }
 
     let provider = polyglue_swift_{{ interface.c_name }}_Storage.fromCookie(cookie)
-{# A callback argument only borrows its owner, which the operation holds until it ends, so reading it cannot fail. #}
-{% set inputs = op.arguments | rejectattr("type.callback") | list %}
-{% set throwing_input = inputs | selectattr("type.owned_name") | list or inputs | map(attribute="type.c_name") | select("in", throwing_types) | list %}
-{% if throwing_input %}
+{% set inputs = namespace(values=[], throwing=false) %}
+{% for arg in op.arguments %}
+{% set value = from_c(arg.type, "arg" ~ loop.index, retained=arg.type.interface or arg.type.data_ref or arg.type.weak_target) %}
+{% set inputs.values = inputs.values + [value] %}
+{% set inputs.throwing = inputs.throwing or value.startswith("try ") %}
+{% endfor %}
+{% if inputs.throwing %}
 
     do {
 {% endif %}
-{% set indent = 8 if throwing_input else 4 %}
+{% set indent = 8 if inputs.throwing else 4 %}
 {% filter indent(indent, first=true) %}
-{% for arg in op.arguments %}
-let input{{ loop.index }} = {{ from_c(arg.type, "arg" ~ loop.index, retained=arg.type.interface or arg.type.data_ref or arg.type.weak_target) }}
+{% for value in inputs.values %}
+let input{{ loop.index }} = {{ value }}
 {% endfor %}
 Swift.Task {
     defer {
@@ -59,7 +62,7 @@ Swift.Task {
 }
 return POLYGLUE_OK
 {% endfilter %}
-{% if throwing_input %}
+{% if inputs.throwing %}
     } catch let error as PolyGlueRuntimeError {
         return error.status == .ok ? POLYGLUE_PROVIDER_FAILED : error.code
     } catch {

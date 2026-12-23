@@ -274,7 +274,7 @@ public typealias PolyGlueWeakRef<Target> = PolyGlue.PolyGlueWeakRef<Target>
 {% include "swift/constants.swift.jinja" %}
 {% include "swift/arrays.swift.jinja" %}
 {% include "swift/lists.swift.jinja" %}
-{% for identity, mapping in plan.adapters.items() %}
+{% for identity, mapping in converted_adapters.items() %}
 {% set representation = external_representations[identity] %}
 // Converts the app's {{ mapping.type }} through {{ mapping.adapter.type }}, which the descriptor of {{ identity | join(".") }} names.
 {% if representation.owned_name %}

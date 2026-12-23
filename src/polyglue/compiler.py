@@ -591,9 +591,13 @@ class Compiler:
             environment.filters["swift_parameter"] = swift_parameter
             environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_label=swift_label, swift_argument=swift_argument, swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable, adapters=plan.adapters))
             adapted_types = plan.adapted_types("swift")
+            # The module that owns an external type converts it for the modules that import it, so only the owner compiles with the adapter.
+            imported_adapters = {identity for dependency in dependencies for identity in dependency.plan.adapters if identity[:-1] == dependency.plan.module}
+            converted_adapters = {identity: mapping for identity, mapping in plan.adapters.items() if identity not in imported_adapters}
             # The modules that declare the host types and adapters of the Swift mappings, which the generated file imports.
-            adapter_imports = sorted({name for mapping in plan.adapters.values() for name in (*mapping.references, *(mapping.adapter.references if mapping.adapter is not None else ()))})
-            environment.globals.update(adapted_types=adapted_types, external_representations=plan.external_representations, adapter_imports=adapter_imports)
+            adapter_references = [reference for mapping in converted_adapters.values() for reference in mapping.adapter.references]
+            adapter_imports = sorted({reference for mapping in plan.adapters.values() for reference in mapping.references}.union(adapter_references))
+            environment.globals.update(adapted_types=adapted_types, converted_adapters=converted_adapters, external_representations=plan.external_representations, adapter_imports=adapter_imports)
             throwing_types = swift_throwing_types(plan).union(adapted_types, *(swift_throwing_types(dependency.plan) for dependency in dependencies))
             error_enums = {result.result_arguments[1].c_name for result in plan.results}
             arena_values = swift_arena_values(plan)

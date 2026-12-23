@@ -83,6 +83,20 @@ def test_cancellation_tokens_cross_as_wrappers_that_cannot_cancel(tmp_path):
     assert "public typealias PolyGlueCancellationSource = PolyGlue.PolyGlueCancellationSource" in source
 
 
+# Retaining the token can fail, so the provider entry reports the failure instead of throwing.
+def test_an_async_swift_implementation_reports_a_token_it_cannot_retain(tmp_path):
+    source = generate(tmp_path, "interface Feed +swift { async load(cancellation: CancellationToken): int32; }")
+
+    assert "    do {\n        let input1 = try PolyGlueCancellationToken(retaining: arg1)\n        Swift.Task {" in source
+
+
+# Swift rejects an optional after an existential composition without parentheses.
+def test_an_async_swift_call_receives_an_interface_in_a_parenthesized_optional(tmp_path):
+    source = generate(tmp_path, "interface Item +swift { count(): int32; } interface Feed +cpp { async find(): Item; }")
+
+    assert "var output: (any Item & Swift.Sendable)?" in source
+
+
 def test_streams_read_and_feed_native_streams(tmp_path):
     source = example(tmp_path, "streams")
 

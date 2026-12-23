@@ -860,6 +860,21 @@ def test_a_cpp_conversion_that_reaches_an_adapter_through_another_record_can_thr
     assert "(void)completionOwner.fail(error.status(), error.what());" in header
 
 
+# Swift adapters are internal to the module that owns the external type, so an importing module calls the package functions of the owner.
+def test_a_swift_module_leaves_an_imported_external_type_to_the_module_that_owns_it(tmp_path):
+    config = write_importer(tmp_path, DESCRIPTOR + SWIFT_TARGET, "swift", "{}")
+    (tmp_path / "roads/roads.idl").write_text("import geo.GeoPoint;\n\nrecord Stop {\n    point: GeoPoint;\n}\n\ninterface Planner +cpp {\n    next(stop: Stop): GeoPoint;\n}\n", encoding="utf-8")
+
+    Compiler.from_file(tmp_path / "geo/module.yaml").generate("swift", tmp_path / "owner")
+    Compiler.from_file(config).generate("swift", tmp_path / "importer")
+    owner = (tmp_path / "owner/geo.swift").read_text(encoding="utf-8")
+    importer = (tmp_path / "importer/roads.swift").read_text(encoding="utf-8")
+
+    assert "try GeoPointAdapter.toRepresentation(value)" in owner and "import MapsAdapters" in owner
+    assert "GeoPointAdapter" not in importer and "import MapsAdapters" not in importer
+    assert "import Maps\n" in importer
+
+
 def test_a_record_that_holds_an_optional_host_type_derives_no_equality(tmp_path):
     config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
     (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord Visit {\n    point: optional<GeoPoint>;\n}\n\nrecord Tree {\n    point: GeoPoint;\n    children: list<Tree>;\n}\n", encoding="utf-8")

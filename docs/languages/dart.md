@@ -966,7 +966,7 @@ ServiceRegistry.set<Warehouse>(DartWarehouse());
 ```
 
 - Another language may start an async operation from any thread. Native code queues it, and the isolate runs the Dart method on its event loop, so the isolate must keep running its event loop until the operation completes.
-- A caller that cancels before the isolate starts the method gets `PolyGlueStatus.cancelled`, and the Dart method never runs. Once the method runs, it finishes, because a Dart `Future` cannot be stopped from outside.
+- A caller that cancels before the isolate starts the method gets `PolyGlueStatus.cancelled`, and the Dart method never runs. Once the method runs, it finishes, because a Dart `Future` cannot be stopped from outside. A method that stops early, for example because its `CancellationToken` was cancelled, throws `PolyGlueError(PolyGlueStatus.cancelled)`, and the operation ends as cancelled.
 - A `PolyGlueError` the method throws reaches the caller with its status. Any other error becomes `PolyGlueStatus.providerFailed`.
 - The synchronous methods of the same interface follow the usual rule: a call from another thread waits while the isolate runs the method.
 
