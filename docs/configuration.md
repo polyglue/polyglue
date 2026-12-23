@@ -251,7 +251,7 @@ interface UserRepository {
 }
 ```
 
-The imported types are not generated again. The repository code includes the domain headers. Generate each module into its own folder and put both `include` folders on the include path. Imports between modules work in C and C++ today. The other languages are planned.
+The imported types are not generated again. The repository code includes the domain headers. Generate each module into its own folder and put both `include` folders on the include path. Imports between modules work in every language. Every target except Swift needs `include_prefix` in the imported module, and the error names the key to set when it is missing.
 
 To generate several modules with one command, list them in a `polyglue.yaml` project file. Without `--config`, the command reads `polyglue.yaml` in the current folder.
 

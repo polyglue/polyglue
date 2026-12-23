@@ -83,7 +83,3 @@ Every language reaches the shared C core, so the core's checks protect every hos
 | The JavaScript and C++ halves of the WASM bridge disagree on their version | The check fails before it runs | `tests/wasm/bridge-rejections.mjs` |
 
 C++, Swift, Objective-C and Kotlin compile against the C header shipped in the same bundle, so their ABI version is fixed at build time, and the contract and table checks above apply to every call they make.
-
-## 🚧 Open Item
-
-The Dart bridge rejects a native library from another ABI version or token size with `PolyGlueStatus.incompatibleAbi` in `support/dart/runtime/dart_bridge.dart`. No negative test loads such a library yet, because that needs a deliberately mismatched native build in the Dart workflow.
