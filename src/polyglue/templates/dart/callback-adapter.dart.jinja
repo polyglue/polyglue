@@ -6,41 +6,7 @@
 {% from "dart/calls.dart.jinja" import body with context %}
 {% set types = profile.operation_types(interface) %}
 {% set operation = interface.operations[0] %}
-import 'dart:ffi';
-{% if profile.uses_binary(types) %}
-import 'dart:typed_data';
-{% endif %}
-
-{% for name in profile.result_imports(interface) %}
-import 'package:polyglue_support/{{ name }}.dart';
-{% endfor %}
-{% for name in profile.model_imports(types) %}
-import '{{ profile.source(name) }}';
-{% endfor %}
-import '{{ interface.c_name }}.dart';
-{% set referenced = profile.referenced_interfaces(interface) %}
-{% for other in profile.named_interfaces(interface, referenced) if not profile.call_only(other) %}
-import '{{ profile.source(other.c_name) }}';
-{% endfor %}
-{% for source in profile.adapter_sources(referenced) %}
-import '{{ source }}';
-{% endfor %}
-import 'package:polyglue_support/dart_bridge.dart';
-import 'package:polyglue_support/polyglue_error.dart';
-import 'package:polyglue_support/polyglue_exchange.dart';
-{% for name in profile.support_imports(types) %}
-import 'package:polyglue_support/{{ name }}.dart';
-{% endfor %}
-{% if profile.uses_arrays(types) %}
-import 'package:polyglue_support/scalar_arrays.dart' as polyglueArray;
-{% endif %}
-{% if profile.uses_value_lists(types) %}
-import 'package:polyglue_support/value_lists.dart' as polyglueList;
-{% endif %}
-{% if profile.needs_scalar_codec(types) %}
-import 'package:polyglue_support/scalar_values.dart';
-{% endif %}
-
+{% set code %}
 DartDispatch dispatch{{ interface.cpp_name }}(DartBridge bridge, {{ interface.cpp_name }} provider) {
     return (operation, input, inputValues, output, outputValues) {
         switch (operation) {
@@ -101,3 +67,24 @@ void polyglueTransfer{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ inte
 {{ body(operation, "bridge.invoke(owner, 'polyglue_dart_invoke_" ~ operation.function ~ "', ", "bridge") | trim | indent(8, first=true) }}
     };
 }
+
+{% endset %}
+{% set imports = profile.imports_of(code) %}
+{% for name in imports.sdk() %}
+import 'dart:{{ name }}';
+{% endfor %}
+
+{% for name in profile.model_imports(types) %}
+import '{{ profile.source(name) }}';
+{% endfor %}
+import '{{ interface.c_name }}.dart';
+{% for source in profile.reference_sources(profile.referenced_interfaces(interface), imports) %}
+import '{{ source }}';
+{% endfor %}
+{% for name in imports.support() %}
+import 'package:polyglue_support/{{ name }}.dart';
+{% endfor %}
+{% for prefix, name in imports.prefixed().items() %}
+import 'package:polyglue_support/{{ name }}.dart' as {{ prefix }};
+{% endfor %}
+{{ code }}

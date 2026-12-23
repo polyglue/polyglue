@@ -1,5 +1,4 @@
 import 'polyglue_error.dart';
-import 'polyglue_status.dart';
 
 /// Carries the provider an implementation of a derived interface binds to when it crosses as a base interface. Only generated code creates and reads it, on Dart Native and on Dart Web.
 final class PolyGlueBinding {

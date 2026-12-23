@@ -210,7 +210,7 @@ def test_dart_optional_values_use_nullable_types_and_validate_active_payloads(tm
     record = (paths / "demo_filter.dart").read_text(encoding="utf-8")
     assert "Filter(String name, {Uint8List? payload, Mode? mode, double? score})" in record
     assert "payload == null ? null : Uint8List.fromList(payload)" in record
-    assert "sameResultValue(score, other.score)" in record
+    assert "sameResultValue(score, polyglueOther.score)" in record
     assert "name: switch" not in record
     assert "Future<Filter?> find(String? query);" in (paths / "demo_probe.dart").read_text(encoding="utf-8")
     assert "Result<int?, Uint8List?> select(Filter? input);" in (paths / "demo_selector.dart").read_text(encoding="utf-8")

@@ -77,6 +77,18 @@ jobs:
           "${watch[@]}" ./interop-check.exe
           # An isolate group that ends without closing PolyGlue clears its slots. spawnUri needs the JIT, so this check runs with dart run.
           "${watch[@]}" dart run bin/abandoned_check.dart
+      - name: Every type in every position
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # Each declaration uses one type alone in one position, so a generated file that misses an import or imports too much fails the analysis.
+          work="$PWD/build/dart-positions"
+          uv run --locked python tools/type-positions.py "$work"
+          for module in "$work"/*/; do
+            uv run --locked polyglue generate --target dart --config "$module/module.yaml" --output "$module/bundle"
+            dart pub get --offline --directory "$module/bundle/dart"
+          done
+          dart analyze --fatal-infos "$work"
       - name: Media player service
         shell: bash
         run: |

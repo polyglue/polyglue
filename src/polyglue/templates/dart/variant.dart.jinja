@@ -69,14 +69,14 @@ import 'package:polyglue_support/web_bridge.dart';
     const {{ name }}();
 
     @override
-    bool operator ==(Object other) => other is {{ name }};
+    bool operator ==(Object polyglueOther) => polyglueOther is {{ name }};
 
     @override
     int get hashCode => {{ loop.index0 }};
 {% else %}
 {% set payload = case.type.optional_payload or case.type %}
-{% if payload.array_element or payload.list_element or payload.record_element or payload.value_kind == "POLYGLUE_VALUE_BYTES" %}
-    {{ name }}({{ profile.type(case.type) }} value) : value = {{ profile.validate(case.type, "snapshotResultValue(value)") }};
+{% if payload.value_kind == "POLYGLUE_VALUE_BYTES" %}
+    {{ name }}({{ profile.type(case.type) }} value) : value = snapshotResultValue(value);
 {% elif profile.validate(case.type, "value") == "value" %}
     const {{ name }}(this.value);
 {% else %}
@@ -86,7 +86,7 @@ import 'package:polyglue_support/web_bridge.dart';
     final {{ profile.type(case.type) }} value;
 
     @override
-    bool operator ==(Object other) => other is {{ name }} && sameResultValue(value, other.value);
+    bool operator ==(Object polyglueOther) => polyglueOther is {{ name }} && sameResultValue(value, polyglueOther.value);
 
     @override
     int get hashCode => Object.hash({{ loop.index0 }}, resultValueHash(value));

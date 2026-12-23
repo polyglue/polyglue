@@ -27,7 +27,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `CSHARP_EXTERNAL_TYPE` | error | The `csharp` mapping of an external type does not give full dotted C# names. | Write the namespace in `type`, such as `App.Maps.GeoPoint`, and remove `imports`. |
 | `CSHARP_NAME_COLLISION` | error | A generated C# name collides with another type, member or namespace. | Rename the declaration, give it an explicit target name or set targets.csharp.namespace. |
 | `DART_BRIDGE_LIMIT` | error | A value crossing the Dart bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |
-| `DART_NAME_COLLISION` | error | Two generated Dart names collide. | Rename one declaration or give it an explicit target name. |
+| `DART_NAME_COLLISION` | error | A generated Dart name collides or is reserved. | Rename the declaration or give it a name with @dart.name. |
 | `DART_SUPPORT` | error | The Dart dependencies of a module use different support packages. | Generate the modules from one project file, which gives them one Dart support package. |
 | `DECLARATION_LIMIT` | error | The sources declare more symbols than the limit allows. | Split the module or raise the documented limit. |
 | `DEPENDENCY_CYCLE` | error | Modules depend on each other in a cycle. | Move the shared declarations into a module both can import. |

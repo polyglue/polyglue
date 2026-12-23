@@ -9,7 +9,7 @@ export '{{ profile.adapter_root(interface).c_name }}_adapter.dart' show {{ inter
 import 'dart:typed_data';
 
 {% endif %}
-{% for name in profile.result_imports(interface) + profile.type_imports(profile.operation_types(interface)) %}
+{% for name in profile.value_result_imports(profile.operation_types(interface)) + profile.type_imports(profile.operation_types(interface)) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% for name in profile.model_imports(profile.operation_types(interface)) %}

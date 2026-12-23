@@ -45,7 +45,7 @@ def test_dart_dates_times_and_lists_of_records_cross_as_words_and_packed_byte_va
     assert "PolyGlueDate.decode(words[offset + 0]), PolyGlueTimestamp.decode(words[offset + 1]), PolyGlueDuration.decode(words[offset + 2])" in event
     assert "    words[offset + 0] = value.day.daysSinceEpoch;\n    words[offset + 1] = value.at.encode();\n" in event
     assert f"    values.writeRecords(offset + 6, {tags}, value.tags);\n" in event
-    assert "sameResultValue(groups, other.groups)" in event
+    assert "sameResultValue(groups, polyglueOther.groups)" in event
     assert "import 'package:polyglue_support/polyglue_date.dart';\n" in interface
     assert "record_list_codec" not in interface
     assert "#include <polyglue/record-list-words.hpp>" in bridge

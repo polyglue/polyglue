@@ -844,7 +844,7 @@ const int? retries = 3;
 final Uint8List magic = Uint8List.fromList([80, 71, 0, 255]).asUnmodifiableView();
 ```
 
-Every value is exact: 64-bit integers keep their full range as `BigInt`, and floats keep their bits, including `-0.0`. A constant named like a Dart keyword, such as `Late`, fails at generation time.
+Every value is exact: 64-bit integers keep their full range as `BigInt`, and floats keep their bits, including `-0.0`. A constant named like a Dart keyword, such as `Late`, fails at generation time until `@dart.name` renames it.
 
 ### 🧪 Generic Records
 
@@ -2254,6 +2254,22 @@ ServiceRegistry.get<Store>().reset();
 ```
 
 In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@cpp.name` changes only the C++ names.
+
+A name that Dart reserves stops generation with `DART_NAME_COLLISION`, because PolyGlue never renames a public name by itself. That happens with words such as `in`, `is`, `with`, `final` and `var`, with the members every object has, such as `hashCode`, and with the types of the support package, such as `PolyGlueData`. `@dart.name` gives the declaration, operation or parameter another name in Dart only. Dart accepts words such as `get`, `set` and `external` as operation names, so they need no annotation.
+
+📄 **IDL · Rename a Parameter Dart Reserves**
+
+```idl
+interface Journal +cpp {
+    find(@dart.name("section") in: string): string;
+}
+```
+
+🎯 **Dart · Call the Operation**
+
+```dart
+final entry = journal.find('travel');
+```
 
 ## 🚀 Next Steps
 

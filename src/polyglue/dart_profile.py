@@ -5,6 +5,8 @@ from importlib.metadata import version as metadata_version
 from jinja2 import Environment
 
 from polyglue.dart_implementations import DartImplementations
+from polyglue.dart_imports import DartImports
+from polyglue.dart_names import ENUM_MEMBERS, FLAGS_MEMBERS, DartNames
 from polyglue.instance_naming import InstanceNaming
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import DART_ARRAY_TYPES, dart_default
@@ -25,133 +27,6 @@ TEMPORAL_TYPES = {"date": ("PolyGlueDate", "polyglue_date"), "timestamp": ("Poly
 WEB_SUPPORT = {"cancellation": "web_cancellation", "polyglue_data": "web_data", "polyglue_weak_ref": "web_weak_ref"}
 
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-RESERVED_TYPES = {
-    "BigInt",
-    "DartAttachment",
-    "DartBridge",
-    "DartByteValues",
-    "DynamicLibrary",
-    "Function",
-    "Future",
-    "List",
-    "Map",
-    "MapEntry",
-    "Native",
-    "Object",
-    "Pointer",
-    "RecordListCodec",
-    "PolyGlue",
-    "PolyGlueDate",
-    "PolyGlueDuration",
-    "PolyGlueError",
-    "PolyGlueErrorDetails",
-    "PolyGlueStatus",
-    "PolyGlueTimestamp",
-    "PolyGlueUuid",
-    "ProviderOwner",
-    "Result",
-    "ServiceRegistry",
-    "Set",
-    "Stream",
-    "String",
-    "Type",
-    "Uint64",
-    "VoidResult",
-} | {name for name in DART_ARRAY_TYPES.values() if name.endswith("List")}
-DART_KEYWORDS = {
-    "abstract",
-    "as",
-    "assert",
-    "async",
-    "await",
-    "base",
-    "break",
-    "case",
-    "catch",
-    "class",
-    "const",
-    "continue",
-    "covariant",
-    "default",
-    "deferred",
-    "do",
-    "dynamic",
-    "else",
-    "enum",
-    "export",
-    "extends",
-    "extension",
-    "external",
-    "factory",
-    "false",
-    "final",
-    "finally",
-    "for",
-    "get",
-    "if",
-    "implements",
-    "import",
-    "in",
-    "interface",
-    "is",
-    "late",
-    "library",
-    "mixin",
-    "new",
-    "null",
-    "on",
-    "operator",
-    "part",
-    "required",
-    "rethrow",
-    "return",
-    "sealed",
-    "set",
-    "static",
-    "super",
-    "switch",
-    "this",
-    "throw",
-    "true",
-    "try",
-    "typedef",
-    "var",
-    "void",
-    "when",
-    "while",
-    "with",
-    "yield",
-}
-RESERVED_MEMBERS = {
-    "assert",
-    "async",
-    "await",
-    "covariant",
-    "dynamic",
-    "external",
-    "factory",
-    "get",
-    "hashCode",
-    "in",
-    "is",
-    "late",
-    "nativeOwner",
-    "noSuchMethod",
-    "null",
-    "operator",
-    "polyglueArray",
-    "polyglueFields",
-    "polyglueList",
-    "polygluePayload",
-    "polyglueValue",
-    "required",
-    "rethrow",
-    "runtimeType",
-    "set",
-    "toString",
-    "with",
-    "yield",
-}
 
 
 class DartProfile:
@@ -208,22 +83,7 @@ class DartProfile:
             raise SemanticError("DART_NAME_COLLISION", f"The Dart variant case class collides with another name: {clashing[0]}", span)
 
         names |= set(cases) | {alias.cpp_name for alias in plan.aliases}
-        members = {field.cpp_name for record in plan.records for field in record.fields} | {operation.cpp_name for interface in plan.interfaces for operation in interface.operations}
         self.uses_field_value = any(self.wraps_default(field) for record in plan.records for field in record.fields)
-        reserved = RESERVED_TYPES | {"FieldValue"} if self.uses_field_value else RESERVED_TYPES
-
-        if names & reserved:
-            raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the type name: {min(names & reserved)}", span)
-
-        if members & RESERVED_MEMBERS:
-            raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the member name: {min(members & RESERVED_MEMBERS)}", span)
-
-        # A reference to an interface Dart only calls has release(), so its own operations cannot take that name.
-        released = sorted(interface.cpp_name for interface in plan.interfaces if DartProfile.call_only(interface) and any(operation.cpp_name == "release" for operation in interface.operations))
-
-        if released:
-            raise SemanticError("DART_NAME_COLLISION", f"Dart references reserve release, which {released[0]} declares as an operation", span)
-
         imported_interfaces = {name: interface for dependency in self.imports.values() for name, interface in dependency.interfaces.items()}
         imported_records = {name: record for dependency in self.imports.values() for name, record in dependency.records.items()}
         self.interfaces = imported_interfaces | {interface.c_name: interface for interface in plan.interfaces if not interface.statics_of}
@@ -233,11 +93,47 @@ class DartProfile:
         for interface in plan.interfaces:
             self.validate_inheritance(interface, span)
 
-        constants = [DartProfile.constant_name(constant) for constant in plan.constants]
-        reserved_constants = sorted(set(constants) & DART_KEYWORDS)
+        self.validate_names(plan, names)
 
-        if reserved_constants:
-            raise SemanticError("DART_NAME_COLLISION", f"Dart reserves the constant name: {reserved_constants[0]}", span)
+    # The names Dart or the generated classes already use.
+    def validate_names(self, plan: NativePlan, types: set[str]) -> None:
+        names = DartNames(self.span)
+        names.types(types, {"FieldValue"} if self.uses_field_value else set())
+        names.constants(DartProfile.constant_name(constant) for constant in plan.constants)
+
+        for definition in plan.enums:
+            members = [member.cpp_name for member in definition.members]
+            names.members(definition.type.cpp_name, members, (), FLAGS_MEMBERS if definition.flags else ENUM_MEMBERS)
+
+        # A variant case is a class of its own, so its name is checked as a type.
+        for record in plan.records:
+            if not record.type.variant:
+                names.members(record.type.cpp_name, [field.cpp_name for field in record.fields], (self.type(field.type) for field in record.fields), set())
+
+        for interface in plan.interfaces:
+            self.validate_operations(names, plan, interface)
+
+    def validate_operations(self, names: DartNames, plan: NativePlan, interface: NativeInterface) -> None:
+        operations = (*interface.operations, *interface.statics)
+
+        for operation in operations:
+            owner = interface.cpp_name if interface.callback else f"{interface.cpp_name}.{operation.cpp_name}"
+            names.parameters(owner, (argument.cpp_name for argument in operation.arguments))
+
+        if interface.callback:
+            return
+
+        written = [self.type(native_type) for owner in (interface, *interface.ancestors) for native_type in DartProfile.operation_types(owner)]
+        reserved = {"nativeOwner"}
+
+        # A reference to an interface Dart only calls has release(), so its own operations cannot take that name.
+        if DartProfile.call_only(interface) and not interface.pure_static:
+            reserved |= {"release", "weaken"} if interface.c_name in plan.weak_targets else {"release"}
+
+        if DartProfile.inherits_foreign(interface):
+            reserved.add("cast")
+
+        names.members(interface.cpp_name, [operation.cpp_name for operation in operations], written, reserved)
 
     # A Dart class that implements a derived interface also implements its bases, so a base Dart only calls cannot have a derived interface Dart implements.
     def validate_inheritance(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -262,6 +158,7 @@ class DartProfile:
         variant_template = environment.get_template("dart/variant.dart.jinja")
         interface_template = environment.get_template("dart/interface.dart.jinja")
         adapter_template = environment.get_template("dart/adapter.dart.jinja")
+        adapter_code_template = environment.get_template("dart/adapter-code.dart.jinja")
         callback_template = environment.get_template("dart/callback.dart.jinja")
         callback_adapter_template = environment.get_template("dart/callback-adapter.dart.jinja")
 
@@ -279,11 +176,20 @@ class DartProfile:
         for alias in plan.aliases:
             add_output_file(files, f"dart/lib/src/{alias.c_name}.dart", environment.get_template("dart/alias.dart.jinja").render(alias=alias, profile=self), self.span)
 
+        adapters = {interface.c_name: adapter_code_template.render(interface=interface, profile=self, plan=plan) for interface in plan.interfaces if not interface.callback}
+
         for interface in plan.interfaces:
             declaration = callback_template if interface.callback else interface_template
-            adapter = callback_adapter_template if interface.callback else adapter_template
             add_output_file(files, f"dart/lib/src/{interface.c_name}.dart", declaration.render(interface=interface, profile=self, plan=plan), self.span)
-            add_output_file(files, f"dart/lib/src/{interface.c_name}_adapter.dart", adapter.render(interface=interface, profile=self, plan=plan, library=self.adapter_library(interface)), self.span)
+
+            if interface.callback:
+                adapter = callback_adapter_template.render(interface=interface, profile=self, plan=plan)
+            else:
+                # The library imports what its own code and the code of its parts name.
+                imports = self.imports_of("\n".join(adapters[member.c_name] for member in (interface, *self.adapter_parts(interface))))
+                adapter = adapter_template.render(interface=interface, profile=self, plan=plan, library=self.adapter_library(interface), code=adapters[interface.c_name], imports=imports)
+
+            add_output_file(files, f"dart/lib/src/{interface.c_name}_adapter.dart", adapter, self.span)
 
         return files
 
@@ -442,8 +348,7 @@ class DartProfile:
     @staticmethod
     def operation_types(interface: NativeInterface) -> list[NativeType]:
         operations = (*interface.operations, *interface.statics)
-        returns = [native_type for operation in operations for native_type in (operation.result.result_arguments or (operation.result,))]
-        return returns + [argument.type for operation in operations for argument in operation.arguments]
+        return [operation.result for operation in operations] + [argument.type for operation in operations for argument in operation.arguments]
 
     # The interfaces whose references an interface's operations pass, directly or in their optionals, streams, lists and maps. The interfaces an adapter library declares itself are left out.
     def referenced_interfaces(self, interface: NativeInterface) -> list[NativeInterface]:
@@ -451,11 +356,6 @@ class DartProfile:
         declared = {member.c_name for member in self.adapter_members(interface)}
         names = {payload.interface for payload in payloads if payload.interface and payload.interface not in declared}
         return [self.interfaces[name] for name in sorted(names)]
-
-    # A callback adapter writes the types of its arguments, while a callback it returns is only adopted or transferred, so its type is not named there.
-    def named_interfaces(self, callback: NativeInterface, referenced: list[NativeInterface]) -> list[NativeInterface]:
-        written = {item.interface for argument in callback.operations[0].arguments for item in DartProfile.nested_types(argument.type)}
-        return [other for other in referenced if not other.callback or other.c_name in written]
 
     # A derived interface's proxy and Dart implementation handle its own operations first, then each ancestor's from the direct base to the root, so one index names every operation the interface reaches.
     @staticmethod
@@ -507,12 +407,6 @@ class DartProfile:
     def adapter_parts(self, interface: NativeInterface) -> list[NativeInterface]:
         return [other for other in self.local if other.c_name != interface.c_name and self.adapter_root(other).c_name == interface.c_name]
 
-    # The support files of an adapter library: those its values need, and the weak reference when a call-only member is a weak target, whose weaken function the adapter declares.
-    def adapter_support(self, interface: NativeInterface, weak_targets: set[str]) -> list[str]:
-        names = set(DartProfile.support_imports(DartProfile.operation_types(self.adapter_library(interface))))
-        weak = {"polyglue_weak_ref"} if any(member.c_name in weak_targets and self.call_only(member) for member in self.adapter_members(interface)) else set()
-        return sorted(names | weak)
-
     def adapter_members(self, interface: NativeInterface) -> list[NativeInterface]:
         root = self.adapter_root(interface)
         return [root, *self.adapter_parts(root)]
@@ -528,6 +422,17 @@ class DartProfile:
     def adopted(self, interface: NativeInterface) -> list[NativeInterface]:
         derived = [other for other in self.local if any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
         return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))
+
+    # The libraries the code of an adapter library names.
+    @staticmethod
+    def imports_of(code: str) -> DartImports:
+        return DartImports(code)
+
+    # The libraries that declare the referenced interfaces an adapter library names and those whose reference helpers it calls. A call-only class lives in the adapter library of its hierarchy.
+    def reference_sources(self, referenced: list[NativeInterface], imports: DartImports) -> list[str]:
+        declared = [self.source(other.c_name) for other in referenced if not self.call_only(other) and imports.declares(other.cpp_name)]
+        adapted = self.adapter_sources([other for other in referenced if imports.adapts(other.cpp_name) or (self.call_only(other) and imports.declares(other.cpp_name))])
+        return declared + adapted
 
     # The adapter libraries that declare the reference helpers of referenced interfaces, once each, because one library declares a whole call-only hierarchy.
     def adapter_sources(self, referenced: list[NativeInterface]) -> list[str]:
@@ -548,15 +453,6 @@ class DartProfile:
     @staticmethod
     def call_only(interface: NativeInterface) -> bool:
         return not interface.implementable_in("dart")
-
-    # The adapter needs PolyGlueError and PolyGlueStatus when it dispatches to a Dart implementation or validates values.
-    # A proxy only reads the text an operation returns, which needs no status, while every text it writes is checked.
-    def uses_errors(self, interface: NativeInterface) -> bool:
-        dispatches = interface.implementable_in("dart")
-        checked = [native_type for operation in (*interface.operations, *interface.statics) for native_type in (*operation.result.result_arguments, *([] if operation.result.value_kind == "POLYGLUE_VALUE_UTF8" else [operation.result]), *(argument.type for argument in operation.arguments))]
-        # A proxy reads an optional result through a checked presence word, while it writes an optional argument without one.
-        returned = [native_type for operation in (*interface.operations, *interface.statics) for native_type in (operation.result.result_arguments or (operation.result,))]
-        return dispatches or bool(DartProfile.result_imports(interface)) or any(native_type.optional_payload for native_type in returned) or DartProfile.checks_values(checked)
 
     # The adapter function behind a static operation, called from the static method on the interface type.
     @staticmethod
@@ -583,42 +479,12 @@ class DartProfile:
     def lends(operation: NativeOperation) -> bool:
         return any(argument.type.captures_providers for argument in operation.arguments)
 
-    # The adapter declares the reference helpers of a synchronous interface and passes references through an exchange.
     # The stream types a Dart implementation returns, which each get a native offer function that hands one item to the native stream.
     @staticmethod
     def produced_streams(plan: NativePlan) -> set[str]:
         return {operation.result.stream for interface in plan.interfaces if interface.implementable_in("dart") for operation in interface.operations if operation.result.stream_element is not None}
 
-    @staticmethod
-    def uses_exchange(interface: NativeInterface) -> bool:
-        # The reference writer of every interface with instances takes the exchange, and so does its reader.
-        return not interface.pure_static or any(DartProfile.exchanges(operation) for operation in (*interface.operations, *interface.statics))
-
-    # A codec that reads or writes a call word itself needs the index operator of dart:ffi. Text, bytes, lists, records and references go through helpers, and a uuid is written by its own method but read by index.
-    @staticmethod
-    def indexes_words(native_type: NativeType, reading: bool) -> bool:
-        if native_type.c_name == "void":
-            return False
-
-        if native_type.optional_payload is not None or native_type.result_arguments:
-            return True
-
-        if native_type.uuid:
-            return reading
-
-        return not (native_type.record_element is not None or native_type.set_key is not None or native_type.array_element is not None or native_type.list_element is not None or native_type.value_kind or native_type.interface or native_type.record)
-
-    # An interface with only static operations imports dart:ffi only when one of its calls indexes a call word.
-    @staticmethod
-    def static_words(interface: NativeInterface) -> bool:
-        arguments = any(DartProfile.indexes_words(argument.type, False) for operation in interface.statics for argument in operation.arguments)
-        return arguments or any(DartProfile.indexes_words(operation.result, True) for operation in interface.statics)
-
-    # The result classes an interface's operations use, as direct results or inside their results and arguments.
-    @staticmethod
-    def result_imports(interface: NativeInterface) -> list[str]:
-        return DartProfile.value_result_imports(native_type for operation in interface.operations for native_type in (operation.result, *(argument.type for argument in operation.arguments)))
-
+    # The result classes a declaration names, directly or inside its values.
     @staticmethod
     def value_result_imports(types: Iterable[NativeType]) -> list[str]:
         results = [item for native_type in types for item in DartProfile.nested_types(native_type) if item.result_arguments]
@@ -693,11 +559,6 @@ class DartProfile:
     @staticmethod
     def uses_arrays(types: Iterable[NativeType]) -> bool:
         return any(item.array_element is not None for native_type in types for item in DartProfile.nested_types(native_type))
-
-    @staticmethod
-    def checks_values(types: Iterable[NativeType]) -> bool:
-        payloads = (native_type.optional_payload or native_type for native_type in types)
-        return any(payload.array_element is not None or payload.list_element is not None or payload.record_element is not None or payload.set_key is not None or payload.value_kind == "POLYGLUE_VALUE_UTF8" or (payload.record and payload.owned_name) for payload in payloads)
 
     def array_codec(self, native_type: NativeType) -> str:
         payload = native_type.optional_payload or native_type

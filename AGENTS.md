@@ -56,6 +56,7 @@ The pipeline is: module YAML → source discovery → parsing → source analysi
 - tools/ci-evidence.py: the per-job CI evidence record that every workflow uploads.
 - tools/evidence-report.py: the evidence of one commit by kind, which fails when a workflow or a job has no passed result.
 - tools/check-headers.py: compiles every generated C and C++ header on its own, which c.yml and cxx.yml run on their bundles.
+- tools/type-positions.py: writes IDL modules that use every type alone in every position, which dart.yml generates and analyzes so no generated file misses an import.
 - tools/check-docs.py: the Markdown link, anchor, code fence and documented command checks that docs.yml runs.
 - tools/watchdog.py: runs a check under a time limit and prints the native stacks of a hung process before it fails, which dart.yml uses for every Dart check.
 - conformance/ and tools/conformance.py: the conformance case inventory derived from the profile and the evidence harness. See PROJECT.md section 17.4.

@@ -69,7 +69,7 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
 
 
 # Only a static call that reads or writes a call word by index needs dart:ffi, and an unused import fails dart analyze.
-@pytest.mark.parametrize(("statics", "imported"), [("static play(url: string): void;", False), ("static tag(id: uuid): void;", False), ("static position(): float64;", True), ("static label(): optional<string>;", True), ("static id(): uuid;", True)])
+@pytest.mark.parametrize(("statics", "imported"), [("static play(url: string): void;", False), ("static tag(id: uuid): void;", True), ("static position(): float64;", True), ("static label(): optional<string>;", True), ("static id(): uuid;", True)])
 def test_a_static_only_dart_adapter_imports_ffi_only_for_indexed_words(tmp_path, statics, imported):
     compiler(tmp_path, f"interface Fixture +cpp {{ {statics} }}").generate("dart", tmp_path / "dart")
     adapter = (tmp_path / "dart/dart/lib/src/greetings_fixture_adapter.dart").read_text(encoding="utf-8")

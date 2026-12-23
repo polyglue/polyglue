@@ -22,13 +22,13 @@
 
     final int bits;
 
-    {{ name }} operator |({{ name }} other) => {{ name }}._(bits | other.bits);
-    {{ name }} operator &({{ name }} other) => {{ name }}._(bits & other.bits);
-    {{ name }} operator ^({{ name }} other) => {{ name }}._(bits ^ other.bits);
+    {{ name }} operator |({{ name }} polyglueOther) => {{ name }}._(bits | polyglueOther.bits);
+    {{ name }} operator &({{ name }} polyglueOther) => {{ name }}._(bits & polyglueOther.bits);
+    {{ name }} operator ^({{ name }} polyglueOther) => {{ name }}._(bits ^ polyglueOther.bits);
     {{ name }} operator ~() => {{ name }}._(~bits & _known);
 
     @override
-    bool operator ==(Object other) => other is {{ name }} && bits == other.bits;
+    bool operator ==(Object polyglueOther) => polyglueOther is {{ name }} && bits == polyglueOther.bits;
 
     @override
     int get hashCode => bits.hashCode;

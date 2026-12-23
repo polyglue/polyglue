@@ -28,7 +28,7 @@ DIAGNOSTICS = (
     Diagnostic("CSHARP_EXTERNAL_TYPE", ERROR, "The `csharp` mapping of an external type does not give full dotted C# names", "Write the namespace in `type`, such as `App.Maps.GeoPoint`, and remove `imports`."),
     Diagnostic("CSHARP_NAME_COLLISION", ERROR, "A generated C# name collides with another type, member or namespace", "Rename the declaration, give it an explicit target name or set targets.csharp.namespace."),
     Diagnostic("DART_BRIDGE_LIMIT", ERROR, "A value crossing the Dart bridge has more than 256 scalar fields", "Split the record or pass part of it separately."),
-    Diagnostic("DART_NAME_COLLISION", ERROR, "Two generated Dart names collide", "Rename one declaration or give it an explicit target name."),
+    Diagnostic("DART_NAME_COLLISION", ERROR, "A generated Dart name collides or is reserved", "Rename the declaration or give it a name with @dart.name."),
     Diagnostic("DART_SUPPORT", ERROR, "The Dart dependencies of a module use different support packages", "Generate the modules from one project file, which gives them one Dart support package."),
     Diagnostic("DECLARATION_LIMIT", ERROR, "The sources declare more symbols than the limit allows", "Split the module or raise the documented limit."),
     Diagnostic("DEPENDENCY_CYCLE", ERROR, "Modules depend on each other in a cycle", "Move the shared declarations into a module both can import."),

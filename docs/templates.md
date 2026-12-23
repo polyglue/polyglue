@@ -143,7 +143,8 @@ Every template can also use these helpers:
 | `csharp/service.cs.jinja` | `csharp` | One file per interface with a service slot | `interface`, `profile` |
 | `csharp/services.cs.jinja` | `csharp` | One file | `plan`, `profile` |
 | `csharp/signature.jinja` | `csharp` | Partial | The including template's variables |
-| `dart/adapter.dart.jinja` | `dart` | One file per interface | `interface`, `profile` |
+| `dart/adapter-code.dart.jinja` | `dart` | The code of each interface's adapter, which `dart/adapter.dart.jinja` receives as `code` | `interface`, `plan`, `profile` |
+| `dart/adapter.dart.jinja` | `dart` | One file per interface | `code`, `imports`, `interface`, `library`, `plan`, `profile` |
 | `dart/alias.dart.jinja` | `dart` | One file per `specialize` name | `alias`, `profile` |
 | `dart/async-provider.cpp.jinja` | `dart` | Partial | The including template's variables |
 | `dart/async.cpp.jinja` | `dart` | Partial | The including template's variables |

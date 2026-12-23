@@ -13,7 +13,7 @@
 
     final int rawValue;
 
-    static {{ definition.type.cpp_name }} fromRawValue(int value) => switch (value) {
+    static {{ definition.type.cpp_name }} fromRawValue(int polyglueValue) => switch (polyglueValue) {
 {% for member in definition.members %}
         {{ member.value }} => {{ member.cpp_name }},
 {% endfor %}
