@@ -59,7 +59,7 @@ final class WebBridge {
   }
 
   /// Clears the services Dart set and ends its observations, as closing a native isolate does.
-  Future<void> closeServices() async {
+  void closeServices() {
     for (final name in _set) {
       call(services, 'clear', [token(name)]);
     }
@@ -68,7 +68,8 @@ final class WebBridge {
 
     for (final controller in _observers.keys.toList()) {
       _stopObserving(controller);
-      await controller.close();
+      // A paused listener receives the end only when it resumes, so closing never waits for it.
+      unawaited(controller.close());
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'dart_attachment.dart';
@@ -20,6 +21,8 @@ part 'dart_byte_values.dart';
 part 'implementation_creation.dart';
 part 'isolate_anchor.dart';
 part 'native_reference.dart';
+part 'open_reference.dart';
+part 'open_references.dart';
 part 'provider_owner.dart';
 part 'stream_calls.dart';
 part 'stream_producer.dart';
@@ -125,6 +128,7 @@ final class DartBridge {
   final _roots = <int, _CallbackRoot>{};
   final _operations = <int, void Function()>{};
   final _observers = <int, StreamController<void>>{};
+  final _openReferences = _OpenReferences();
   final _observations = <int, Pointer<PolyGlueToken>>{};
   late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_async_watch');
   late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_async_release');
@@ -525,12 +529,17 @@ final class DartBridge {
     _ensureOpen();
     PolyGlueError.check(_closeServices(_attachment));
 
-    for (final key in _observers.keys.toList()) {
-      final controller = _observers[key];
-      _stopObserving(key);
-      await controller?.close();
+    final observers = _observers.values.toList();
+    _observers.keys.toList().forEach(_stopObserving);
+
+    // A paused listener receives the end only when it resumes, so closing never waits for it.
+    for (final controller in observers) {
+      unawaited(controller.close());
     }
 
+    // An implementation may close while native code calls it, so the references go after that call returns, when none is borrowed.
+    await Future<void>.value();
+    _openReferences.release();
     await drainCallbacks();
   }
 
@@ -576,6 +585,7 @@ final class DartBridge {
 
     if (!borrowed) {
       _finalizer.attach(owner, token.cast(), detach: owner);
+      _openReferences.add(owner);
     }
 
     return owner;

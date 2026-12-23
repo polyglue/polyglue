@@ -35,7 +35,7 @@ abstract final class PolyGlue {
   /// The attachment of this isolate. Native code that calls a Dart service receives it and marks the call with `polyglue::dart::Entry`.
   static Pointer<DartAttachment> get attachment => _open().attachment;
 
-  /// Clears the services this isolate set, closes its observations, waits until native code has released every Dart object it held and detaches the isolate. A later call fails with `closedContext`.
+  /// Clears the services this isolate set, closes its observations, releases the native references it still holds, waits until native code has released every Dart object it held and detaches the isolate. A later call fails with `closedContext`.
   static Future<void> close() async {
     final bridge = _bridge;
 

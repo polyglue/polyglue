@@ -62,7 +62,7 @@ abstract final class PolyGlue {
   /// Clears the services Dart set and ends its observations. A later call fails with `closedContext`, as on native platforms.
   static Future<void> close() async {
     for (final bridge in _bridges?.values ?? const <WebBridge>[]) {
-      await bridge.closeServices();
+      bridge.closeServices();
     }
 
     _closed = true;

@@ -21,9 +21,10 @@ extension DartStreams on DartBridge {
 }
 
 // Owns a stream source until a listener subscribes to it. The bridge's stream finalizer releases a source the collector drops first.
-final class _StreamSource implements Finalizable {
+final class _StreamSource implements _OpenReference {
   _StreamSource._(this._bridge, this._token) {
     _bridge._streamFinalizer.attach(this, _token.cast(), detach: this);
+    _bridge._openReferences.add(this);
   }
 
   final DartBridge _bridge;
@@ -38,6 +39,24 @@ final class _StreamSource implements Finalizable {
     _token = nullptr;
     _bridge._streamFinalizer.detach(this);
     return token;
+  }
+
+  @override
+  bool get _isOpen => _token != nullptr;
+
+  @override
+  void release() {
+    if (!_isOpen) {
+      return;
+    }
+
+    final token = _take();
+
+    try {
+      PolyGlueError.check(_bridge._releaseStream(token));
+    } finally {
+      _bridge._free(token.cast());
+    }
   }
 }
 
