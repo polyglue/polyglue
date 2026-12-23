@@ -6,8 +6,8 @@
 #include <memory>
 #include <optional>
 #include <polyglue/data-ref.hpp>
-#include <polyglue/service-registry.hpp>
 #include <polyglue/result.hpp>
+#include <polyglue/service-registry.hpp>
 #include <polyglue/weak-ref.hpp>
 #include <set>
 #include <string>
