@@ -70,43 +70,29 @@ extension DartAsyncCalls on DartBridge {
 
   void _finishAsync<R>(Pointer<PolyGlueToken> operation, _TakeDart take, R Function(Pointer<Uint64>, DartByteValues) decode, Completer<R> outcome) {
     try {
-      late R value;
-      try {
-        final materialize = NativeCallable<_MaterializeNative>.isolateLocal((Pointer<Uint64> words, Pointer<PolyGlueByteValues> input) {
-          final values = DartByteValues._(this, input);
-          try {
-            value = decode(words, values);
-            return 0;
-          } on PolyGlueError catch (error) {
-            return error.status.code > 0 && error.status.code <= PolyGlueStatus.schedulerRejected.code ? error.status.code : PolyGlueStatus.invalidDescriptor.code;
-          } on OutOfMemoryError {
-            return 10;
-          } catch (_) {
-            return 2;
-          } finally {
-            values._close();
-          }
-        }, exceptionalReturn: 12);
+      final reader = _ValueReader<R>(this, decode);
 
+      try {
         // A failed operation carries the details its provider published, which the error adopts.
         final details = _allocateBytes(8).cast<Pointer<Void>>();
         details.value = nullptr;
 
         try {
-          final status = take(operation, materialize.nativeFunction, details);
+          final status = take(operation, reader.function, details);
+          reader.rethrowFailure();
 
           if (status != 0) {
             throw PolyGlueError(PolyGlueStatus.of(status), _adoptDetails(details.value));
           }
         } finally {
-          materialize.close();
+          reader.close();
           _free(details.cast());
         }
       } finally {
         _releaseAsync(operation);
       }
 
-      outcome.complete(value);
+      outcome.complete(reader.value);
     } catch (error, stack) {
       outcome.completeError(error, stack);
     }

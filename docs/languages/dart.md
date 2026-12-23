@@ -106,7 +106,7 @@ To fail early instead of at the first call, open the binary when the app starts:
 await PolyGlue.load();
 ```
 
-When an isolate is done, `await PolyGlue.close()` clears the services it set, waits for native code to release the Dart callbacks it holds and detaches the isolate. A later call on that isolate fails with `PolyGlueStatus.closedContext`. If an isolate ends without calling it, as in a Flutter hot restart, PolyGlue clears its services and observations when the isolate's group shuts down. An isolate from `Isolate.spawn` or `Isolate.run` shares its group with the isolate that started it, so call `await PolyGlue.close()` there. The objects you get from calls need no closing, because the garbage collector frees them.
+When an isolate is done, `await PolyGlue.close()` clears the services it set, waits for the other languages to release the Dart objects they hold and detaches the isolate. A language with a garbage collector releases them when its collector runs. A later call on that isolate fails with `PolyGlueStatus.closedContext`. If an isolate ends without calling it, as in a Flutter hot restart, PolyGlue clears its services and observations when the isolate's group shuts down. An isolate from `Isolate.spawn` or `Isolate.run` shares its group with the isolate that started it, so call `await PolyGlue.close()` there. The objects you get from calls need no closing, because the garbage collector frees them.
 
 The full commands that CI runs, including `dart pub get` and an AOT build with `dart compile exe`, are in the Values step of [.github/workflows/dart.yml](../../.github/workflows/dart.yml).
 
@@ -1204,7 +1204,7 @@ final rang = journal.tower((limit) => (ring) => ring < limit);
 
 #### 🧺 Callbacks in Values
 
-A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation, because Dart async operations take no callbacks yet. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses an operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
 
 📄 **IDL · Describe a Peal That Holds Bell Callbacks**
 
@@ -1388,7 +1388,7 @@ await for (final walk in kennel.walks(5)) {
 ```
 
 - The stream can be listened to once. A second `listen` throws a `StateError`.
-- Walks arrive in order. Dart asks for the next walk only while the listener is not paused, so a slow listener never builds up a queue.
+- Walks arrive in order, one for each turn of the event loop, so the isolate stays free for other work. Dart asks for the next walk only while the listener is not paused, so a slow listener never builds up a queue.
 - Stopping early, with `take`, `break` or `cancel`, cancels the stream, and the next `send` of the C++ producer fails.
 - A stream that the producer ends with a failure throws a `PolyGlueError` with that status, and its `details.message` is the message the producer gave.
 - A stream nobody listens to is released when the collector frees it.

@@ -23,6 +23,7 @@ part 'native_reference.dart';
 part 'provider_owner.dart';
 part 'stream_calls.dart';
 part 'stream_producer.dart';
+part 'value_reader.dart';
 
 typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
 typedef _CallNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);

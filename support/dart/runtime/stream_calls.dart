@@ -52,6 +52,7 @@ final class _StreamPump<T> {
   Pointer<PolyGlueToken> _subscription = nullptr;
   bool _requested = false;
   bool _watching = false;
+  bool _scheduled = false;
   bool _finished = false;
 
   void listen(_StreamSource source) {
@@ -69,49 +70,46 @@ final class _StreamPump<T> {
     pump();
   }
 
+  // Takes at most one item. The controller delivers it after this turn, so the next one waits for another turn of the event loop, where a listener that paused is seen and a producer that is always ready lets the isolate do other work.
   void pump() {
-    try {
-      while (!_finished && !_watching && !controller.isPaused) {
-        if (!_requested) {
-          PolyGlueError.check(_bridge._requestStream(_subscription, 1));
-          _requested = true;
-        }
+    if (_finished || _watching || _scheduled || controller.isPaused) {
+      return;
+    }
 
-        if (!_next()) {
-          return;
-        }
+    try {
+      if (!_requested) {
+        PolyGlueError.check(_bridge._requestStream(_subscription, 1));
+        _requested = true;
+      }
+
+      if (_next()) {
+        _schedule();
       }
     } catch (error, stack) {
       _finish(error, stack);
     }
   }
 
-  // Takes one event, returning false when the subscription has none ready and a watch will wake the pump.
+  void _schedule() {
+    _scheduled = true;
+
+    Timer.run(() {
+      _scheduled = false;
+      pump();
+    });
+  }
+
+  // Takes one event and returns whether it was an item. Without a ready event a watch wakes the pump.
   bool _next() {
     // The kind and status of the event, then the details of a failed end.
     final event = _bridge._allocateBytes(16).cast<Uint32>();
     final details = (event + 2).cast<Pointer<Void>>();
     details.value = nullptr;
-    late T item;
-
-    final materialize = NativeCallable<_MaterializeNative>.isolateLocal((Pointer<Uint64> words, Pointer<PolyGlueByteValues> input) {
-      final values = DartByteValues._(_bridge, input);
-      try {
-        item = _decode(words, values);
-        return 0;
-      } on PolyGlueError catch (error) {
-        return error.status.code > 0 && error.status.code <= PolyGlueStatus.schedulerRejected.code ? error.status.code : PolyGlueStatus.invalidDescriptor.code;
-      } on OutOfMemoryError {
-        return 10;
-      } catch (_) {
-        return 2;
-      } finally {
-        values._close();
-      }
-    }, exceptionalReturn: 12);
+    final reader = _ValueReader<T>(_bridge, _decode);
 
     try {
-      final status = _take(_subscription, event, materialize.nativeFunction, details);
+      final status = _take(_subscription, event, reader.function, details);
+      reader.rethrowFailure();
 
       if (status == PolyGlueStatus.notReady.code) {
         _watch();
@@ -126,7 +124,7 @@ final class _StreamPump<T> {
 
       if (event[0] == _streamEnd) {
         _finish(null, null);
-        return true;
+        return false;
       }
 
       if (event[0] != _streamItem) {
@@ -134,10 +132,10 @@ final class _StreamPump<T> {
       }
 
       _requested = false;
-      controller.add(item);
+      controller.add(reader.value);
       return true;
     } finally {
-      materialize.close();
+      reader.close();
       _bridge._free(event.cast());
     }
   }
