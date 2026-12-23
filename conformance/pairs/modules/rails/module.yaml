@@ -23,3 +23,5 @@ targets:
     include_prefix: conformance/rails
     implementations: ../../dart/lib/distance_adapter.dart
   swift: {}
+  objc:
+    include_prefix: conformance/rails

@@ -48,6 +48,22 @@ foreach(module units roads rails pairs)
     endforeach()
 endforeach()
 
+# Objective-C runs on Apple platforms only and compiles into the app binary with its host.
+if(APPLE)
+    enable_language(OBJC OBJCXX)
+
+    foreach(module units roads rails pairs)
+        include("${POLYGLUE_BUNDLES}/objc-${module}/polyglue-integration.cmake")
+        cmake_language(CALL polyglue_attach_${module} pairs_native)
+    endforeach()
+
+    file(GLOB OBJC_HOST CONFIGURE_DEPENDS ../objc/*.m)
+    target_sources(pairs_native PRIVATE ${OBJC_HOST})
+    set_source_files_properties(${OBJC_HOST} PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+    target_include_directories(pairs_native PRIVATE ../objc)
+    set_target_properties(pairs_native PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
+endif()
+
 # The packages of Dart find each other through the output folder of each module, so their bundles stay there.
 foreach(module units roads rails pairs)
     if(module STREQUAL "pairs")

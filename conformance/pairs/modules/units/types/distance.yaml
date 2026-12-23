@@ -59,3 +59,11 @@ targets:
       type: DistanceAdapter
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  objc:
+    type: HostDistance
+    includes: [host-distance.h]
+    adapter:
+      type: HostDistanceAdapter
+      includes: [host-distance-adapter.h]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

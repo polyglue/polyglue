@@ -59,3 +59,11 @@ targets:
       type: MarkAdapter
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  objc:
+    type: HostMark
+    includes: [host-mark.h]
+    adapter:
+      type: HostMarkAdapter
+      includes: [host-mark-adapter.h]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

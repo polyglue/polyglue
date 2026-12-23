@@ -63,7 +63,7 @@ jobs:
         with:
           sdk: "3.14.1"
       - run: uv sync --locked
-      - name: Execute every ordered pair of C, C++, Java, Kotlin, Python, C#, Dart and, on macOS, Swift in one process
+      - name: Execute every ordered pair of C, C++, Java, Kotlin, Python, C#, Dart and, on macOS, Objective-C and Swift in one process
         run: |
           # CMake, Gradle and Dart on Windows need drive paths, which pwd -W gives in Git Bash.
           root=$(pwd -W 2>/dev/null || pwd)
@@ -81,6 +81,7 @@ jobs:
               uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "$work/$target-$module"
             done
             if [ "$RUNNER_OS" = "macOS" ]; then
+              uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target objc --output "$work/objc-$module"
               mkdir -p conformance/pairs/swift/generated
               uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target swift --output "conformance/pairs/swift/generated/$module"
             fi
@@ -152,7 +153,7 @@ jobs:
         run: |
           uv run --locked python tools/conformance.py inventory --check
           # The scope grows with every host and category that runs. The first line of the report compares it with the whole inventory.
-          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --platform macos --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --host swift --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --platform macos --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --host objc --host swift --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked python --version"

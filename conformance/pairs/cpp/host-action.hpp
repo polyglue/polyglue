@@ -13,6 +13,7 @@
 #include "python-runtime.hpp"
 
 #ifdef __APPLE__
+#include "native-objc.hpp"
 #include "swift-runtime.hpp"
 #endif
 
@@ -50,6 +51,10 @@ class HostAction {
         }
 
 #ifdef __APPLE__
+        if (storedHost == "objc") {
+            return NativeObjc::run(storedAction, storedOther);
+        }
+
         if (storedHost == "swift") {
             return SwiftRuntime::run(storedAction, storedOther);
         }

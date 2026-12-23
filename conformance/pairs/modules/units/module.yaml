@@ -22,3 +22,5 @@ targets:
     include_prefix: conformance/units
     implementations: ../../dart/lib/distance_adapter.dart
   swift: {}
+  objc:
+    include_prefix: conformance/units

@@ -21,3 +21,4 @@ targets:
     package: conformance_pairs
     implementations: dart/lib/mark_adapter.dart
   swift: {}
+  objc: {}

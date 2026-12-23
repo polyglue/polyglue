@@ -22,3 +22,5 @@ targets:
     package: conformance_roads
     include_prefix: conformance/roads
   swift: {}
+  objc:
+    include_prefix: conformance/roads
