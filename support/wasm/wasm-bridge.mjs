@@ -18,6 +18,10 @@ const notTerminal = new Set([codeOf(PolyGlueStatus.DrainPending), codeOf(PolyGlu
 const notReady = codeOf(PolyGlueStatus.NotReady);
 const cancelled = codeOf(PolyGlueStatus.Cancelled);
 const streamItem = 1;
+// What a stream watch waits for, as the native side numbers it: an item for a subscription, demand for a producer or the reader of a producer leaving.
+const itemSignal = 0;
+const demandSignal = 1;
+const departureSignal = 2;
 const streamWindow = 16;
 const attachments = new WeakSet();
 const detailsEncoder = new TextEncoder();
@@ -534,30 +538,46 @@ export class WasmBridge {
     async #pump(producer, iterator, offerPoint, width, values, encode) {
         let status = 0;
         let failure = null;
-        let stopped = false;
-        let suspended = false;
+        // The iterator still has work to end: it was never asked, waits for an item or yielded one.
+        let open = true;
+        let left = false;
+        let leave = () => {};
+        let departure = null;
 
         try {
-            for (;;) {
-                await this.#watchStream(producer, 1).ready;
-                suspended = false;
-                const item = await iterator.next();
+            departure = this.#watchStream(producer, departureSignal, () => {
+                left = true;
+                leave();
+            });
 
-                if (item.done) {
+            for (;;) {
+                await this.#watchStream(producer, demandSignal).ready;
+
+                if (left) {
                     break;
                 }
 
-                suspended = true;
+                open = false;
+                // The reader may leave while the source still waits for its next item, which then has nobody to reach.
+                const item = await new Promise((resolve, reject) => {
+                    leave = () => resolve(null);
+                    Promise.resolve(iterator.next()).then(resolve, reject);
+                });
+                open = item === null || !item.done;
+
+                if (item === null || item.done) {
+                    break;
+                }
 
                 let offered = this.#offer(producer, offerPoint, width, values, encode, item.value);
 
                 while (offered === notReady) {
-                    await this.#watchStream(producer, 1).ready;
+                    await this.#watchStream(producer, demandSignal).ready;
                     offered = this.#offer(producer, offerPoint, width, values, encode, item.value);
                 }
 
                 if (offered === cancelled) {
-                    stopped = true;
+                    left = true;
                     break;
                 }
 
@@ -567,23 +587,34 @@ export class WasmBridge {
             status = failureCode(error);
             failure = error;
         } finally {
-            // An iterator that yielded and was not asked again runs its finally blocks now, as when a for await loop ends early. The outcome of the stream is already decided, so a failure of that cleanup does not replace it.
-            if (suspended) {
-                try {
-                    await iterator.return?.();
-                } catch {
-                    // The stream reports the failure that ended it.
+            departure?.cancel();
+
+            // An iterator that did not finish runs its cleanup now, as when a for await loop ends early. A stream whose reader left does not wait for it, because an async generator runs it only after the item it still waits for.
+            if (open) {
+                const returned = this.#returnIterator(iterator);
+
+                if (!left) {
+                    await returned;
                 }
             }
 
             // A subscriber that cancelled already ended the stream, so only a producer that finished or failed ends it, and a failure passes its message to the reader.
-            if (!stopped && failure !== null && status !== cancelled) {
+            if (!left && failure !== null && status !== cancelled) {
                 this.#withFailure(status, failure, (details) => this.#module._polyglue_wasm_stream_fail(...producer, status, details));
-            } else if (!stopped) {
+            } else if (!left) {
                 this.#module._polyglue_wasm_stream_end(...producer, status);
             }
 
             this.#module._polyglue_wasm_stream_release(...producer);
+        }
+    }
+
+    // The outcome of the stream is already decided, so a failure of the cleanup does not replace it.
+    async #returnIterator(iterator) {
+        try {
+            await iterator.return?.();
+        } catch {
+            // The stream reports the failure that ended it.
         }
     }
 
@@ -656,7 +687,7 @@ export class WasmBridge {
                     const event = this.#take(subscription, takePoint, width, values, decode);
 
                     if (event === null) {
-                        waiting = this.#watchStream(subscription, 0);
+                        waiting = this.#watchStream(subscription, itemSignal);
                         await waiting.ready;
                         continue;
                     }
@@ -723,8 +754,8 @@ export class WasmBridge {
         }));
     }
 
-    // Waits until native code signals that a subscription or a producer can make progress. Cancelling ends the wait at once and leaves no observer behind.
-    #watchStream(ticket, producer) {
+    // Waits until native code signals what the kind names. Cancelling ends the wait at once and leaves no observer behind.
+    #watchStream(ticket, kind, signaled = () => {}) {
         let resolve;
         const ready = new Promise((settle) => {
             resolve = settle;
@@ -734,12 +765,15 @@ export class WasmBridge {
             this.#observers.delete(key);
             resolve();
         };
-        this.#observers.set(key, cancel);
+        this.#observers.set(key, () => {
+            cancel();
+            signaled();
+        });
 
         try {
             this.#withWords(tokenWidth, (address) => {
                 this.#write(address, ticket);
-                check(this.#module._polyglue_wasm_stream_watch(address, key, producer));
+                check(this.#module._polyglue_wasm_stream_watch(address, key, kind));
             });
         } catch (error) {
             this.#observers.delete(key);

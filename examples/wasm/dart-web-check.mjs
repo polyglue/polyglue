@@ -5,7 +5,8 @@ await openDartPage(process.argv.slice(2), async (page, generatedFile, version) =
     await page.evaluate(async (generatedFile) => {
         const module = await import(`/app/${generatedFile}`);
         await module.PolyGlue.load();
-        // Sends one tick and then waits forever.
+        // Sends one tick and then waits forever, until its reader leaves and the source is returned.
+        globalThis.returnedSources = 0;
         const waitingTicks = () => {
             let sent = false;
             return {
@@ -17,6 +18,10 @@ await openDartPage(process.argv.slice(2), async (page, generatedFile, version) =
 
                         sent = true;
                         return Promise.resolve({ done: false, value: 1n });
+                    },
+                    return: () => {
+                        globalThis.returnedSources += 1;
+                        return Promise.resolve({ done: true, value: undefined });
                     },
                 }),
             };
@@ -95,11 +100,11 @@ await openDartPage(process.argv.slice(2), async (page, generatedFile, version) =
         const owner = ServiceRegistry.get(PageOwner).owner();
         ServiceRegistry.set(Clock, { now: () => 5n, tick: async () => 5n, checksum: () => 0, chime: () => 0, ticks: async function* () {} });
         await globalThis.closeDart();
-        return `${owner}:${ServiceRegistry.contains(PageOwner)}:${ServiceRegistry.contains(Clock) && ServiceRegistry.get(Clock).now()}`;
+        return `${owner}:${ServiceRegistry.contains(PageOwner)}:${ServiceRegistry.contains(Clock) && ServiceRegistry.get(Clock).now()}:${globalThis.returnedSources}`;
     }, generatedFile);
 
-    if (closed !== "Dart:false:5") {
-        throw new Error(`Closing Dart left ${closed} instead of clearing only the service it still holds`);
+    if (closed !== "Dart:false:5:1") {
+        throw new Error(`Closing Dart left ${closed} instead of clearing only the service it still holds and returning the source of the cancelled stream`);
     }
 
     console.log(`Dart Web and JavaScript share one WASM instance in Chromium ${version}`);

@@ -114,7 +114,7 @@ const module = {
         return 0;
     },
     _polyglue_wasm_stream_create: (capacity, producerOutput, sourceOutput) => {
-        const stream = { queue: [], demand: 0, subscribed: false, cancelled: false, ended: null, delivered: false, consumerWatch: null, producerWatch: null, source: nextTicket + 1n };
+        const stream = { queue: [], demand: 0, subscribed: false, cancelled: false, ended: null, delivered: false, consumerWatch: null, producerWatch: null, departureWatch: null, source: nextTicket + 1n };
         streams.set(nextTicket, stream);
         streams.set(nextTicket + 1n, stream);
         writeWord(producerOutput + 24, nextTicket);
@@ -151,6 +151,7 @@ const module = {
         stream.cancelled = true;
         stream.queue = [];
         stream.consumerWatch = null;
+        signal(stream, "departureWatch");
         signal(stream, "producerWatch");
         return 0;
     },
@@ -179,12 +180,12 @@ const module = {
         signal(stream, "consumerWatch");
         return 0;
     },
-    _polyglue_wasm_stream_watch: (ticket, key, producer) => {
+    _polyglue_wasm_stream_watch: (ticket, key, kind) => {
         const stream = streams.get(ticketAt(ticket));
-        const side = producer ? "producerWatch" : "consumerWatch";
+        const side = ["consumerWatch", "producerWatch", "departureWatch"][kind];
         stream[side] = key;
 
-        if (producer ? producerReady(stream) : consumerReady(stream)) {
+        if ([consumerReady, producerReady, () => stream.cancelled][kind](stream)) {
             signal(stream, side);
         }
 
@@ -341,6 +342,27 @@ await waiting.return();
 const settled = await Promise.race([Promise.all(steps), turn().then(turn)]);
 check(settled?.every((step) => step.done), "A reader that ends settles the steps that still wait");
 check((await waiting.next()).done, "A step after the end is done");
+
+// A source hears that its reader left before it is asked, between two items and while it still waits for one.
+const source = (next) => {
+    const calls = { next: 0, return: 0 };
+    const iterator = { next: () => next(++calls.next), return: async () => (calls.return += 1) };
+    return { calls, iterable: { [Symbol.asyncIterator]: () => iterator } };
+};
+const one = (count) => (count === 1 ? Promise.resolve({ done: false, value: 1n }) : new Promise(() => {}));
+const unasked = source(one);
+const early = bridge.stream(bridge.produce(unasked.iterable, "_offer", 1, false, encode), "_take", 1, false, decode)[Symbol.asyncIterator]();
+await early.return();
+await turn();
+check(unasked.calls.next === 0 && unasked.calls.return === 1, "A source nobody asked is returned without starting its work");
+const pending = source(one);
+const reading = bridge.stream(bridge.produce(pending.iterable, "_offer", 1, false, encode), "_take", 1, false, decode)[Symbol.asyncIterator]();
+check((await reading.next()).value === 1n, "A source delivers its first item");
+await turn();
+check(pending.calls.next === 2 && pending.calls.return === 0, "A source is asked for the next item ahead of its reader");
+await reading.return();
+await turn();
+check(pending.calls.return === 1, "A source that still waits for its next item is returned when its reader leaves");
 
 // A failing producer, and an item its encoder rejects, both end the stream as a provider failure.
 async function* failing() {

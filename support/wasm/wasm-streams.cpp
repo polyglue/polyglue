@@ -2,6 +2,7 @@
 #include <polyglue/service.h>
 #include <polyglue/stream.h>
 
+#include <array>
 #include <cstdint>
 #include <new>
 #include <polyglue/wasm-services.hpp>
@@ -72,11 +73,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_stream_create(std:
     return status;
 }
 
-// Signals the JavaScript listener under the key once, when the subscription or the producer can make progress. A watch fires at once when it already can.
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_stream_watch(std::uint32_t ticket, std::uint32_t key, std::uint32_t producer) {
+// Signals the JavaScript listener under the key once: when a subscription can make progress (0), when a producer can (1) or when the reader of a producer left (2). A watch fires at once when that already happened.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_stream_watch(std::uint32_t ticket, std::uint32_t key, std::uint32_t kind) {
     polyglue::abi::Token watched{};
 
-    if (key == 0 || !wasm::Values::readToken(ticket, watched)) {
+    if (key == 0 || kind > 2 || !wasm::Values::readToken(ticket, watched)) {
         return polyglue::Status::InvalidArgument;
     }
 
@@ -87,7 +88,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_stream_watch(std::
     }
 
     polyglue::abi::Notification notification{signal, wasm::ServiceSignal::dispatch, wasm::ServiceSignal::destroy};
-    const auto status = producer != 0 ? polyglue_stream_producer_watch(watched, &notification, nullptr) : polyglue_stream_watch(watched, &notification, nullptr);
+    const std::array watches{polyglue_stream_watch, polyglue_stream_producer_watch, polyglue_stream_producer_cancel_watch};
+    const auto status = watches[kind](watched, &notification, nullptr);
 
     if (status != polyglue::Status::Ok) {
         delete signal;
