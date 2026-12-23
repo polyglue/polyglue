@@ -751,7 +751,7 @@ var left = service.Remaining(leg, new Distance(400));
 
 A position that does not work stops the generation with `NATIVE_UNSUPPORTED` and names the line of the IDL.
 
-- A representation that owns memory, such as a record with a `string`, has more limits. In C++, Kotlin, Java, Dart, Python and C# it works as a direct argument or result. Inside a record or a container it works only when the `cpp` mapping exposes the representation. Swift, Objective-C and JS/TS adapters do not convert one.
+- A representation that owns memory, such as a record with a `string`, has more limits. It works as a direct argument or result. Inside a record or a container it works only when the `cpp` mapping exposes the representation.
 - Records that hold one compare it with its own equality in Objective-C, Kotlin, Java, Dart, Python and C#. In C++, Swift and JavaScript such a record has no comparison, so compare its fields.
 
 ## 🚨 Reject a Bad Value

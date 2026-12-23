@@ -33,6 +33,8 @@ CPP_TARGET = """  cpp:
       from_representation: fromRepresentation
 """
 
+EXPOSED_CPP = "  cpp: {expose_representation: true}\n"
+
 KOTLIN_TARGET = """  kotlin:
     type: com.app.maps.GeoPoint
     imports: [com.app.maps.GeoPoint, com.app.maps.GeoPointAdapter]
@@ -334,6 +336,7 @@ def test_a_cpp_adapter_converts_optionals_lists_results_and_map_values(tmp_path)
 
 
 LABEL = DESCRIPTOR.replace("name: GeoPoint", "name: Label").replace("geo.GeoPointValue", "geo.LabelValue")
+LABEL_USE = "\nrecord LabelValue {\n    text: string;\n}\n\nrecord Sign {\n    label: Label;\n}\n\ninterface Signs {\n    next(label: Label, suffix: string): Label;\n    all(signs: list<Sign>): list<Sign>;\n}\n"
 CELSIUS = DESCRIPTOR.replace("name: GeoPoint", "name: Celsius").replace("geo.GeoPointValue", "float64")
 
 
@@ -430,17 +433,31 @@ def test_swift_converts_external_types_through_throwing_helpers_in_operations_fi
     assert "geo_visit(point: try polyglueToNativeExternal_geo_GeoPoint(value.point))" in source and "value.map { (item: Visit) throws -> geo_visit in try polyglueToNative(item) }" in source
 
 
-def test_a_swift_adapter_needs_a_representation_without_storage_in_every_position(tmp_path):
-    label = LABEL + SWIFT_TARGET.replace("Maps.GeoPoint", "Maps.Label").replace("GeoPointAdapter", "LabelAdapter")
+# A representation that owns text crosses as the view of a call, and only the text opens a view that cannot fail.
+def test_a_swift_adapter_converts_a_representation_that_owns_text(tmp_path):
+    label = LABEL.replace(CPP_TARGET, EXPOSED_CPP) + SWIFT_TARGET.replace("Maps.GeoPoint", "Maps.Label").replace("GeoPointAdapter", "LabelAdapter")
     config = write_module(tmp_path / "geo", {"types/label.yaml": label}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n")
-    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord LabelValue {\n    text: string;\n}\n\ninterface Signs {\n    read(): Label;\n}\n", encoding="utf-8")
+    (tmp_path / "geo/geo.idl").write_text(IDL + LABEL_USE, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="External type geo.Label is converted by a swift adapter while its representation owns storage") as raised:
-        Compiler.from_file(config).generate("swift", tmp_path / "out")
+    Compiler.from_file(config).generate("swift", tmp_path / "out")
+    source = (tmp_path / "out/geo.swift").read_text(encoding="utf-8")
+
+    assert "package func polyglueRepresentation_geo_Label(_ value: Maps.Label) throws -> LabelValue {" in source and "polyglueToNativeExternal_geo_Label" not in source
+    assert "package func polyglueFromNativeExternal_geo_Label(_ value: geo_label_value_owned) throws -> Maps.Label {" in source
+    assert "let status = try polyglueWithNative(polyglueRepresentation_geo_Label(polyglueArg1)) { polyglueView1 in\n            PolyGlueSupport.Values.withView(polyglueArg2) { polyglueView2 in" in source
+    assert "try polyglueToNative((try polyglueRepresentation_geo_Label(value.label)), in: arena)" in source
+
+
+@pytest.mark.parametrize("target", ["swift", "objc"])
+def test_a_resource_reaches_swift_and_objc_as_its_interface(tmp_path, target):
+    resource = descriptor(**{"name: GeoPoint": "name: TrackerHandle", "geo.GeoPointValue": "geo.Tracker", "semantics: value": "semantics: resource", "ownership: value": "ownership: owned"}) + SWIFT_TARGET + OBJC_TARGET
+    config = write_module(tmp_path / "geo", {"types/tracker.yaml": resource}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n  objc: {}\n")
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\ninterface Hikes {\n    follow(tracker: TrackerHandle): void;\n}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=f"External type geo.TrackerHandle is a resource, whose reference no {target} adapter converts. Set targets.{target}.expose_representation") as raised:
+        Compiler.from_file(config).generate(target, tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
-
-    Compiler.from_file(config).generate("cpp", tmp_path / "cpp")
 
 
 OBJC_TARGET = "  objc:\n    type: APPGeoPoint\n    includes: [APPGeoPoint.h]\n    adapter: {type: APPGeoPointAdapter, includes: [APPGeoPointAdapter.h], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
@@ -460,7 +477,7 @@ def test_objc_converts_external_types_through_its_adapter_and_catches_a_failed_c
     assert "- (BOOL)trail:(NSArray<APPGeoPoint *> *)points result:(APPGeoPoint * _Nullable * _Nonnull)result" in header
     assert "@class APPGeoPoint;" in visit and "initWithPoint:(APPGeoPoint *)field1" in visit
     assert "#import <APPGeoPoint.h>\n#import <APPGeoPointAdapter.h>\n" in conversions
-    assert "APPGeoPoint *host = [APPGeoPointAdapter fromRepresentation:polyglue::ObjcConversion<geo_geo_point_value>::toObjc(value) error:nil];" in conversions
+    assert "APPGeoPoint *host = [APPGeoPointAdapter fromRepresentation:representation error:nil];" in conversions and "return host(polyglue::ObjcConversion<geo_geo_point_value>::toObjc(value));" in conversions
     assert "GeoGeoPointValue *representation = [APPGeoPointAdapter toRepresentation:value error:nil];" in conversions
     assert "capture.requireObject(value, [APPGeoPoint class]);" in conversions
     assert "- (nullable APPGeoPoint *)visit:(GeoVisit *)arg1 error:(NSError * _Nullable * _Nullable)error {\n    try {" in calls
@@ -508,6 +525,19 @@ def test_a_dart_adapter_converts_a_representation_that_owns_text(tmp_path):
 
     assert "writeLabelValue(convertExternal(() => LabelAdapter.toRepresentation(polyglueArg1)), input, 0, inputValues, PolyGlueStatus.invalidArgument);" in adapter
     assert "convertExternal(() => LabelAdapter.fromRepresentation(readLabelValue(output, 0, outputValues)))" in adapter
+
+
+def test_an_objc_adapter_captures_the_text_of_a_representation_with_the_call(tmp_path):
+    label = LABEL.replace(CPP_TARGET, EXPOSED_CPP) + OBJC_TARGET.replace("GeoPoint", "Label")
+    config = write_module(tmp_path / "geo", {"types/label.yaml": label}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  objc: {}\n")
+    (tmp_path / "geo/geo.idl").write_text(IDL + LABEL_USE, encoding="utf-8")
+
+    Compiler.from_file(config).generate("objc", tmp_path / "out")
+    conversions = (tmp_path / "out/objc/records-private.h").read_text(encoding="utf-8")
+    calls = (tmp_path / "out/objc/geo-signs.mm").read_text(encoding="utf-8")
+
+    assert "static APPLabel *toObjc(geo_label_value_owned value);" in conversions and "static geo_label_value fromObjc(APPLabel *value, ObjcValues& capture);" in conversions
+    assert "return submit(resultCookie, polyglue::ObjcExternalGeoLabel::fromObjc(value, capture));" in calls
 
 
 FOREIGN_ADAPTER = ("  dart: {}\n", "IMPLEMENTATION_LIBRARY", "External type geo.GeoPoint imports package:maps/geo_point.dart, package:maps/geo_point_adapter.dart for its dart adapter")
@@ -783,7 +813,7 @@ def test_objc_holds_a_host_type_over_a_scalar_as_an_object_its_adapter_reads_fro
 
     assert "nullable, strong) APPCelsius *detour" in header and "NSNumber" not in header
     assert "doubleValue" not in leg and "!= 0" not in leg
-    assert "APPCelsius *host = [APPCelsiusAdapter from:@(value) error:nil];" in conversions
+    assert "APPCelsius *host = [APPCelsiusAdapter from:representation error:nil];" in conversions and "return host(@(value));" in conversions
     assert "NSNumber *representation = [APPOpenAdapter to:value error:nil];" in conversions and "return capture.captureBoolean(representation);" in conversions
     assert "capture.captureNominal<geo_mode_value>(representation, polyglue_private_valid_geo_mode_value)" in conversions
     assert "- (nullable APPCelsius *)add:(APPCelsius *)" in calls

@@ -44,8 +44,8 @@ from polyglue.wasm_profile import WasmProfile
 
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
-# The targets whose adapters convert a representation that owns no storage, such as numbers, enums and records of them.
-PLAIN_REPRESENTATIONS = frozenset({"swift", "objc", "wasm"})
+# The targets whose adapters convert values but no reference to an interface.
+VALUE_ADAPTERS = frozenset({"swift", "objc"})
 # The targets that convert an external type through the adapter its descriptor names, and the positions where they do. C has no adapter and uses the representation.
 ADAPTER_TARGETS = frozenset({"cpp", "kotlin", "java", "swift", "objc", "dart", "wasm", "python", "csharp"})
 CONVERTED_POSITIONS = frozenset({"operation", "field", "nested"})
@@ -195,23 +195,23 @@ class Compiler:
         for native_type, held in walked:
             elements = (native_type.array_element, native_type.list_element, native_type.set_key, native_type.stream_element, native_type.weak_target)
             unconverted = next((element for element in elements if element is not None and (element.external in plan.cpp_adapters or element.external in plan.adapters)), None)
-            # A Swift adapter converts the representation into its C value without a view, so on Swift it owns no storage anywhere.
-            plain = target in PLAIN_REPRESENTATIONS and native_type.external in plan.adapters
-            stored = (plain or (held and native_type.external in plan.cpp_adapters)) and native_type.owned_name
+            reference = target in VALUE_ADAPTERS and native_type.external in plan.adapters and native_type.interface
+            stored = held and native_type.external in plan.cpp_adapters and native_type.owned_name
             external = unconverted.external if unconverted is not None else native_type.external
 
-            if unconverted is None and not stored:
+            if unconverted is None and not reference and not stored:
                 continue
 
+            language = target if external in plan.adapters and not stored else "cpp"
             span = next(span for (module, identity, _), span in sorted(analysis.external_uses.items()) if module == manifest.name and identity == external)
             reason = (
                 "an element of a list of numbers or text, a set key, a stream element or a weak reference target"
                 if unconverted is not None
-                else f"converted by a {target} adapter while its representation owns storage such as text, lists or references"
-                if plain
+                else f"a resource, whose reference no {target} adapter converts"
+                if reference
                 else "held by a record, a variant or a container while its representation owns storage such as text, lists or references"
             )
-            raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. An adapter converts it there only when its representation holds numbers, enums and records of them, inside optionals, lists of records, results and map values.", span)
+            raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. Set targets.{language}.expose_representation in its descriptor to use the representation there.", span)
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()

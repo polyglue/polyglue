@@ -44,7 +44,13 @@ namespace polyglue {
 class {{ objc_external_converter(identity) }} {
    public:
     static {{ mapping.type }} *toObjc({{ representation.c_name }} value);
-    static {{ representation.c_name }} fromObjc({{ mapping.type }} *value);
+{% if representation.owned_name %}
+    static {{ mapping.type }} *toObjc({{ representation.owned_name }} value);
+{% endif %}
+    static {{ representation.c_name }} fromObjc({{ mapping.type }} *value{% if representation.owned_name %}, ObjcValues& capture{% endif %});
+
+   private:
+    static {{ mapping.type }} *host({{ profile.adapter_type(representation) }}representation);
 };
 
 }  // namespace polyglue
@@ -686,8 +692,14 @@ struct ObjcStreamWriter<{{ stream.stream }}_event> {
 
 namespace polyglue {
 
-inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::toObjc({{ representation.c_name }} value) {
-    {{ mapping.type }} *host = [{{ mapping.adapter.type }} {{ mapping.adapter.from_representation }}:{{ boxed(representation, "value") }} error:nil];
+{% for native in [representation.c_name, representation.owned_name] if native %}
+inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::toObjc({{ native }} value) {
+    return host({{ boxed(representation, "value") }});
+}
+
+{% endfor %}
+inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::host({{ profile.adapter_type(representation) }}representation) {
+    {{ mapping.type }} *host = [{{ mapping.adapter.type }} {{ mapping.adapter.from_representation }}:representation error:nil];
 
     if (host == nil) {
         throw RuntimeError(Status::ConversionFailed);
@@ -696,7 +708,7 @@ inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::toObjc({{ re
     return host;
 }
 
-inline {{ representation.c_name }} {{ objc_external_converter(identity) }}::fromObjc({{ mapping.type }} *value) {
+inline {{ representation.c_name }} {{ objc_external_converter(identity) }}::fromObjc({{ mapping.type }} *value{% if representation.owned_name %}, ObjcValues& capture{% endif %}) {
     {{ profile.adapter_type(representation) }}representation = [{{ mapping.adapter.type }} {{ mapping.adapter.to_representation }}:value error:nil];
 
     if (representation == nil) {
