@@ -104,7 +104,8 @@
         "case water",
         "func hash(into hasher: inout Hasher)",
         "init?(rawValue: Int32)",
-        "var hashValue: Int { get }"
+        "var hashValue: Int { get }",
+        "var localizedDescription: String { get }"
       ]
     }
   },
