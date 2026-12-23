@@ -12,7 +12,7 @@ import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
 
 // Returns Java publishers that C++ reads as streams.
-public final class JavaBreeder implements Breeder {
+public class JavaBreeder implements Breeder {
     private volatile List<PolyGlueData> streamedPhotos = List.of();
     private final CountingPublisher<Long> storedEndless = new CountingPublisher<>(Long.MAX_VALUE, index -> index + 1, null);
 

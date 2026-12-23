@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <polyglue/jni-errors.hpp>
-#include <polyglue/jni-stream-signal.hpp>
+#include <polyglue/jni-signal.hpp>
 #include <polyglue/jni-values.hpp>
 
 // Kotlin subscribes to a stream source it hands over, and the source ticket is released whether or not the subscription succeeds. A source that is never subscribed is released through nativeRelease when the collector frees its flow.
@@ -48,7 +48,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSubscription_nativ
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue::jni::StreamSignal::watch(env, token, signal, polyglue_stream_watch));
+    return polyglue::jni::Values::statusWord(polyglue::jni::Signal::watch(env, token, signal, polyglue_stream_watch));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSubscription_nativeCancel(JNIEnv* env, jclass, jlongArray subscription) {
@@ -105,7 +105,17 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeWatch(J
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue::jni::StreamSignal::watch(env, token, signal, polyglue_stream_producer_watch));
+    return polyglue::jni::Values::statusWord(polyglue::jni::Signal::watch(env, token, signal, polyglue_stream_producer_watch));
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeWatchCancel(JNIEnv* env, jclass, jlongArray producer, jobject signal) {
+    polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, producer, token)) {
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue::jni::Signal::watch(env, token, signal, polyglue_stream_producer_cancel_watch));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeEnd(JNIEnv* env, jclass, jlongArray producer, jint status) {

@@ -12,7 +12,10 @@ internal object PolyGlueStreams {
         val words = kotlin.LongArray({{ width }})
         val bytes = {% if slots %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }}){% else %}null{% endif +%}
         val status = nativeTake{{ loop.index0 }}(subscription, event, words, bytes)
-        polyglue.support.StreamEvent(status, event[0], event[1], if (status == 0 && event[0] == 1) {{ profile.decode(element, "words", 0, "bytes", "polyglue.support.PolyGlueExchange.caller()") }} else null)
+{% if profile.exchanges(element) %}
+        val polyglueExchange = polyglue.support.PolyGlueExchange.caller()
+{% endif %}
+        polyglue.support.StreamEvent(status, event[0], event[1], if (status == 0 && event[0] == 1) {{ profile.take(element, "words", "bytes") }} else null)
     }
 
     private external fun nativeTake{{ loop.index0 }}(subscription: kotlin.LongArray, event: kotlin.IntArray, words: kotlin.LongArray, bytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int

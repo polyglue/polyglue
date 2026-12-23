@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Publishes a native stream as a java.util.concurrent.Flow.Publisher.
  *
- * <p>The publisher owns the source until a subscriber subscribes, so the collector releases the source of a publisher nobody subscribes to. Subscribing consumes the source, so a second subscriber receives a stale handle error. Each item is requested from native code only after the subscriber asked for it, and every signal reaches the subscriber from one drain at a time, on the thread that requested more items or on the thread where native code produced them.
+ * <p>The publisher owns the source until a subscriber subscribes, so the collector releases the source of a publisher nobody subscribes to. Subscribing consumes the source, so a second subscriber receives a stale handle error. Each item is requested from native code only after the subscriber asked for it, the end of the stream reaches a subscriber that asked for nothing, and every signal reaches the subscriber from one drain at a time, on the thread that requested more items or on the thread where native code produced them.
  */
 public final class StreamPublisher<T> implements Flow.Publisher<T> {
     private final StreamSubscription.Source storedSource;
@@ -36,6 +36,8 @@ public final class StreamPublisher<T> implements Flow.Publisher<T> {
 
         Subscription<T> active = new Subscription<>(subscription, storedTake, subscriber);
         subscriber.onSubscribe(active);
+        // A stream can end before the subscriber asks for an item, so the subscription watches for the end from the start.
+        active.drain();
     }
 
     // A subscription that never started has nothing to request or cancel.
@@ -111,9 +113,9 @@ public final class StreamPublisher<T> implements Flow.Publisher<T> {
                 return;
             }
 
-            // A subscription watches once, and the next take waits for its signal.
-            while (storedDemand.get() > 0 && !storedCancelled && !storedWatching) {
-                if (!storedRequested) {
+            while (!storedCancelled) {
+                // The end needs no demand, so the subscription takes and watches without it, and an item only arrives after its request.
+                if (!storedRequested && storedDemand.get() > 0) {
                     int requested = StreamSubscription.request(storedSubscription, 1);
 
                     if (requested != 0) {
@@ -122,6 +124,11 @@ public final class StreamPublisher<T> implements Flow.Publisher<T> {
                     }
 
                     storedRequested = true;
+                }
+
+                // A subscription watches once, and the next take waits for its signal.
+                if (storedWatching) {
+                    return;
                 }
 
                 StreamEvent<T> event;

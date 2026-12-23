@@ -1,5 +1,6 @@
 #include <chrono>
 #include <cstdint>
+#include <map>
 #include <polyglue/cancellation-source.hpp>
 #include <polyglue/data-ref.hpp>
 #include <polyglue/service-registry.hpp>
@@ -7,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "../../jvm/live-objects.hpp"
 #include "cpp-clinic.hpp"
 #include "cpp-darkroom.hpp"
 #include "cpp-kennel.hpp"
@@ -182,6 +184,10 @@ void app::ledger::Bank::convert(std::int64_t cents, std::string currency, polygl
 
 std::int32_t app::ledger::Bank::opened() {
     return CppBank::opened();
+}
+
+std::map<std::string, std::int64_t> app::ledger::Checks::alive() {
+    return polyglue::example::LiveObjects::count();
 }
 
 // C++ reaches the Java clock through its service slot and waits for its async answer, which Java completes on its own thread.

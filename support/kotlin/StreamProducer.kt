@@ -4,13 +4,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.StreamSink
 
-// Pumps the Flow a Kotlin implementation returned into a new native stream, whose source native code owns. The pump offers each item only when the subscriber has demand and stops when the subscriber cancels.
+// Pumps the Flow a Kotlin implementation returned into a new native stream, whose source native code owns. The pump offers each item only when the subscriber has demand, and its job is cancelled as soon as the subscriber leaves, also while the flow waits for its own source.
 internal object StreamProducer {
     private const val OK = 0
     private const val CANCELLED = 14
@@ -33,6 +36,8 @@ internal object StreamProducer {
         var failure: Throwable? = null
 
         try {
+            PolyGlueRuntimeError.check(sink.watchCancel(CallerDeparture(currentCoroutineContext().job)))
+
             items.collect { item ->
                 var offered = sink.offer(offer, item)
 
@@ -49,6 +54,8 @@ internal object StreamProducer {
             }
         } catch (_: Stopped) {
             status = CANCELLED
+        } catch (error: TimeoutCancellationException) {
+            failure = ProviderDeadline.failure(error)
         } catch (_: CancellationException) {
             status = CANCELLED
         } catch (error: Throwable) {

@@ -1,9 +1,8 @@
-#ifndef POLYGLUE_JNI_STREAM_SIGNAL_HPP
-#define POLYGLUE_JNI_STREAM_SIGNAL_HPP
+#ifndef POLYGLUE_JNI_SIGNAL_HPP
+#define POLYGLUE_JNI_SIGNAL_HPP
 
 #include <jni.h>
 #include <polyglue/notification.h>
-#include <polyglue/stream.h>
 
 #include <new>
 #include <polyglue/jni-global-references.hpp>
@@ -12,11 +11,11 @@
 
 namespace polyglue::jni {
 
-// Wakes the Kotlin collector of a stream when its subscription has an event, or the Kotlin producer of a stream when its subscriber has demand, by calling signal() on a Kotlin object that the notification keeps alive.
-class StreamSignal {
+// Wakes the JVM code that waits for a native event, such as an item of a stream, the demand of its reader or a caller that cancels, by calling signal() on an object that the notification keeps alive.
+class Signal {
    public:
-    // The stream function that registers the notification: polyglue_stream_watch for a subscription and polyglue_stream_producer_watch for a producer.
-    using Watcher = decltype(&polyglue_stream_watch);
+    // The runtime function that registers the notification, such as polyglue_stream_watch for a subscription and polyglue_async_execution_watch for a running operation.
+    using Watcher = abi::Status(POLYGLUE_CALL*)(abi::Token, abi::Notification*, abi::ErrorDetails**);
 
     static Status watch(JNIEnv* env, abi::Token ticket, jobject target, Watcher watcher) noexcept {
         JavaVM* vm = nullptr;
@@ -47,7 +46,7 @@ class StreamSignal {
             return Status::ResourceExhausted;
         }
 
-        auto* signal = new (std::nothrow) StreamSignal(vm, root, method);
+        auto* signal = new (std::nothrow) Signal(vm, root, method);
 
         if (signal == nullptr) {
             GlobalReferences::release(env, root);
@@ -66,10 +65,10 @@ class StreamSignal {
     }
 
    private:
-    StreamSignal(JavaVM* vm, jobject root, jmethodID method) noexcept : storedVm(vm), storedRoot(root), storedMethod(method) {}
+    Signal(JavaVM* vm, jobject root, jmethodID method) noexcept : storedVm(vm), storedRoot(root), storedMethod(method) {}
 
     static void POLYGLUE_CALL notify(void* cookie) noexcept {
-        auto* signal = static_cast<StreamSignal*>(cookie);
+        auto* signal = static_cast<Signal*>(cookie);
         const Thread thread(signal->storedVm);
         auto* env = thread.environment();
 
@@ -85,7 +84,7 @@ class StreamSignal {
     }
 
     static void POLYGLUE_CALL destroy(void* cookie) noexcept {
-        auto* signal = static_cast<StreamSignal*>(cookie);
+        auto* signal = static_cast<Signal*>(cookie);
         const Thread thread(signal->storedVm);
         auto* env = thread.environment();
 

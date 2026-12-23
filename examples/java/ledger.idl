@@ -192,6 +192,8 @@ interface Cashier +java {
 
 /// The checks only have static operations. They run on the C++ side.
 interface Checks +cpp {
+    /// Counts the native objects of each kind the app keeps alive, so a check can prove that a failed call leaves none behind.
+    static alive(): map<string, int64>;
     static verifyCashier(cashier: Cashier): int32;
     static verifyTriage(triage: Triage): int32;
     static verifyClock(): int32;
