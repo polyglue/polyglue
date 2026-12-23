@@ -364,8 +364,11 @@ class WasmProfile:
     def adapt(self, native_type: NativeType, value: str, *, to_representation: bool) -> str:
         adapter = self.adapters[native_type.external].adapter
         assert adapter is not None
-        function = adapter.to_representation if to_representation else adapter.from_representation
-        return f"convertExternal(() => {adapter.type}.{function}({value}))"
+
+        if to_representation:
+            return f"convertExternal(() => {adapter.type}.{adapter.to_representation}({value}))"
+
+        return f"adaptExternal({value}, (representation) => {adapter.type}.{adapter.from_representation}(representation))"
 
     # The private helpers of a stream are named after its C stream name, which is unique in the module.
     @staticmethod

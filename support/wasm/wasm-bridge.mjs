@@ -1,4 +1,6 @@
 import { ByteValues } from "./byte-values.mjs";
+import { readUnadapted } from "./external-conversion.mjs";
+import { failureMessage, isAbort } from "./failure-message.mjs";
 import { PolyGlueError } from "./polyglue-error.mjs";
 import { PolyGlueStatus, codeOf, statusOf } from "./polyglue-status.mjs";
 
@@ -31,7 +33,7 @@ function failureCode(error) {
         return code > 0 && code <= statusLast && !notTerminal.has(code) ? code : providerFailed;
     }
 
-    return error?.name === "AbortError" ? codeOf(PolyGlueStatus.Cancelled) : providerFailed;
+    return isAbort(error) ? codeOf(PolyGlueStatus.Cancelled) : providerFailed;
 }
 
 // A value of a JavaScript implementation that cannot be encoded is the implementation failing, whatever error the encoder raised. Only an adapter that rejects the value keeps its own status.
@@ -40,7 +42,7 @@ function encodingFailure(error) {
         return error;
     }
 
-    return new PolyGlueError(PolyGlueStatus.ProviderFailed, { operation: "", phase: "provider", message: String(error?.message ?? error) });
+    return new PolyGlueError(PolyGlueStatus.ProviderFailed, { operation: "", phase: "provider", message: failureMessage(error) });
 }
 
 // Why no creator exists yet for a class the IDL names. Dart Web declares its creators when an isolate first uses the module, and JavaScript when the app imports the module.
@@ -78,6 +80,10 @@ export class WasmBridge {
     #streams = new FinalizationRegistry((source) => source.release());
     #operations = new Map();
     #scopes = [];
+    // The owners each result being encoded hands to native code, innermost last. They stay with JavaScript until native code accepts the whole result.
+    #transfers = [];
+    // The owners of the value being read: the first pass adopts them in order, and a second pass takes them in the same order.
+    #adoption = null;
     // Every owning token is registered here, so the garbage collector releases its native owner once no proxy or callback references the token. The held value is the token's entry, which never references the token, and the collector cannot report a status.
     #owners = new FinalizationRegistry((entry) => this.#module[entry.releasePoint](...entry.words));
     #nextKey = 1;
@@ -115,6 +121,7 @@ export class WasmBridge {
         }
     }
 
+    // Sets a JavaScript implementation in a service slot and returns the key of its provider.
     setService(entryPoint, dispatch) {
         const key = this.#allocateKey();
         this.#providers.set(key, dispatch);
@@ -124,6 +131,23 @@ export class WasmBridge {
             this.#providers.delete(key);
             throw new PolyGlueError(statusOf(status));
         }
+
+        return key;
+    }
+
+    // The key of the provider a lent token names.
+    providerKey(token) {
+        return this.#find(token).key;
+    }
+
+    // The function that clears a slot while it still holds the provider just set under the key. The address of a provider identifies it only while it lives, so a dropped provider never matches a later one at the same address.
+    ownServiceClear(holderPoint, clearPoint, key) {
+        const holder = this.#module[holderPoint]();
+        return () => {
+            if (this.#providers.has(key) && this.#module[holderPoint]() === holder) {
+                this.changeService(clearPoint);
+            }
+        };
     }
 
     // Stores a reference that already reaches native code. The slot retains its own reference, so the caller keeps and releases the token as before.
@@ -158,7 +182,7 @@ export class WasmBridge {
                 throw new PolyGlueError(statusOf(status));
             }
 
-            return this.#remember(output);
+            return this.#token(this.#read(output, tokenWidth), false, providerRelease, key);
         });
     }
 
@@ -190,22 +214,90 @@ export class WasmBridge {
         return callable;
     }
 
-    // Hands the owner of a token to native code, which releases it after delivering a result, so the token no longer owns it.
+    // Writes the owner of a token into a result for native code, which owns it once the whole result is written.
     transfer(token) {
-        const entry = this.#find(token);
-        this.#tokens.delete(token);
-        this.#owners.unregister(token);
-        return entry.words.slice();
+        const transfers = this.#transfers.at(-1);
+
+        if (transfers === undefined) {
+            throw new PolyGlueError(PolyGlueStatus.InvalidState);
+        }
+
+        const words = this.words(token);
+        transfers.push(token);
+        return words;
+    }
+
+    // Writes one result of a JavaScript implementation. Native code takes over the owners in it when the write returns, and a write that fails releases those it already prepared.
+    #transferring(write) {
+        const transfers = [];
+        this.#transfers.push(transfers);
+
+        try {
+            const written = write();
+
+            for (const token of transfers.splice(0)) {
+                this.#tokens.delete(token);
+                this.#owners.unregister(token);
+            }
+
+            return written;
+        } finally {
+            this.#transfers.pop();
+
+            for (const token of transfers) {
+                token.release();
+            }
+        }
     }
 
     // Takes over an owner that a native call returned in its result words.
     adopt(words) {
-        return this.#token(words.slice(0, tokenWidth));
+        return this.#adoptOwner(words, providerRelease);
     }
 
     // Takes over a DataRef owner that native code wrote into call words. The garbage collector releases it when no PolyGlueData references the token.
     adoptData(words) {
-        return this.#token(words.slice(0, tokenWidth), false, dataRelease);
+        return this.#adoptOwner(words, dataRelease);
+    }
+
+    #adoptOwner(words, releasePoint) {
+        const adoption = this.#adoption;
+
+        if (adoption.next < adoption.owners.length) {
+            adoption.next += 1;
+            return adoption.owners[adoption.next - 1];
+        }
+
+        const token = this.#token(words.slice(0, tokenWidth), false, releasePoint);
+        adoption.owners.push(token);
+        adoption.next += 1;
+        return token;
+    }
+
+    // Reads a value native code hands over. The first pass adopts every owner in it and leaves external types as their representations. Only a value that holds an external type is read again, with its adapters, so an adapter that fails finds no owner left behind.
+    #receive(words, values, decode) {
+        const outer = this.#adoption;
+        const adoption = { owners: [], next: 0 };
+        this.#adoption = adoption;
+
+        try {
+            const { value, adapted } = readUnadapted(() => decode(words, values));
+
+            if (!adapted) {
+                return value;
+            }
+
+            adoption.next = 0;
+            return decode(words, values);
+        } catch (error) {
+            for (const token of adoption.owners) {
+                token.release();
+            }
+
+            throw error;
+        } finally {
+            this.#adoption = outer;
+        }
     }
 
     // New zero-filled shared storage in the process runtime.
@@ -309,7 +401,7 @@ export class WasmBridge {
 
     // Takes over a weak ticket that native code wrote into call words, or null for an empty ticket, which names no implementation.
     adoptWeak(words) {
-        return words[ticketWord] === 0n ? null : this.#token(words.slice(0, tokenWidth), false, weakRelease);
+        return words[ticketWord] === 0n ? null : this.#adoptOwner(words, weakRelease);
     }
 
     // A new weak ticket for the one in the given words, so a JavaScript implementation keeps one its caller lent, or hands one to its caller. An empty ticket stays empty.
@@ -447,7 +539,7 @@ export class WasmBridge {
 
         try {
             for (;;) {
-                await this.#watchStream(producer, 1);
+                await this.#watchStream(producer, 1).ready;
                 suspended = false;
                 const item = await iterator.next();
 
@@ -460,7 +552,7 @@ export class WasmBridge {
                 let offered = this.#offer(producer, offerPoint, width, values, encode, item.value);
 
                 while (offered === notReady) {
-                    await this.#watchStream(producer, 1);
+                    await this.#watchStream(producer, 1).ready;
                     offered = this.#offer(producer, offerPoint, width, values, encode, item.value);
                 }
 
@@ -540,6 +632,7 @@ export class WasmBridge {
 
     #iterate(subscription, takePoint, width, values, decode) {
         let done = false;
+        let waiting = null;
         let credits = 0;
         let queue = Promise.resolve();
         const finish = () => {
@@ -559,11 +652,12 @@ export class WasmBridge {
                     credits = streamWindow;
                 }
 
-                for (;;) {
+                while (!done) {
                     const event = this.#take(subscription, takePoint, width, values, decode);
 
                     if (event === null) {
-                        await this.#watchStream(subscription, 0);
+                        waiting = this.#watchStream(subscription, 0);
+                        await waiting.ready;
                         continue;
                     }
 
@@ -578,12 +672,13 @@ export class WasmBridge {
                         throw new PolyGlueError(statusOf(event.status), event.details);
                     }
 
-                    return { done: true, value: undefined };
                 }
             } catch (error) {
                 finish();
                 throw error;
             }
+
+            return { done: true, value: undefined };
         };
         const iterator = {
             next: () => {
@@ -594,6 +689,8 @@ export class WasmBridge {
                 if (!done) {
                     this.#module._polyglue_wasm_stream_cancel(...subscription);
                     finish();
+                    // Native code drops the watch of a cancelled reader, so a step that still waits ends here.
+                    waiting?.cancel();
                 }
 
                 return { done: true, value: undefined };
@@ -622,29 +719,34 @@ export class WasmBridge {
             const kind = header.getUint32(0, true);
             const eventStatus = header.getUint32(4, true);
             const details = this.#adoptDetails(header.getUint32(8, true));
-            return kind === streamItem ? { kind, value: decode(this.#read(resultAt, width), ByteValues.native(this.#module, outputHandle, descriptor)) } : { kind, status: eventStatus, details };
+            return kind === streamItem ? { kind, value: this.#receive(this.#read(resultAt, width), ByteValues.native(this.#module, outputHandle, descriptor), decode) } : { kind, status: eventStatus, details };
         }));
     }
 
-    // Resolves once native code signals that a subscription or a producer can make progress.
+    // Waits until native code signals that a subscription or a producer can make progress. Cancelling ends the wait at once and leaves no observer behind.
     #watchStream(ticket, producer) {
-        return new Promise((resolve, reject) => {
-            const key = this.#allocateKey();
-            this.#observers.set(key, () => {
-                this.#observers.delete(key);
-                resolve();
-            });
-
-            try {
-                this.#withWords(tokenWidth, (address) => {
-                    this.#write(address, ticket);
-                    check(this.#module._polyglue_wasm_stream_watch(address, key, producer));
-                });
-            } catch (error) {
-                this.#observers.delete(key);
-                reject(error);
-            }
+        let resolve;
+        const ready = new Promise((settle) => {
+            resolve = settle;
         });
+        const key = this.#allocateKey();
+        const cancel = () => {
+            this.#observers.delete(key);
+            resolve();
+        };
+        this.#observers.set(key, cancel);
+
+        try {
+            this.#withWords(tokenWidth, (address) => {
+                this.#write(address, ticket);
+                check(this.#module._polyglue_wasm_stream_watch(address, key, producer));
+            });
+        } catch (error) {
+            this.#observers.delete(key);
+            throw error;
+        }
+
+        return { ready, cancel };
     }
 
     #releaseTicket(source) {
@@ -759,8 +861,15 @@ export class WasmBridge {
         return Object.freeze({ promise, cancel });
     }
 
-    // Runs an async operation of a JavaScript implementation. The dispatch already decoded the arguments, and this settles the native completion exactly once with the result or the failure.
+    // Runs an async operation of a JavaScript implementation and settles the native completion exactly once with the result or the failure. The start decodes the arguments, so one that cannot be decoded fails the operation like any other failure. The words of the completion are written before the work starts, so settling a failure needs no memory.
     serve(tokens, finishPoint, outputWidth, outputValues, start, encode, lent = []) {
+        const address = this.#module._malloc(2 * tokenWidth * wordBytes) >>> 0;
+
+        if (address === 0) {
+            throw new PolyGlueError(PolyGlueStatus.ResourceExhausted);
+        }
+
+        this.#write(address, tokens);
         let work;
 
         try {
@@ -769,14 +878,15 @@ export class WasmBridge {
             work = Promise.reject(error);
         }
 
-        work.then(
-            (value) => this.#complete(tokens, finishPoint, outputWidth, outputValues, (output, values) => encode(value, output, values)),
-            (error) => this.#fail(tokens, finishPoint, error),
-        ).finally(() => {
-            for (const held of lent) {
-                held.release();
-            }
-        });
+        work.then((value) => this.#complete(address, finishPoint, outputWidth, outputValues, (output, values) => encode(value, output, values)))
+            .catch((error) => this.#fail(address, finishPoint, error))
+            .finally(() => {
+                this.#module._free(address);
+
+                for (const held of lent) {
+                    held.release();
+                }
+            });
     }
 
     #startAsync(owner, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode, started) {
@@ -839,7 +949,7 @@ export class WasmBridge {
                     throw new PolyGlueError(statusOf(status), this.#adoptDetails(new Uint32Array(this.#module.HEAPU8.buffer, detailsAt, 1)[0]));
                 }
 
-                return decode(this.#read(resultAt, outputWidth), ByteValues.native(this.#module, outputHandle, descriptor));
+                return this.#receive(this.#read(resultAt, outputWidth), ByteValues.native(this.#module, outputHandle, descriptor), decode);
             }));
         } finally {
             const status = this.#module._polyglue_wasm_async_release(pending);
@@ -869,40 +979,30 @@ export class WasmBridge {
         });
     }
 
-    // Completes an operation of a JavaScript implementation with the value its promise resolved with. A value that cannot be encoded fails the operation.
-    #complete(tokens, finishPoint, outputWidth, outputValues, encode) {
-        const width = 2 * tokenWidth + Math.max(outputWidth, 1) + (outputValues ? 1 : 0);
-
-        const failure = this.#withWords(width, (address) => this.#withValues(outputValues ? outputWidth : 0, (outputHandle) => {
-            const resultAt = address + 2 * tokenWidth * wordBytes;
+    // Completes an operation of a JavaScript implementation with the value its promise resolved with. A value that cannot be encoded throws before the operation completes, and its caller fails the operation.
+    #complete(tokensAt, finishPoint, outputWidth, outputValues, encode) {
+        this.#withWords(Math.max(outputWidth, 1) + (outputValues ? 1 : 0), (resultAt) => this.#withValues(outputValues ? outputWidth : 0, (outputHandle) => {
             const descriptor = outputValues ? resultAt + outputWidth * wordBytes : 0;
-            this.#write(address, tokens);
 
-            try {
+            this.#transferring(() => {
                 const words = new BigUint64Array(outputWidth);
-                encode(words, ByteValues.native(this.#module, outputHandle, descriptor));
+
+                try {
+                    encode(words, ByteValues.native(this.#module, outputHandle, descriptor));
+                } catch (error) {
+                    throw encodingFailure(error);
+                }
+
                 this.#write(resultAt, words);
-            } catch (error) {
-                return encodingFailure(error);
-            }
-
-            this.#module[finishPoint](address, 0, resultAt, outputHandle, 0);
-            return null;
+            });
+            this.#module[finishPoint](tokensAt, 0, resultAt, outputHandle, 0);
         }));
-
-        if (failure !== null) {
-            this.#fail(tokens, finishPoint, failure);
-        }
     }
 
     // Fails an operation of a JavaScript implementation, whose caller receives the status and the message.
-    #fail(tokens, finishPoint, error) {
+    #fail(tokensAt, finishPoint, error) {
         const status = failureCode(error);
-
-        this.#withWords(2 * tokenWidth, (address) => {
-            this.#write(address, tokens);
-            this.#withFailure(status, error, (details) => this.#module[finishPoint](address, status, 0, 0, details));
-        });
+        this.#withFailure(status, error, (details) => this.#module[finishPoint](tokensAt, status, 0, 0, details));
     }
 
     #call(owner, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {
@@ -930,7 +1030,7 @@ export class WasmBridge {
                 throw new PolyGlueError(statusOf(status), this.#adoptDetails(new Uint32Array(this.#module.HEAPU8.buffer, detailsAt, 1)[0]));
             }
 
-            return decode(this.#read(resultAt, outputWidth), ByteValues.native(this.#module, outputHandle, descriptor));
+            return this.#receive(this.#read(resultAt, outputWidth), ByteValues.native(this.#module, outputHandle, descriptor), decode);
         })));
     }
 
@@ -981,13 +1081,13 @@ export class WasmBridge {
         return this.#token(this.#read(address, tokenWidth));
     }
 
-    #token(words, borrowed = false, releasePoint = providerRelease) {
+    #token(words, borrowed = false, releasePoint = providerRelease, key = 0) {
         if (words.length !== tokenWidth || words[3] === 0n) {
             throw new PolyGlueError(PolyGlueStatus.InternalError);
         }
 
         const token = Object.freeze({ release: () => this.#release(token) });
-        const entry = { words, releasing: false, borrowed, releasePoint };
+        const entry = { words, releasing: false, borrowed, releasePoint, key };
         attachmentsByToken.set(token, this);
         this.#tokens.set(token, entry);
 
@@ -1068,7 +1168,7 @@ export class WasmBridge {
 
         const known = error instanceof PolyGlueError ? error.details : null;
         const phase = detailsEncoder.encode(known?.phase || "provider");
-        const message = detailsEncoder.encode(known?.message || String(error?.message ?? error));
+        const message = detailsEncoder.encode(known?.message || failureMessage(error));
         const size = phase.length + message.length;
         const buffer = this.#module._malloc(Math.max(size, 1)) >>> 0;
 
@@ -1102,7 +1202,7 @@ export class WasmBridge {
             return 0;
         } catch (error) {
             const status = error instanceof PolyGlueError ? failureCode(error) : providerFailed;
-            const reported = error instanceof PolyGlueError ? error : new Error(`Creating ${name} for ${service} failed: ${error?.message ?? error}`);
+            const reported = error instanceof PolyGlueError ? error : new Error(`Creating ${name} for ${service} failed: ${failureMessage(error)}`);
             this.#reportFailure(details, status, reported);
             return status;
         }
@@ -1115,16 +1215,16 @@ export class WasmBridge {
             return codeOf(PolyGlueStatus.StaleHandle);
         }
 
-        const call = (descriptor) => {
+        const call = (descriptor) => this.#transferring(() => {
             const result = dispatch(operation, this.#read(input, width), ByteValues.native(this.#module, inputHandle, descriptor), ByteValues.native(this.#module, outputHandle, descriptor));
 
             if (result.length !== resultWidth) {
-                return codeOf(PolyGlueStatus.InvalidArgument);
+                throw new PolyGlueError(PolyGlueStatus.InvalidArgument);
             }
 
             this.#write(output, result);
             return 0;
-        };
+        });
 
         const scope = [];
         this.#scopes.push(scope);

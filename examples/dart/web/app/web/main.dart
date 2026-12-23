@@ -1,5 +1,17 @@
+import 'dart:js_interop';
+
 import 'package:polyglue_dart_web_example/journal_checks.dart';
 import 'package:journal/journal.dart';
+
+/// The page calls this after it replaced one of the services Dart set.
+@JS('closeDart')
+external set closeDart(JSFunction close);
+
+/// The Dart layer of the page, which the page leaves in its slot.
+final class DartPageOwner implements PageOwner {
+  @override
+  String owner() => 'Dart';
+}
 
 /// The page serves the generated JavaScript module with the app binary next to it. JavaScript loaded it first and set its clock, so this load returns the same instance.
 Future<void> main() async {
@@ -23,7 +35,10 @@ Future<void> main() async {
   try {
     final above = BigInt.two.pow(62) + BigInt.from(7);
     check(ServiceRegistry.get<Clock>().now() == above, 'Dart reads the JavaScript clock with an exact 64-bit value');
+    await verifyWaitingStream();
     await verifyJournal();
+    ServiceRegistry.set<PageOwner>(DartPageOwner());
+    closeDart = (() => PolyGlue.close().toJS).toJS;
   } catch (error) {
     print('Dart Web journal failed: $error');
     rethrow;

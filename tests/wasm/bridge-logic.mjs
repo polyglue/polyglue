@@ -7,7 +7,8 @@ const support = resolve(dirname(resolve(generatedPath)), "support/wasm");
 const { WasmBridge } = await import(pathToFileURL(resolve(support, "wasm-bridge.mjs")));
 const { PolyGlueError } = await import(pathToFileURL(resolve(support, "polyglue-error.mjs")));
 const { PolyGlueStatus, codeOf } = await import(pathToFileURL(resolve(support, "polyglue-status.mjs")));
-const { declareCreator, implementationClass } = await import(pathToFileURL(resolve(support, "polyglue.mjs")));
+const { adaptExternal } = await import(pathToFileURL(resolve(support, "external-conversion.mjs")));
+const { PolyGlue, declareCreator, implementationClass } = await import(pathToFileURL(resolve(support, "polyglue.mjs")));
 
 function check(result, description) {
     if (!result) {
@@ -39,6 +40,11 @@ const cancelledCode = codeOf(PolyGlueStatus.Cancelled);
 let host;
 let top = 64;
 let nextTicket = 100n;
+let nextOwner = 500n;
+let memoryLeft = Infinity;
+let implementationKey = 0;
+let clearedSlots = 0;
+let slotHolder = 4096;
 
 // A fake stream keeps a queue, demand, a terminal state and one-shot watches, like the native stream runtime.
 const streams = new Map();
@@ -56,6 +62,7 @@ const cancelRequests = [];
 const cancelReleases = [];
 const cancelObservers = new Map();
 const finished = [];
+const finishedMessages = [];
 const providerReleases = [];
 const reports = [];
 const destroyedDetails = [];
@@ -64,6 +71,11 @@ const detailsPart = (details, part) => (part === 0 ? "" : part === 1 ? reports[d
 const module = {
     HEAPU8: heap,
     _malloc: (size) => {
+        if (memoryLeft === 0) {
+            return 0;
+        }
+
+        memoryLeft -= 1;
         const address = top;
         top += Math.ceil(size / 8) * 8 + 8;
         return address;
@@ -77,8 +89,29 @@ const module = {
         heap[output] = 0;
         return 0;
     },
-    _finish: (tokens, status) => {
+    _finish: (tokens, status, result, values, details) => {
         finished.push(status);
+        finishedMessages.push(details === 0 ? "" : reports[details - 1].message);
+    },
+    _lend: (key, output) => {
+        nextOwner += 1n;
+        writeWord(output + 24, nextOwner);
+        return 0;
+    },
+    _set: (key) => {
+        implementationKey = key;
+        return 0;
+    },
+    _holder: () => slotHolder,
+    _clear: () => {
+        clearedSlots += 1;
+        return 0;
+    },
+    // A call whose result holds the owners 21 and 22, with an external type between them.
+    _pair: (input, result) => {
+        writeWord(result + 24, 21n);
+        writeWord(result + 40 + 24, 22n);
+        return 0;
     },
     _polyglue_wasm_stream_create: (capacity, producerOutput, sourceOutput) => {
         const stream = { queue: [], demand: 0, subscribed: false, cancelled: false, ended: null, delivered: false, consumerWatch: null, producerWatch: null, source: nextTicket + 1n };
@@ -117,6 +150,7 @@ const module = {
         const stream = streams.get(ticket);
         stream.cancelled = true;
         stream.queue = [];
+        stream.consumerWatch = null;
         signal(stream, "producerWatch");
         return 0;
     },
@@ -298,6 +332,16 @@ for (let attempt = 0; attempt < 20 && !returned; attempt += 1) {
 
 check(returned, "A cancelled subscription returns the producer's iterator");
 
+// Ending a reader settles every step that still waits for an item, although native code drops the watch of a cancelled reader.
+const idle = { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) };
+const waiting = bridge.stream(bridge.produce(idle, "_offer", 1, false, encode), "_take", 1, false, decode)[Symbol.asyncIterator]();
+const steps = [waiting.next(), waiting.next()];
+await turn();
+await waiting.return();
+const settled = await Promise.race([Promise.all(steps), turn().then(turn)]);
+check(settled?.every((step) => step.done), "A reader that ends settles the steps that still wait");
+check((await waiting.next()).done, "A step after the end is done");
+
 // A failing producer, and an item its encoder rejects, both end the stream as a provider failure.
 async function* failing() {
     yield 1;
@@ -330,6 +374,103 @@ bridge.serve(new BigUint64Array([0n, 0n, 0n, 1n, 0n, 0n, 0n, 2n]), "_finish", 1,
 await turn();
 check(finished[0] === codeOf(PolyGlueStatus.ProviderFailed), "A result of the wrong type fails the implementation");
 
+// App code may throw a value nothing can be read from. The failure still reaches the caller, synchronously and through a promise.
+const unreadable = Object.create(null, { message: { get: () => { throw new Error("unreadable"); } }, name: { get: () => { throw new Error("unreadable"); } } });
+const callImplementation = (implementation, width = 0) => {
+    bridge.setService("_set", implementation);
+    return host.polyglueDispatch(implementationKey, 0, 0, 0, 0, 4096, width, 0, 8);
+};
+const unread = callImplementation(() => {
+    throw unreadable;
+});
+check(unread === codeOf(PolyGlueStatus.ProviderFailed) && reports.at(-1).message === "The thrown value has no readable message", "A thrown value without a readable message fails the call");
+const tokens = new BigUint64Array([0n, 0n, 0n, 1n, 0n, 0n, 0n, 2n]);
+bridge.serve(tokens, "_finish", 1, false, () => Promise.reject(unreadable), encode);
+await turn();
+check(finished.length === 2 && finished[1] === codeOf(PolyGlueStatus.ProviderFailed), "A rejection without a readable message fails the operation");
+
+// Arguments are decoded inside the operation, so one its adapter rejects releases what the earlier ones hold and reports its message.
+const held = [];
+let heldReleases = 0;
+const rejectingStart = () => {
+    held.push({ release: () => (heldReleases += 1) });
+    throw new PolyGlueError(PolyGlueStatus.ConversionFailed, { operation: "", phase: "conversion", message: "negative meters" });
+};
+bridge.serve(tokens, "_finish", 1, false, rejectingStart, encode, held);
+await turn();
+check(finished[2] === codeOf(PolyGlueStatus.ConversionFailed) && finishedMessages[2] === "negative meters" && heldReleases === 1, "An argument that cannot be decoded fails the operation and releases the others");
+
+// An operation that cannot allocate its result still settles, because failing needs no memory.
+bridge.serve(tokens, "_finish", 1, false, async () => {
+    memoryLeft = 0;
+    return 7;
+}, encode);
+await turn();
+memoryLeft = Infinity;
+check(finished.length === 4 && finished[3] === codeOf(PolyGlueStatus.ResourceExhausted), "An operation without memory for its result fails instead of staying pending");
+
+// Native code takes over the owners of a result only when the whole result is written.
+const provider = () => new BigUint64Array();
+const transferTwo = (fails) => () => {
+    const first = bridge.transfer(bridge.lend("_lend", provider));
+    bridge.transfer(bridge.lend("_lend", provider));
+
+    if (fails) {
+        throw new TypeError("Provider must implement id");
+    }
+
+    return first;
+};
+check(callImplementation(transferTwo(true), 4) === codeOf(PolyGlueStatus.ProviderFailed) && providerReleases.splice(0).join(",") === "501,502", "A result that cannot be written releases the owners it prepared");
+bridge.serve(tokens, "_finish", 4, false, async () => 7, transferTwo(true));
+await turn();
+check(finished[4] === codeOf(PolyGlueStatus.ProviderFailed) && providerReleases.splice(0).join(",") === "503,504", "An async result that cannot be written releases the owners it prepared");
+check(callImplementation(transferTwo(false), 4) === 0 && readWord(4096 + 24) === 505n && providerReleases.length === 0, "A written result hands its owners to native code");
+const unsent = bridge.lend("_lend", provider);
+check((await failure(() => bridge.transfer(unsent)))?.status === PolyGlueStatus.InvalidState, "Only a result hands owners over");
+unsent.release();
+check(providerReleases.splice(0).join(",") === "507", "An owner that no result took over stays with JavaScript");
+
+// A value from native code owns every reference in it before an adapter runs, so an adapter that fails leaves none behind.
+const adopted = [];
+const readPair = (convert) => (output) => [bridge.adopt(output.subarray(0, 4)), adaptExternal(output[4], convert), bridge.adopt(output.subarray(5, 9))];
+const conversion = await failure(() => bridge.callStatic("_pair", 0, 9, false, false, () => {}, readPair(() => {
+    throw new RangeError("negative meters");
+})));
+check(conversion?.status === PolyGlueStatus.ConversionFailed && conversion.details.message === "negative meters" && providerReleases.splice(0).join(",") === "21,22", "An adapter that fails releases the owners around it");
+adopted.push(bridge.callStatic("_pair", 0, 9, false, false, () => {}, readPair((value) => {
+    // An adapter may call native code itself, which adopts its own owners.
+    adopted.push(bridge.callStatic("_pair", 0, 9, false, false, () => {}, readPair((inner) => Number(inner))));
+    return Number(value) + 1;
+})));
+check(adopted[1][1] === 1 && bridge.words(adopted[1][0])[3] === 21n && bridge.words(adopted[1][2])[3] === 22n && bridge.words(adopted[0][2])[3] === 22n && providerReleases.length === 0, "Each owner is adopted once and in its place");
+
+for (const [first, , last] of adopted) {
+    first.release();
+    last.release();
+}
+
+check(providerReleases.splice(0).join(",") === "21,22,21,22", "Each adopted owner is released once");
+
+// Clearing the own service leaves the slot alone once another implementation took it over, even while a reference still keeps the replaced one.
+const ownKey = bridge.setService("_set", provider);
+const clearOwn = bridge.ownServiceClear("_holder", "_clear", ownKey);
+clearOwn();
+check(clearedSlots === 1, "A slot that still holds the implementation is cleared");
+slotHolder = 8192;
+clearOwn();
+check(clearedSlots === 1, "A slot another implementation took over is left alone");
+slotHolder = 4096;
+host.polyglueDrop(ownKey);
+clearOwn();
+check(clearedSlots === 1, "An implementation at the address of a dropped one is left alone");
+
+// A location with no folder fails like a missing binary and blocks no later load.
+for (const location of ["data:application/wasm;base64,AA", "blob:nodedata:1234"]) {
+    const unloaded = await failure(() => PolyGlue.load(new URL(location)));
+    check(unloaded instanceof PolyGlueError && unloaded.status === PolyGlueStatus.MissingBinary, `A ${location} location fails as a missing binary`);
+}
+
 // An AbortSignal becomes a native source that aborting requests and the call releases.
 const lent = [];
 const controller = new AbortController();
@@ -356,10 +497,11 @@ check(open.aborted && open.reason?.name === "AbortError", "A later cancellation 
 check(bridge.observeCancellation(new BigUint64Array([0n, 0n, 0n, 7n]), []).aborted, "A token cancelled before the call aborts the signal before the implementation runs");
 
 // Releasing an owner releases it once, and a later use fails as a stale handle.
-const released = bridge.adopt(new BigUint64Array([0n, 0n, 0n, 11n]));
+const released = bridge.lend("_lend", provider);
+const releasedTicket = bridge.words(released)[3];
 released.release();
 released.release();
-check(providerReleases.join(",") === "11", "A second release changes nothing");
+check(providerReleases.splice(0).join(",") === `${releasedTicket}`, "A second release changes nothing");
 const stale = await failure(() => bridge.words(released));
 check(stale instanceof PolyGlueError && stale.status === PolyGlueStatus.StaleHandle, "A released owner is stale");
 
@@ -392,9 +534,11 @@ declareCreator("kennel.Bowl", () => implementationClass({}, "./kennel-implementa
 check(create(javascript, "kennel.Bowl", "JsBowl") === codeOf(PolyGlueStatus.MissingService) && reports[0].message.includes("./kennel-implementations.mjs does not export the class JsBowl"), "A missing export names the class");
 
 // The garbage collector releases an owner nobody released, and never one whose owner went to native code.
+let droppedTicket = 0n;
+
 function dropOwners() {
-    bridge.adopt(new BigUint64Array([0n, 0n, 0n, 12n]));
-    bridge.transfer(bridge.adopt(new BigUint64Array([0n, 0n, 0n, 13n])));
+    droppedTicket = bridge.words(bridge.lend("_lend", provider))[3];
+    callImplementation(transferTwo(false), 4);
 }
 
 if (typeof globalThis.gc !== "function") {
@@ -403,10 +547,10 @@ if (typeof globalThis.gc !== "function") {
 
 dropOwners();
 
-for (let attempt = 0; attempt < 200 && !providerReleases.includes(12n); attempt += 1) {
+for (let attempt = 0; attempt < 200 && !providerReleases.includes(droppedTicket); attempt += 1) {
     globalThis.gc();
     await new Promise((resolve) => setTimeout(resolve, 10));
 }
 
-check(providerReleases.join(",") === "11,12", "The garbage collector releases an unreachable owner once and leaves a transferred one to native code");
+check(providerReleases.join(",") === `${droppedTicket}`, "The garbage collector releases an unreachable owner once and leaves a transferred one to native code");
 console.log("WASM bridge logic passed");

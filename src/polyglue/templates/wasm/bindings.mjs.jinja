@@ -16,7 +16,7 @@ import { PolyGlue, ServiceRegistry, {% if created %}declareCreator, implementati
 import * as polyglueImplementations from "{{ profile.implementations }}";
 {% endif %}
 {% if profile.adapter_imports %}
-import { convertExternal } from "./support/wasm/external-conversion.mjs";
+import { adaptExternal, convertExternal } from "./support/wasm/external-conversion.mjs";
 {% endif %}
 {% for name, specifier in profile.adapter_imports %}
 import { {{ name }} } from "{{ specifier }}";
@@ -276,10 +276,7 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% endif %}
 {% if operation.async_contract %}
 {% set width = profile.layout.field_width(operation.arguments) %}
-{% for arg, offset in profile.layout.fields(operation.arguments) %}
-            const polyglueArgument{{ loop.index }} = {{ profile.receive(arg.type, "input", offset, "inputValues", true) }};
-{% endfor %}
-            bridge.serve(input.subarray({{ width }}, {{ width + 8 }}), "_polyglue_wasm_finish_{{ operation.function }}", {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, () => provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArgument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}), (value, output, outputValues) => {
+            bridge.serve(input.subarray({{ width }}, {{ width + 8 }}), "_polyglue_wasm_finish_{{ operation.function }}", {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, () => provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues", true) }}{% if not loop.last %}, {% endif %}{% endfor %}), (value, output, outputValues) => {
 {% if operation.result.c_name != "void" %}
                 {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
 {% endif %}

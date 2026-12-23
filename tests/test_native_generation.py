@@ -1592,7 +1592,7 @@ def test_async_operations_take_callbacks_except_on_dart(tmp_path):
     script = (tmp_path / "wasm" / "demo.mjs").read_text(encoding="utf-8")
 
     # A JavaScript implementation holds the callback until its promise settles, so the dispatch releases it with what the exchange holds.
-    assert "const polyglueArgument1 = polyglueHoldDone(polyglueExchange, input, 0);" in script and "}, polyglueExchange.lent);" in script
+    assert "(polyglueHoldDone(polyglueExchange, input, 0)" in script and "}, polyglueExchange.lent);" in script
 
     # The operation outlives the call that starts it, so the Swift closure escapes and the callback is lent until the operation completes.
     assert "done: @escaping @Sendable () throws -> Swift.Void) async throws" in swift

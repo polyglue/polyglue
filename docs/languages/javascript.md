@@ -115,7 +115,7 @@ await PolyGlue.load();
 const store = ServiceRegistry.get(Store);
 ```
 
-- The default location is the binary next to the generated module. Pass another one as a string or `URL`, such as `await PolyGlue.load(new URL("./app/messages_native.wasm", import.meta.url))`. A relative location resolves against the folder of the generated module.
+- The default location is the binary next to the generated module. Pass another one as a string or `URL`, such as `await PolyGlue.load(new URL("./app/messages_native.wasm", import.meta.url))`. A relative location resolves against the folder of the generated module. The Emscripten loader must be next to the binary, so a `blob:` or `data:` location fails with `PolyGlueStatus.MissingBinary`.
 - The second argument passes Emscripten module settings such as `print`. The `polyglue` settings belong to the bridge and are rejected.
 - Await the promise to show progress and handle a failure before the app starts. A missing binary rejects with `PolyGlueStatus.MissingBinary` and names the file, and a failed load can be retried.
 - Loading the same binary again returns the same promise. Another location rejects with `PolyGlueStatus.InvalidState`, and support code of another PolyGlue version rejects with `PolyGlueStatus.IncompatibleAbi`.
@@ -1340,7 +1340,7 @@ const size: number = await call.promise;
 
 ### 🌊 Streams
 
-A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription, a failed stream throws a `PolyGlueError` with its status and the producer's message in `details`, and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`, or as `ConversionFailed` when the adapter of an external type rejects it.
+A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription and ends a `next()` that still waits for an item, a failed stream throws a `PolyGlueError` with its status and the producer's message in `details`, and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`, or as `ConversionFailed` when the adapter of an external type rejects it.
 
 🟨 **JavaScript · Read Each Number From a Stream**
 

@@ -390,6 +390,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_clear_{{ i
     return polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr);
 }
 
+extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t polyglue_wasm_service_holder_{{ interface.c_name }}() {
+    return polyglue::wasm::Services::holder({{ interface.c_name }}_service_key());
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_contains_{{ interface.c_name }}(std::uint32_t present) {
     return polyglue::wasm::Services::contains({{ interface.c_name }}_service_key(), present);
 }

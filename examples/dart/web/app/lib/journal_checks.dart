@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:atlas/atlas.dart' as atlas show ServiceRegistry;
@@ -59,6 +60,15 @@ final class DartClock implements Clock {
       yield BigInt.from(tick);
     }
   }
+}
+
+/// Cancels a stream of the JavaScript clock that sends one tick and then waits forever, so the cancel itself must end the step that waits.
+Future<void> verifyWaitingStream() async {
+  final first = Completer<BigInt>();
+  final reading = ServiceRegistry.get<Clock>().ticks(1).listen(first.complete);
+  check(await first.future == BigInt.one, 'Dart Web reads the first tick of the JavaScript clock');
+  await Future<void>.delayed(const Duration(milliseconds: 20));
+  await reading.cancel().timeout(const Duration(seconds: 5), onTimeout: () => throw StateError('Cancelling a stream that waits for its next item must finish'));
 }
 
 // A Dart marker of the atlas module.

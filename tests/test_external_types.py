@@ -612,7 +612,7 @@ def test_javascript_converts_external_types_and_its_declarations_name_the_host_t
     assert 'import type { GeoPoint } from "./geo-point.mjs";' in types and "GeoPointAdapter" not in types
     assert "trail(points: globalThis.ReadonlyArray<GeoPoint>): GeoPoint | null;" in types
     assert "polyglueWriteGeoPointValue(convertExternal(() => GeoPointAdapter.toRepresentation(value.point)), words, offset + 0" in script
-    assert "convertExternal(() => GeoPointAdapter.fromRepresentation(polyglueReadGeoPointValue(words, offset + 0)))" in script
+    assert "adaptExternal(polyglueReadGeoPointValue(words, offset + 0), (representation) => GeoPointAdapter.fromRepresentation(representation))" in script
     assert (output / "support/wasm/external-conversion.mjs").is_file()
 
 

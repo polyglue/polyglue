@@ -5,7 +5,23 @@ await openDartPage(process.argv.slice(2), async (page, generatedFile, version) =
     await page.evaluate(async (generatedFile) => {
         const module = await import(`/app/${generatedFile}`);
         await module.PolyGlue.load();
-        module.ServiceRegistry.set(module.Clock, { now: () => 2n ** 62n + 7n, tick: async (steps) => 2n ** 62n + 7n + BigInt(steps), checksum: (photo) => photo.size, chime: () => 0, ticks: async function* () {} });
+        // Sends one tick and then waits forever.
+        const waitingTicks = () => {
+            let sent = false;
+            return {
+                [Symbol.asyncIterator]: () => ({
+                    next: () => {
+                        if (sent) {
+                            return new Promise(() => {});
+                        }
+
+                        sent = true;
+                        return Promise.resolve({ done: false, value: 1n });
+                    },
+                }),
+            };
+        };
+        module.ServiceRegistry.set(module.Clock, { now: () => 2n ** 62n + 7n, tick: async (steps) => 2n ** 62n + 7n + BigInt(steps), checksum: (photo) => photo.size, chime: () => 0, ticks: waitingTicks });
     }, generatedFile);
     await runDartProgram(page, "Dart Web journal passed");
 
@@ -71,6 +87,19 @@ await openDartPage(process.argv.slice(2), async (page, generatedFile, version) =
 
     if (streamed !== "1,2,3,1,2:invalidArgument") {
         throw new Error(`JavaScript read ${streamed} from the streams of the Dart clock`);
+    }
+
+    const closed = await page.evaluate(async (generatedFile) => {
+        const module = await import(`/app/${generatedFile}`);
+        const { ServiceRegistry, Clock, PageOwner } = module;
+        const owner = ServiceRegistry.get(PageOwner).owner();
+        ServiceRegistry.set(Clock, { now: () => 5n, tick: async () => 5n, checksum: () => 0, chime: () => 0, ticks: async function* () {} });
+        await globalThis.closeDart();
+        return `${owner}:${ServiceRegistry.contains(PageOwner)}:${ServiceRegistry.contains(Clock) && ServiceRegistry.get(Clock).now()}`;
+    }, generatedFile);
+
+    if (closed !== "Dart:false:5") {
+        throw new Error(`Closing Dart left ${closed} instead of clearing only the service it still holds`);
     }
 
     console.log(`Dart Web and JavaScript share one WASM instance in Chromium ${version}`);

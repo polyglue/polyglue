@@ -80,6 +80,32 @@ class Services {
         return polyglue_service_contains(service, reinterpret_cast<std::uint8_t*>(static_cast<std::uintptr_t>(output)), nullptr);
     }
 
+    // Identifies the implementation a slot holds by the address of its provider, or answers zero for an empty slot. An admitted call would create the implementation the IDL names, so an empty slot is never entered.
+    static std::uint32_t holder(abi::ServiceKey service) noexcept {
+        std::uint8_t present = 0;
+
+        if (polyglue_service_contains(service, &present, nullptr) != Status::Ok || present == 0) {
+            return 0;
+        }
+
+        abi::Token owner{};
+
+        if (polyglue_service_get(service, &owner, nullptr) != Status::Ok) {
+            return 0;
+        }
+
+        abi::ProviderCall call{};
+        std::uint32_t address = 0;
+
+        if (polyglue_provider_enter(owner, service.contract, service.tableSize, &call, nullptr) == Status::Ok) {
+            address = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(call.cookie));
+            (void)polyglue_provider_leave(call.pin, nullptr);
+        }
+
+        (void)polyglue_provider_release(owner, nullptr);
+        return address;
+    }
+
     static abi::Status observe(std::uint32_t key, abi::ServiceKey service, std::uint32_t output) noexcept {
         abi::Token context{};
 

@@ -53,7 +53,7 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     assert 'return provider->call(1, input, output, nullptr, nullptr, nullptr, "tasks.Courier.check");' in cpp
 
     # A JavaScript implementation receives its completion and execution after the argument words and settles them through finish.
-    assert 'bridge.serve(input.subarray(2, 10), "_polyglue_wasm_finish_tasks_courier_deliver", 1, true, () => provider.deliver(polyglueArgument1), (value, output, outputValues) => {' in js
+    assert 'bridge.serve(input.subarray(2, 10), "_polyglue_wasm_finish_tasks_courier_deliver", 1, true, () => provider.deliver(polyglueReadParcel(input, 0, inputValues)), (value, output, outputValues) => {' in js
     assert "std::memcpy(input.data() + 2, &completion, sizeof(completion));" in cpp
     assert "std::memcpy(input.data() + 6, &execution, sizeof(execution));" in cpp
     assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_tasks_courier_deliver(std::uint32_t tokens, std::uint32_t outcome, std::uint32_t result, std::uint32_t outputHandle, polyglue_error_details* details) {' in cpp

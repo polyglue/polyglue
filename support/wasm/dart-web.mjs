@@ -1,9 +1,9 @@
 import { PolyGlueError } from "./polyglue-error.mjs";
-import { declareCreator } from "./polyglue.mjs";
+import { declareCreator, setService } from "./polyglue.mjs";
 
 // Dart Web reaches the generated JavaScript module only through these calls. Each settles a failure into a plain result, so Dart never has to catch a JavaScript exception, whose shape differs between the Dart compilers.
 export function dartWebHost(module) {
-    const calls = Object.freeze({ call, invoke, property, callAsync, construct, bigint, text, bigints, texts, set, map, items, iterate, next, close, iterable, fail, rejection, declareCreator: declareDartCreator });
+    const calls = Object.freeze({ call, invoke, property, callAsync, construct, bigint, text, bigints, texts, set, map, items, iterate, next, close, iterable, fail, rejection, declareCreator: declareDartCreator, setService: setDartService });
     return Object.freeze({ module, calls });
 }
 
@@ -43,6 +43,15 @@ async function callAsync(target, method, args) {
 function construct(module, name, args) {
     try {
         return { ok: true, value: new module[name](...args) };
+    } catch (error) {
+        return failure(error);
+    }
+}
+
+// Sets a Dart implementation in a service slot and returns the function that clears the slot while it still holds it.
+function setDartService(service, implementation) {
+    try {
+        return { ok: true, value: setService(service, implementation) };
     } catch (error) {
         return failure(error);
     }
@@ -95,7 +104,7 @@ function items(values) {
 }
 
 function iterate(iterable) {
-    return iterable[Symbol.asyncIterator]();
+    return call(iterable, Symbol.asyncIterator, []);
 }
 
 // The next step of a stream, settled into a result so a failure reaches Dart with its PolyGlue status.
@@ -107,7 +116,7 @@ async function next(iterator) {
     }
 }
 
-// Ends a stream the Dart listener cancelled, which cancels the native stream.
+// Ends a stream the Dart listener cancelled, which cancels the native stream and settles a step that still waits for an item.
 async function close(iterator) {
     await iterator.return();
 }

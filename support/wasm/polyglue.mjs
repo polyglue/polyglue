@@ -1,3 +1,4 @@
+import { failureMessage } from "./failure-message.mjs";
 import { binary } from "./polyglue-binary.mjs";
 import { PolyGlueError } from "./polyglue-error.mjs";
 import { PolyGlueStatus } from "./polyglue-status.mjs";
@@ -64,22 +65,31 @@ function begin(wasm, options) {
         return current.loading;
     }
 
+    const loader = loaderOf(location);
     const record = { abi: abiVersion, location: location.href, bridge: null, loading: null };
-    record.loading = open(location, options, record);
+    record.loading = open(location, loader, options, record);
     globalThis[runtimeKey] = record;
     return record.loading;
 }
 
+// The Emscripten loader next to the binary. A location without a folder, such as a blob or data URL, has nothing next to it.
+function loaderOf(location) {
+    try {
+        return new globalThis.URL(`${binary}.mjs`, location);
+    } catch {
+        throw failure(PolyGlueStatus.MissingBinary, `PolyGlue cannot find ${binary}.mjs next to a ${location.protocol} location. Pass the location of ${binary}.wasm in the folder that also holds ${binary}.mjs`);
+    }
+}
+
 // A failed load leaves nothing behind, so the app can show the failure and call load again.
-async function open(location, options, record) {
-    const loader = new globalThis.URL(`${binary}.mjs`, location);
+async function open(location, loader, options, record) {
     let factory;
 
     try {
         ({ default: factory } = await import(loader.href));
     } catch (error) {
         delete globalThis[runtimeKey];
-        throw failure(PolyGlueStatus.MissingBinary, `PolyGlue could not load the app binary ${loader.href}: ${error?.message ?? error}`);
+        throw failure(PolyGlueStatus.MissingBinary, `PolyGlue could not load the app binary ${loader.href}: ${failureMessage(error)}`);
     }
 
     try {
@@ -91,7 +101,7 @@ async function open(location, options, record) {
             throw error;
         }
 
-        throw failure(PolyGlueStatus.MissingBinary, `PolyGlue could not load the app binary ${location.href}: ${error?.message ?? error}`);
+        throw failure(PolyGlueStatus.MissingBinary, `PolyGlue could not load the app binary ${location.href}: ${failureMessage(error)}`);
     }
 }
 
@@ -149,35 +159,45 @@ function implementation(type) {
     return found;
 }
 
+// Stores an implementation in its service slot and returns the key of its provider, or zero for a proxy, whose provider belongs to another language.
+function storeService(found, provider) {
+    const bridge = found.bridge();
+    const owner = proxyOwners.get(provider);
+
+    // A proxy is stored as the reference it already holds, so the slot reaches its provider directly.
+    if (owner !== undefined) {
+        bridge.putService(`_polyglue_wasm_service_put_${found.suffix}`, owner.retained);
+        return 0;
+    }
+
+    // A JavaScript object of a derived interface, of any module, is stored as that interface, so a caller of the slot can cast it down.
+    const descendant = descendantOf(found.identity, provider);
+
+    if (descendant === undefined) {
+        return bridge.setService(`_polyglue_wasm_service_set_${found.suffix}`, found.dispatch(bridge, provider));
+    }
+
+    const lent = descendant.lend(bridge, provider);
+
+    try {
+        bridge.putService(`_polyglue_wasm_service_put_${found.suffix}`, lent);
+        return bridge.providerKey(lent);
+    } finally {
+        lent.release();
+    }
+}
+
+// Sets an implementation in a service slot and returns the function that clears the slot while it still holds that implementation. It never clears a reference to an implementation of another language.
+export function setService(type, provider) {
+    const found = implementation(type);
+    const key = storeService(found, provider);
+    return key === 0 ? () => {} : found.bridge().ownServiceClear(`_polyglue_wasm_service_holder_${found.suffix}`, `_polyglue_wasm_service_clear_${found.suffix}`, key);
+}
+
 /** Every interface has one service slot in the process runtime. A layer that implements the interface can set it, the last implementation set wins and every caller reaches it. */
 export const ServiceRegistry = globalThis.Object.freeze({
     set(type, provider) {
-        const found = implementation(type);
-        const bridge = found.bridge();
-        const owner = proxyOwners.get(provider);
-
-        // A proxy is stored as the reference it already holds, so the slot reaches its provider directly.
-        if (owner !== undefined) {
-            bridge.putService(`_polyglue_wasm_service_put_${found.suffix}`, owner.retained);
-            return;
-        }
-
-        // A JavaScript object of a derived interface, of any module, is stored as that interface, so a caller of the slot can cast it down.
-        const descendant = descendantOf(found.identity, provider);
-
-        if (descendant !== undefined) {
-            const lent = descendant.lend(bridge, provider);
-
-            try {
-                bridge.putService(`_polyglue_wasm_service_put_${found.suffix}`, lent);
-            } finally {
-                lent.release();
-            }
-
-            return;
-        }
-
-        bridge.setService(`_polyglue_wasm_service_set_${found.suffix}`, found.dispatch(bridge, provider));
+        storeService(implementation(type), provider);
     },
     get(type) {
         const found = entry(type);
