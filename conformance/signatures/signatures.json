@@ -119,6 +119,7 @@
         "public java.util.concurrent.CompletableFuture<java.lang.Double> distance(sample.atlas.Place, sample.atlas.Place)",
         "public long add(sample.atlas.Place, java.lang.String)",
         "public static java.util.concurrent.CompletableFuture<java.lang.Integer> mark(int, boolean, java.lang.String)",
+        "public static polyglue.support.PolyGlueWeakRef<sample.atlas.Survey> weaken(sample.atlas.Survey)",
         "public static sample.atlas.Survey create(java.lang.String)",
         "public void release()"
       ],
@@ -160,7 +161,8 @@
       "Survey statics": [
         "create/1",
         "mark/3",
-        "startMark/3"
+        "startMark/3",
+        "weaken/1"
       ],
       "Terrain": [
         "Land = 0",
