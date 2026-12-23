@@ -1,4 +1,5 @@
 import re
+from hashlib import sha256
 from pathlib import Path
 
 import yaml
@@ -115,7 +116,7 @@ def read_config_yaml(path: Path) -> ConfigDocument:
         raise config_error(path, "CONFIG_SYNTAX", f"Unsupported YAML value type: {node.tag}", node.start_mark)
 
     value = decode(document, 1, "")
-    return ConfigDocument(path, value, locations)
+    return ConfigDocument(path, value, locations, sha256(raw).hexdigest())
 
 
 def span(path: Path, start: yaml.Mark, end: yaml.Mark) -> SourceSpan:

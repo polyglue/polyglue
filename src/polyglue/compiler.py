@@ -466,7 +466,7 @@ class Compiler:
         plan, span, profile, manifest, dependencies, analysis = self.prepare(target, module, output)
         support = Compiler.support(target, span, profile, manifest.binary)
         formatter = manifest.formatters.get(target)
-        inputs = GenerationInputs.collect(manifest, target, version("polyglue"), support, dependencies, formatter.identity(span) if formatter is not None else None)
+        inputs = GenerationInputs.collect(manifest, analysis, target, version("polyglue"), support, formatter.identity(span) if formatter is not None else None)
         identity = {"format": 1, "module": list(plan.module), "target": target}
         current = reusable_manifest(output, identity)
 

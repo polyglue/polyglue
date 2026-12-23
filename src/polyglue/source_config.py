@@ -2,7 +2,6 @@ import keyword
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from hashlib import sha256
 from pathlib import Path
 
 from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
@@ -152,7 +151,9 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
             raise manifest.document.error("CONFIG_VALUE", "Name the app binary only in project.binary" if is_project else "Name the app binary only in the module YAML that is generated", "module.binary")
 
     binary = declared or default_binary(document, project_name, manifests[root_paths[0]].name)
-    invocation = Invocation({name: manifests[path].document for name, path in owners.items()}, tuple(manifests[path].name for path in root_paths))
+    graph = {name: module.dependencies for name, module in modules.items()}
+    implementations = {name: manifests[path].dart_implementations for name, path in owners.items()}
+    invocation = Invocation({name: manifests[path].document for name, path in owners.items()}, tuple(manifests[path].name for path in root_paths), graph, implementations)
     owners_binary = {name: replace(manifests[path], binary=binary, invocation=invocation) for name, path in owners.items()}
     roots = tuple(dict.fromkeys(manifests[path].name for path in root_paths))
     limits = CompilerLimits().tighten(project_limits)
@@ -342,7 +343,7 @@ def read_external_type(path: Path, descriptor: str) -> ExternalType:
 
     blocks = mapping(document, config["targets"], "targets", set(TARGET_KEYS))
     targets = {target: parse_external_target(document, target, block) for target, block in blocks.items()}
-    return ExternalType(name, version, representation, semantics, ownership, targets, descriptor, sha256(path.read_bytes()).hexdigest(), document)
+    return ExternalType(name, version, representation, semantics, ownership, targets, descriptor, document.digest, document)
 
 
 # A target maps the type to a host type converted by a user adapter, or exposes the canonical representation as its public type.

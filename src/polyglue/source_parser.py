@@ -1,3 +1,5 @@
+from hashlib import sha256
+
 from lark import Token, Tree
 
 from polyglue.callable_signature import CallableSignature
@@ -31,7 +33,7 @@ def parse_source(source: str, source_name: str, module: tuple[str, ...], *, max_
     header = ModuleHeader(module, imports, SourceSpan(source_name, 1, 1, 1, 1, 0, 0))
     declarations = tuple(parse_declaration(node, source_name) for node in tree.find_data("declaration"))
 
-    return SourceUnit(header, declarations)
+    return SourceUnit(header, declarations, sha256(source.encode("utf-8")).hexdigest())
 
 
 def parse_import(node: Tree, source_name: str) -> ImportDeclaration:

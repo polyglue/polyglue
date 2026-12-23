@@ -13,6 +13,8 @@ class ConfigDocument:
     path: Path
     value: ConfigValue
     locations: dict[str, SourceSpan]
+    # The hash of the exact bytes this document was read from.
+    digest: str
 
     def span(self, key: str | None = None) -> SourceSpan:
         while key:

@@ -8,3 +8,5 @@ from polyglue.module_header import ModuleHeader
 class SourceUnit:
     header: ModuleHeader
     declarations: tuple[Declaration, ...]
+    # The hash of the exact text this unit was parsed from.
+    digest: str
