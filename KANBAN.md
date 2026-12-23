@@ -1510,7 +1510,7 @@ The Support workflow's Linux jobs generate every C and C++ example and run its f
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** Not a candidate run yet. On `149da1e` all sixteen workflows passed in hosted CI: Apple, C, C#, Compilers, CXX, Dart, Docs, Flutter, Java, Kotlin, Objective-C, Python, Python bindings, Support, Swift and WASM, with the Flutter macOS job rerun after a runner capacity cancellation. `tools/evidence-report.py` lists the evidence of a revision by kind and fails for a missing one. It accepts `149da1e` and names every workflow of `02fab76f` that a later push or a missing macOS runner cancelled. What remains is the candidate run, with no push until its macOS jobs end.
+- **Progress:** The run of `232030bc` passed every job that got a machine, and GitHub cancelled five macOS jobs for lack of runners before they started, so they were started again. The final revision still needs its own run. On `149da1e` all sixteen workflows passed in hosted CI: Apple, C, C#, Compilers, CXX, Dart, Docs, Flutter, Java, Kotlin, Objective-C, Python, Python bindings, Support, Swift and WASM, with the Flutter macOS job rerun after a runner capacity cancellation. `tools/evidence-report.py` lists the evidence of a revision by kind and fails for a missing one. It accepts `149da1e` and names every workflow of `02fab76f` that a later push or a missing macOS runner cancelled. No push may follow the final revision until its macOS jobs end.
 
 #### Description
 
@@ -1558,7 +1558,7 @@ Source analysis validates every annotation against one catalog for every target:
 - **Type:** test
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** 2026-12-23: Ten independent line-by-line reviews of revision `232030bc` started, one per area: the front end, lowering with C and C++, the native runtime, Swift and Objective-C, Kotlin, Java and JNI, Dart and Flutter, WebAssembly with JS/TS and Dart Web, Python, C#, and workflows, tools and documentation. The last one is done. Workflows pin every action and download, limit every job and tolerate no failure. PROJECT.md called thirteen capabilities planned that every target generates and CI runs, and it now states what exists. What is still planned there is real: defaults for dates, uuids and durations, more external type positions, line length and brace style settings, file naming, a configurable acronym list, warnings and digests of the managed APIs in the manifest.
+- **Progress:** 2026-12-23: The ten line-by-line reviews of revision `232030bc` are done, one per area: the front end, lowering with C and C++, the native runtime, Swift and Objective-C, Kotlin, Java and JNI, Dart and Flutter, WebAssembly with JS/TS and Dart Web, Python, C#, and workflows, tools and documentation. They confirmed more than 130 findings, most of them in inputs the samples did not use: names that hide each other, types that a module names in one position only, values that fail in the middle of a conversion, and readers or implementations that leave early. The fixes run per area, each with a test that failed before. The specification now states what exists, and what is still planned there is real: defaults for dates, uuids and durations, more external type positions, line length and brace style settings, file naming, a configurable acronym list, warnings and digests of the managed APIs in the manifest.
 
 #### Description
 
