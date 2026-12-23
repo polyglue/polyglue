@@ -30,6 +30,13 @@ class Errors {
         polyglue_error_details_publish(details, status, operationView, phaseView, message.view());
     }
 
+    // Describes a failure that native code found, which the JVM did not describe. Null means that no memory was left for the details.
+    static abi::ErrorDetails* describe(Status status, std::string_view operation, std::string_view message) noexcept {
+        abi::ErrorDetails* details = nullptr;
+        polyglue_error_details_publish(&details, status, view(operation), view("provider"), view(message));
+        return details;
+    }
+
     // Raises a failed call in Kotlin with its details. Without details, or when the exception cannot be built, Kotlin raises the bare status itself.
     static void raise(JNIEnv* env, abi::Status status, abi::ErrorDetails* details) noexcept {
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);

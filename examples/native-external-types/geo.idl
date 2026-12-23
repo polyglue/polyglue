@@ -38,11 +38,18 @@ record Trip {
     odometer: Odometer;
 }
 
+// Delivers a parcel over a distance and returns the distance it covered.
+interface Courier {
+    async deliver(length: Distance): Distance;
+}
+
 // Plans trips of a length in meters. The Kotlin and Java checks count its odometers to prove that a trip their adapter refuses leaves none behind.
 interface TripPlanner +cpp {
     static plan(meters: float64): list<Trip>;
     static async start(meters: float64): Trip;
     static odometers(): int32;
+    // Sends a courier over a length in meters and returns the operation, phase and message C++ received when it fails.
+    static send(courier: Courier, meters: float64): string;
 }
 
 // Tracks where the user is. GeoPoint is an external type, described in types/geo-point.yaml.

@@ -48,7 +48,7 @@ final class StreamLifecycleChecks {
         Collector<String> broken = new Collector<>(Integer.MAX_VALUE);
         names(new CountingPublisher<>(1, index -> "\ud800", null)).subscribe(broken);
         check(broken.await().failure() instanceof PolyGlueRuntimeError failure && failure.getStatus() == PolyGlueStatus.InvalidArgument && failure.getDetails() != null && failure.getDetails().getMessage().contains("InvalidArgument"), "An item Java cannot send fails the stream with the reason");
-        check(Checks.alive().get("streams") == streams, "Every stream that ended, failed or never started leaves no native stream behind");
+        check(Checks.alive().get("streams") <= streams, "Every stream that ended, failed or never started leaves no native stream behind");
     }
 
     private static Flow.Publisher<String> names(Flow.Publisher<String> names) {

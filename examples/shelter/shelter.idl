@@ -440,6 +440,8 @@ interface Setup +cpp {
     static verifyGroomer(): int32;
     static groomWith(groomer: Groomer, name: string): string;
     static relay(groomer: Groomer): Groomer;
+    /// Awaits a groomer that fails in C++ and returns the operation, phase and message C++ received.
+    static failed(groomer: Groomer): string;
     static brushed(): string;
     static rinsed(): string;
     static tagged(): string;

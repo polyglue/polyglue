@@ -1,5 +1,14 @@
 {# An operation a derived interface inherits gets its own entry and finish, which reach the derived implementation through its own index. #}
 {% set provided_suffix = (inherited_by ~ "_" if inherited_by is defined else "") ~ operation.function %}
+// The failed operation takes the details in every case.
+static void fail_{{ provided_suffix }}(::polyglue::abi::Token completion, ::polyglue::Status status, ::polyglue::abi::ErrorDetails* details) noexcept {
+    if (details != nullptr) {
+        (void){{ operation.async_prefix }}_fail_details(completion, details);
+    } else {
+        (void){{ operation.async_prefix }}_fail(completion, status);
+    }
+}
+
 static ::polyglue::abi::Status POLYGLUE_CALL {{ ("provide_" ~ provided_suffix) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, 0> output{};
@@ -8,7 +17,16 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ ("provide_" ~ provided_suffix) |
     };
     const auto receive = [](polyglue::jni::ByteArrays&) noexcept -> ::polyglue::Status { return ::polyglue::Status::Ok; };
     const auto* provider = static_cast<const polyglue::jni::Provider*>(cookie);
-    return provider->call({{ operation_index }}, input, output, {{ input_refs }}, 0, send, receive, &completion, &execution);
+    ::polyglue::abi::ErrorDetails* details = nullptr;
+    const auto status = provider->call({{ operation_index }}, input, output, {{ input_refs }}, 0, send, receive, &completion, &execution, &details, "{{ operation_label }}");
+
+    // The JVM describes a call whose arguments it cannot read, and the operation that failed carries that description.
+    if (details != nullptr) {
+        fail_{{ provided_suffix }}(completion, status, details);
+        return ::polyglue::Status::Ok;
+    }
+
+    return status;
 }
 
 static void finish_{{ provided_suffix }}([[maybe_unused]] JNIEnv* env, ::polyglue::abi::Token completion, ::polyglue::Status status, jobjectArray failure, jlongArray result, jobjectArray resultBytes) noexcept {
@@ -16,14 +34,7 @@ static void finish_{{ provided_suffix }}([[maybe_unused]] JNIEnv* env, ::polyglu
         const auto terminal = status <= ::polyglue::Status::MissingBinary && status != ::polyglue::Status::DrainPending && status != ::polyglue::Status::NotReady ? status : ::polyglue::Status::ProviderFailed;
         ::polyglue::abi::ErrorDetails* details = nullptr;
         polyglue::jni::Errors::publish(env, failure, terminal, &details, "{{ operation_label }}");
-
-        // The failed operation takes the details in every case.
-        if (details != nullptr) {
-            (void){{ operation.async_prefix }}_fail_details(completion, details);
-        } else {
-            (void){{ operation.async_prefix }}_fail(completion, terminal);
-        }
-
+        fail_{{ provided_suffix }}(completion, terminal, details);
         return;
     }
 
@@ -47,7 +58,7 @@ static void finish_{{ provided_suffix }}([[maybe_unused]] JNIEnv* env, ::polyglu
     const auto valid = validate();
 
     if (valid != ::polyglue::Status::Ok) {
-        (void){{ operation.async_prefix }}_fail(completion, valid);
+        fail_{{ provided_suffix }}(completion, valid, polyglue::jni::Errors::describe(valid, "{{ operation_label }}", "The implementation returned a value that cannot cross"));
 {% if operation.result.interface or operation.result.data_ref %}
 
         // The owner token the JVM implementation transferred never reached the completion, so it is released here.

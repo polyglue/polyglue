@@ -33,6 +33,7 @@ internal object AsyncLifecycleChecks {
 
         val hurt = failure { relay(OddGroomer { error("The dog ran away") }).groom("rex") }
         check(hurt.status == PolyGlueStatus.ProviderFailed && hurt.details?.operation == "shelter.Groomer.groom" && hurt.details?.phase == "provider" && hurt.message == "The dog ran away") { "A failed coroutine reaches its caller with its operation and message, not $hurt" }
+        check(Setup.failed(OddGroomer { error("The dog ran away") }) == "shelter.Groomer.groom|provider|The dog ran away") { "C++ reads the operation, phase and message of a failed coroutine" }
         val late = failure { relay(OddGroomer { withTimeout(20) { awaitCancellation() } }).groom("rex") }
         check(late.status == PolyGlueStatus.DeadlineExceeded && late.message.orEmpty().contains("20 ms")) { "A coroutine that runs out of its own time fails with a deadline, not $late" }
 

@@ -9,6 +9,7 @@ import geo.Stop;
 import geo.Trip;
 import geo.TripPlanner;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import polyglue.support.PolyGlueRuntimeError;
@@ -51,6 +52,10 @@ public final class JavaGeoCheck {
         ExecutionException refused = failure(TripPlanner.start(50_000_000.0));
         check(refused.getCause() instanceof PolyGlueRuntimeError error && error.getStatus() == PolyGlueStatus.ConversionFailed, "a started trip longer than the equator");
         check(TripPlanner.odometers() <= odometers, "a refused trip leaves no odometer behind");
+
+        // The adapter refuses the length before the courier runs, and C++ reads which operation failed and why.
+        check(TripPlanner.send(CompletableFuture::completedFuture, 1000.0).isEmpty(), "a delivered parcel");
+        check(TripPlanner.send(CompletableFuture::completedFuture, 50_000_000.0).equals("geo.Courier.deliver|conversion|The distance is longer than the equator"), "the details of a delivery longer than the equator");
     }
 
     private static ExecutionException failure(Future<?> pending) throws InterruptedException {

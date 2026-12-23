@@ -210,6 +210,8 @@ interface Checks +cpp {
     static verifyDispatcher(dispatcher: Dispatcher): int32;
     static delay(clock: Clock, by: duration): duration;
     static relay(clock: Clock): Clock;
+    /// Awaits a clock that fails in C++ and returns the operation, phase and message C++ received.
+    static failed(clock: Clock): string;
 }
 
 /// Java implements the roster, and C++ hands it a list of C++ ledgers to put in order.

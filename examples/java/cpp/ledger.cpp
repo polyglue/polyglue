@@ -208,6 +208,15 @@ std::shared_ptr<app::ledger::Clock> app::ledger::Checks::relay(std::shared_ptr<C
     return clock;
 }
 
+std::string app::ledger::Checks::failed(std::shared_ptr<Clock> clock) {
+    try {
+        (void)clock->later(std::chrono::nanoseconds(0)).get();
+        return "";
+    } catch (const polyglue::RuntimeError& error) {
+        return error.details().operation() + "|" + error.details().phase() + "|" + error.details().message();
+    }
+}
+
 // Hands the Java clock a seat with a C++ recorder and delivers through the notifiers it answers with, so notifiers cross inside async values both ways.
 std::int32_t app::ledger::Checks::verifyAssign() {
     const auto recorder = std::make_shared<CppRecorder>();

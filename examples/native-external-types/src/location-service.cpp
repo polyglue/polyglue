@@ -1,6 +1,8 @@
 #include <cstdint>
 #include <memory>
 #include <polyglue/async-completion.hpp>
+#include <polyglue/runtime-error.hpp>
+#include <string>
 #include <vector>
 
 #include "geo.hpp"
@@ -22,4 +24,13 @@ void geo::TripPlanner::start(double meters, polyglue::Completion<Trip> completio
 
 std::int32_t geo::TripPlanner::odometers() {
     return app::maps::PlannedOdometer::alive();
+}
+
+std::string geo::TripPlanner::send(std::shared_ptr<Courier> courier, double meters) {
+    try {
+        (void)courier->deliver(app::maps::Distance(meters)).get();
+        return "";
+    } catch (const polyglue::RuntimeError& error) {
+        return error.details().operation() + "|" + error.details().phase() + "|" + error.details().message();
+    }
 }

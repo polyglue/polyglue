@@ -65,6 +65,14 @@ std::shared_ptr<app::shelter::Groomer> app::shelter::Setup::relay(std::shared_pt
     return groomer;
 }
 
+std::string app::shelter::Setup::failed(std::shared_ptr<Groomer> groomer) {
+    try {
+        return groomer->groom("rex").get();
+    } catch (const polyglue::RuntimeError& error) {
+        return error.details().operation() + "|" + error.details().phase() + "|" + error.details().message();
+    }
+}
+
 // Hands the Kotlin groomer a shared photo to rinse, awaits the shared photo it returns and reads it.
 std::string app::shelter::Setup::rinsed() {
     const std::vector<std::uint8_t> photo{5, 6};

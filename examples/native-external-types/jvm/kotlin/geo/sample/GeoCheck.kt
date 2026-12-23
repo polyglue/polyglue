@@ -67,6 +67,10 @@ fun main() = runBlocking {
     expectConversionFailure("a planned trip longer than the equator") { TripPlanner.plan(50_000_000.0) }
     expectConversionFailure("a started trip longer than the equator") { runBlocking { TripPlanner.start(50_000_000.0) } }
     expect(TripPlanner.odometers() <= odometers, "a refused trip leaves no odometer behind")
+
+    // The adapter refuses the length before the courier runs, and C++ reads which operation failed and why.
+    expect(TripPlanner.send(KotlinCourier(), 1000.0).isEmpty(), "a delivered parcel")
+    expect(TripPlanner.send(KotlinCourier(), 50_000_000.0) == "geo.Courier.deliver|conversion|The distance is longer than the equator", "the details of a delivery longer than the equator")
     println("Kotlin external types passed")
 
     JavaGeoCheck.run()

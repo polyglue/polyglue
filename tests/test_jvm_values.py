@@ -119,3 +119,13 @@ def test_record_fields_never_hide_the_packages_of_generated_code(tmp_path):
     assert "public Kit(java.lang.String polyglueJava, java.util.List<java.lang.Integer> polygluePolyglue, float kotlin, java.util.List<java.lang.String> tags) {" in java
     assert 'storedJava = java.util.Objects.requireNonNull(polyglueJava, "java");' in java and "public java.lang.String java() {" in java
     assert "`kotlin`: kotlin.Float = Float.fromBits(" in kotlin and "`tags`: kotlin.collections.List<kotlin.String> = listOf(" in kotlin
+
+
+def test_every_failure_of_an_async_implementation_carries_its_details(tmp_path):
+    generate(tmp_path, "java", "interface Runner +java { async run(step: int32): date; }")
+    glue = next((tmp_path / "java").glob("*-java.cpp")).read_text(encoding="utf-8")
+    finish = glue.split("static void finish_")[1].split("\n}\n")[0]
+
+    assert '&completion, &execution, &details, "office.Runner.run");' in glue
+    assert 'polyglue::jni::Errors::publish(env, failure, terminal, &details, "office.Runner.run");' in finish
+    assert 'polyglue::jni::Errors::describe(valid, "office.Runner.run", ' in finish and "_fail(completion" not in finish

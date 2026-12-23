@@ -35,6 +35,7 @@ final class AsyncLifecycleChecks {
 
         PolyGlueRuntimeError stopped = failure(relay(CompletableFuture.failedFuture(new IllegalStateException("The clock stopped"))).later(Duration.ZERO));
         check(stopped.getStatus() == PolyGlueStatus.ProviderFailed && "ledger.Clock.later".equals(stopped.getDetails().getOperation()) && "provider".equals(stopped.getDetails().getPhase()) && "The clock stopped".equals(stopped.getMessage()), "A failed Java future reaches its caller with its operation and message");
+        check("ledger.Clock.later|provider|The clock stopped".equals(Checks.failed(new OddClock(CompletableFuture.failedFuture(new IllegalStateException("The clock stopped")), List.of()))), "C++ reads the operation, phase and message of a failed Java future");
         PolyGlueRuntimeError missing = failure(relay(null).later(Duration.ZERO));
         check(missing.getStatus() == PolyGlueStatus.ProviderFailed && "The implementation returned no future".equals(missing.getMessage()), "A Java implementation that returns no future says so");
 
