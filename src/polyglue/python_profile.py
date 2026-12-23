@@ -265,10 +265,14 @@ class PythonProfile:
 
     # An implementation returns any async iterable for a stream, and a caller receives a PolyGlueStream, which is one.
     def implementation_hint(self, native_type: NativeType) -> str:
-        if native_type.stream_element is None:
-            return self.type_hint(native_type)
+        return self.quoted(native_type, self.produced_hint(native_type))
 
-        return self.quoted(native_type, f"collections.abc.AsyncIterable[{self.bare_hint(native_type.stream_element)}]")
+    # A callback type names the same iterable, because its writer passes an async generator and its reader iterates what it returns.
+    def produced_hint(self, native_type: NativeType) -> str:
+        if native_type.stream_element is None:
+            return self.bare_hint(native_type)
+
+        return f"collections.abc.AsyncIterable[{self.bare_hint(native_type.stream_element)}]"
 
     # A hint that names a generated type is quoted, so a type declared later in the module resolves.
     def quoted(self, native_type: NativeType, hint: str) -> str:

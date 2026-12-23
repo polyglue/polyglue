@@ -94,6 +94,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
 
     # A Python implementation returns any async iterable for a stream, which a pump on the loop it was set on offers to a new native stream.
     assert '    def pieces(self, count: int) -> "collections.abc.AsyncIterable[Point]": ...\n' in bindings and "from polyglue_support import stream_producer as polyglue_stream_producer\n" in bindings
+    assert "type Spinner = collections.abc.Callable[[int], collections.abc.AsyncIterable[int]]\n" in bindings
     assert "words[0 : 0 + 4] = polyglue_stream_producer.StreamProducer.produce(loop, result, polyglue_offer_atelier_stream_point)" in bindings
     assert '{"offer_atelier_stream_point", Module::offerAtelierStreamPoint, METH_VARARGS, nullptr},' in extension
     # A reference or DataRef item is retained before its event is cleared, so Python owns its own reference.

@@ -333,7 +333,7 @@ def polyglue_retained(token: polyglue_reference.Token) -> polyglue_reference.Tok
 {% set operation = interface.operations[0] %}
 
 
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}type {{ interface.cpp_name }} = collections.abc.Callable[[{% for argument in operation.arguments %}{{ profile.bare_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}], {{ profile.bare_hint(operation.result) }}]
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}type {{ interface.cpp_name }} = collections.abc.Callable[[{% for argument in operation.arguments %}{{ profile.bare_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}], {{ profile.produced_hint(operation.result) }}]
 
 
 # A callback native code passes to a Python implementation. It calls the native function, and a lease that ended fails with a typed error.
