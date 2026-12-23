@@ -11,7 +11,11 @@
 {% set inherits_foreign = profile.inherits_foreign(interface) %}
 {% set lends = not call_only and not interface.pure_static %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
-{% macro values(operation) -%}{% for arg in operation.arguments %}{{ web.to_js(arg.type, arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
+{# The arguments of a private function carry generated names, so an IDL name never hides one of its locals. #}
+{% macro received(operation) -%}{% for arg in operation.arguments %}{{ profile.type(arg.type) }} polyglueArgument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
+{% macro crossed(operation) -%}{% for arg in operation.arguments %}JSAny? polyglueArgument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
+{% macro converted(operation) -%}{% for arg in operation.arguments %}{{ web.from_js(arg.type, "polyglueArgument" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
+{% macro values(operation) -%}{% for arg in operation.arguments %}{{ web.to_js(arg.type, "polyglueArgument" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
 {% macro returns(operation) -%}{% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %}{%- endmacro %}
 {% if notes.deprecates %}
 // Generated code uses the declarations it marks deprecated.
@@ -37,7 +41,7 @@ import 'service_registry.dart';
 {% for name in web.interface_support(interface, types, plan.weak_targets) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
-{% if (not call_only and operations | rejectattr("async_contract") | list) or web.takes_callbacks(library) or web.weakens(interface, plan.weak_targets) %}
+{% if web.weakens(interface, plan.weak_targets) %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
 {% if lends %}
@@ -111,13 +115,15 @@ part '{{ member.c_name }}.dart';
 {% endif %}
 {% for operation in interface.statics %}
 
-{{ returns(operation) }} {{ web.static_function(interface, operation) }}({{ parameters(operation) }}){{ " async" if operation.async_contract }} {
+{{ returns(operation) }} {{ web.static_function(interface, operation) }}({{ received(operation) }}){{ " async" if operation.async_contract }} {
     final bridge = polyglueModuleBridge;
-{% set invoke = ("await bridge.callAsync" if operation.async_contract else "bridge.call") ~ "(bridge.token('" ~ name ~ "'), '" ~ operation.cpp_name ~ "', [" ~ values(operation) ~ "])" %}
-{% if operation.result.c_name == "void" %}
-    {{ invoke }};
+{% set target = "(bridge.token('" ~ name ~ "'), '" ~ operation.cpp_name ~ "', [" ~ values(operation) ~ "]" %}
+{% if operation.async_contract %}
+    return bridge.callAsync{{ target }}, {% if operation.result.c_name == "void" %}(_) {}{% else %}(result) => {{ web.from_js(operation.result, "result") }}{% endif %});
+{% elif operation.result.c_name == "void" %}
+    bridge.call{{ target }});
 {% else %}
-    final result = {{ invoke }};
+    final result = bridge.call{{ target }});
     return {{ web.from_js(operation.result, "result") }};
 {% endif %}
 }
@@ -159,17 +165,17 @@ JSObject polyglueWebOffer{{ name }}(WebBridge bridge, {{ name }} value) {
     return bridge.options({
 {% for operation in operations %}
 {% if operation.async_contract %}
-        '{{ operation.cpp_name }}': (({% for arg in operation.arguments %}JSAny? {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) => bridge.serve(() => value.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ web.from_js(arg.type, arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}), {% if operation.result.c_name == "void" %}(_) => null{% else %}(result) => {{ web.to_js(operation.result, "result") }}{% endif %})).toJS,
+        '{{ operation.cpp_name }}': (({{ crossed(operation) }}) => bridge.serve(() => value.{{ operation.cpp_name }}({{ converted(operation) }}), {% if operation.result.c_name == "void" %}(_) => null{% else %}(result) => {{ web.to_js(operation.result, "result") }}{% endif %})).toJS,
 {% else %}
-        '{{ operation.cpp_name }}': (({% for arg in operation.arguments %}JSAny? {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+        '{{ operation.cpp_name }}': (({{ crossed(operation) }}) {
             try {
 {% if operation.result.c_name == "void" %}
-                value.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ web.from_js(arg.type, arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %});
+                value.{{ operation.cpp_name }}({{ converted(operation) }});
 {% else %}
-                final result = value.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ web.from_js(arg.type, arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %});
+                final result = value.{{ operation.cpp_name }}({{ converted(operation) }});
                 return {{ web.to_js(operation.result, "result") }};
 {% endif %}
-            } on PolyGlueError catch (error) {
+            } catch (error) {
                 bridge.fail(error);
             }
         }).toJS,
@@ -235,13 +241,15 @@ final class {{ proxy }} {{ "extends " ~ name ~ " implements WebReference" if cal
 {% for operation in operations %}
 
     @override
-    {{ returns(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}){{ " async" if operation.async_contract }} {
+    {{ returns(operation) }} {{ operation.cpp_name }}({{ received(operation) }}){{ " async" if operation.async_contract }} {
         final bridge = _bridge;
-{% set invoke = ("await bridge.callAsync" if operation.async_contract else "bridge.call") ~ "(webObject, '" ~ operation.cpp_name ~ "', [" ~ values(operation) ~ "])" %}
-{% if operation.result.c_name == "void" %}
-        {{ invoke }};
+{% set target = "(webObject, '" ~ operation.cpp_name ~ "', [" ~ values(operation) ~ "]" %}
+{% if operation.async_contract %}
+        return bridge.callAsync{{ target }}, {% if operation.result.c_name == "void" %}(_) {}{% else %}(result) => {{ web.from_js(operation.result, "result") }}{% endif %});
+{% elif operation.result.c_name == "void" %}
+        bridge.call{{ target }});
 {% else %}
-        final result = {{ invoke }};
+        final result = bridge.call{{ target }});
         return {{ web.from_js(operation.result, "result") }};
 {% endif %}
     }

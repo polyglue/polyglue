@@ -51,6 +51,27 @@ def test_a_swift_value_record_reserves_hash_value(tmp_path):
     assert not output.exists()
 
 
+# A generated method reads its provider through self, so a parameter may be named provider but not self. A static operation and a callback have no receiver.
+def test_a_swift_parameter_may_hide_the_provider_but_not_the_receiver(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")
+    idl = tmp_path / "widget.idl"
+    idl.write_text("callback Watch(self: int32): void; interface Dial +cpp { static find(self: int32): int32; turn(provider: int32): int32; async spin(provider: int32): int32; }", encoding="utf-8")
+    Compiler.from_file(config).generate("swift", tmp_path / "swift")
+    source = (tmp_path / "swift/widgets.swift").read_text(encoding="utf-8")
+
+    assert source.count("        let owner = self.provider.borrow()\n") == 2
+    assert "let owner = provider.borrow()" not in source
+
+    idl.write_text("interface Dial +cpp { turn(self: int32): int32; }", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="The parameter self of Dial.turn collides with the receiver of a Swift method") as raised:
+        Compiler.from_file(config).generate("swift", tmp_path / "rejected")
+
+    assert raised.value.code == "SWIFT_NAME_COLLISION"
+    assert not (tmp_path / "rejected").exists()
+
+
 def test_rejects_a_swift_type_that_collides_with_the_public_support_api(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")

@@ -1,5 +1,4 @@
 {% set services = web.services(plan) %}
-import 'dart:async';
 import 'dart:js_interop';
 
 {% for source in web.service_sources(plan) %}
@@ -71,21 +70,8 @@ abstract final class ServiceRegistry {
         bridge.call(bridge.services, 'notify', [bridge.token(_name<T>())]);
     }
 
-    /// Emits after every set, clear and notify. Cancel the subscription to close the observation.
-    static Stream<void> observe<T extends Object>() {
-        final bridge = polyglueModuleBridge;
-        final token = bridge.token(_name<T>());
-        JSObject? observation;
-        final controller = StreamController<void>(onCancel: () => _closeObservation(bridge, observation));
-        observation = bridge.call(bridge.services, 'observe', [token, (() => controller.add(null)).toJS]) as JSObject;
-        return controller.stream;
-    }
-
-    static void _closeObservation(WebBridge bridge, JSObject? observation) {
-        if (observation != null) {
-            bridge.call(observation, 'close', []);
-        }
-    }
+    /// Emits once when listening starts and after every set, clear and notify. Cancel the subscription to close the observation.
+    static Stream<void> observe<T extends Object>() => polyglueModuleBridge.observeService(_name<T>());
 
     static String _name<T>() {
 {% for interface in services %}

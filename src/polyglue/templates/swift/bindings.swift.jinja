@@ -39,7 +39,7 @@
 {%- endmacro %}
 {% macro call_body(op, receiver) %}
 {% if receiver == "borrow" %}
-        let owner = provider.borrow()
+        let owner = self.provider.borrow()
 {% endif %}
 {% for arg in op.arguments %}
 {% if arg.type.callback %}

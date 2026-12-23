@@ -9,7 +9,7 @@
 
 {% endif %}
 {% if receiver %}
-        let owner = provider.borrow()
+        let owner = self.provider.borrow()
 {% endif %}
         let context = try ServiceRegistry.context()
 {% for arg in op.arguments %}

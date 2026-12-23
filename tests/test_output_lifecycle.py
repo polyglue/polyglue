@@ -134,6 +134,21 @@ def test_a_manifest_without_a_usable_fingerprint_renders_again(tmp_path):
         assert manifest(root) == original
 
 
+def test_a_source_outside_the_module_folder_generates_and_invalidates_the_output(tmp_path):
+    config = module(tmp_path / "module")
+    shared = tmp_path / "shared.idl"
+    (config.parent / "main.idl").rename(shared)
+    config.write_text(config.read_text(encoding="utf-8").replace("main.idl", "../shared.idl"), encoding="utf-8")
+    root = tmp_path / "out"
+    compiler = Compiler.from_file(config)
+    compiler.generate("cpp", root)
+    first = manifest(root)["input_fingerprint"]
+    shared.write_text(SOURCE + " enum Color { Red = 1, }", encoding="utf-8")
+    Compiler.from_file(config).generate("cpp", root)
+
+    assert manifest(root)["input_fingerprint"] != first
+
+
 def test_a_dependency_rename_invalidates_the_importing_plan(tmp_path, monkeypatch):
     domain = tmp_path / "domain"
     domain.mkdir()

@@ -37,12 +37,12 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     assert "note: bridge.field(value, 'note') == null ? null : (bridge.field(value, 'note') as JSString).toDart" in record
     assert "static Journal create(String owner) => polyglueWebStaticJournalCreate(owner);" in journal
     assert "return result == null ? null : polyglueWebReadEntry(bridge, result as JSObject);" in journal
-    assert "'heard': ((JSAny? entry) {" in reader
+    assert "'heard': ((JSAny? polyglueArgument1) {" in reader
     assert "bridge.fail(error);" in reader
     assert "WebBridge get polyglueModuleBridge => PolyGlue.bridge('journal');" in bindings
     assert "bridge.setService('Clock', polyglueWebLendClock(bridge, implementation as Clock));" in bindings
     assert "if (T == Archive) {\n            return polyglueWebAdoptArchive(bridge, reference);" in bindings
-    assert "final bridge = polyglueModuleBridge;\n    final result = bridge.call(bridge.token('Journal'), 'create', [owner.toJS]);" in journal
+    assert "Journal polyglueWebStaticJournalCreate(String polyglueArgument1) {\n    final bridge = polyglueModuleBridge;\n    final result = bridge.call(bridge.token('Journal'), 'create', [polyglueArgument1.toJS]);" in journal
 
 
 def test_a_native_only_package_exports_only_its_native_files(tmp_path):
@@ -65,8 +65,8 @@ def test_web_values_convert_every_scalar_through_its_exact_javascript_form(tmp_p
 
     assert "Sample((bridge.field(value, 'flag') as JSBoolean).toDart, (bridge.field(value, 'small') as JSNumber).toDartInt, bridge.dartBigInt(bridge.field(value, 'wide')))" in record
     assert "import 'package:polyglue_support/scalar_values.dart';" in record
-    assert "[polyglueWebWriteSample(bridge, sample), flag.toJS, ratio.toJS, switch (wide) { final present1? => bridge.bigint(present1), null => null }]" in probe
-    assert "final result = value.lit((level as JSNumber).toDartInt);\n                return result.toJS;" in lamp
+    assert "[polyglueWebWriteSample(bridge, polyglueArgument1), polyglueArgument2.toJS, polyglueArgument3.toJS, switch (polyglueArgument4) { final present1? => bridge.bigint(present1), null => null }]" in probe
+    assert "final result = value.lit((polyglueArgument1 as JSNumber).toDartInt);\n                return result.toJS;" in lamp
     assert "import 'dart:js_interop';" not in checks
     assert "export 'src/constants.dart';" in (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
 
@@ -79,7 +79,7 @@ def test_web_collections_cross_as_javascript_arrays_typed_arrays_sets_and_maps(t
     assert "import 'dart:typed_data';" in shelf
     assert "import 'demo_tag.dart';" in shelf
     assert (
-        "[<JSAny?>[for (final item1 in tags) polyglueWebWriteTag(bridge, item1)].toJS, sizes.toJS, Uint8List.fromList([for (final flag1 in open) flag1 ? 1 : 0]).toJS, bridge.bigints(ids, true), <JSAny?>[for (final item1 in groups) <JSAny?>[for (final item2 in item1) item2.toJS].toJS].toJS, <JSAny?>[for (final item1 in notes) switch (item1) { final present2? => present2.toJS, null => null }].toJS]"
+        "[<JSAny?>[for (final item1 in polyglueArgument1) polyglueWebWriteTag(bridge, item1)].toJS, polyglueArgument2.toJS, Uint8List.fromList([for (final flag1 in polyglueArgument3) flag1 ? 1 : 0]).toJS, bridge.bigints(polyglueArgument4, true), <JSAny?>[for (final item1 in polyglueArgument5) <JSAny?>[for (final item2 in item1) item2.toJS].toJS].toJS, <JSAny?>[for (final item1 in polyglueArgument6) switch (item1) { final present2? => present2.toJS, null => null }].toJS]"
         in shelf
     )
     assert "return bridge.dartBigInts(result);" in shelf
@@ -87,7 +87,7 @@ def test_web_collections_cross_as_javascript_arrays_typed_arrays_sets_and_maps(t
     assert "return [for (final flag1 in (result as JSUint8Array).toDart) flag1 != 0];" in shelf
     assert "return [for (final item1 in (result as JSArray<JSAny?>).toDart) polyglueWebReadTag(bridge, item1 as JSObject)];" in shelf
     assert "{for (final item1 in bridge.items(result)) (item1 as JSString).toDart}" in shelf
-    assert "[bridge.set(<JSAny?>[for (final item1 in names) item1.toJS].toJS), bridge.map(<JSAny?>[for (final entry1 in counts.entries) ...[entry1.key.toJS, bridge.bigint(entry1.value)]].toJS)]" in shelf
+    assert "[bridge.set(<JSAny?>[for (final item1 in polyglueArgument1) item1.toJS].toJS), bridge.map(<JSAny?>[for (final entry1 in polyglueArgument2.entries) ...[entry1.key.toJS, bridge.bigint(entry1.value)]].toJS)]" in shelf
     assert "return {for (final (key1, value1) in bridge.entries(result)) (key1 as JSNumber).toDartInt: [for (final item2 in (value1 as JSArray<JSAny?>).toDart) polyglueWebReadTag(bridge, item2 as JSObject)]};" in shelf
 
 
@@ -164,7 +164,7 @@ def test_web_async_operations_dart_implements_answer_with_a_promise(tmp_path):
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
     waiter = (tmp_path / "dart/dart/lib/src/web/demo_waiter.dart").read_text(encoding="utf-8")
 
-    assert "'wait': ((JSAny? steps) => bridge.serve(() => value.wait((steps as JSNumber).toDartInt), (result) => bridge.bigint(result))).toJS," in waiter
+    assert "'wait': ((JSAny? polyglueArgument1) => bridge.serve(() => value.wait((polyglueArgument1 as JSNumber).toDartInt), (result) => bridge.bigint(result))).toJS," in waiter
     assert "'rest': (() => bridge.serve(() => value.rest(), (_) => null)).toJS," in waiter
 
 
@@ -175,9 +175,9 @@ def test_web_tokens_cross_as_the_abort_signal_of_their_source(tmp_path):
     lantern = (tmp_path / "dart/dart/lib/src/web/demo_lantern.dart").read_text(encoding="utf-8")
     barrel = (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
 
-    assert "import 'package:polyglue_support/web_cancellation.dart';" in clinic and "[cancellation.abortSignal]" in clinic
+    assert "import 'package:polyglue_support/web_cancellation.dart';" in clinic and "[polyglueArgument1.abortSignal]" in clinic
     assert "export 'package:polyglue_support/cancellation.dart' if (dart.library.js_interop) 'package:polyglue_support/web_cancellation.dart';" in barrel
-    assert "value.trim(CancellationToken.received(cancellation as JSObject))" in lantern
+    assert "value.trim(CancellationToken.received(polyglueArgument1 as JSObject))" in lantern
 
 
 def test_web_functions_cross_to_native_code_as_javascript_functions(tmp_path):
@@ -186,8 +186,8 @@ def test_web_functions_cross_to_native_code_as_javascript_functions(tmp_path):
     lib = tmp_path / "dart/dart/lib"
     shelf = (lib / "src/web/demo_shelf.dart").read_text(encoding="utf-8")
 
-    assert "import 'demo_item.dart';" in shelf and "import 'package:polyglue_support/polyglue_error.dart';" in shelf
-    assert "[((JSAny? item1, JSAny? index1) { try { final result1 = each(polyglueWebReadItem(bridge, item1 as JSObject), (index1 as JSNumber).toDartInt); return result1.toJS; } on PolyGlueError catch (error) { bridge.fail(error); } }).toJS]" in shelf
+    assert "import 'demo_item.dart';" in shelf and "polyglue_error" not in shelf
+    assert "[((JSAny? level1Argument1, JSAny? level1Argument2) { try { final result1 = polyglueArgument1(polyglueWebReadItem(bridge, level1Argument1 as JSObject), (level1Argument2 as JSNumber).toDartInt); return result1.toJS; } catch (error) { bridge.fail(error); } }).toJS]" in shelf
     assert "typedef Each = bool Function(Item item, int index);" in (lib / "src/web/demo_each.dart").read_text(encoding="utf-8")
     assert "Each" not in (lib / "src/web/service_registry.dart").read_text(encoding="utf-8")
 
@@ -197,8 +197,8 @@ def test_web_implementations_call_native_callbacks_through_the_bridge(tmp_path):
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
     job = (tmp_path / "dart/dart/lib/src/web/demo_job.dart").read_text(encoding="utf-8")
 
-    assert "(int step1) => (bridge.invoke(go as JSFunction, [step1.toJS]) as JSBoolean).toDart" in job
-    assert "() { bridge.invoke(done as JSFunction, []); }" in job
+    assert "(int level1Argument1) => (bridge.invoke(polyglueArgument1 as JSFunction, [level1Argument1.toJS]) as JSBoolean).toDart" in job
+    assert "() { bridge.invoke(polyglueArgument2 as JSFunction, []); }" in job
 
 
 def test_web_call_only_hierarchies_share_one_library_and_adopt_the_most_derived_view(tmp_path):
@@ -232,7 +232,7 @@ def test_web_buffers_cross_as_the_javascript_data_they_wrap(tmp_path):
     editor = (tmp_path / "dart/dart/lib/src/web/demo_editor.dart").read_text(encoding="utf-8")
     barrel = (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
 
-    assert "bridge.call(webObject, 'tint', [photo.jsData]);" in editor
+    assert "bridge.call(webObject, 'tint', [polyglueArgument1.jsData]);" in editor
     assert "PolyGlueData.wrap(result as JSObject)" in editor
     assert "export 'package:polyglue_support/polyglue_data.dart' if (dart.library.js_interop) 'package:polyglue_support/web_data.dart';" in barrel
 
@@ -243,7 +243,7 @@ def test_web_streams_read_the_async_iterable_a_call_returns(tmp_path):
     shelf = (tmp_path / "dart/dart/lib/src/web/demo_shelf.dart").read_text(encoding="utf-8")
 
     assert "return bridge.stream(result, (item1) => polyglueWebReadItem(bridge, item1 as JSObject));" in shelf
-    assert "return bridge.stream(result, (item1) => bridge.dartBigInt(item1));" in shelf
+    assert "return bridge.callAsync(webObject, 'sizes', [], (result) => bridge.stream(result, (item1) => bridge.dartBigInt(item1)));" in shelf
 
 
 def test_web_implementations_offer_streams_as_async_iterables(tmp_path):
@@ -262,7 +262,7 @@ def test_web_results_cross_as_ok_objects(tmp_path):
     barrel = (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
 
     assert "import 'package:polyglue_support/polyglue_date.dart';" in desk and "import 'package:polyglue_support/void_result.dart';" in desk
-    assert "switch (ticket) { final outcome1 when outcome1.isSuccess => bridge.options({'ok': true.toJS, 'value': outcome1.value.toJS}), final outcome1 => bridge.options({'ok': false.toJS, 'error': outcome1.error.toJS}) }" in desk
+    assert "switch (polyglueArgument1) { final outcome1 when outcome1.isSuccess => bridge.options({'ok': true.toJS, 'value': outcome1.value.toJS}), final outcome1 => bridge.options({'ok': false.toJS, 'error': outcome1.error.toJS}) }" in desk
     assert "final outcome1 when (bridge.field(outcome1, 'ok') as JSBoolean).toDart => VoidResult<PolyGlueDate>.success(), final outcome1 => VoidResult<PolyGlueDate>.failure(" in desk
     assert "export 'package:polyglue_support/result.dart';" in barrel
 

@@ -247,7 +247,7 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 | `CancellationToken` | `polyglue_support.cancellation_token.CancellationToken`, made by `CancellationSource().token()`. `cancel()` on the source requests cancellation once, and `is_cancelled` reads it. A token a Python implementation receives is lent for the call, and `retain()` keeps observing after it. A call to an implementation with a token that is already cancelled fails with `CANCELLED` |
 | `interface Child : Parent` | `class Child(Parent)`. A received reference is the most derived interface its provider offers, so `isinstance` casts it, and a Python object passed or stored as a `Parent` keeps its `Child` operations. `Parent` can come from an imported module. Python can implement `Child` only when it can also implement `Parent` |
 
-Names follow PEP 8: methods, fields and parameters are snake_case, and enum members are `SCREAMING_SNAKE_CASE`. `targets.python.naming` changes them, and `@python.name` renames one declaration. A name that is a Python keyword fails with `PYTHON_NAME_COLLISION`.
+Names follow PEP 8: methods, fields and parameters are snake_case, and enum members are `SCREAMING_SNAKE_CASE`. `targets.python.naming` changes them, and `@python.name` renames one declaration. A name that is a Python keyword, or a parameter named `self` in an operation or a callback, fails with `PYTHON_NAME_COLLISION`.
 
 ### 🔁 Overloads
 

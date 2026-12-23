@@ -97,7 +97,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `SOURCE_ENCODING` | error | An IDL file is not valid UTF-8. | Save the IDL file as UTF-8. |
 | `SOURCE_FILE_LIMIT` | error | An IDL file exceeds the byte limit. | Split the file or raise the documented limit. |
 | `SOURCE_OWNER_CONFLICT` | error | An IDL file belongs to several modules. | List each IDL file in exactly one module. |
-| `SOURCE_PATH` | error | An IDL path is unsafe or outside the module directory. | Use a relative path inside the module directory. |
+| `SOURCE_PATH` | error | An IDL path of the module YAML is missing or is not an IDL file. | Name an existing file that ends in .idl, relative to the module YAML. |
 | `SOURCE_PATTERN` | error | A source pattern is invalid or matches nothing. | Fix the pattern in `sources` or `excludes`. |
 | `SOURCE_READ` | error | An IDL file cannot be read. | Check that the file exists and is readable. |
 | `SOURCE_TOTAL_LIMIT` | error | The IDL sources exceed the total byte limit. | Split the module or raise the documented limit. |

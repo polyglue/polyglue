@@ -122,6 +122,12 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
         if not record.type.holds_capability and any(field.cpp_name[:1].lower() + field.cpp_name[1:] == "hashValue" for field in record.fields):
             raise SemanticError("SWIFT_NAME_COLLISION", f"Swift records reserve the member name hashValue: {record.type.cpp_name}", span)
 
+    # A method reaches its provider through self, which a parameter of that name would hide.
+    for interface in plan.interfaces:
+        for operation in interface.operations:
+            if not interface.callback and not interface.statics_of and any(argument.cpp_name == "self" for argument in operation.arguments):
+                raise SemanticError("SWIFT_NAME_COLLISION", f"The parameter self of {interface.cpp_name}.{operation.cpp_name} collides with the receiver of a Swift method. Rename it with @swift.name", span)
+
     # A Swift protocol can refine another protocol but not a class, so an interface Swift implements cannot inherit one Swift only calls.
     for interface in plan.interfaces:
         if interface.ancestors and interface.implementable_in("swift") and not interface.ancestors[0].implementable_in("swift"):

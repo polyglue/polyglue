@@ -59,10 +59,10 @@ abstract final class PolyGlue {
     return bridges;
   }
 
-  /// Clears the services Dart set. A later call fails with `closedContext`, as on native platforms.
+  /// Clears the services Dart set and ends its observations. A later call fails with `closedContext`, as on native platforms.
   static Future<void> close() async {
     for (final bridge in _bridges?.values ?? const <WebBridge>[]) {
-      bridge.closeServices();
+      await bridge.closeServices();
     }
 
     _closed = true;
@@ -80,7 +80,7 @@ abstract final class PolyGlue {
 
       // The modules share one runtime, so loading the binary through any of them loads it for all.
       final first = bridges.values.first;
-      await first.callAsync(first.token('PolyGlue'), 'load', [location.toString().toJS]);
+      await first.callAsync(first.token('PolyGlue'), 'load', [location.toString().toJS], (_) {});
       _bridges = bridges;
     } catch (_) {
       _loading = null;

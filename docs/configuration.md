@@ -75,7 +75,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | `module.name` | The folder name of `module.yaml`, with `-` replaced by `_` | The module name used by imports and default names. Dotted names such as `app.domain` are allowed. Generated files are named after it, such as `shop.h` and `shop.hpp`, so a name like `limits` or `time`, which would hide a C standard header, needs `include_prefix` on the target. |
 | `module.version` | No version | A `MAJOR.MINOR.PATCH` version that dependent modules can require. It is also the version of the generated Dart package. |
 | `module.binary` | The module name in snake_case with `_native` added | The app binary, in snake_case, when this module YAML is the one you generate. See [The App Binary](#-the-app-binary). |
-| `sources` | `[idl/**/*.idl]` | IDL files or patterns, relative to `module.yaml`. |
+| `sources` | `[idl/**/*.idl]` | IDL files or patterns, relative to `module.yaml`. A path may leave its folder, such as `../shared/cart.idl`. |
 | `excludes` | `[]` | Files or patterns removed from `sources`. |
 | `dependencies.<alias>.path` | None | The `module.yaml` of a module whose types you import. |
 | `dependencies.<alias>.version` | Any version | The exact version the dependency must declare. |

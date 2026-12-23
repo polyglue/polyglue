@@ -11,6 +11,7 @@ final class WebBridge {
   final JSObject module;
   final JSObject _calls;
   final _set = <String>{};
+  final _observers = <StreamController<void>, JSObject>{};
 
   /// The service registry of the JavaScript module, shared with every JavaScript caller of the same WASM instance.
   JSObject get services => module.getProperty<JSObject>('ServiceRegistry'.toJS);
@@ -35,13 +36,40 @@ final class WebBridge {
     _set.add(name);
   }
 
-  /// Clears the services Dart set, as closing a native isolate does.
-  void closeServices() {
+  /// Observes the service slot of the interface [name], from when listening starts until it is cancelled or [closeServices] ends it.
+  Stream<void> observeService(String name) {
+    final service = token(name);
+    late final StreamController<void> controller;
+    controller = StreamController<void>(
+      onListen: () {
+        _observers[controller] = call(services, 'observe', [service, (() => controller.add(null)).toJS]) as JSObject;
+        controller.add(null);
+      },
+      onCancel: () => _stopObserving(controller),
+    );
+    return controller.stream;
+  }
+
+  void _stopObserving(StreamController<void> controller) {
+    final observation = _observers.remove(controller);
+
+    if (observation != null) {
+      call(observation, 'close', []);
+    }
+  }
+
+  /// Clears the services Dart set and ends its observations, as closing a native isolate does.
+  Future<void> closeServices() async {
     for (final name in _set) {
       call(services, 'clear', [token(name)]);
     }
 
     _set.clear();
+
+    for (final controller in _observers.keys.toList()) {
+      _stopObserving(controller);
+      await controller.close();
+    }
   }
 
   /// The exported object of an interface: its static operations and the service token JavaScript passes to its services.
@@ -72,9 +100,10 @@ final class WebBridge {
   /// Reads a property whose getter may fail, with the failure as its PolyGlueError.
   JSAny? property(JSObject target, String name) => _settle(_calls.callMethod<JSObject>('property'.toJS, target, name.toJS));
 
-  Future<JSAny?> callAsync(JSObject target, String method, List<JSAny?> arguments) async {
+  /// Calls an async operation and converts its result. The Dart future never completes with a JavaScript object, because Dart marks the class of such an object, and the generated classes are frozen.
+  Future<T> callAsync<T>(JSObject target, String method, List<JSAny?> arguments, T Function(JSAny? value) convert) async {
     final envelope = await _calls.callMethod<JSPromise<JSObject>>('callAsync'.toJS, target, method.toJS, arguments.toJS).toDart;
-    return _settle(envelope);
+    return convert(_settle(envelope));
   }
 
   JSObject construct(String name, List<JSAny?> arguments) => _settle(_calls.callMethod<JSObject>('construct'.toJS, module, name.toJS, arguments.toJS)) as JSObject;
@@ -111,9 +140,10 @@ final class WebBridge {
   List<BigInt> dartBigInts(JSAny? values) => [for (final text in _calls.callMethod<JSArray<JSString>>('texts'.toJS, values).toDart) BigInt.parse(text.toDart)];
 
   /// Reports a Dart implementation's failure to the JavaScript bridge, so the caller receives its status and details.
-  Never fail(PolyGlueError error) {
-    final details = error.details;
-    _calls.callMethod<JSAny?>('fail'.toJS, error.status.name.toJS, details?.operation.toJS, details?.phase.toJS, details?.message.toJS);
+  Never fail(Object error) {
+    final failure = _failure(error);
+    final details = failure.details;
+    _calls.callMethod<JSAny?>('fail'.toJS, failure.status.name.toJS, details?.operation.toJS, details?.phase.toJS, details?.message.toJS);
     throw StateError('The JavaScript bridge did not raise the failure');
   }
 
@@ -155,18 +185,21 @@ final class WebBridge {
   /// Runs an async operation of a Dart implementation for the JavaScript bridge. The promise resolves with the converted result, or rejects with the PolyGlue failure, and any other error fails as providerFailed.
   JSPromise<JSAny?> serve<T>(Future<T> Function() start, JSAny? Function(T value) convert) {
     void run(JSFunction resolve, JSFunction reject) {
-      final converted = Future<T>.sync(start).then(convert);
-      converted.then((value) => resolve.callAsFunction(null, value), onError: (Object error) => reject.callAsFunction(null, _rejection(error)));
+      final settled = Future<T>.sync(start).then<void>((value) => resolve.callAsFunction(null, convert(value)));
+      settled.catchError((Object error) => reject.callAsFunction(null, _rejection(error)));
     }
 
     return JSPromise<JSAny?>(run.toJS);
   }
 
   JSObject _rejection(Object error) {
-    final failure = error is PolyGlueError ? error : const PolyGlueError(PolyGlueStatus.providerFailed);
+    final failure = _failure(error);
     final details = failure.details;
     return _calls.callMethod<JSObject>('rejection'.toJS, failure.status.name.toJS, details?.operation.toJS, details?.phase.toJS, details?.message.toJS);
   }
+
+  // Any other error of a Dart implementation is the provider failing, and its text reaches the caller as on native platforms.
+  static PolyGlueError _failure(Object error) => error is PolyGlueError ? error : PolyGlueError(PolyGlueStatus.providerFailed, PolyGlueErrorDetails('', 'provider', '$error'));
 
   JSAny? _settle(JSObject envelope) {
     if (envelope.getProperty<JSBoolean>('ok'.toJS).toDart) {

@@ -402,7 +402,7 @@ def test_swift_calls_async_operations_and_statics_of_interfaces_it_implements(tm
     assert "public enum FactoryStatics {" in source
     assert "public static func make(name: Swift.String, listener: any Listener & Swift.Sendable) throws -> any Factory & Swift.Sendable {" in source
     assert "    public func tune(listener: any Listener & Swift.Sendable) async throws -> Watch {" in source
-    assert "        let owner = provider.borrow()\n        let context = try ServiceRegistry.context()" in source
+    assert "        let owner = self.provider.borrow()\n        let context = try ServiceRegistry.context()" in source
     assert "defer { withExtendedLifetime(polyglueLent1) {} }" in source
     assert "PolyGlueSupport.AsyncNotification.materialize(cookie) { try Watch(provider: PolyGlueSupport.Provider(retaining: value)) }" in source
     assert "let input1 = try polyglue_swift_greetings_listener_Proxy(provider: PolyGlueSupport.Provider(retaining: arg1))" in source

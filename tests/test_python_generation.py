@@ -161,6 +161,8 @@ def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
     [
         ("interface Animal +cpp { name(): string; } interface Dog : Animal +python { bark(): string; }", "NATIVE_UNSUPPORTED", "Python can implement Dog only when it can also implement every interface it inherits"),
         ("interface Clock +cpp { release(): void; }", "PYTHON_NAME_COLLISION", "Clock.release collides with a member of the generated Python proxy"),
+        ("interface Clock +cpp { write(self: int32): void; }", "PYTHON_NAME_COLLISION", "The parameter self of Clock.write collides with the receiver of a Python method"),
+        ("callback Watch(self: int32): void;", "PYTHON_NAME_COLLISION", "collides with the receiver of a Python method"),
         ("record Item { pass: int32; }", "PYTHON_NAME_COLLISION", "pass is a Python keyword"),
         ("interface Listener +python { heard(): void; } record ListenerProxy { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ListenerProxy collides"),
         ("variant Shape { Circle; } record ShapeCircle { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ShapeCircle collides"),
@@ -175,6 +177,19 @@ def test_python_rejects_what_it_does_not_implement_before_writing(tmp_path, sour
     assert raised.value.code == code
     assert message in str(raised.value)
     assert not (tmp_path / "out").exists()
+
+
+# A call keeps its words, byte values and exchange in locals, so an argument with one of these names is read before they exist.
+def test_python_arguments_may_have_the_names_of_the_locals_of_a_call(tmp_path):
+    config = project(tmp_path / "demo", "callback Watch(exchange: int32, words: string): void; interface Clock +cpp { static zone(self: string): string; write(words: list<string>, values: bytes, exchange: string): void; }")
+    Compiler.from_file(config).generate("python", tmp_path / "out")
+    bindings = (tmp_path / "out/python/demo/bindings.py").read_text(encoding="utf-8")
+
+    compile(bindings, "bindings.py", "exec")
+    assert "        polyglue_argument_words = words\n        polyglue_argument_values = values\n        polyglue_argument_exchange = exchange\n        exchange = polyglue_exchange.Exchange(polyglue_native().release)\n" in bindings
+    assert "values[0] = polyglue_words.Words.encode_text_list(polyglue_argument_words)" in bindings
+    assert "values[1] = polyglue_words.Words.encode_bytes(polyglue_argument_values)" in bindings
+    assert "values[2] = polyglue_words.Words.encode_text(polyglue_argument_exchange)" in bindings
 
 
 def test_python_refers_to_the_declarations_of_an_imported_module_through_its_package(tmp_path):

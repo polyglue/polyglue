@@ -98,7 +98,7 @@ DIAGNOSTICS = (
     Diagnostic("SOURCE_ENCODING", ERROR, "An IDL file is not valid UTF-8", "Save the IDL file as UTF-8."),
     Diagnostic("SOURCE_FILE_LIMIT", ERROR, "An IDL file exceeds the byte limit", "Split the file or raise the documented limit."),
     Diagnostic("SOURCE_OWNER_CONFLICT", ERROR, "An IDL file belongs to several modules", "List each IDL file in exactly one module."),
-    Diagnostic("SOURCE_PATH", ERROR, "An IDL path is unsafe or outside the module directory", "Use a relative path inside the module directory."),
+    Diagnostic("SOURCE_PATH", ERROR, "An IDL path of the module YAML is missing or is not an IDL file", "Name an existing file that ends in .idl, relative to the module YAML."),
     Diagnostic("SOURCE_PATTERN", ERROR, "A source pattern is invalid or matches nothing", "Fix the pattern in `sources` or `excludes`."),
     Diagnostic("SOURCE_READ", ERROR, "An IDL file cannot be read", "Check that the file exists and is readable."),
     Diagnostic("SOURCE_TOTAL_LIMIT", ERROR, "The IDL sources exceed the total byte limit", "Split the module or raise the documented limit."),

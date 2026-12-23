@@ -1,13 +1,16 @@
 {% macro call(operation, receiver) %}
 {% if operation.async_contract %}
 {% set declared = profile.declared_token(operation) %}
+{% for name, local in profile.hidden_arguments(operation) %}
+{{ local }} = {{ name }}
+{% endfor %}
 exchange = polyglue_exchange.Exchange(polyglue_native().release)
 
 try:
     words: list[int] = [0] * {{ profile.argument_width(operation) }}
     values: list[bytes | None] = [None] * {{ profile.argument_width(operation) if profile.argument_slots(operation) else 0 }}
 {% for argument, offset in profile.fields(operation) %}
-{{ profile.encode(argument.type, argument.cpp_name, offset | string) | indent(4, first=true) }}
+{{ profile.encode(argument.type, profile.received(argument), offset | string) | indent(4, first=true) }}
 {% endfor %}
     call = polyglue_async_call.AsyncCall(lambda words, values: {{ profile.decode(operation.result, "0") if operation.result.c_name != "void" else "None" }}, {{ declared or "None" }})
     started = polyglue_native().{{ "start_" ~ operation.function }}({{ "self.polyglue_token" if receiver else "None" }}, words, values, call.token.polyglue_token, call)
@@ -20,13 +23,16 @@ return await call.result(started)
 await call.result(started)
 {% endif %}
 {% else %}
+{% for name, local in profile.hidden_arguments(operation) %}
+{{ local }} = {{ name }}
+{% endfor %}
 exchange = polyglue_exchange.Exchange(polyglue_native().release)
 
 try:
     words: list[int] = [0] * {{ profile.argument_width(operation) }}
     values: list[bytes | None] = [None] * {{ profile.argument_width(operation) if profile.argument_slots(operation) else 0 }}
 {% for argument, offset in profile.fields(operation) %}
-{{ profile.encode(argument.type, argument.cpp_name, offset | string) | indent(4, first=true) }}
+{{ profile.encode(argument.type, profile.received(argument), offset | string) | indent(4, first=true) }}
 {% endfor %}
     status, words, values, message = polyglue_native().{{ ("invoke_" ~ operation.function) }}({{ "self.polyglue_token" if receiver else "None" }}, words, values)
 finally:

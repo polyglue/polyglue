@@ -20,7 +20,7 @@ class GenerationInputs:
     target: str
     targets: tuple[str, ...]
     settings: ConfigValue
-    sources: dict[str, str]
+    sources: list[str]
     dependencies: dict[str, dict[str, str]]
     support: str
     formatter: dict[str, object] | None = None
@@ -28,8 +28,8 @@ class GenerationInputs:
 
     @classmethod
     def collect(cls, manifest: SourceManifest, target: str, generator_version: str, support: dict[str, bytes], dependencies: tuple[NativeDependency, ...], formatter: dict[str, object] | None = None) -> "GenerationInputs":
-        root = manifest.path.parent
-        sources = {path.relative_to(root).as_posix(): sha256(path.read_bytes()).hexdigest() for path in discover_sources(manifest.path, manifest.sources, excludes=manifest.excludes)}
+        # The contents in their stable order, because a source may live outside the module folder, where its path depends on the machine.
+        sources = [sha256(path.read_bytes()).hexdigest() for path in discover_sources(manifest.path, manifest.sources, excludes=manifest.excludes)]
         dependency_identities = {".".join(item.plan.module): {"header": item.header, "namespace": item.namespace, "public_api": PublicApi.digest(item.plan), "abi": sha256(item.inventory.document()).hexdigest()} for item in dependencies}
         external_types = {external.descriptor: external.digest for external in manifest.external_types}
         return cls(generator_version, target, manifest.targets, manifest.document.value, sources, dependency_identities, GenerationInputs.support_identity(support), formatter, external_types or None)

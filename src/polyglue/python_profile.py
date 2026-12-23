@@ -29,6 +29,7 @@ FLOATS = {"float": 32, "double": 64}
 ARRAY_CODES = {"int8_t": "b", "uint8_t": "B", "int16_t": "h", "uint16_t": "H", "int32_t": "i", "uint32_t": "I", "int64_t": "q", "uint64_t": "Q", "float": "f", "double": "d", "bool": "B"}
 # The members every generated proxy has, so an operation cannot take one of these names.
 RESERVED_MEMBERS = frozenset({"polyglue_owned", "polyglue_release", "polyglue_service", "polyglue_stored_token", "polyglue_token", "release"})
+CALL_LOCALS = frozenset({"exchange", "values", "words"})
 
 
 # The Python target: a package of frozen dataclasses, enums, interface classes and service slots over one generated CPython extension. Values cross as the 64-bit words and byte slots of the shared word glue.
@@ -172,6 +173,9 @@ class PythonProfile:
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
 
+                if argument.cpp_name == "self" and operation in interface.operations and not interface.statics_of:
+                    raise SemanticError("PYTHON_NAME_COLLISION", f"The parameter self of {interface.cpp_name}.{operation.cpp_name} collides with the receiver of a Python method. Rename it with @python.name", self.span)
+
     # A value that holds interface references or shared bytes lends or transfers them, and adopts or retains them, as the call that carries it decides.
     @staticmethod
     def exchanges(native_type: NativeType) -> bool:
@@ -206,7 +210,7 @@ class PythonProfile:
     # The declared CancellationToken argument of an async operation, which the call links to its own source, so either one cancels it.
     @staticmethod
     def declared_token(operation: NativeOperation) -> str | None:
-        return next((argument.cpp_name for argument in operation.arguments if argument.type.cancellation), None)
+        return next((PythonProfile.received(argument) for argument in operation.arguments if argument.type.cancellation), None)
 
     # The modules the type hints of the package name: collections.abc, datetime, uuid and the support wrappers of an instant and a duration.
     @staticmethod
@@ -347,6 +351,15 @@ class PythonProfile:
 
     def fields(self, operation: NativeOperation) -> list[tuple[object, int]]:
         return self.layout.fields(operation.arguments)
+
+    # A call builds its words and byte values in locals, so an argument with the name of one gets another name first.
+    @staticmethod
+    def received(argument: NativeField) -> str:
+        return f"polyglue_argument_{argument.cpp_name}" if argument.cpp_name in CALL_LOCALS else argument.cpp_name
+
+    @staticmethod
+    def hidden_arguments(operation: NativeOperation) -> list[tuple[str, str]]:
+        return [(argument.cpp_name, PythonProfile.received(argument)) for argument in operation.arguments if argument.cpp_name in CALL_LOCALS]
 
     def record_fields(self, record: object) -> list[tuple[object, int]]:
         return self.layout.fields(record.fields)

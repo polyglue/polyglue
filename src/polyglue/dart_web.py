@@ -108,11 +108,6 @@ class DartWebProfile:
         payloads = [payload for payload in (field.type.optional_payload or field.type for field in record.fields) if not DartWebProfile.children(payload)]
         return any((payload.float_width and payload.external not in self.profile.adapters) or self.profile.validate(payload, "value") != "value" for payload in payloads)
 
-    # A web record that holds a callback converts it to a JavaScript function, which reports the PolyGlueError the Dart function throws.
-    @staticmethod
-    def holds_callbacks(record: NativeRecord) -> bool:
-        return any(item.callback for field in record.fields for item in NativePlan.nested(field.type))
-
     # A variant imports the scalar helpers only when a case constructor checks a range.
     def validates(self, types: Iterable[NativeType]) -> bool:
         return any(not DartWebProfile.children(payload) and self.profile.validate(payload, "value") != "value" for payload in (native_type.optional_payload or native_type for native_type in types))
@@ -163,11 +158,6 @@ class DartWebProfile:
         types = [native_type for operation in (*interface.operations, *interface.statics) for native_type in (operation.result, *(argument.type for argument in operation.arguments))]
         callbacks = [self.interfaces[native_type.interface] for native_type in types if native_type.callback]
         return types + [native_type for callback in callbacks for native_type in self.operation_types(callback)]
-
-    # A Dart function that native code calls reports the PolyGlueError it throws.
-    @staticmethod
-    def takes_callbacks(interface: NativeInterface) -> bool:
-        return any(argument.type.callback for operation in (*interface.operations, *interface.statics) for argument in operation.arguments)
 
     # A pure-static interface whose statics take and return nothing never names a JavaScript type.
     @staticmethod
@@ -229,15 +219,15 @@ class DartWebProfile:
         if native_type.record:
             return f"polyglueWebWrite{native_type.cpp_name}({self.bridge(native_type)}, {value})"
 
-        # A callback crosses as a JavaScript function that converts its arguments and result, and reports the PolyGlueError the Dart function throws.
+        # A callback crosses as a JavaScript function that converts its arguments and result, and reports the error the Dart function throws.
         if native_type.callback:
             operation = self.interfaces[native_type.interface].operations[0]
-            names = [f"{argument.cpp_name}{depth + 1}" for argument in operation.arguments]
+            names = [f"level{depth + 1}Argument{index}" for index in range(1, len(operation.arguments) + 1)]
             parameters = ", ".join(f"JSAny? {name}" for name in names)
             arguments = ", ".join(self.from_js(argument.type, name, depth + 1) for argument, name in zip(operation.arguments, names, strict=True))
             answer = f"result{depth + 1}"
             body = f"{value}({arguments});" if operation.result.c_name == "void" else f"final {answer} = {value}({arguments}); return {self.to_js(operation.result, answer, depth + 1)};"
-            return f"(({parameters}) {{ try {{ {body} }} on PolyGlueError catch (error) {{ bridge.fail(error); }} }}).toJS"
+            return f"(({parameters}) {{ try {{ {body} }} catch (error) {{ bridge.fail(error); }} }}).toJS"
 
         if native_type.interface:
             return f"polyglueWebLend{self.interfaces[native_type.interface].cpp_name}({self.bridge(native_type)}, {value})"
@@ -341,7 +331,7 @@ class DartWebProfile:
         # A Dart implementation receives a native callback as the JavaScript function the bundle lends, and a failure of the call reaches it as a PolyGlueError.
         if native_type.callback:
             operation = self.interfaces[native_type.interface].operations[0]
-            names = [f"{argument.cpp_name}{depth + 1}" for argument in operation.arguments]
+            names = [f"level{depth + 1}Argument{index}" for index in range(1, len(operation.arguments) + 1)]
             parameters = ", ".join(f"{self.profile.type(argument.type)} {name}" for argument, name in zip(operation.arguments, names, strict=True))
             arguments = ", ".join(self.to_js(argument.type, name, depth + 1) for argument, name in zip(operation.arguments, names, strict=True))
             call = f"bridge.invoke({value} as JSFunction, [{arguments}])"
