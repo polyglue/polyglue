@@ -1,10 +1,9 @@
 import enum
-import functools
 import warnings
 from collections.abc import Callable
 
 
-# Marks a generated class as deprecated on every supported Python version. It records the message in __deprecated__, as PEP 702 does, and warns when a record or interface is constructed. Enum members are created once at import, so an enum only carries the mark.
+# Marks a generated class as deprecated on every supported Python version. It records the message in __deprecated__ and warns when an object is made, as PEP 702 does. The warning lives in __new__, so every __init__ of a class with several bases still runs. Enum members are created once at import, so an enum only carries the mark.
 def deprecated[T: type](message: str) -> Callable[[T], T]:
     def mark(cls: T) -> T:
         cls.__deprecated__ = message
@@ -12,14 +11,19 @@ def deprecated[T: type](message: str) -> Callable[[T], T]:
         if issubclass(cls, enum.Enum):
             return cls
 
-        construct = cls.__init__
-
-        @functools.wraps(construct)
-        def warn(self: object, *args: object, **kwargs: object) -> None:
+        def construct(owner: type, *args: object, **kwargs: object) -> object:
             warnings.warn(message, DeprecationWarning, stacklevel=2)
-            construct(self, *args, **kwargs)
+            inherited = super(cls, owner).__new__
 
-        cls.__init__ = warn
+            if inherited is not object.__new__:
+                return inherited(owner, *args, **kwargs)
+
+            if owner.__init__ is object.__init__ and (args or kwargs):
+                raise TypeError(f"{owner.__name__}() takes no arguments")
+
+            return inherited(owner)
+
+        cls.__new__ = staticmethod(construct)
         return cls
 
     return mark

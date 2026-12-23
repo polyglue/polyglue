@@ -289,3 +289,32 @@ def test_python_names_follow_python_annotations_and_the_target_naming(tmp_path):
 
     assert "class ClockApi:\n" in bindings
     assert "    def read_now() -> int:" in bindings
+
+
+# Each construction warns once and keeps the initializers of every base of the class.
+def test_python_runtime_deprecation_keeps_the_initializers_of_a_class():
+    sys.path.insert(0, str(RUNTIME))
+
+    try:
+        from polyglue_support.deprecation import deprecated
+    finally:
+        sys.path.remove(str(RUNTIME))
+
+    @deprecated("Use Reader")
+    class Listener:
+        pass
+
+    class Named:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+    class NamedListener(Listener, Named):
+        pass
+
+    with pytest.warns(DeprecationWarning, match="Use Reader") as warned:
+        listener = NamedListener("Ana")
+
+    assert listener.name == "Ana" and len(warned) == 1 and warned[0].filename == __file__
+
+    with pytest.warns(DeprecationWarning), pytest.raises(TypeError, match="takes no arguments"):
+        Listener("extra")
