@@ -201,10 +201,10 @@ class NativePlan:
             yield item
             yield from NativePlan.reached(inner for inner in (item.stream_element, item.weak_target) if inner is not None)
 
-    # The interfaces that a WeakRef parameter or result names, which each get the function that weakens them.
+    # The interfaces that get a function that weakens them: every one with instances, because a record, a list or another module can hold a WeakRef to it.
     @property
     def weak_targets(self) -> set[str]:
-        return {target.interface for operation in self.operations for native_type in (operation.result, *(argument.type for argument in operation.arguments)) if (target := native_type.weak_target) is not None}
+        return {interface.c_name for interface in self.interfaces if not interface.pure_static and not interface.callback}
 
     @property
     def has_async(self) -> bool:

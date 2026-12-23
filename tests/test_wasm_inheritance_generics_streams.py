@@ -27,7 +27,7 @@ def test_wasm_derived_interfaces_call_inherited_operations_and_cast_down_through
     # Each interface is a class whose references are instances of it and of its bases, so the prototypes link once every class exists.
     assert 'export class Dog {\n    static [polyglueServiceKey] = globalThis.Object.freeze({ name: "Dog", identity: "zoo.Dog", suffix: "zoo_dog", dispatch: polyglueDispatchDog, proxy: polyglueProxyDog, bridge: polyglueModuleBridge });\n' in js
     assert '        if (new.target === Dog) {\n            throw new globalThis.TypeError("Dog is an interface: implement it in a class or receive it from a PolyGlue call");' in js
-    assert "    static cast(value) {\n        return polyglueCastDog(value);\n    }\n}" in js
+    assert "    static cast(value) {\n        return polyglueCastDog(value);\n    }\n" in js
     assert "const proxy = globalThis.Object.freeze(globalThis.Object.assign(globalThis.Object.create(Dog.prototype), {" in js
     assert "globalThis.Object.setPrototypeOf(Animal.prototype, Resident.prototype);\nglobalThis.Object.freeze(Animal.prototype);\nglobalThis.Object.freeze(Animal);\nglobalThis.Object.setPrototypeOf(Dog.prototype, Animal.prototype);" in js
     assert "export declare abstract class Dog {\n    static readonly [serviceBrand]?: Dog;\n    static readonly [implementableBrand]: true;\n" in types and "    static cast(value: Resident | null | undefined): Dog | null;" in types

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from native_headers import read_header
 
 from polyglue.compiler import Compiler
@@ -253,3 +254,26 @@ def test_streams_retain_the_weak_tickets_their_events_hold(tmp_path):
     assert "polyglue_weak_retain(event.value, &retained, nullptr)" in glue["wasm"]
     assert "hub_stream_weak_listener_offer(producer, value.borrow())" in swift
     assert "scalar_values.dart" not in adapter
+
+
+# A record, a list or another module can hold a WeakRef to an interface no operation names weakly, so every interface with instances can be weakened in each language.
+@pytest.mark.parametrize(
+    ("target", "file", "declaration"),
+    [
+        ("swift", "hub.swift", "extension PolyGlueWeakRef where Target == any {type} & Swift.Sendable {{"),
+        ("java: {package: app.hub}", "java/app/hub/{type}.java", "PolyGlueWeakRef<{type}> weaken({type} value) {{"),
+        ("kotlin: {package: app.hub}", "kotlin/app/hub/{type}WeakRef.kt", "public fun {type}.toWeakRef()"),
+        ("dart", "dart/lib/src/hub_{name}.dart", "static PolyGlueWeakRef<{type}> weaken({type} value) => polyglueWeaken{type}(value);"),
+        ("dart: {web: true}", "dart/lib/src/web/hub_{name}.dart", "static PolyGlueWeakRef<{type}> weaken({type} value) => polyglueWebWeaken{type}(value);"),
+        ("wasm", "hub.d.mts", "static weaken(value: {type}): PolyGlueWeakRef<{type}>;"),
+        ("csharp: {namespace: App.Hubs}", "csharp/{type}.cs", " Weaken(global::"),
+    ],
+)
+def test_every_interface_with_instances_can_be_weakened(tmp_path, target, file, declaration):
+    source = "interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { watch(watch: Watch): void; }"
+    Compiler.from_file(module(tmp_path / "hub", source, target if ":" in target else f"{target}: {{}}")).generate(target.split(":")[0], tmp_path / "out")
+
+    for interface in ("Listener", "Hub"):
+        code = (tmp_path / "out" / file.format(type=interface, name=interface.lower())).read_text(encoding="utf-8")
+
+        assert declaration.format(type=interface) in code

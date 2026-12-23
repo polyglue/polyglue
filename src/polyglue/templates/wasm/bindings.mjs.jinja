@@ -2,7 +2,7 @@
 import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes{% if plan.lists %}, snapshotValueList{% endif %} } from "./support/wasm/byte-values.mjs";
 {% endif %}
 import { PolyGlueData{% if profile.uses_buffers(plan) %}, borrowData, lendData, receiveData, requireData, sendData{% endif %} } from "./support/wasm/polyglue-data.mjs";
-import { PolyGlueWeakRef{% if profile.uses_weak(plan) %}, receiveWeak, requireWeak, sendWeak, weakenReference{% endif %} } from "./support/wasm/polyglue-weak-ref.mjs";
+import { PolyGlueWeakRef{% if profile.uses_weak(plan) %}, receiveWeak, requireWeak, sendWeak{% endif %}{% if plan.weak_targets %}, weakenReference{% endif %} } from "./support/wasm/polyglue-weak-ref.mjs";
 import { PolyGlueDate } from "./support/wasm/polyglue-date.mjs";
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";

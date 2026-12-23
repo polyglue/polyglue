@@ -128,7 +128,10 @@ class DartProfile:
 
         # A reference to an interface Dart only calls has release(), so its own operations cannot take that name.
         if DartProfile.call_only(interface) and not interface.pure_static:
-            reserved |= {"release", "weaken"} if interface.c_name in plan.weak_targets else {"release"}
+            reserved.add("release")
+
+        if interface.c_name in plan.weak_targets:
+            reserved.add("weaken")
 
         if DartProfile.inherits_foreign(interface):
             reserved.add("cast")
@@ -429,6 +432,13 @@ class DartProfile:
     @staticmethod
     def imports_of(code: str) -> DartImports:
         return DartImports(code)
+
+    # The support files the declaration of an interface names, with the weak reference its weaken function returns.
+    @staticmethod
+    def declaration_support(interface: NativeInterface, weak_targets: set[str]) -> list[str]:
+        types = DartProfile.operation_types(interface)
+        weak = {"polyglue_weak_ref"} if interface.c_name in weak_targets else set()
+        return sorted({*DartProfile.value_result_imports(types), *DartProfile.type_imports(types), *weak})
 
     # The libraries that declare the referenced interfaces an adapter library names and those whose reference helpers it calls. A call-only class lives in the adapter library of its hierarchy.
     def reference_sources(self, referenced: list[NativeInterface], imports: DartImports) -> list[str]:

@@ -62,7 +62,7 @@ def generate(root: Path, source: str) -> Path:
         ('enum Kind { @dart.name("index") First = 1 }', "Dart bindings reserve the member name: index of Kind"),
         ("record NativeReference { id: int32; }", "Dart bindings reserve the type name: NativeReference"),
         ("interface ArgumentError +dart { ping(): void; }", "Dart bindings reserve the type name: ArgumentError"),
-        ("interface Node +cpp { weaken(): void; } interface Desk +cpp { pin(node: WeakRef<Node>): void; }", "Dart bindings reserve the member name: weaken of Node"),
+        ("interface Node +dart { weaken(): void; }", "Dart bindings reserve the member name: weaken of Node"),
         ("const FINAL: int32 = 1;", "Dart reserves the constant name: final"),
     ],
 )

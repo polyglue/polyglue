@@ -1588,7 +1588,7 @@ const weak: PolyGlueWeakRef<Darkroom> = Darkroom.weaken(Darkroom.create());
 const locked: Darkroom | null = new Sighting("door", weak).target.lock();
 ```
 
-Each interface that a `WeakRef` names gets a `weaken()` function, which weakens a reference that another language implements, such as the darkroom C++ created. A JavaScript object has no native owner, so weakening one throws a `PolyGlueError` with `InvalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the garbage collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+Each interface with instances gets a `weaken()` function, which weakens a reference that another language implements, such as the darkroom C++ created. A JavaScript object has no native owner, so weakening one throws a `PolyGlueError` with `InvalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the garbage collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
 
 Arrays, maps and results hold weak references too, and each one stays weak.
 

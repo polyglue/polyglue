@@ -9,7 +9,7 @@ export '{{ profile.adapter_root(interface).c_name }}_adapter.dart' show {{ inter
 import 'dart:typed_data';
 
 {% endif %}
-{% for name in profile.value_result_imports(profile.operation_types(interface)) + profile.type_imports(profile.operation_types(interface)) %}
+{% for name in profile.declaration_support(interface, plan.weak_targets) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% for name in profile.model_imports(profile.operation_types(interface)) %}
@@ -25,7 +25,7 @@ import '{{ source }}';
 {% for ancestor in (interface.ancestors[:1] | list) + ((interface.ancestors[-1:] | list) if inherits_foreign and interface.ancestors | length > 1 else []) %}
 import '{{ profile.source(ancestor.c_name) }}';
 {% endfor %}
-{% if interface.statics or inherits_foreign %}
+{% if interface.statics or interface.c_name in plan.weak_targets %}
 import '{{ interface.c_name }}_adapter.dart';
 {% endif %}
 {% if inherits_foreign %}
@@ -44,6 +44,11 @@ import 'package:polyglue_support/polyglue_inherited.dart';
     /// Binds this implementation as {{ interface.cpp_name }} when it crosses as a base interface. Generated code calls it, and a more derived interface replaces it.
     @override
     void polyglueProvide(PolyGlueBinding binding) => polyglueProvide{{ interface.cpp_name }}(this, binding);
+
+{% endif %}
+{% if interface.c_name in plan.weak_targets %}
+    /// A weak reference to a {{ interface.cpp_name }} another language implements, which never keeps it alive. A Dart implementation has no native owner, so weakening it fails with invalidArgument.
+    static PolyGlueWeakRef<{{ interface.cpp_name }}> weaken({{ interface.cpp_name }} value) => polyglueWeaken{{ interface.cpp_name }}(value);
 
 {% endif %}
 {% for operation in interface.statics %}

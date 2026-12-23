@@ -391,11 +391,6 @@ def swift_variant_cases(plan: NativePlan) -> dict[tuple[str, str], str]:
     return {(record.type.c_name, case.c_name): case.cpp_name for record in plan.records if record.type.variant for case in record.fields}
 
 
-# The interfaces whose weaken and open functions this module generates: every interface with instances, so a module that imports one can hold a WeakRef to it.
-def swift_weak_targets(plan: NativePlan) -> set[str]:
-    return {interface.c_name for interface in plan.interfaces if not interface.pure_static and not interface.callback}
-
-
 # The interfaces that inherit an interface, deepest first, so a received reference becomes the most derived type its provider advertises.
 def swift_descendants(plan: NativePlan) -> dict[str, list[NativeInterface]]:
     descendants: dict[str, list[NativeInterface]] = {}

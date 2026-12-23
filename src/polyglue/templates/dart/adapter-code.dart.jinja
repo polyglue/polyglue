@@ -247,7 +247,7 @@ void polyglueProvide{{ interface.cpp_name }}({{ interface.cpp_name }} value, Pol
     return null;
 }
 {% endif %}
-{% if call_only and interface.c_name in plan.weak_targets %}
+{% if interface.c_name in plan.weak_targets %}
 
 /// Weakens the native owner of a {{ interface.cpp_name }} proxy. Locking the weak reference reads the owner it upgrades to as a caller that adopts it.
 PolyGlueWeakRef<{{ interface.cpp_name }}> polyglueWeaken{{ interface.cpp_name }}({{ interface.cpp_name }} value) {

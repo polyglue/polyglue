@@ -257,7 +257,7 @@ class WasmProfile:
     def uses_buffers(plan: NativePlan) -> bool:
         return any(native_type.buffer for native_type in plan.named_types)
 
-    # A bundle imports the weak reference helpers only when one of its types names a WeakRef.
+    # A bundle imports the helpers that move weak references only when one of its types names a WeakRef.
     @staticmethod
     def uses_weak(plan: NativePlan) -> bool:
         return any(native_type.weak_target is not None for native_type in plan.named_types)

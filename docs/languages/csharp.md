@@ -1284,7 +1284,7 @@ await foreach (var member in ticker.Members(crowd))
 }
 ```
 
-Each interface that a `WeakRef` names gets a static `Weaken()`, which weakens a reference that another language implements, such as the scanner C++ created. A C# implementation has no native owner, so weakening one fails with `PolyGlueStatus.InvalidArgument`. The object `Lock()` returns is a strong reference, so the implementation stays alive until you dispose it or the collector frees it. The weak reference has its own `Dispose()`, which frees the weak ticket at once and never affects the implementation.
+Each interface with instances gets a static `Weaken()`, which weakens a reference that another language implements, such as the scanner C++ created. A C# implementation has no native owner, so weakening one fails with `PolyGlueStatus.InvalidArgument`. The object `Lock()` returns is a strong reference, so the implementation stays alive until you dispose it or the collector frees it. The weak reference has its own `Dispose()`, which frees the weak ticket at once and never affects the implementation.
 
 🟪 **C# · Dispose a Weak Reference With `using`**
 

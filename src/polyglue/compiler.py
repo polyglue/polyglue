@@ -44,24 +44,7 @@ from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
 from polyglue.swift_parameters import swift_parameter, swift_parameters
-from polyglue.swift_profile import (
-    swift_arena_values,
-    swift_argument,
-    swift_callbacks,
-    swift_closure,
-    swift_closure_modules,
-    swift_constant_names,
-    swift_descendants,
-    swift_identifier,
-    swift_inherited,
-    swift_label,
-    swift_module_name,
-    swift_throwing_types,
-    swift_type,
-    swift_variant_cases,
-    swift_weak_targets,
-    validate_swift,
-)
+from polyglue.swift_profile import swift_arena_values, swift_argument, swift_callbacks, swift_closure, swift_closure_modules, swift_constant_names, swift_descendants, swift_identifier, swift_inherited, swift_label, swift_module_name, swift_throwing_types, swift_type, swift_variant_cases, validate_swift
 from polyglue.template_catalog import BUILTIN_NAMESPACE
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
@@ -726,7 +709,7 @@ class Compiler:
             swift_module = swift_module_name(manifest)
             interfaces = (*plan.interfaces, *(interface for dependency in dependencies for interface in dependency.plan.interfaces))
             call_only = frozenset(interface.cpp_name for interface in interfaces if not interface.implementable_in("swift"))
-            environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited, swift_parameters=swift_parameters, weak_targets=swift_weak_targets(plan))
+            environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited, swift_parameters=swift_parameters, weak_targets=plan.weak_targets)
             # The closure of an imported callback names the types of its signature, which can come from any module its own module reaches.
             reached = NativeDependency.reached(dependencies)
             callbacks = swift_callbacks(plan, *(dependency.plan for dependency in reached))

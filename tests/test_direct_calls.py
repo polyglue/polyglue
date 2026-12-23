@@ -179,7 +179,7 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert 'suffix: "greetings_greeter", dispatch: null' in script
     assert '        throw new globalThis.TypeError("Greeter is implemented in another language: receive it from a PolyGlue call");\n    }\n\n    static create(polyglueArg1) {\n        const bridge = polyglueModuleBridge();' in script
     assert "export declare abstract class Greeter {\n    static readonly [serviceBrand]?: Greeter;\n    private constructor();\n    static create(" in types
-    assert "export declare abstract class Listener {\n    static readonly [serviceBrand]?: Listener;\n    static readonly [implementableBrand]: true;\n}" in types
+    assert "export declare abstract class Listener {\n    static readonly [serviceBrand]?: Listener;\n    static readonly [implementableBrand]: true;\n    static weaken(value: Listener): PolyGlueWeakRef<Listener>;\n}" in types
     assert "    static create(prefix: string): Greeter & { release(): void };" in types
     assert "        release: () => retained.release()," in script
     assert "    release(): void;" in types

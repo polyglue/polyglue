@@ -1077,7 +1077,7 @@ public PolyGlueWeakRef<Darkroom> notice(PolyGlueWeakRef<Darkroom> room) {
 }
 ```
 
-Each interface that a `WeakRef` names gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Weakening a Java implementation fails with `PolyGlueStatus.InvalidArgument`, because it has no native owner to weaken. The object `lock()` returns is a strong reference, so the implementation stays alive until the collector frees it or you call its `release()`. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+Each interface with instances gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Weakening a Java implementation fails with `PolyGlueStatus.InvalidArgument`, because it has no native owner to weaken. The object `lock()` returns is a strong reference, so the implementation stays alive until the collector frees it or you call its `release()`. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
 
 A record field or an optional value holds a weak reference the same way, and an absent optional is `null`.
 

@@ -138,7 +138,7 @@ class CsharpProfile:
         self.layout = PackedListLayout(self.glue, span, "CSHARP")
         self.names = count()
         self.members = plan.enum_member_names
-        self.weakened = {target.interface for item in plan.held_types for held in (item, *(NativePlan.nested(item.stream_element) if item.stream_element is not None else ())) if (target := held.weak_target) is not None}
+        self.weakened = plan.weak_targets
 
     # The declarations this module and its dependencies define, by C name, each with the namespace that defines it and its C# name.
     def declarations(self) -> dict[str, tuple[str, str]]:

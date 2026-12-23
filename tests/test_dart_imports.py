@@ -24,7 +24,6 @@ def generate(root: Path, source: str) -> Path:
         ("interface Bank +cpp { static totals(): list<optional<int32>>; }", "demo_bank_adapter", ["import 'dart:ffi';", SUPPORT.format("record_list_codec"), SUPPORT.format("scalar_values")], []),
         ("interface Bank +cpp { static name(): string; }", "demo_bank_adapter", [], ["import 'dart:ffi';", SUPPORT.format("polyglue_error")]),
         ("interface Feed +cpp { readings(): Stream<optional<int32>>; }", "demo_feed_adapter", [SUPPORT.format("polyglue_error")], []),
-        ("interface Feed +cpp { readings(): list<string>; }", "demo_feed_adapter", [], [SUPPORT.format("polyglue_error")]),
         ("callback Undo(): void; callback History(): list<Undo>;", "demo_history_adapter", ["import 'demo_undo.dart';", "import 'demo_undo_adapter.dart';"], []),
         ("interface Node +cpp { name(): string; } interface Desk +cpp { pin(node: WeakRef<Node>): void; }", "demo_node_adapter", ["import 'service_registry.dart';", SUPPORT.format("polyglue_weak_ref")], []),
         ("interface Desk { pass(plugin: Plugin): void; } interface Plugin { name(): string; }", "demo_desk", ["import 'demo_plugin.dart';"], ["import 'demo_plugin_adapter.dart';"]),

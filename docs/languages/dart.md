@@ -2117,7 +2117,7 @@ PolyGlueWeakRef<Darkroom> notice(PolyGlueWeakRef<Darkroom> darkroom) {
 Sighting redirect(PolyGlueWeakRef<Darkroom> darkroom, Sighting sighting) => Sighting('${sighting.name} redirected', darkroom, backup: sighting.target);
 ```
 
-Each interface that a `WeakRef` names gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Any other object fails with `PolyGlueStatus.invalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+Each interface with instances gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Any other object fails with `PolyGlueStatus.invalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
 
 Lists, maps and results hold weak references too, on native platforms and on the Web, and each one stays weak.
 

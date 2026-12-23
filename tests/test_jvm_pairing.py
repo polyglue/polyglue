@@ -32,7 +32,7 @@ def test_java_owns_the_models_and_kotlin_uses_them(tmp_path):
     compiler.generate("kotlin", tmp_path / "kotlin")
     kotlin = tmp_path / "kotlin/kotlin/app/shop/kotlin"
 
-    assert sorted(path.name for path in kotlin.glob("*.kt") if not path.name.startswith("polyglue-")) == ["Cart.kt", "CartBinding.kt", "CartRegistry.kt"]
+    assert sorted(path.name for path in kotlin.glob("*.kt") if not path.name.startswith("polyglue-")) == ["Cart.kt", "CartBinding.kt", "CartRegistry.kt", "CartWeakRef.kt"]
     assert (tmp_path / "java/java/app/shop/Item.java").is_file()
 
     codecs = (tmp_path / "java/java/app/shop/PolyGlueCodecs.java").read_text(encoding="utf-8")

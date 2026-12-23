@@ -23,7 +23,17 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
 
     assert header_declarations(result / "demo-tools.h") == header_declarations(native / "demo-tools.h")
     kotlin = result / "kotlin/demo_tools"
-    assert set(paths) == {"demo-tools.h", "demo-tools/part.h", "demo-tools/box.h", "demo-tools/store.h", "polyglue-abi.json", "demo-tools-kotlin.cpp", "polyglue-integration.cmake", "polyglue-integration.gradle", *(f"kotlin/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
+    assert set(paths) == {
+        "demo-tools.h",
+        "demo-tools/part.h",
+        "demo-tools/box.h",
+        "demo-tools/store.h",
+        "polyglue-abi.json",
+        "demo-tools-kotlin.cpp",
+        "polyglue-integration.cmake",
+        "polyglue-integration.gradle",
+        *(f"kotlin/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry", "StoreWeakRef")),
+    }
     assert "val `id`: kotlin.ULong" in (kotlin / "Part.kt").read_text(encoding="utf-8")
     assert "val `object`: kotlin.Short" in (kotlin / "Box.kt").read_text(encoding="utf-8")
     assert "fun `roundTrip`(`item`: Box, `count`: kotlin.UInt): Box" in (kotlin / "Store.kt").read_text(encoding="utf-8")

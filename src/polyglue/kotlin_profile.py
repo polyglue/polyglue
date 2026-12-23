@@ -175,7 +175,7 @@ class KotlinProfile:
             if not interface.pure_static:
                 files[f"{directory}/{interface.cpp_name}Registry.kt"] = registry_template.render(interface=interface, profile=self).encode("utf-8")
 
-            # An interface that a WeakRef of this module names gets the extension that weakens it.
+            # Every interface with instances gets the extension that weakens it.
             if interface.c_name in weak_targets:
                 files[f"{directory}/{interface.cpp_name}WeakRef.kt"] = environment.get_template("kotlin/weak.kt.jinja").render(interface=interface, profile=self).encode("utf-8")
 
