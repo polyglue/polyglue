@@ -62,11 +62,11 @@ Add `--json` to print results and errors as JSON. A failure exits with status 1 
 
 PolyGlue owns the files it writes. If you edit a generated file, the next `generate` stops instead of overwriting your change. Pass `--overwrite-owned` to replace it anyway. PolyGlue never overwrites a file it did not write.
 
-`validate` also plans every file the targets would write. Two declarations whose files differ only by letter case, or a file name Windows reserves such as `Con.kt`, fail before anything is written.
+`validate` also plans every file the targets would write. Two declarations whose files differ only by letter case, or a file name Windows reserves such as `Con.kt`, fail before anything is written. So do two targets, or two modules of a project, whose output folders are the same or one inside the other.
 
-`generate` records an input fingerprint in `polyglue-manifest.json`. It covers the IDL files, the settings, every template it loaded, the support files, the generator version, the public names of the modules you depend on, and their settings and folders. For Dart and Flutter, it covers every module in the project. When nothing changed and the generated files are intact, `generate` leaves the output untouched.
+`generate` records an input fingerprint in `polyglue-manifest.json`. It covers the IDL files, the settings, every template it loaded, the support files and the generator version, and the IDL files, settings, external type descriptors and folders of every module you depend on, directly or through another module. For Dart and Flutter, it covers every module in the project. When nothing changed and the generated files are intact, `generate` leaves the output untouched. A target with a formatter is always generated again, because PolyGlue cannot see the files the formatter reads, and identical files still stay untouched.
 
-When a new IDL no longer produces a file, PolyGlue keeps the old file as retired and lists it under `retired` in the manifest. Pass `--cleanup-retired` to `generate` to delete retired files. A retired file you edited is never deleted.
+When a new IDL no longer produces a file, PolyGlue keeps the old file as retired and lists it under `retired` in the manifest. Pass `--cleanup-retired` to `generate` to delete retired files. A retired file you edited is never deleted. When the IDL produces that file again, `generate` stops and needs `--overwrite-owned` to replace your edits.
 
 ## 📥 Module Settings
 
@@ -75,7 +75,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | `module.name` | The folder name of `module.yaml`, with `-` replaced by `_` | The module name used by imports and default names. Dotted names such as `app.domain` are allowed. Generated files are named after it, such as `shop.h` and `shop.hpp`, so a name like `limits` or `time`, which would hide a C standard header, needs `include_prefix` on the target. |
 | `module.version` | No version | A `MAJOR.MINOR.PATCH` version that dependent modules can require. It is also the version of the generated Dart package. |
 | `module.binary` | The module name in snake_case with `_native` added | The app binary, in snake_case, when this module YAML is the one you generate. See [The App Binary](#-the-app-binary). |
-| `sources` | `[idl/**/*.idl]` | IDL files or patterns, relative to `module.yaml`. A path may leave its folder, such as `../shared/cart.idl`. |
+| `sources` | `[idl/**/*.idl]` | IDL files or patterns, relative to `module.yaml`. A path may leave its folder, such as `../shared/cart.idl`. `**` stands alone between slashes, and a pattern you write must match at least one file. |
 | `excludes` | `[]` | Files or patterns removed from `sources`. |
 | `dependencies.<alias>.path` | None | The `module.yaml` of a module whose types you import. |
 | `dependencies.<alias>.version` | Any version | The exact version the dependency must declare. |
@@ -85,15 +85,15 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | `formatting.line_endings` | `lf` | `crlf` writes Windows line endings in every generated file. |
 | `formatting.final_newline` | `true` | `false` leaves the last line of every generated file without a line ending. |
 | `file_header.generated_warning` | `true` | Starts every generated source with a comment that says PolyGlue generated it. |
-| `file_header.copyright` | None | A copyright line added to the header. |
-| `file_header.license` | None | A license identifier, written as `SPDX-License-Identifier: <license>`. |
+| `file_header.copyright` | None | A copyright line added to the header. It is one line of text. |
+| `file_header.license` | None | A license identifier, written as `SPDX-License-Identifier: <license>`. It is one line of text. |
 | `file_header.include_generator_version` | `false` | Adds the PolyGlue version to the header. |
 | `file_header.include_source_path` | `false` | Adds the `sources` patterns of the module to the header. |
 | `naming.<category>` | See [Naming](#-naming) | Case style and affixes of public names in every target. |
 
 ## ⚙️ Target Settings
 
-Each block under `targets` turns on one language. An empty block such as `swift: {}` uses all defaults. The target names are `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `flutter`, `wasm`, `python` and `csharp`. The `flutter` target needs a `dart` block, because its plugin exports the Dart package. The `wasm` target also writes the JavaScript module and TypeScript declarations.
+Each block under `targets` turns on one language. An empty block such as `swift: {}` uses all defaults. The target names are `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `flutter`, `wasm`, `javascript`, `typescript`, `python` and `csharp`. The `flutter` target needs a `dart` block, because its plugin exports the Dart package. The `wasm` target also writes the JavaScript module and TypeScript declarations.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -102,17 +102,17 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.c.prefix` | The module name in snake_case, with `.` replaced by `_` | Prefix of every C symbol. All languages share the C layer, so this prefix applies to every target. It cannot be `polyglue` or start with `polyglue_`, because the support library owns those names. |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | None | Writes the headers as `include/<prefix>/<module>.h` and `.hpp`, so you include them as `<prefix>/<module>.hpp`, with the header of each declaration in `include/<prefix>/<module>/`. Required when another module imports this one in C or C++. |
 | `targets.cpp.namespace` | The module name, with `.` replaced by `::` | C++ namespace. |
-| `targets.<named>.naming.<category>` | The module `naming`, see [Naming](#-naming) | Case style and affixes of one target's public names. `<named>` is `cpp`, `swift`, `objc`, `kotlin`, `dart` or `wasm`. |
+| `targets.<named>.naming.<category>` | The module `naming`, see [Naming](#-naming) | Case style and affixes of one target's public names. `<named>` is `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `wasm`, `python` or `csharp`. |
 | `targets.swift.argument_labels` | None | Swift argument label settings. |
 | `targets.swift.argument_labels.policy` | `parameter_names` | Swift argument labels: `parameter_names` labels every argument with its name, `omit_first` omits the first label and `omit_all` omits every label. `@swift.label` and the labels of `@swift.name` win over the policy. |
 | `targets.objc.module` | The module name in PascalCase | Clang module name for Objective-C and Swift imports. |
-| `targets.swift.module` | The module name in PascalCase | Swift module name. Modules that import this one write `import` with it, so compile the generated Swift with the same `-module-name`. |
+| `targets.swift.module` | The module name in PascalCase | Swift module name. Modules that import this one write `import` with it, so compile the generated Swift with the same `-module-name`. A Swift keyword such as `protocol`, or `Swift` itself, is rejected. |
 | `targets.objc.prefix` | The module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
 | `targets.objc.swift_names` | All `true` | Swift importer names for the Objective-C headers. |
 | `targets.objc.swift_names.enabled` | `true` | Emit `NS_SWIFT_NAME` and `NS_SWIFT_ASYNC_NAME` for the Swift importer. `false` removes only this importer metadata, so Swift sees the Objective-C spellings. |
 | `targets.objc.swift_names.remove_prefix` | `true` | Drop the Objective-C class prefix and the naming prefix from the Swift type names. `false` keeps them. |
 | `targets.objc.swift_names.remove_suffix` | `true` | Drop the naming suffix, such as `Protocol` from `targets.objc.naming`, from the Swift type names. `false` keeps it. An explicit `@objc.name` is never shortened. |
-| `targets.java.package` | The module name in snake_case | Java package. It cannot start with `java` or `kotlin`. |
+| `targets.java.package` | The module name in snake_case | Java package. It cannot start with `java` or `kotlin`, and no part of it can be a Java keyword such as `native`. |
 | `targets.java.include_prefix` | None | Writes the C header of the Java bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Java. |
 | `targets.kotlin.package` | The module name in snake_case, or the Java package plus `.kotlin` when the module also declares Java | Kotlin package. It cannot start with `java` or `kotlin`, and when the module also declares Java it must differ from the Java package. |
 | `targets.kotlin.model_source` | `java` when the module also declares Java, otherwise `kotlin` | Which JVM target declares the records, enums, flags and variants. With `java`, the Kotlin bindings use the Java classes, so Java and Kotlin share one class for each model in one app. With `kotlin`, each target declares its own, which suits a module whose Java and Kotlin bindings run in separate apps. `java` needs a `java` target. |
@@ -125,7 +125,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.typescript.implementation_source` | `javascript` when the module also declares JavaScript, otherwise `typescript` | With `javascript`, the JavaScript package also holds the TypeScript declarations. With `typescript`, TypeScript gets a package of its own with the declarations and the JavaScript they describe. |
 | `targets.wasm.implementations` | None | The module that exports the JavaScript classes the IDL names with `@javascript.implementation`, written as the generated JavaScript imports it: a package name or a path relative to the generated module. Required when the module names a JavaScript implementation. See [Named Implementations](languages/javascript.md#-named-implementations). |
 | `targets.objc.include_prefix` | None | Writes the C header of the Objective-C bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Objective-C. |
-| `targets.dart.package` | The module name in snake_case, with `.` replaced by `_` | Dart package name in the generated `pubspec.yaml`. |
+| `targets.dart.package` | The module name in snake_case, with `.` replaced by `_` | Dart package name in the generated `pubspec.yaml`. A word Dart reserves, such as `class`, is rejected. |
 | `targets.dart.integer_profile` | `portable` | `portable` maps `int64` and `uint64` to `BigInt` on every platform. `native` maps `int64` to `int` for a package that only runs on native platforms, while `uint64` stays `BigInt`. |
 | `targets.dart.web` | `false` | Also generates the Dart Web implementation, which reaches the same WASM core through the generated JavaScript bundle. The package then compiles for native and Web through conditional exports. See [Dart Web](languages/dart.md#-dart-web). |
 | `targets.dart.implementations` | None | The Dart library that defines the classes the IDL names with `@dart.implementation`, as a path relative to the module YAML. It must sit in the `lib` folder of the app package, and the generated package depends on that package by path. Required when the module names a Dart implementation or has a Dart adapter for an external type. See [Named Implementations](languages/dart.md#-named-implementations). |
@@ -177,7 +177,7 @@ targets:
       timeout: 60
 ```
 
-`command` is the executable and its arguments. PolyGlue appends the paths of the generated sources, runs it in a temporary folder with no shell and a small set of environment variables, and then writes the result. Support files and manifests are never formatted. If the formatter is missing, fails or runs longer than `timeout` seconds, generation fails and nothing is written. The executable, the version it reports with `--version` and its arguments are part of the input fingerprint, so changing the formatter makes the next `generate` render again.
+`command` is the executable and its arguments. PolyGlue appends the paths of the generated sources, runs it from the folder of `module.yaml` with no shell and a small set of environment variables, and then writes the result. The sources are copies in a temporary folder beside `module.yaml`, so the formatter finds a style file such as `.clang-format` there or in a folder above. A command with a slash, such as `tools/format`, is a path relative to `module.yaml`, and any other name is searched in `PATH`. Support files and manifests are never formatted. If the formatter is missing, fails, deletes a source or runs longer than `timeout` seconds, generation fails and nothing is written. The executable, the version it reports with `--version` and its arguments are part of the input fingerprint.
 
 ## ✏️ Naming
 
@@ -302,8 +302,8 @@ The full example is in [examples/native-modules](../examples/native-modules).
 | `max_total_input_bytes` | 268435456 | Size of all IDL files |
 | `max_syntax_depth` | 256 | Nesting depth in one file |
 | `max_declarations` | 100000 | Declarations in all modules |
-| `max_specializations` | 10000 | `specialize` declarations |
-| `max_specialization_depth` | 128 | Specializations that refer to each other |
+| `max_specializations` | 10000 | Concrete generic records, such as `Page<User>`, with or without a `specialize` |
+| `max_specialization_depth` | 128 | Generic records one inside another on one path |
 
 📄 **YAML · Set the Input Limits**
 
@@ -313,9 +313,11 @@ compiler:
     max_syntax_depth: 64
 ```
 
+Two limits are fixed, because every type becomes part of generated names. A type can nest 16 levels and name 256 types, counted after its aliases and type arguments are expanded. A larger type fails with `TYPE_LIMIT`. Put a part of it in a record of its own.
+
 ## 🔒 YAML Rules
 
-PolyGlue uses YAML 1.2. Only `true`, `false`, `null` and plain decimal numbers are typed. Values such as `yes`, `on` or `0x10` are rejected with a hint, so quote them when you mean text.
+PolyGlue uses YAML 1.2. Only `true`, `false`, `null` and plain decimal numbers are typed. Values such as `yes`, `on` or `0x10` are rejected with a hint, so quote them when you mean text. Leave a setting out to use its default, because no setting accepts `null`. An empty `module.yaml` is valid and uses every default.
 
 ## 🚀 Next Steps
 

@@ -461,7 +461,7 @@ The checked-in Lark grammar is the single syntax definition, interpreted by one 
 - Annotation keys follow their registered grammar (section 8). Dotted paths name modules and qualified declarations.
 - Literals are `true`, `false`, `null`, signed decimal integers, decimal floats with an optional exponent, double-quoted strings and qualified constant or member references. `[value, ...]` is a list, array or set literal and `{key: value, ...}` a map literal, with the expected type deciding.
 - Strings are UTF-8 with escapes for quote, backslash, newline, carriage return, tab and Unicode scalars. Malformed escapes, unpaired surrogates and invalid encoding are rejected.
-- Method modifiers appear in the order visibility, `static`, `async`.
+- Method modifiers appear in the order `static`, `async`. A method has no visibility of its own (section 4.5).
 - There are no arithmetic expressions, implicit enum ordinals, host-language evaluation or legacy spellings.
 
 ```text
@@ -527,7 +527,7 @@ Declarations are public unless marked `private`. A private top-level declaration
 
 Status: every target generates a private record, enum, flags, variant, callback and interface like a public one, so code of the module's own languages uses it unchanged, while an import from another module fails with `PRIVATE_SYMBOL` and a public signature that names it fails with `PRIVATE_SIGNATURE_TYPE`. A private constant generates nothing, because the field defaults that name it hold its evaluated value. The C and C++ streams sample and one interface of the Kotlin, Java, Python, C#, Swift, Objective-C, JS/TS and Dart samples are private.
 
-Constants and field defaults are typed literals, constant references or enum and flags member references of a compatible type, such as `UserStatus.Active`. `null` is allowed only in optional positions. Numeric literals are never narrowed through a host float and are range- and precision-checked against the resolved type. Empty collection literals need an expected concrete type. Duplicate keys and set elements are rejected, and array literals accept only scalars. There are no implicit conversions and no compile-time execution.
+Constants and field defaults are typed literals, constant references or enum and flags member references of a compatible type, such as `UserStatus.Active`. `null` is allowed only in optional positions. A type without a literal form, such as `date`, `timestamp`, `duration`, `uuid`, `Result`, a record or an interface, rejects every other literal with `INVALID_LITERAL_TYPE`. Numeric literals are never narrowed through a host float and are range- and precision-checked against the resolved type. Empty collection literals need an expected concrete type. Duplicate keys and set elements are rejected, and array literals accept only scalars. There are no implicit conversions and no compile-time execution.
 
 Constants and defaults are evaluated once before rendering into generated values, not runtime lookups. They must be materializable without runtime ownership, so active capabilities and borrows are rejected, including inside generic or external values. An absent optional or inactive variant branch creates no capability. Cyclic constant and default references, including through imports, are rejected, and expansion is bounded by the compiler limits (section 10). Mutable shared constant storage is never exposed.
 
@@ -1288,7 +1288,6 @@ targets:                        # Declared targets and their settings (section 6
     package: app_repository
   csharp:
     namespace: App.Repository
-    assembly: App.Repository
   javascript:
     module: "@app/repository"
   typescript:
@@ -1297,7 +1296,7 @@ targets:                        # Declared targets and their settings (section 6
     include_prefix: app/repository
 ```
 
-The minimal useful module manifest is often empty or a single override.
+The minimal useful module manifest is often empty or a single override. An empty document means a mapping without keys.
 
 ```yaml
 targets:
@@ -1365,12 +1364,12 @@ From lowest to highest priority:
 There are no global, workspace or library defaults layers. A project YAML only lists modules (section 6.6). A dependency always keeps its own settings. A consumer module's settings never change a dependency's generated names or paths.
 
 - Shorthand is normalized before merging. `methods: camelCase` means `methods: {case: camelCase}`.
-- Mappings merge recursively. Scalars and lists replace the inherited value. Missing values inherit. `null` is valid only for nullable options.
+- Mappings merge recursively. Scalars and lists replace the inherited value. Missing values inherit. No option accepts `null`, so leaving a key out is the only way to use its default.
 - Unknown keys, conflicting options and invalid types fail. Validation covers every known target block, including targets that are not being generated, so a target filter never hides malformed configuration.
-- Relative paths resolve from the manifest that declares them. Source roots and output roots are distinct. A `targets.<id>.output` path is plain directory names inside the module directory, and only the CLI `--output` writes elsewhere. Generation never writes through traversal or unintended symlinks.
-- The YAML reader requires strict UTF-8 and rejects duplicate keys, non-core tags, alias cycles and unbounded alias expansion before any merge. Current fixed reader limits are 256 KiB per file, nesting depth 32 and 16384 expanded nodes. Only YAML 1.2 core spellings are typed: `true`, `false`, `null` and plain decimal integers. Other spellings such as `yes`, `on`, `0x10` and `1_000` fail, so a string that looks like one must be quoted.
+- Relative paths resolve from the manifest that declares them. Source roots and output roots are distinct. A `targets.<id>.output` path is plain directory names inside the module directory, and only the CLI `--output` writes elsewhere. The output folders of all targets of all modules of an invocation are distinct and never nest, compared without case. Generation never writes through traversal or unintended symlinks.
+- The YAML reader requires strict UTF-8 and rejects duplicate keys, non-core tags, alias cycles and unbounded alias expansion before any merge. Current fixed reader limits are 256 KiB per file, nesting depth 32 and 16384 expanded nodes. Only YAML 1.2 core spellings are typed: `true`, `false`, `null` and plain decimal integers of at most 18 digits. Other spellings such as `yes`, `on`, `0x10` and `1_000` fail, so a string that looks like one must be quoted.
 - One schema and one resolution model feed `analyze-sources`, `validate`, `generate`, template lookup and integration files. Each resolved value keeps its origin (built-in, module, target or annotation) for diagnostics. Derived identities are computed once.
-- The schema is machine-readable and lists, for each key, its path, scope, type, allowed values, default or derivation rule, nullability and merge rule. The documentation and the defaults view come from the same definitions as validation. Every default is versioned with the generator, never inferred from the installed environment. There are no environment variable overrides.
+- The schema is machine-readable and lists, for each key, its path, scope, type, allowed values, default or derivation rule and merge rule. The documentation and the defaults view come from the same definitions as validation. Every default is versioned with the generator, never inferred from the installed environment. There are no environment variable overrides.
 
 Status: `polyglue schema` prints the schema of every accepted key as JSON from `src/polyglue/config_schema.py`, and a test checks that `docs/configuration.md` lists the same keys with the same defaults. `polyglue config --config <file>` prints each effective setting with its origin, the YAML file, line and column that set it or `default`. Configuration diagnostics point at the line and column of the YAML key they are about. Module-wide naming, formatting and file header settings show their origin like every other key.
 
@@ -1646,7 +1645,7 @@ targets:
 - Header options live only under `file_header`. A selected source path is a normalized module-relative logical path, never an absolute machine path.
 - A backend advertises only formatting options it honors. Valid overrides include indentation, line length, brace style, blank-line rules, quote style, line endings, final newline, import ordering and header text.
 - Built-in templates produce readable output without external tools and follow the owner conventions in AGENTS.md.
-- An explicitly enabled external formatter (clang-format, google-java-format, ktlint, swift-format, Ruff, dart format, dotnet format or Prettier) runs only on staged output. Its executable, version and options are fingerprint inputs. If it is unavailable or fails, generation fails. Formatters never touch user files. Default generation and `validate` need no SDK.
+- An explicitly enabled external formatter (clang-format, google-java-format, ktlint, swift-format, Ruff, dart format, dotnet format or Prettier) runs only on staged output. It runs from the folder of the module YAML, its staged sources are below that folder so it finds its own style files, and a command with a folder is relative to the module YAML. Its executable, version and options are fingerprint inputs. The style files it reads are unknown to the generator, so a target with a formatter always renders again. If it is unavailable or fails, generation fails. Formatters never touch user files. Default generation and `validate` need no SDK.
 - Tests cover custom formatting, byte reproducibility and preservation of unchanged files.
 
 Status: `file_header` and `targets.<target>.file_header` are implemented with `generated_warning`, `copyright`, `license`, `include_generator_version` and `include_source_path`, which writes the configured `sources` patterns. Every generated source except JSON starts with the header in its own comment syntax. `formatting` and `targets.<target>.formatting` accept `indent`, `indent_style`, `line_endings` and `final_newline` and apply them to every generated source of every target, rescaling indentation level by level from each template family's own step, while JSON and YAML keep their indentation and unset formatting leaves the output byte-identical. `targets.<target>.formatter` runs an explicit command, given as an argument list with a timeout and an allowlisted environment, on the staged sources before publication. A missing, failing or slow formatter fails generation with `FORMATTER_MISSING` or `FORMATTER_FAILED` and publishes nothing, and the executable, its reported version and its arguments are fingerprint inputs. Line length, brace style, blank-line, quote and import-order overrides are planned.
@@ -1897,7 +1896,7 @@ interface SpatialRenderer {
 - `@objc.selector("...")` takes one complete selector, including the real synthetic error and completion parameters, validated against the lowering.
 - `@<language>.implementation("...")` names the class that implements an interface in one language. Section 14.8 states the contract.
 - `@swift.main_actor` is a zero-argument marker on a Swift-exposed interface or operation. It is valid only when the effective thread policy is `main`. It cannot turn another executor into the main executor or weaken an inherited restriction.
-- `@platform.apple` takes a nonempty subset of `ios`, `macos`, `tvos`, `watchos`, `visionos` and `catalyst` minimum-version strings. iPadOS shares `ios`. Unknown keys, duplicates and malformed versions fail. Omitting a platform does not make it unavailable. Effective availability is never wider than the containing type, inherited requirement or signature dependencies. An explicit wider claim fails, and omitted metadata takes the intersection. Availability constrains emission and admission, not canonical identity.
+- `@platform.apple` takes a nonempty subset of `ios`, `macos`, `tvos`, `watchos`, `visionos` and `catalyst` minimum-version strings. iPadOS shares `ios`. Unknown keys, duplicates and malformed versions fail. A missing version component counts as zero, so `18` equals `18.0`. Omitting a platform does not make it unavailable. Effective availability is never wider than the containing type, inherited requirement or signature dependencies. An explicit wider claim fails, and omitted metadata takes the intersection. Availability constrains emission and admission, not canonical identity.
 
 Status: `@platform.apple` is implemented for Swift and Objective-C. A record takes the intersection with the records, enums and interfaces of its fields, an interface with its base, and an operation with its interface and the declarations of its arguments and result. A platform it omits takes the needed version, and a lower version fails with `PLATFORM_AVAILABILITY`. Swift emits `@available` on records, enums, protocols, classes and operations, and Objective-C emits `API_AVAILABLE` on records, interfaces and methods. A Swift or Objective-C implementation of a member narrower than its interface checks `#available` or `@available` before entering it, so a caller in another language gets `UNAVAILABLE_PLATFORM` on an older system, as the Swift and Objective-C workflows prove with a C++ caller. The generated Swift support needs macOS 15 and iOS 18, so a lower deployment target cannot build yet.
 
@@ -2196,7 +2195,7 @@ The generation input fingerprint covers the generator and schema version, the co
 - Identical output and an identical manifest are not rewritten, so bytes and timestamps are preserved.
 - A target filter generates or verifies a shared artifact only as a whole. It never marks unselected plans complete or erases their ownership.
 
-Status: `generate` records an input fingerprint over the generator version and format, the target and declared target set, the module's effective settings, the settings and relative place of every module it depends on, or of every module of the project and the selected modules for Dart and Flutter, whose modules share one support package, its relative source inventory with content hashes, the header, namespace, public API digest and ABI hash of every dependency, the support resource identity and the source and hash of every loaded template. Before rendering, it re-resolves every template the previous manifest recorded, and it reuses the output without rendering or writing when the fingerprint matches and every owned file is intact, with no unowned entry or pending backup. A changed dependency name changes its public API digest and invalidates the importing plan. External descriptor metadata and formatter identity join the fingerprint when those features exist.
+Status: `generate` records an input fingerprint over the generator version and format, the target and declared target set, the module's effective settings, the effective settings, relative place, source inventory with content hashes and external descriptor hashes of every module in its transitive dependency closure, or of every module of the project and the selected modules for Dart and Flutter, whose modules share one support package, the Dart package of each implementations library, the support resource identity, the identity of an enabled formatter and the source and hash of every loaded template. The source hashes are those of the text that was parsed, so a file that changes during generation makes the next run render again. Before rendering, it re-resolves every template the previous manifest recorded, and it reuses the output without rendering or writing when the fingerprint matches and every owned file is intact, with no unowned entry or pending backup. A target with a formatter always renders again.
 
 ### 10.4 Output ownership and publication
 
@@ -2239,7 +2238,7 @@ Each output path has exactly one owning manifest. The generated manifest records
 
 Tests cover killed writers, overlapping roots, sources changing during generation, stale manifests, edited owned files and path escapes.
 
-Status: lock, staging, backup recovery, unowned-output protection and `--overwrite-owned` are implemented. `validate` plans the complete output inventory without rendering or writing and reports case-folded duplicates and reserved names. A file the new plan no longer emits stays owned under `retired`, including an edited one, which never needs `--overwrite-owned`, and `generate --cleanup-retired` deletes a retired file only when its content still matches the recorded hash. Failing when a consumer build glob would still find a retired file is planned.
+Status: lock, staging, backup recovery, unowned-output protection and `--overwrite-owned` are implemented. `validate` plans the complete output inventory without rendering or writing and reports case-folded duplicates and reserved names. A file the new plan no longer emits stays owned under `retired`, including an edited one, which never needs `--overwrite-owned` while it is retired. A plan that emits an edited retired file again needs it like any other edited file, and `generate --cleanup-retired` deletes a retired file only when its content still matches the recorded hash. Failing when a consumer build glob would still find a retired file is planned.
 
 ### 10.5 Template overrides
 
@@ -2326,6 +2325,7 @@ Malformed or hostile input must fail without uncontrolled recursion, memory use 
 
 - Values are positive integers, not booleans, floats or coercible strings. Inputs are never silently truncated.
 - Kotlin, Dart, C# and JS/TS move each record, argument list and result across their bridge as call words, at most 256 scalar words each. A wider value fails generation with `KOTLIN_BRIDGE_LIMIT`, `DART_BRIDGE_LIMIT`, `CSHARP_BRIDGE_LIMIT` or `WASM_BRIDGE_LIMIT` at its declaration. This limit is fixed, not a `compiler.limits` key.
+- A type nests at most 16 levels and names at most 256 types after its aliases and type arguments are expanded, because its shape becomes part of generated names. A larger type fails with `TYPE_LIMIT` before any name is built. A generated file or folder name holds at most 255 bytes. These limits are fixed too.
 - The project YAML and every module YAML in the invocation may set limits, and each limit takes the smallest declared value, so no manifest can loosen another's limit.
 - Transitive imports, manifest definitions and expansions are counted before allocation. Cycles and duplicate identities are detected independently of numeric limits.
 - Nesting is checked before recursive descent. Diagnostics and error recovery are bounded too.
