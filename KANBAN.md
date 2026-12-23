@@ -2,10 +2,10 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (2 tasks) | DOING (1 task) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (1 task) | DONE (228 tasks, 30 days) |
+| TODO (1 task) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (1 task) | DONE (228 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
+| — | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
 | — | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
 | — | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
@@ -1554,10 +1554,11 @@ Source analysis validates every annotation against one catalog for every target:
 ### KB-378
 
 - **Title:** Complete the final reviews and stabilization
-- **Status:** todo
+- **Status:** doing
 - **Type:** test
 - **Priority:** critical
 - **Complexity:** 9
+- **Progress:** 2026-12-23: Ten independent line-by-line reviews of revision `232030bc` started, one per area: the front end, lowering with C and C++, the native runtime, Swift and Objective-C, Kotlin, Java and JNI, Dart and Flutter, WebAssembly with JS/TS and Dart Web, Python, C#, and workflows, tools and documentation. The last one is done. Workflows pin every action and download, limit every job and tolerate no failure. PROJECT.md called thirteen capabilities planned that every target generates and CI runs, and it now states what exists. What is still planned there is real: defaults for dates, uuids and durations, more external type positions, line length and brace style settings, file naming, a configurable acronym list, warnings and digests of the managed APIs in the manifest.
 
 #### Description
 
