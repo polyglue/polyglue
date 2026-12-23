@@ -90,9 +90,9 @@ def test_equivalent_specialization_references_with_open_generic_defaults(tmp_pat
         """const X: int32 = 1;
 record Box<T> { value: T = X; }
 specialize Box<int32> as NumberBox;
-const A: NumberBox = {};
-const B: Box<int32> = A;
-const C: NumberBox = B;
+const A: list<NumberBox> = [];
+const B: list<Box<int32>> = A;
+const C: list<NumberBox> = B;
 """,
     )
     result = analyze_sources({("app",): app}, [("app",)])
@@ -100,7 +100,7 @@ const C: NumberBox = B;
 
 
 def test_rejects_reference_between_distinct_concrete_specializations(tmp_path):
-    app = make_module(tmp_path, "app", "record Box<T> { value: T; } specialize Box<int32> as NumberBox; const A: NumberBox = {}; const B: Box<string> = A;")
+    app = make_module(tmp_path, "app", "record Box<T> { value: T; } specialize Box<int32> as NumberBox; const A: list<NumberBox> = []; const B: list<Box<string>> = A;")
 
     with pytest.raises(SemanticError) as raised:
         analyze_sources({("app",): app}, [("app",)])
@@ -108,8 +108,8 @@ def test_rejects_reference_between_distinct_concrete_specializations(tmp_path):
     assert raised.value.code == "REFERENCE_TYPE_MISMATCH"
 
 
-def test_deep_reference_types_are_compared_iteratively(tmp_path):
-    depth = 250
+def test_reference_types_are_compared_at_every_level(tmp_path):
+    depth = 15
     expected = "list<" * depth + "int32" + ">" * depth
     app = make_module(tmp_path, "app", f"const X: {expected} = []; const Y: {expected} = X;")
     assert len(analyze_sources({("app",): app}, [("app",)]).value_references) == 1

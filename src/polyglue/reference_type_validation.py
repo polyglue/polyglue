@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 
 from polyglue.constant_body import ConstantBody
+from polyglue.declaration_kind import DeclarationKind
 from polyglue.literal_expression import LiteralExpression
 from polyglue.literal_kind import LiteralKind
 from polyglue.record_body import RecordBody
@@ -51,6 +52,10 @@ def validate_expression(expected: TypeExpression, literal: LiteralExpression, sc
             target = scope.symbols[reference.declaration]
             raise SemanticError("REFERENCE_TYPE_MISMATCH", "Referenced value has an incompatible declared type", literal.span, (expected.span, target.span))
         if not expected.builtin:
+            # Generic parameters take their literals when an instance binds them, and enums and flags take member references.
+            if expected.name not in parameters and scope.symbols[scope.resolve(expected.name, expected.span)].kind not in (DeclarationKind.ENUM, DeclarationKind.FLAGS):
+                raise SemanticError("INVALID_LITERAL_TYPE", f"{'.'.join(expected.name)} has no literal form", literal.span)
+
             continue
         name = expected.name[0]
         if name == "optional":

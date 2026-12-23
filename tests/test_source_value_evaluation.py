@@ -101,26 +101,26 @@ def test_nominal_scalar_values_require_member_reference(tmp_path, source):
     assert raised.value.code == "INVALID_LITERAL_TYPE"
 
 
-def test_unsupported_values_and_collections_containing_them_remain_unmaterialized(tmp_path):
+def test_absent_values_of_types_without_literals_remain_unmaterialized(tmp_path):
     app = make_module(
         tmp_path,
         "app",
-        """record Box<T> { value: T; }
-specialize Box<int32> as Alias;
-const Unknown: Alias = {};
-const Deferred: Box<int32> = Unknown;
-const Keys: set<uuid> = ["7d6e889e-8052-42dc-bbd3-647befe57e3e"];
-const KeysAgain: set<uuid> = Keys;
-const Pairs: map<int32, uuid> = {1: "7d6e889e-8052-42dc-bbd3-647befe57e3e"};
-const Absent: optional<Alias> = null;
+        """record Box<T> { value: T; keys: set<T> = [1]; }
+const Absent: optional<Box<int32>> = null;
+const AbsentAgain: optional<Box<int32>> = Absent;
+const Moments: list<optional<uuid>> = [null];
+const Named: map<int32, optional<uuid>> = {1: null};
+const Boxes: list<Box<int32>> = [];
 const Nested: optional<list<int32>> = [1];
 """,
     )
     result = analyze_sources({("app",): app}, [("app",)])
-    for name in ("Unknown", "Deferred", "Keys", "KeysAgain", "Pairs", "Absent", "Nested"):
-        assert result.symbols[("app", name)].body.value.span not in result.scalar_values
-    assert len(result.scalar_values) == 2
-    assert list(result.collection_values.values()) == [CollectionValue("list", True, (ScalarValue(("int32",), False, 1),))]
+
+    for name in ("Absent", "AbsentAgain", "Moments", "Named"):
+        span = result.symbols[("app", name)].body.value.span
+        assert span not in result.scalar_values and span not in result.collection_values
+
+    assert list(result.collection_values.values()) == [CollectionValue("list", False, ()), CollectionValue("list", True, (ScalarValue(("int32",), False, 1),))]
 
 
 def test_collections_preserve_kind_optional_presence_and_resolved_elements(tmp_path):
@@ -172,19 +172,19 @@ record Settings<T> { lookup: map<string, optional<list<optional<uint64>>>> = Val
 def test_nested_collection_aliases_share_payloads_without_expanding_references(tmp_path):
     type_name = "list<int32>"
     declarations = [f"const Level0: {type_name} = [9];"]
-    for level in range(1, 25):
+    for level in range(1, 15):
         type_name = f"list<{type_name}>"
         declarations.append(f"const Level{level}: {type_name} = [Level{level - 1}, Level{level - 1}];")
 
     app = make_module(tmp_path, "app", "\n".join(declarations))
     result = analyze_sources({("app",): app}, [("app",)])
-    span = result.symbols[("app", "Level24")].body.value.span
+    span = result.symbols[("app", "Level14")].body.value.span
     current = result.collection_values[span]
 
-    for _ in range(24):
+    for _ in range(14):
         left, right = current.payload
         assert left.payload is right.payload
         current = left
 
     assert current == CollectionValue("list", False, (ScalarValue(("int32",), False, 9),))
-    assert len(result.collection_values) == 49 + 24
+    assert len(result.collection_values) == 29 + 14

@@ -58,6 +58,8 @@ def validate_literal(expected: TypeExpression, literal: LiteralExpression) -> No
                 key, value = entry.children
                 pending.append((value_type, value))
                 pending.append((key_type, key))
+        else:
+            raise SemanticError("INVALID_LITERAL_TYPE", f"{name} has no literal form", literal.span)
 
 
 def check_unique_keys(expected: TypeExpression, literals: Iterable[LiteralExpression]) -> None:
