@@ -306,6 +306,9 @@ interface Statistics +cpp {
     countMembers(page: MemberPage): int32;
     reverse(agenda: Agenda): Agenda;
     review(verdict: Verdict): Verdict;
+
+    /// Repeats a step twice, or returns no steps for an absent one. This result type appears only inside an optional and a list.
+    repeat(step: optional<Result<int64, Decline>>): list<Result<int64, Decline>>;
     pick(score: optional<Result<int32, Decline>>): optional<Result<int32, Decline>>;
     close(done: Result<void, string>): string;
 }

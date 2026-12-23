@@ -206,6 +206,9 @@ public final class LedgerChecks {
         Verdict reviewed = statistics.review(verdict);
         check(reviewed.points().equals(PolyGlueResult.success(5)) && reviewed.note().equals(PolyGlueResult.failure("late")) && reviewed.pending() == null, "A reviewed verdict keeps its failures and updates its successes");
         check(reviewed.history().equals(List.of(PolyGlueResult.failure(Decline.BLOCKED), PolyGlueResult.success(1))), "A list of results keeps every outcome");
+        PolyGlueResult<Long, Decline> step = PolyGlueResult.success(1L << 40);
+        PolyGlueResult<Long, Decline> blocked = PolyGlueResult.failure(Decline.BLOCKED);
+        check(statistics.repeat(step).equals(List.of(step, step)) && statistics.repeat(blocked).equals(List.of(blocked, blocked)) && statistics.repeat(null).isEmpty(), "A result that only an optional and a list hold crosses both ways");
         check(statistics.pick(PolyGlueResult.success(3)).equals(PolyGlueResult.success(6)) && statistics.pick(PolyGlueResult.failure(Decline.EXPIRED)).equals(PolyGlueResult.failure(Decline.EXPIRED)) && statistics.pick(null) == null, "An optional result crosses both ways");
         check(statistics.close(PolyGlueResult.success(null)).equals("done") && statistics.close(PolyGlueResult.failure("rain")).equals("rain"), "A result parameter crosses");
         List<PolyGlueResult<Integer, Decline>> ranked = Bank.shared().rank(verdict, List.of(PolyGlueResult.success(7), PolyGlueResult.failure(Decline.EXPIRED))).get(5, TimeUnit.SECONDS);

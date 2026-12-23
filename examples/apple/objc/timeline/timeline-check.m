@@ -185,6 +185,12 @@ static void checkVerdicts(TimelineTimeline *timeline) {
     CHECK(error == nil && [reviewed.points isEqual:[TimelineInt32MoodResult successWithValue:5]] && [reviewed.note isEqual:verdict.note] && reviewed.pending == nil);
     CHECK([reviewed.history isEqualToArray:@[history[1], history[0]]]);
 
+    // A result that only an optional and a list hold crosses both ways.
+    TimelineInt64MoodResult *step = [TimelineInt64MoodResult successWithValue:1LL << 40];
+    TimelineInt64MoodResult *busy = [TimelineInt64MoodResult failureWithError:TimelineMoodBusy];
+    CHECK([[timeline repeat:step error:&error] isEqualToArray:@[step, step]] && [[timeline repeat:busy error:&error] isEqualToArray:@[busy, busy]]);
+    CHECK([[timeline repeat:nil error:&error] isEqualToArray:@[]] && error == nil);
+
     TimelineInt32MoodResult *picked = nil;
     CHECK([timeline pick:[TimelineInt32MoodResult successWithValue:3] result:&picked error:&error] && [picked isEqual:[TimelineInt32MoodResult successWithValue:6]]);
     CHECK([timeline pick:history[1] result:&picked error:&error] && [picked isEqual:history[1]]);

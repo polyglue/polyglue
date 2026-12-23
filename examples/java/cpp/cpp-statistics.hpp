@@ -87,6 +87,14 @@ class CppStatistics final : public Statistics {
         return Verdict{points, note, std::move(verdict.history), std::move(verdict.pending)};
     }
 
+    std::vector<polyglue::Result<std::int64_t, Decline>> repeat(std::optional<polyglue::Result<std::int64_t, Decline>> step) override {
+        if (!step.has_value()) {
+            return {};
+        }
+
+        return {*step, *step};
+    }
+
     std::optional<polyglue::Result<std::int32_t, Decline>> pick(std::optional<polyglue::Result<std::int32_t, Decline>> score) override {
         if (!score.has_value() || !score->isSuccess()) {
             return score;

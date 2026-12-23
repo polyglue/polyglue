@@ -164,6 +164,14 @@ class CppShelter final : public Shelter {
         return Verdict{points, note, std::move(verdict.history), std::move(verdict.pending)};
     }
 
+    std::vector<polyglue::Result<int64_t, Refusal>> repeat(std::optional<polyglue::Result<int64_t, Refusal>> step) override {
+        if (!step.has_value()) {
+            return {};
+        }
+
+        return {*step, *step};
+    }
+
     std::optional<polyglue::Result<int32_t, Refusal>> pick(std::optional<polyglue::Result<int32_t, Refusal>> score) override {
         if (!score.has_value() || !score->isSuccess()) {
             return score;

@@ -221,6 +221,9 @@ interface Shelter +cpp {
     tally(names: Page<string>): int32;
     reverse(agenda: Agenda): Agenda;
     review(verdict: Verdict): Verdict;
+
+    /// Repeats a step twice, or returns no steps for an absent one. This result type appears only inside an optional and a list.
+    repeat(step: optional<Result<int64, Refusal>>): list<Result<int64, Refusal>>;
     pick(score: optional<Result<int32, Refusal>>): optional<Result<int32, Refusal>>;
     settle(done: Result<void, Visit>): string;
     ask(walker: Walker, verdict: Verdict): Verdict;

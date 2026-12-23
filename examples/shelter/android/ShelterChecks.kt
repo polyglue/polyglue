@@ -304,6 +304,7 @@ internal object ShelterChecks {
         val reviewed = shelter.review(verdict)
         check(reviewed.points == PolyGlueResult.Success(5) && reviewed.note == PolyGlueResult.Failure(Visit("ana", 3)) && reviewed.pending == null)
         check(reviewed.history == listOf(PolyGlueResult.Failure(Refusal.FULL), PolyGlueResult.Success(1)))
+        check(shelter.repeat(PolyGlueResult.Success(1L shl 40)) == List(2) { PolyGlueResult.Success(1L shl 40) } && shelter.repeat(PolyGlueResult.Failure(Refusal.FULL)).first() == PolyGlueResult.Failure(Refusal.FULL) && shelter.repeat(null).isEmpty())
         check(shelter.pick(PolyGlueResult.Success(3)) == PolyGlueResult.Success(6) && shelter.pick(PolyGlueResult.Failure(Refusal.CLOSED)) == PolyGlueResult.Failure(Refusal.CLOSED) && shelter.pick(null) == null)
         check(shelter.settle(PolyGlueResult.Success(Unit)) == "done" && shelter.settle(PolyGlueResult.Failure(Visit("lia", 1))) == "lia")
         val asked = shelter.ask(KotlinWalker(), verdict)

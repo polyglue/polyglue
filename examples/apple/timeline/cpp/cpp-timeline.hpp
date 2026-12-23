@@ -344,6 +344,14 @@ class CppTimeline final : public Timeline {
         return Verdict{points, note, std::move(verdict.history), std::move(verdict.pending)};
     }
 
+    std::vector<polyglue::Result<int64_t, Mood>> repeat(std::optional<polyglue::Result<int64_t, Mood>> step) override {
+        if (!step.has_value()) {
+            return {};
+        }
+
+        return {*step, *step};
+    }
+
     std::optional<polyglue::Result<int32_t, Mood>> pick(std::optional<polyglue::Result<int32_t, Mood>> score) override {
         if (!score.has_value() || !score->isSuccess()) {
             return score;

@@ -132,6 +132,9 @@ interface Timeline +cpp {
     notify(attendee: Attendee, reply: Reply): int32;
     consult(attendee: Attendee, agenda: Agenda): Agenda;
     review(verdict: Verdict): Verdict;
+
+    /// Repeats a step twice, or returns no steps for an absent one. This result type appears only inside an optional and a list.
+    repeat(step: optional<Result<int64, Mood>>): list<Result<int64, Mood>>;
     pick(score: optional<Result<int32, Mood>>): optional<Result<int32, Mood>>;
     settle(done: Result<void, Person>): string;
     ask(attendee: Attendee, verdict: Verdict): Verdict;

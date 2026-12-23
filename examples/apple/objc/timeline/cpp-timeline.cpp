@@ -191,6 +191,14 @@ Verdict CppTimeline::review(Verdict verdict) {
     return Verdict{points, note, std::move(verdict.history), std::move(verdict.pending)};
 }
 
+std::vector<::polyglue::Result<int64_t, Mood>> CppTimeline::repeat(std::optional<::polyglue::Result<int64_t, Mood>> step) {
+    if (!step.has_value()) {
+        return {};
+    }
+
+    return {*step, *step};
+}
+
 std::optional<::polyglue::Result<int32_t, Mood>> CppTimeline::pick(std::optional<::polyglue::Result<int32_t, Mood>> score) {
     if (!score.has_value() || !score->isSuccess()) {
         return score;

@@ -432,6 +432,11 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     # C++ declares every generic record a module defines, so this module and the modules that import it can specialize it.
     declarations = {templates[identity]: tuple(parameter.name for parameter in body.parameters) for identity, body in generics.items()}
 
+    # A result that only an optional or a list holds has the same codecs as one an operation or a field names.
+    for layout in layouts.values():
+        if isinstance(layout, NativeType) and layout.result_arguments:
+            results.setdefault(layout.c_name, layout)
+
     final_aliases = tuple(replace(alias, type=types[alias.type.identity]) for alias in aliases)
     constant_fields = tuple(constant for _, constant in lowered_constants)
     guard = prefix.upper() + "_NATIVE"

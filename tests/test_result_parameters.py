@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from native_headers import read_header
 
 from polyglue.compiler import Compiler
@@ -95,3 +96,12 @@ def test_kotlin_and_java_pass_results_inside_records_and_lists(tmp_path):
     assert glue.index("class WordBridge {") < glue.index("static ::polyglue::Status readOutcomesResult6StringFault([[maybe_unused]] const std::uint64_t* words")
     assert "PolyGlueCodecs.writeOutcomesResult5Int32Fault(value.points(), words, offset + 0);" in codecs
     assert "static polyglue.support.PolyGlueResult<java.lang.Integer, Fault> readOutcomesResult5Int32Fault(long[] words, int offset) {" in codecs
+
+
+# A result that only an optional or a list holds needs the same conversions as one an operation names, so every target finds it in the plan once.
+@pytest.mark.parametrize("target", ("c", "cpp", "swift", "objc", "kotlin", "java", "dart", "wasm", "python", "csharp"))
+def test_a_result_only_an_optional_or_a_list_holds_joins_the_plan(tmp_path, target):
+    config = write_module(tmp_path, "enum Fault { Bad = 1, } record Verdict { pending: optional<Result<void, Fault>>; note: Result<string, Fault>; } interface Judge +cpp { repeat(step: Result<bool, Fault>): list<Result<int64, Fault>>; note(): Result<string, Fault>; }")
+    results = [result.c_name for result in Compiler.from_file(config).validate(target).results]
+
+    assert sorted(results) == ["outcomes_result_4_bool_fault", "outcomes_result_4_void_fault", "outcomes_result_5_int64_fault", "outcomes_result_6_string_fault"]

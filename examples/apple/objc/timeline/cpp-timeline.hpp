@@ -39,6 +39,7 @@ class CppTimeline final : public Timeline::Provider {
     Agenda reverse(Agenda agenda) override;
     Agenda consult(std::shared_ptr<Guest> guest, Agenda agenda) override;
     Verdict review(Verdict verdict) override;
+    std::vector<::polyglue::Result<int64_t, Mood>> repeat(std::optional<::polyglue::Result<int64_t, Mood>> step) override;
     std::optional<::polyglue::Result<int32_t, Mood>> pick(std::optional<::polyglue::Result<int32_t, Mood>> score) override;
     std::string settle(::polyglue::Result<void, Point> done) override;
     Verdict ask(std::shared_ptr<Guest> guest, Verdict verdict) override;

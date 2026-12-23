@@ -187,6 +187,11 @@ struct TimelineCheck {
             preconditionFailure("A list of results keeps every outcome")
         }
 
+        let steps = try timeline.repeat(step: .success(1 << 40))
+        guard steps.count == 2, case .success(1 << 40) = steps[1], case .failure(.busy)? = try timeline.repeat(step: .failure(.busy)).first, try timeline.repeat(step: nil).isEmpty else {
+            preconditionFailure("A result that only an optional and a list hold crosses both ways")
+        }
+
         guard case .success(6)? = try timeline.pick(score: .success(3)), case .failure(.calm)? = try timeline.pick(score: .failure(.calm)), try timeline.pick(score: nil) == nil else {
             preconditionFailure("An optional result crosses both ways")
         }
