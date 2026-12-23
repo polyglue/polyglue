@@ -12,6 +12,7 @@ class NativeSlot:
     getter: Callable[[], object]
     setter: Callable[[object], None]
     clearer: Callable[[], None]
+    notifier: Callable[[], None]
     checker: Callable[[], bool]
     observer: Callable[[Callable[[], None]], tuple[int, Token]]
 
@@ -23,6 +24,9 @@ class NativeSlot:
 
     def clear(self) -> None:
         self.clearer()
+
+    def notify(self) -> None:
+        self.notifier()
 
     def contains(self) -> bool:
         return self.checker()

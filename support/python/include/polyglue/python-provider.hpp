@@ -10,6 +10,7 @@
 #include <new>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/python-gil.hpp>
+#include <polyglue/python-host.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-job.hpp>
 #include <polyglue/python-ref.hpp>
@@ -116,8 +117,8 @@ class Provider {
 
     template <typename Table, typename Bind>
     static abi::Status bind(PyObject* dispatcher, const Table& table, Bind bindNative, abi::Token* owner) noexcept {
-        abi::Token context{};
-        const auto opened = polyglue_runtime_context(&context, nullptr);
+        abi::Token scope{};
+        const auto opened = Host::scope(scope);
 
         if (opened != Status::Ok) {
             return opened;
@@ -130,7 +131,7 @@ class Provider {
         }
 
         Py_INCREF(dispatcher);
-        const auto status = bindNative(context, &table, provider, Provider::destroy, owner);
+        const auto status = bindNative(scope, &table, provider, Provider::destroy, owner);
 
         if (status != Status::Ok) {
             Py_DECREF(dispatcher);

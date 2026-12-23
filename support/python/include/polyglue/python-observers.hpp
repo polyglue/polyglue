@@ -5,6 +5,7 @@
 #include <polyglue/service.h>
 
 #include <polyglue/python-gil.hpp>
+#include <polyglue/python-host.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-words.hpp>
 #include <polyglue/status.hpp>
@@ -20,17 +21,17 @@ class Observers {
             return nullptr;
         }
 
-        abi::Token context{};
+        abi::Token scope{};
         abi::Token observation{};
-        auto status = polyglue_runtime_context(&context, nullptr);
+        const auto opened = Host::scope(scope);
 
-        if (status != Status::Ok) {
-            return Observers::tokenResult(status, observation);
+        if (opened != Status::Ok) {
+            return Observers::tokenResult(opened, observation);
         }
 
         Py_INCREF(callback);
         abi::Notification notification{callback, Observers::signal, Observers::forget};
-        status = polyglue_service_observe(context, key, &notification, &observation, nullptr);
+        const auto status = polyglue_service_observe(scope, key, &notification, &observation, nullptr);
 
         if (status != Status::Ok) {
             Py_DECREF(callback);

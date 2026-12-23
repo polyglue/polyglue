@@ -259,7 +259,11 @@ class Module {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_service_set({{ interface.c_name }}_service_key(), owner, nullptr));
+        // The observers of the slot run during the change and may wait for another thread that runs Python.
+        auto* saved = PyEval_SaveThread();
+        const auto status = polyglue_service_set({{ interface.c_name }}_service_key(), owner, nullptr);
+        PyEval_RestoreThread(saved);
+        return PyLong_FromUnsignedLong(status);
     }
 
     static PyObject* {{ ("service_get_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
@@ -269,7 +273,17 @@ class Module {
     }
 
     static PyObject* {{ ("service_clear_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
-        return PyLong_FromUnsignedLong(polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr));
+        auto* saved = PyEval_SaveThread();
+        const auto status = polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr);
+        PyEval_RestoreThread(saved);
+        return PyLong_FromUnsignedLong(status);
+    }
+
+    static PyObject* {{ ("service_notify_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
+        auto* saved = PyEval_SaveThread();
+        const auto status = polyglue_service_notify({{ interface.c_name }}_service_key(), nullptr);
+        PyEval_RestoreThread(saved);
+        return PyLong_FromUnsignedLong(status);
     }
 
     static PyObject* {{ ("service_observe_" ~ interface.c_name) | camel }}(PyObject*, PyObject* callback) noexcept {
@@ -472,6 +486,7 @@ class Module {
         {"{{ "service_put_" ~ interface.c_name }}", Module::{{ ("service_put_" ~ interface.c_name) | camel }}, METH_O, nullptr},
         {"{{ "service_get_" ~ interface.c_name }}", Module::{{ ("service_get_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
         {"{{ "service_clear_" ~ interface.c_name }}", Module::{{ ("service_clear_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
+        {"{{ "service_notify_" ~ interface.c_name }}", Module::{{ ("service_notify_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
         {"{{ "service_contains_" ~ interface.c_name }}", Module::{{ ("service_contains_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
         {"{{ "service_observe_" ~ interface.c_name }}", Module::{{ ("service_observe_" ~ interface.c_name) | camel }}, METH_O, nullptr},
 {% endif %}

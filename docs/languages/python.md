@@ -177,6 +177,22 @@ observation.release()
 
 The collector closes the observation when nothing refers to it. `release()` closes it at once, which is useful when the function must stop before the object is collected. `examples/python/check.py` checks it.
 
+`notify` tells every observer, in every language, that the data of the service changed. The slot keeps its implementation.
+
+🐍 **Python · Notify the Observers of the Store**
+
+```python
+ServiceRegistry.notify(Store)
+```
+
+`close` detaches Python from the app binary. It clears the services Python set, ends its observations and waits until native code has released every Python object. The number is the longest wait in milliseconds. Most programs never call it, because the process ends. [Detach a Language](../threading.md#-detach-a-language) explains when to use it.
+
+🐍 **Python · Detach Python**
+
+```python
+ServiceRegistry.close(5_000)
+```
+
 ## 🗂️ Create a Service on First Use
 
 Name your Python class in the IDL with its module path, and PolyGlue creates it the first time any language calls the service. You never call `set` for it.

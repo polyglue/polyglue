@@ -186,14 +186,20 @@ ServiceRegistry.close(5_000);
 
 A plugin host that loads the app in a class loader of its own calls it before it drops that class loader. The JVM can then unload the classes of the app once nothing else refers to them, and a new class loader can load the app again. An Android activity does not detach anything: when Android recreates it, the services of the app stay, and the activity sets and clears only its own.
 
+🐍 **Python · Detach Python**
+
+```python
+ServiceRegistry.close(5_000)
+```
+
 🎯 **Dart · Detach the Isolate**
 
 ```dart
 await PolyGlue.close();
 ```
 
-- 🧵 **It waits on the calling thread.** In Swift, Objective-C, Kotlin and Java, the call blocks for at most the time you give, so call it from a worker thread and never from the UI thread. Dart waits without blocking its event loop.
-- ⌛ **When the time runs out.** The call fails with `DrainPending`, because native code still holds one of your objects. New services and objects of that language fail with `ClosedAttachment` until you call close again and it finishes.
-- 🔁 **Attach again.** In Swift, Objective-C, Kotlin and Java, the next service you set after a finished close attaches the language again. A Dart isolate does not attach again, so use a new isolate.
+- 🧵 **It waits on the calling thread.** In Swift, Objective-C, Kotlin, Java and Python, the call blocks for at most the time you give, so call it from a worker thread and never from the UI thread. In a Python event loop, use `await asyncio.to_thread(ServiceRegistry.close, 5_000)`, so the loop can finish its work. Dart waits without blocking its event loop.
+- ⌛ **When the time runs out.** The call fails with `DrainPending`, which Python names `DRAIN_PENDING`, because native code still holds one of your objects. New services and objects of that language fail with `ClosedAttachment`, or `CLOSED_ATTACHMENT` in Python, until you call close again and it finishes.
+- 🔁 **Attach again.** In Swift, Objective-C, Kotlin, Java and Python, the next service you set after a finished close attaches the language again. A Dart isolate does not attach again, so use a new isolate.
 - 🤝 **Kotlin and Java leave together**, because they share one JVM. Swift and Objective-C leave separately.
-- 📌 **The other languages stay attached.** C, C++, JavaScript, Python and C# clear their own services with `clear` when they no longer offer them.
+- 📌 **The other languages stay attached.** C, C++, JavaScript and C# clear their own services with `clear` when they no longer offer them.

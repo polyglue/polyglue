@@ -591,12 +591,16 @@ def polyglue_service_clear_{{ interface.c_name }}() -> None:
     polyglue_error.PolyGlueError.check(polyglue_native().{{ "service_clear_" ~ interface.c_name }}())
 
 
+def polyglue_service_notify_{{ interface.c_name }}() -> None:
+    polyglue_error.PolyGlueError.check(polyglue_native().{{ "service_notify_" ~ interface.c_name }}())
+
+
 def polyglue_service_contains_{{ interface.c_name }}() -> bool:
     status, present = polyglue_native().{{ "service_contains_" ~ interface.c_name }}()
     polyglue_error.PolyGlueError.check(status)
     return present
 
 
-{{ interface.cpp_name }}.polyglue_service = polyglue_native_slot.NativeSlot(polyglue_service_get_{{ interface.c_name }}, polyglue_service_set_{{ interface.c_name }}, polyglue_service_clear_{{ interface.c_name }}, polyglue_service_contains_{{ interface.c_name }}, lambda callback: polyglue_native().{{ "service_observe_" ~ interface.c_name }}(callback))
+{{ interface.cpp_name }}.polyglue_service = polyglue_native_slot.NativeSlot(polyglue_service_get_{{ interface.c_name }}, polyglue_service_set_{{ interface.c_name }}, polyglue_service_clear_{{ interface.c_name }}, polyglue_service_notify_{{ interface.c_name }}, polyglue_service_contains_{{ interface.c_name }}, lambda callback: polyglue_native().{{ "service_observe_" ~ interface.c_name }}(callback))
 {% endif %}
 {% endfor %}

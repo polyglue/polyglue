@@ -53,6 +53,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "class Studio(polyglue_reference.NativeReference):" in bindings
     assert '    @staticmethod\n    def create(prefix: str) -> "Studio":' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
+    assert "polyglue_service_notify_atelier_store" in bindings and "polyglue_service_notify(atelier_store_service_key(), nullptr)" in extension
     assert "    async def hold(self, token: polyglue_cancellation_token.CancellationToken) -> str:" in bindings
     assert '    def fire(self, count: int) -> "polyglue_stream.PolyGlueStream[Point]":' in bindings
     assert "    def invert(self, photo: polyglue_data.PolyGlueData) -> None:" in bindings

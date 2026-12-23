@@ -249,6 +249,37 @@ class AtelierChecks:
         ServiceRegistry.clear(Store)
         Check.require(not ServiceRegistry.contains(Store), "Clearing empties the slot")
 
+    # Closing detaches Python alone. The C++ store stays in its slot, and the next implementation attaches Python again.
+    @staticmethod
+    def detached() -> None:
+        signals: list[None] = []
+        observation = ServiceRegistry.observe(Store, lambda: signals.append(None))
+        before = len(signals)
+        ServiceRegistry.notify(Store)
+        Check.require(len(signals) > before, "Notifying signals the observer")
+
+        ServiceRegistry.set(Store, PythonStore())
+        guest = PythonGuest(None)
+        studio = Studio.create("Hi ")
+        kept = studio.remember(guest)
+        Check.fails(PolyGlueStatus.DRAIN_PENDING, lambda: ServiceRegistry.close(10), "Python cannot detach while native code holds its guest")
+        Check.require(not ServiceRegistry.contains(Store), "Detaching clears the Python store")
+        kept.release()
+        studio.release()
+        gc.collect()
+        ServiceRegistry.close(10_000)
+        observation.release()
+
+        count = len(signals)
+        ServiceRegistry.set(Store, Studio.store())
+        ServiceRegistry.close(10_000)
+        Check.require(ServiceRegistry.contains(Store) and len(signals) == count, "The C++ store stays, and the closed observation is silent")
+        python_store = PythonStore()
+        ServiceRegistry.set(Store, python_store)
+        python_store.put("cake", 4)
+        Check.require(Studio.total("cake") == 4, "The next implementation attaches Python again")
+        ServiceRegistry.clear(Store)
+
     # The IDL names the Python printer, so the first call from C++ creates it once, before any Python code touched its service.
     @staticmethod
     def created() -> None:
@@ -1095,6 +1126,9 @@ class AtelierChecks:
         AtelierChecks.buffers()
         CameraChecks.run()
         SubscriptionsChecks.run()
+        # The studio still holds the guest of an earlier check.
+        studio.release()
+        AtelierChecks.detached()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 
