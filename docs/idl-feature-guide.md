@@ -1657,11 +1657,13 @@ response = await client.fetch("https://example.com")
 🟪 **C# · Fetch a Page**
 
 ```csharp
+using HttpClient = Example.Shop.HttpClient;
+
 var client = HttpClient.Shared();
 var response = await client.FetchAsync("https://example.com");
 ```
 
-`FetchAsync` takes an optional `CancellationToken`.
+`FetchAsync` takes an optional `CancellationToken`. A new .NET project already imports `System.Net.Http`, which has an `HttpClient` of its own, so the `using` line says that the name means the one of the shop.
 
 ## 🔁 Implement an Async Operation
 
@@ -1671,7 +1673,7 @@ Any language can implement an async operation too. Here the shop asks the delive
 
 ```idl
 /// Asks the delivery company when an order arrives.
-interface DeliveryEstimator +cpp +c +swift +objc +kotlin +java +dart +js +python {
+interface DeliveryEstimator +cpp +c +swift +objc +kotlin +java +dart +js +python +csharp {
     async estimate(): string;
 }
 ```
@@ -3379,48 +3381,59 @@ class CppOrderFeed final : public shop::OrderFeed {
 };
 ```
 
-C, Kotlin, Java, Swift, Objective-C, Dart, C#, JS/TS and Python can implement a stream too. Each returns its own lazy sequence, and PolyGlue reads it only as the reader asks for items. When the reader stops early, the sequence stops too.
+Any language can implement a stream too. Here the warehouse reports the number of each order it packs, and whichever language runs the packing screen puts its `Warehouse` in the service slot.
 
-⚙️ **C · Implement the Order Feed**
+📄 **IDL · Describe the Warehouse**
+
+```idl
+/// Reports each order the warehouse packs.
+interface Warehouse +cpp +c +swift +objc +kotlin +java +dart +js +python +csharp {
+    packed(count: int32): Stream<int32>;
+}
+```
+
+Each language returns its own lazy sequence, and PolyGlue reads it only as the reader asks for items. When the reader stops early, the sequence stops too.
+
+⚙️ **C · Implement the Warehouse**
 
 ```c
-static polyglue_token feedProducer = POLYGLUE_TOKEN_INIT;
-static int32_t feedRemaining = 0;
+static polyglue_token packedProducer = POLYGLUE_TOKEN_INIT;
+static int32_t packedRemaining = 0;
 
-static polyglue_status POLYGLUE_CALL updates(void *cookie, int32_t count, shop_order_feed_updates_submit submit, void *resultCookie, polyglue_error_details **details) {
+static polyglue_status POLYGLUE_CALL packed(void *cookie, int32_t count, shop_warehouse_packed_submit submit, void *resultCookie, polyglue_error_details **details) {
     const polyglue_token *context = cookie;
     polyglue_token source = POLYGLUE_TOKEN_INIT;
     (void)details;
-    const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &feedProducer, &source, NULL);
+    const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &packedProducer, &source, NULL);
 
     if (status != POLYGLUE_OK) {
         return status;
     }
 
-    feedRemaining = count;
+    packedRemaining = count;
     return submit(resultCookie, source);
 }
 
-static void send_next_update(void) {
-    if (feedRemaining == 0) {
-        polyglue_stream_end(feedProducer, POLYGLUE_OK, NULL);
-        polyglue_stream_release(feedProducer, NULL);
+static void send_next_order(void) {
+    if (packedRemaining == 0) {
+        polyglue_stream_end(packedProducer, POLYGLUE_OK, NULL);
+        polyglue_stream_release(packedProducer, NULL);
         return;
     }
 
-    if (shop_stream_int32_offer(feedProducer, feedRemaining) == POLYGLUE_OK) {
-        feedRemaining -= 1;
+    if (shop_stream_int32_offer(packedProducer, packedRemaining) == POLYGLUE_OK) {
+        packedRemaining -= 1;
     }
 }
 ```
 
-C keeps the producer and offers each update once the reader asks for more. `shop_stream_int32_offer` returns `POLYGLUE_NOT_READY` while the reader has not asked, and the producer keeps the item.
+C keeps the producer and offers each order once the reader asks for more. `shop_stream_int32_offer` returns `POLYGLUE_NOT_READY` while the reader has not asked, and the producer keeps the item.
 
-🤖 **Kotlin · Implement the Order Feed**
+🤖 **Kotlin · Implement the Warehouse**
 
 ```kotlin
-class KotlinOrderFeed : OrderFeed {
-    override fun updates(count: Int): Flow<Int> = flow {
+class KotlinWarehouse : Warehouse {
+    override fun packed(count: Int): Flow<Int> = flow {
         for (index in 0 until count) {
             emit(index)
         }
@@ -3428,11 +3441,11 @@ class KotlinOrderFeed : OrderFeed {
 }
 ```
 
-🍎 **Swift · Implement the Order Feed**
+🍎 **Swift · Implement the Warehouse**
 
 ```swift
-final class SwiftOrderFeed: OrderFeed, Sendable {
-    func updates(count: Int32) throws -> PolyGlueStream<Int32> {
+final class SwiftWarehouse: Warehouse, Sendable {
+    func packed(count: Int32) throws -> PolyGlueStream<Int32> {
         PolyGlueStream(AsyncStream { continuation in
             for index in 0..<count { continuation.yield(index) }
             continuation.finish()
@@ -3441,12 +3454,12 @@ final class SwiftOrderFeed: OrderFeed, Sendable {
 }
 ```
 
-🟪 **C# · Implement the Order Feed**
+🟪 **C# · Implement the Warehouse**
 
 ```csharp
-public sealed class CSharpOrderFeed : IOrderFeed
+public sealed class CSharpWarehouse : Warehouse
 {
-    public async IAsyncEnumerable<int> Updates(int count)
+    public async IAsyncEnumerable<int> Packed(int count)
     {
         for (var index = 0; index < count; index++)
         {
@@ -3457,11 +3470,11 @@ public sealed class CSharpOrderFeed : IOrderFeed
 }
 ```
 
-🟨 **TypeScript · Implement the Order Feed**
+🟨 **TypeScript · Implement the Warehouse**
 
 ```ts
-const feed = {
-  async *updates(count: number) {
+const warehouse = {
+  async *packed(count: number) {
     for (let index = 0; index < count; index += 1) {
       yield index;
     }
@@ -3469,21 +3482,21 @@ const feed = {
 };
 ```
 
-🐍 **Python · Implement the Order Feed**
+🐍 **Python · Implement the Warehouse**
 
 ```python
-class PythonOrderFeed(OrderFeed):
-    async def updates(self, count: int) -> AsyncIterator[int]:
+class PythonWarehouse(Warehouse):
+    async def packed(self, count: int) -> AsyncIterator[int]:
         for index in range(count):
             yield index
 ```
 
-☕ **Java · Implement the Order Feed**
+☕ **Java · Implement the Warehouse**
 
 ```java
-public final class JavaOrderFeed implements OrderFeed {
+public final class JavaWarehouse implements Warehouse {
     @Override
-    public Flow.Publisher<Integer> updates(int count) {
+    public Flow.Publisher<Integer> packed(int count) {
         return new CountingPublisher<>(count, index -> (int) index, null);
     }
 }
@@ -3491,10 +3504,10 @@ public final class JavaOrderFeed implements OrderFeed {
 
 Java returns any `Flow.Publisher`. `CountingPublisher` here is a small publisher from [examples/java](../examples/java) that publishes items as they are requested.
 
-🅾️ **Objective-C · Implement the Order Feed**
+🅾️ **Objective-C · Implement the Warehouse**
 
 ```objc
-- (nullable PolyGlueObjcStream<NSNumber *> *)updates:(int32_t)count error:(NSError **)error {
+- (nullable PolyGlueObjcStream<NSNumber *> *)packed:(int32_t)count error:(NSError **)error {
     __block int32_t next = 0;
 
     return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(NSNumber *, NSError *)) {
@@ -3505,19 +3518,18 @@ Java returns any `Flow.Publisher`. `CountingPublisher` here is a small publisher
 
 Objective-C builds the stream from a producer block. PolyGlue runs the block once for each item it needs, and the block calls `deliver` with the item, with `nil` to end the stream, or with an error to fail it. This code comes from [examples/apple/objc/tasks](../examples/apple/objc/tasks).
 
-🎯 **Dart · Implement the Order Feed**
+🎯 **Dart · Implement the Warehouse**
 
 ```dart
-final class DartOrderFeed implements OrderFeed {
+final class DartWarehouse implements Warehouse {
   @override
-  Stream<int> updates(int count) async* {
+  Stream<int> packed(int count) async* {
     for (var index = 0; index < count; ++index) {
       yield index;
     }
   }
 }
 ```
-
 
 🟦 **C++ · Read the Order Updates**
 
@@ -3673,7 +3685,6 @@ await foreach (var update in OrderFeed.Create().Updates(3))
 A C# stream is an `IAsyncEnumerable<T>` that asks for one item at a time. Leaving the loop early, or cancelling the token you pass with `WithCancellation`, also stops the producer.
 
 Keep the object that produces the stream alive while you read it, as `feed` does here.
-
 
 ## 🧱 Buffers
 

@@ -484,12 +484,14 @@ Only genuinely async operations get the `Async` suffix. Each one takes an option
 🟪 **C# · Fetch a Page**
 
 ```csharp
-using Example.Network;
+using HttpClient = Example.Network.HttpClient;
 
 var client = HttpClient.Shared();
 var response = await client.FetchAsync("https://example.com");
 Console.WriteLine($"{response.Status} {response.Body}");
 ```
+
+A new .NET project already imports `System.Net.Http`, which has an `HttpClient` of its own. The `using` line says that the name means the one of your module.
 
 ## 📦 Service slots
 

@@ -411,7 +411,7 @@ The architecture is `arm`, `arm64` or `x64`. A missing file stops the Flutter bu
 import 'package:shop_flutter/shop_flutter.dart';
 
 final cart = Cart.create();
-cart.add(const Product(name: 'Coffee'));
+cart.add(Product('apple', 'Apple', BigInt.from(120)), 3);
 ```
 
 The app reaches its own exports of the same library through `PolyGlue.library`, as in [main.dart](../../examples/flutter/login/lib/main.dart).
@@ -727,8 +727,8 @@ interface Catalog +cpp {
 
 ```dart
 final catalog = Catalog.create();
-final availabilities = catalog.availabilities([Availability.Pending, Availability.Active]);
-final grants = catalog.grants([Sharing.Read, Sharing.Write | Sharing.Remote]);
+final availabilities = catalog.availabilities([Availability.Busy, Availability.Idle]);
+final grants = catalog.grants([Sharing.Read, Sharing.Read | Sharing.Write]);
 ```
 
 Lists of records, variants, optionals and other lists work too. Each list crosses as one packed value, and every element goes through its own record or variant conversion. This comes from [studio_check.dart](../../examples/dart/studio/studio_check.dart).
@@ -2168,6 +2168,7 @@ record Crowd {
 🎯 **Dart · Regroup a Crowd**
 
 ```dart
+final backup = Darkroom.weaken(keeper);
 final crowd = Crowd([weak, backup], {'attic': weak}, Result.success(backup));
 final regrouped = keeper.regroup(crowd);
 final first = regrouped.members.first.lock();

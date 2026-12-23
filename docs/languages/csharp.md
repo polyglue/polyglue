@@ -262,6 +262,15 @@ C++ may call it from any thread. An exception you throw reaches the caller as `P
 
 Every interface also has one process-wide service slot, shared with every language. Use it when you want one instance for the whole app:
 
+🟪 **C# · Implement the Clock**
+
+```csharp
+public sealed class FixedClock(long now) : Clock
+{
+    public long Now() => now;
+}
+```
+
 🟪 **C# · Set, Get and Clear the Clock Service**
 
 ```csharp
@@ -365,8 +374,12 @@ interface HttpClient +cpp {
 🟪 **C# · Fetch a Page With the Shared Client**
 
 ```csharp
+using HttpClient = Books.HttpClient;
+
 var response = await HttpClient.Shared().FetchAsync("https://example.com");
 ```
+
+A new .NET project already imports `System.Net.Http`, which has an `HttpClient` of its own. The `using` line says that the name means the one of your module.
 
 [Program.cs](../../examples/csharp/app/Program.cs) checks `Create()` and `Shared()` on the C++ bank.
 
@@ -444,7 +457,7 @@ interface Exchange +csharp {
 🟪 **C# · Seat Two Tellers**
 
 ```csharp
-var booth = await ticker.SeatAsync([new Booth(ana, 1), new Booth(bia, 2)]);
+var booth = await ticker.SeatAsync([new Booth(new CSharpTeller(), 1), new Booth(new CSharpTeller(), 2)]);
 ```
 
 🟪 **C# · Staff a Booth With a Task**
@@ -656,6 +669,10 @@ interface Exchange {
 🟪 **C# · Return and Keep Caption Delegates Inside Values**
 
 ```csharp
+private Envelope? sealedEnvelope;
+
+private Caption Titler(string prefix) => title => prefix + title;
+
 public Envelope Envelope(string prefix)
 {
     return new Envelope("csharp", title => prefix + title, title => title + "?");
@@ -709,12 +726,12 @@ interface Exchange {
 ```csharp
 public Seal SealOf(string prefix)
 {
-    return new Seal.Captioned(Titler(prefix));
+    return new Seal.Captioned(title => prefix + title);
 }
 
 public IReadOnlyDictionary<string, Caption> Boards(IReadOnlyList<string> prefixes)
 {
-    return prefixes.ToDictionary(prefix => prefix, Titler);
+    return prefixes.ToDictionary(prefix => prefix, prefix => (Caption)(title => prefix + title));
 }
 ```
 
@@ -777,7 +794,7 @@ interface Ticker +cpp {
 
 ```csharp
 var pacing = await ticker.PacingAsync(2);
-Expect.True(pacing(1, 3) && !pacing(2, 3), "The pace stops at the total");
+Console.WriteLine(pacing(1, 3));
 ```
 
 🟪 **C# · Complete With a Progress Callback**
@@ -915,7 +932,7 @@ private static async IAsyncEnumerable<Attachment> Clippings(int count)
 ```csharp
 await foreach (var print in ticker.Prints())
 {
-    prints.Add(print);
+    Console.WriteLine($"{print.Title} has {print.Image.ToArray().Length} bytes");
 }
 ```
 
@@ -987,7 +1004,7 @@ The collector releases the bytes when nothing uses the `PolyGlueData`. Call `Dis
 🟪 **C# · Free the Buffer at the End of a Block**
 
 ```csharp
-using var receipt = PolyGlueData.Copy(image);
+using var receipt = PolyGlueData.Copy([1, 2, 3, 250]);
 scanner.Invert(receipt);
 ```
 
@@ -1098,9 +1115,11 @@ var locked = sighted.Target.Lock();
 🟪 **C# · Receive and Return Weak Scanners in an Implementation**
 
 ```csharp
+private PolyGlueWeakRef<Scanner>? noticed;
+
 public PolyGlueWeakRef<Scanner> Notice(PolyGlueWeakRef<Scanner> scanner)
 {
-    Noticed = scanner;
+    noticed = scanner;
     return scanner;
 }
 
@@ -1167,6 +1186,7 @@ record Crowd {
 
 ```csharp
 var named = new Dictionary<string, PolyGlueWeakRef<Scanner>> { ["attic"] = weak };
+var backup = Scanner.Weaken(keeper);
 var crowd = new Crowd([weak, backup], named, PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(backup));
 var regrouped = keeper.Regroup(crowd);
 var first = regrouped.Members[0].Lock();
@@ -1193,7 +1213,7 @@ interface Spotter +csharp {
 public async Task<Crowd> RegroupLaterAsync(PolyGlueWeakRef<Scanner> lead, Crowd crowd, CancellationToken cancellationToken)
 {
     await Task.Yield();
-    return new Crowd(Line(crowd.Members), crowd.Rooms, PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(lead));
+    return new Crowd(crowd.Members.Reverse().ToList(), crowd.Rooms, PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(lead));
 }
 ```
 

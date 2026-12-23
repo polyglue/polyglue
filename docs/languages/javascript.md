@@ -492,7 +492,7 @@ const current: Availability = store.availability(Availability.Busy);
 const parsed: Availability = Availability.fromRawValue(1);
 ```
 
-Use `fromRawValue` to turn a plain number into a `Availability`. An unknown value throws a `RangeError`.
+Use `fromRawValue` to turn a plain number into an `Availability`. An unknown value throws a `RangeError`.
 
 ### 🚩 Flags
 
@@ -1148,22 +1148,24 @@ interface Sealer {
 🟨 **JavaScript · Return and Keep Label Functions Inside Values**
 
 ```js
+let sealed = null;
+
 const sealer = {
-    envelope: (prefix) => new api.Envelope("js", (text) => prefix + text, { spare: (text) => `${text}?` }),
+    envelope: (prefix) => new Envelope("js", (text) => prefix + text, { spare: (text) => `${text}?` }),
     seal: (kept) => {
         sealed = kept;
         return kept.label("w");
     },
     reseal: (text) => (sealed === null ? "" : sealed.label(text)),
     labels: (prefixes) => prefixes.map((prefix) => (text) => prefix + text),
-    attempt: (prefix) => (prefix.length > 0 ? { ok: true, value: (text) => prefix + text } : { ok: false, error: api.Refusal.Closed }),
+    attempt: (prefix) => (prefix.length > 0 ? { ok: true, value: (text) => prefix + text } : { ok: false, error: Refusal.Closed }),
 };
 ```
 
 🟨 **JavaScript · Pass an Envelope and Call the Callbacks a Value Holds**
 
 ```js
-postOffice.seal(new api.Envelope("js", (text) => `${text}!`));
+postOffice.seal(new Envelope("js", (text) => `${text}!`));
 const envelope = postOffice.envelope("#");
 const named = envelope.label("x");
 const labels = postOffice.labels(["a", "b"]);
@@ -1263,7 +1265,7 @@ const paced = pacing(1, 3) && !pacing(2, 3);
 ```ts
 const waiter = {
     async pacing(step: number) {
-        await turn();
+        await new Promise((resolve) => setTimeout(resolve, 10));
         return (done: number, total: number) => done + step <= total;
     },
 };
@@ -1556,11 +1558,11 @@ polyglue::WeakRef<Darkroom> recall() override {
 🟨 **JavaScript · Hand C++ a Weak Darkroom**
 
 ```javascript
-const room = api.Darkroom.create();
-const keeper = api.Darkroom.create();
-const weak = api.Darkroom.weaken(room);
+const room = Darkroom.create();
+const keeper = Darkroom.create();
+const weak = Darkroom.weaken(room);
 keeper.remember(weak);
-const sighted = keeper.resight(new api.Sighting("door", weak, { backup: weak }));
+const sighted = keeper.resight(new Sighting("door", weak, { backup: weak }));
 const locked = sighted.target.lock();
 ```
 
@@ -1569,7 +1571,7 @@ const locked = sighted.target.lock();
 ```javascript
 const retoucher = {
     notice: (darkroom) => darkroom,
-    redirect: (darkroom, sighting) => new api.Sighting(`${sighting.name} redirected`, darkroom, { backup: sighting.target }),
+    redirect: (darkroom, sighting) => new Sighting(`${sighting.name} redirected`, darkroom, { backup: sighting.target }),
 };
 ```
 
@@ -1631,7 +1633,8 @@ record Crowd {
 🟨 **JavaScript · Regroup a Crowd**
 
 ```javascript
-const crowd = new api.Crowd([weak, backup], new Map([["attic", weak]]), { ok: true, value: backup });
+const backup = Darkroom.weaken(keeper);
+const crowd = new Crowd([weak, backup], new Map([["attic", weak]]), { ok: true, value: backup });
 const regrouped = keeper.regroup(crowd);
 const first = regrouped.members[0].lock();
 ```
@@ -1655,14 +1658,14 @@ interface Retoucher +js {
 
 ```javascript
 const retoucher = {
-    regroupLater: async (lead, crowd) => new api.Crowd([...crowd.members].reverse(), crowd.rooms, { ok: true, value: lead }),
+    regroupLater: async (lead, crowd) => new Crowd([...crowd.members].reverse(), crowd.rooms, { ok: true, value: lead }),
 };
 ```
 
 🟨 **JavaScript · Await Weak Darkrooms**
 
 ```javascript
-const timer = api.Timer.shared();
+const timer = Timer.shared();
 const noticed = await timer.noticeLater(weak);
 const regrouped = await timer.regroupLater(weak, crowd);
 ```
