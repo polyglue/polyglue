@@ -204,7 +204,7 @@ int main(void) {
     CHECK(archive_stream_page_offer(producer, printed) == POLYGLUE_OK);
     polyglue_data_clear(&scratch);
     CHECK(polyglue_stream_end(producer, POLYGLUE_OK, NULL) == POLYGLUE_OK && polyglue_stream_release(producer, NULL) == POLYGLUE_OK);
-    archive_stream_page_event pageEvent = {0, POLYGLUE_OK, {{0, POLYGLUE_TOKEN_INIT}, {NULL, 0}}, {NULL, NULL}, NULL};
+    archive_stream_page_event pageEvent = {0, POLYGLUE_OK, {{0, POLYGLUE_TOKEN_INIT}, {NULL, 0}}, {NULL, NULL, 0}, NULL};
     uint64_t pageSize = 0;
     CHECK(archive_stream_page_take(subscription, &pageEvent) == POLYGLUE_OK && pageEvent.kind == POLYGLUE_STREAM_ITEM && pageEvent.value.cover.present == 1 && pageEvent.value.chunks.count == 1);
     CHECK(polyglue_data_size(pageEvent.value.cover.value, &pageSize, NULL) == POLYGLUE_OK && pageSize == 4 && polyglue_data_size(pageEvent.value.chunks.items[0], &pageSize, NULL) == POLYGLUE_OK && pageSize == 4);
