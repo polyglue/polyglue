@@ -79,6 +79,22 @@ class CppTrainer final : public Trainer::Provider {
         });
     }
 
+    // Returns the message of the failure that ends a stream whose item Dart cannot pass on.
+    void refusal(std::shared_ptr<Walker> walker, polyglue::Completion<std::string> completion) override {
+        workers.emplace_back([items = walker->oversized(), completion = std::move(completion)]() mutable {
+            auto subscription = items.subscribe();
+
+            try {
+                (void)subscription.next();
+            } catch (const polyglue::RuntimeError& error) {
+                (void)completion.complete(std::string(error.what()));
+                return;
+            }
+
+            (void)completion.complete(std::string("The item arrived"));
+        });
+    }
+
     // Completes at once with a stream that a worker thread fills, so Dart listens to a stream an async operation returns.
     void drills(int32_t count, polyglue::Completion<Drills> completion) override {
         auto [producer, source] = Drills::create(2);

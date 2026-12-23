@@ -36,6 +36,8 @@ interface Walker +dart {
     steps(count: int32): Stream<int64>;
     routes(): Stream<Walk>;
     failing(): Stream<int32>;
+    /// Yields a number that no int32 holds.
+    oversized(): Stream<int32>;
     endless(): Stream<int64>;
     tags(): Stream<Tag>;
     photos(): Stream<DataRef>;
@@ -53,6 +55,8 @@ interface Trainer +cpp {
     async follow(walker: Walker): int64;
     async route(walker: Walker): string;
     async failure(walker: Walker): int32;
+    /// Reads the oversized steps and returns the message that ends them.
+    async refusal(walker: Walker): string;
     async stopEarly(walker: Walker): int64;
     async drills(count: int32): Stream<int64>;
     async badges(count: int32): Stream<Tag>;

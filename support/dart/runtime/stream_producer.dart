@@ -26,6 +26,7 @@ final class _StreamFeed<T> {
   final void Function()? Function(T, Pointer<Uint64>, DartByteValues) _encode;
   late final StreamSubscription<T> _subscription;
   late T _pending;
+  Object? _refusal;
   bool _holding = false;
   bool _done = false;
   bool _finished = false;
@@ -70,7 +71,7 @@ final class _StreamFeed<T> {
 
     // A reader that cancelled, or an item native code refused, stops the Dart stream as well.
     if (status != PolyGlueStatus.ok.code) {
-      _finish(status);
+      _finish(status, _refusal);
       return;
     }
 
@@ -82,7 +83,7 @@ final class _StreamFeed<T> {
     _subscription.resume();
   }
 
-  // An item that cannot be encoded is the producer failing, so it ends the stream as a provider failure.
+  // An item that cannot be encoded is the producer failing, so it ends the stream as a provider failure with the message of its error.
   int _offerPending() {
     final words = _bridge._allocateBytes(8 * (_width == 0 ? 1 : _width)).cast<Uint64>();
 
@@ -92,7 +93,8 @@ final class _StreamFeed<T> {
 
         try {
           settle = _encode(_pending, words, values);
-        } catch (_) {
+        } catch (error) {
+          _refusal = error;
           return PolyGlueStatus.providerFailed.code;
         }
 
