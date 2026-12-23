@@ -16,7 +16,7 @@ from polyglue.syntax_metadata import SyntaxMetadata
 from polyglue.variant_body import VariantBody
 
 PLACEMENTS = {DeclarationKind.RECORD: "record", DeclarationKind.VARIANT: "variant", DeclarationKind.INTERFACE: "interface", DeclarationKind.ENUM: "enum", DeclarationKind.FLAGS: "flags", DeclarationKind.CALLBACK: "callback", DeclarationKind.CONSTANT: "constant", DeclarationKind.SPECIALIZATION: "specialization"}
-VERSION = re.compile(r"[0-9]+(\.[0-9]+){0,2}")
+VERSION = re.compile(r"[0-9]{1,6}(\.[0-9]{1,6}){0,2}")
 
 
 # Every annotation is checked against the catalog for every target, so an annotation for a target that is not generated still fails when it is unknown or misplaced.

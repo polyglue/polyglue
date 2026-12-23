@@ -142,3 +142,11 @@ def test_objective_c_methods_carry_availability_and_guard_their_entries(tmp_path
     assert "API_AVAILABLE(ios(18.0)) static ::polyglue::abi::Status POLYGLUE_CALL provideDemoCameraCaptureAvailable(void *cookie, demo_frame arg1, int32_t *result, ::polyglue::abi::ErrorDetails **details) noexcept {" in sources
     assert "provideDemoCameraSizeAvailable" not in sources
     assert "if (@available(iOS 18.0, *)) {\n            return provideDemoLensFocusAvailable(cookie, completion, execution, arg1);" in sources
+
+
+# Two spellings of one version are equal, so neither is wider than the other.
+def test_a_version_equals_its_form_with_trailing_zeros(tmp_path):
+    source = '@platform.apple(ios: "18.0.0")\nrecord Frame { width: int32; }\n@platform.apple(ios: "18")\nrecord Album { cover: Frame; }\n'
+    swift = (generate(tmp_path, "swift", source) / "demo.swift").read_text(encoding="utf-8")
+
+    assert "@available(iOS 18, *)\npublic struct Album" in swift or "@available(iOS 18.0.0, *)\npublic struct Album" in swift

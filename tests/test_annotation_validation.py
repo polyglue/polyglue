@@ -40,6 +40,7 @@ def test_catalog_annotations_pass_on_their_positions_for_every_target():
         ('@platform.apple(android: "17.0") record User { id: int64; }', "ANNOTATION_ARGUMENTS", "@platform.apple takes distinct named platforms"),
         ('@platform.apple(ios: "17.0", ios: "18.0") record User { id: int64; }', "ANNOTATION_ARGUMENTS", "@platform.apple takes distinct named platforms"),
         ("@platform.apple(ios: 17) record User { id: int64; }", "ANNOTATION_ARGUMENTS", "expects a version string"),
+        (f'@platform.apple(ios: "{"9" * 5000}") record User {{ id: int64; }}', "ANNOTATION_ARGUMENTS", "expects a version string"),
         ('@platform.apple(ios: "latest") record User { id: int64; }', "ANNOTATION_ARGUMENTS", "expects a version string"),
         ('@deprecated("old") specialize Box<int32> as IntBox; record Box<T> { item: T; }', "ANNOTATION_PLACEMENT", "@deprecated is not allowed on a specialization"),
     ],

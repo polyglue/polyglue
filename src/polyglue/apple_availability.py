@@ -28,5 +28,7 @@ def widest_requirement(first: dict[str, str], second: dict[str, str]) -> dict[st
     return first | {platform: version for platform, version in second.items() if platform not in first or version_key(version) > version_key(first[platform])}
 
 
+# A missing component counts as zero, so 26 and 26.0 are one version.
 def version_key(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.split("."))
+    major, minor, patch = (*(int(part) for part in version.split(".")), 0, 0)[:3]
+    return major, minor, patch
