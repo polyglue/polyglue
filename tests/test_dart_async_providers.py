@@ -32,7 +32,9 @@ def test_dart_async_providers_queue_native_operations_for_the_isolate_event_loop
     assert "return bridge.bindProvider('polyglue_dart_bind_courier_warehouse', value, dispatchWarehouse(value), startWarehouse(value));" in adapter
     assert "auto job = polyglue::dart::Job::create(0, completion, execution, 1, true, 2, true, finishCourierWarehouseFetch);" in bridge
     assert "return static_cast<const polyglue::dart::Provider*>(cookie)->enqueue(std::move(job));" in bridge
-    assert "return courier_warehouse_fetch_fail(job.completion(), polyglue::dart::Job::terminal(status));" in bridge
+    # The caller receives the details Dart reported, under the operation's own name.
+    assert 'auto* failure = job.takeFailure(terminal, "courier.Warehouse.fetch");' in bridge
+    assert "return failure != nullptr ? courier_warehouse_fetch_fail_details(job.completion(), failure) : courier_warehouse_fetch_fail(job.completion(), terminal);" in bridge
     assert "return courier_warehouse_fetch_complete(job.completion(), value);" in bridge
     assert "return courier_warehouse_rest_complete(job.completion());" in bridge
     assert "polyglue_dart_bind_courier_warehouse" in bridge
@@ -44,9 +46,21 @@ def test_dart_async_providers_complete_by_adopting_transferred_results_and_mark_
     adapter = (tmp_path / "dart/dart/lib/src/demo_office_adapter.dart").read_text(encoding="utf-8")
     bridge = (tmp_path / "dart/demo-dart.cpp").read_text(encoding="utf-8")
 
-    assert "final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);\n                final value = await provider.open();\n                polyglueWriteTicket(polyglueExchange, value, output, 0);" in adapter
-    assert "return polyglue_private_demo_office_open_complete_owned(job.completion(), value);" in bridge and "polyglue_provider_release(value, nullptr)" not in bridge
+    assert "final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);\n                final value = await provider.open();\n                polyglueExchange.deliver(() {\n                    polyglueWriteTicket(polyglueExchange, value, output, 0);\n                });" in adapter
+    assert "return polyglue_private_demo_office_open_complete_owned(job.completion(), value);" in bridge and "polyglue_provider_release(value, nullptr)" not in bridge.split("static void discard")[0]
     assert bridge.count("job->output()[0] = 2;") == 2
+
+
+# A borrowed callback owns a copy of its token, which only closing the exchange frees.
+def test_dart_implementations_end_the_callbacks_lent_to_an_async_operation_or_another_callback(tmp_path):
+    source = 'callback Signal(step: int32): void; callback Relay(signal: Signal): void; interface Crew +dart { async answer(@ownership("one-shot") signal: Signal): void; }'
+    Compiler.from_file(project(tmp_path / "project", source)).generate("dart", tmp_path / "dart")
+    src = tmp_path / "dart/dart/lib/src"
+    crew = (src / "demo_crew_adapter.dart").read_text(encoding="utf-8")
+    relay = (src / "demo_relay_adapter.dart").read_text(encoding="utf-8")
+
+    assert "try {\n                    await provider.answer(polyglueReadSignal(polyglueExchange, input, 0, false));\n                } finally {\n                    polyglueExchange.close();\n                }" in crew
+    assert "polyglueExchange.closeAfter(() => provider(polyglueReadSignal(polyglueExchange, input, 0, false)));" in relay
 
 
 def test_dart_callbacks_are_functions_lent_to_native_code_and_closed_after_a_dart_implementation_returns(tmp_path):

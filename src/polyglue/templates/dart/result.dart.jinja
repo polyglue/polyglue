@@ -23,3 +23,20 @@ switch (output[0]) {
                     output[0] = 1;
                 }
 {% endmacro %}
+{# The result of a Dart implementation. The owners inside it go to native code together, once every part was written. #}
+{% macro write_result(operation, profile) %}
+{% set result = operation.result %}
+{% set written %}
+{% if result.result_arguments %}
+{{ encode_result(result, profile) }}
+{% else %}
+                {{ profile.encode(result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
+{% endif %}
+{% endset %}
+{% if profile.transfers(result) %}
+                polyglueExchange.deliver(() {
+{{ written | indent(4, first=true) }}                });
+{% else %}
+{{ written -}}
+{% endif %}
+{% endmacro %}

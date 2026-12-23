@@ -5,6 +5,7 @@ import 'polyglue.dart';
 import 'polyglue_error.dart';
 import 'polyglue_exchange.dart';
 import 'polyglue_token.dart';
+import 'polyglue_transfer.dart';
 
 part 'weak_natives.dart';
 
@@ -27,7 +28,7 @@ final class PolyGlueWeakRef<T> implements Finalizable {
     return PolyGlueWeakRef._(natives, bridge, natives.take((weak) => bridge.weaken(owner, weak)), open);
   }
 
-  /// Takes over the weak ticket that native code wrote into the words of a call. An empty ticket names no implementation. Generated code calls it.
+  /// Takes over the weak ticket that native code wrote into the words of a call, and clears those words, so native code releases only the tickets Dart never took over. An empty ticket names no implementation. Generated code calls it.
   factory PolyGlueWeakRef.adopt(DartBridge bridge, Pointer<Uint64> words, int offset, PolyGlueWeakOpen<T> open) {
     final natives = _WeakNatives.instance;
 
@@ -39,6 +40,7 @@ final class PolyGlueWeakRef<T> implements Finalizable {
 
     for (var index = 0; index < 4; ++index) {
       weak[index] = words[offset + index];
+      words[offset + index] = 0;
     }
 
     return PolyGlueWeakRef._(natives, bridge, weak.cast(), open);
@@ -107,23 +109,14 @@ final class PolyGlueWeakRef<T> implements Finalizable {
 
   /// Lends the weak ticket to native code for a call, which the exchange keeps it reachable for, or hands native code a new ticket from a Dart implementation. Generated code calls it.
   void send(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
-    if (exchange.implementation) {
-      transfer(words, offset);
+    if (isEmpty || !exchange.implementation) {
+      encode(words, offset);
+      exchange.kept.add(this);
       return;
     }
 
-    encode(words, offset);
-    exchange.kept.add(this);
-  }
-
-  /// Writes a new weak ticket into the words of a call, which native code owns from then on. An empty reference crosses as an empty ticket. Generated code calls it.
-  void transfer(Pointer<Uint64> words, int offset) {
-    if (isEmpty) {
-      _clear(words, offset);
-      return;
-    }
-
-    PolyGlueError.check(_natives.retain(_borrow(), (words + offset).cast()));
+    final copy = PolyGlueWeakRef._(_natives, _bridge, _natives.take((weak) => _natives.retain(_borrow(), weak)), _open)..encode(words, offset);
+    exchange.transfers.add(PolyGlueTransfer(copy._handOver, copy.release));
   }
 
   /// Copies the weak ticket into the words of a call while the call holds this reference. An empty reference crosses as an empty ticket. Generated code calls it.
@@ -138,6 +131,13 @@ final class PolyGlueWeakRef<T> implements Finalizable {
     for (var index = 0; index < 4; ++index) {
       words[offset + index] = handle[index];
     }
+  }
+
+  // Gives up the ticket without releasing it, because native code owns it now.
+  void _handOver() {
+    _natives.finalizer.detach(this);
+    _natives.free(_handle.cast());
+    _handle = nullptr;
   }
 
   Pointer<PolyGlueToken> _borrow() {

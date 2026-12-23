@@ -8,7 +8,9 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <mutex>
+#include <polyglue/dart-job-list.hpp>
 #include <polyglue/dart-job.hpp>
 #include <polyglue/dart-vm.hpp>
 #include <polyglue/dart-waiter.hpp>
@@ -27,6 +29,8 @@ namespace polyglue::dart {
 using Invoke = Status(POLYGLUE_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, std::uint64_t*, detail::ByteValues*, abi::ErrorDetails**);
 using Materialize = Status(POLYGLUE_CALL*)(const std::uint64_t*, const detail::ByteValues*);
 using Notify = void(POLYGLUE_CALL*)(std::uint32_t);
+
+class StreamProducer;
 
 class Attachment {
    public:
@@ -136,13 +140,7 @@ class Attachment {
                 return false;
             }
 
-            if (storedLastJob == nullptr) {
-                storedFirstJob = job;
-            } else {
-                storedLastJob->link(job);
-            }
-
-            storedLastJob = job;
+            storedQueued.add(job);
 
             // A thread that waits for another isolate inside a call of this one runs the job there, because its event loop cannot.
             if (storedResting != nullptr && job->waiter() != nullptr) {
@@ -162,6 +160,7 @@ class Attachment {
         do {
             while (auto* job = takeWaitingJob()) {
                 const auto status = storedInvoke(job->key(), job->operation(), job->inputView(), job->inputValuesView(), job->output(), job->outputValues(), job->details());
+                retire(job);
                 discardPending();
                 job->waiter()->signal(status);
             }
@@ -188,20 +187,41 @@ class Attachment {
         return found == storedProviders.end() ? 0 : found->second;
     }
 
+    // Moves the first queued call to the running ones and returns it, or null when the queue is empty.
     Job* takeJob() noexcept {
         const std::lock_guard lock(storedJobsMutex);
-        auto* job = storedFirstJob;
+        return run(storedQueued.first());
+    }
 
-        if (job != nullptr) {
-            storedFirstJob = job->next();
-            job->link(nullptr);
+    // Forgets a running call that is about to finish.
+    void retire(Job* job) noexcept {
+        const std::lock_guard lock(storedJobsMutex);
+        storedRunning.remove(job);
+    }
 
-            if (storedFirstJob == nullptr) {
-                storedLastJob = nullptr;
-            }
-        }
+    // The first call the isolate took and never finished, which only an ended isolate leaves behind.
+    Job* unfinished() const noexcept {
+        const std::lock_guard lock(storedJobsMutex);
+        return storedRunning.first();
+    }
 
-        return job;
+    // The attachment keeps the streams its implementations produce until each one ends, so an ended isolate can end them for their readers.
+    void addStream(std::shared_ptr<StreamProducer> producer) {
+        const std::lock_guard lock(storedStreamsMutex);
+        const auto* key = producer.get();
+        storedStreams.emplace(key, std::move(producer));
+    }
+
+    std::shared_ptr<StreamProducer> removeStream(const StreamProducer* producer) noexcept {
+        const std::lock_guard lock(storedStreamsMutex);
+        auto node = storedStreams.extract(producer);
+        return node.empty() ? nullptr : std::move(node.mapped());
+    }
+
+    // Any stream that has not ended, or null.
+    std::shared_ptr<StreamProducer> openStream() const noexcept {
+        const std::lock_guard lock(storedStreamsMutex);
+        return storedStreams.empty() ? nullptr : storedStreams.begin()->second;
     }
 
    private:
@@ -213,28 +233,23 @@ class Attachment {
     // The first queued call whose caller waits, wherever it is in the queue.
     Job* takeWaitingJob() noexcept {
         const std::lock_guard lock(storedJobsMutex);
-        Job* previous = nullptr;
+        auto* job = storedQueued.first();
 
-        for (auto* job = storedFirstJob; job != nullptr; previous = job, job = job->next()) {
-            if (job->waiter() == nullptr) {
-                continue;
-            }
-
-            if (previous == nullptr) {
-                storedFirstJob = job->next();
-            } else {
-                previous->link(job->next());
-            }
-
-            if (storedLastJob == job) {
-                storedLastJob = previous;
-            }
-
-            job->link(nullptr);
-            return job;
+        while (job != nullptr && job->waiter() == nullptr) {
+            job = job->next();
         }
 
-        return nullptr;
+        return run(job);
+    }
+
+    // The jobs mutex is held.
+    Job* run(Job* job) noexcept {
+        if (job != nullptr) {
+            storedQueued.remove(job);
+            storedRunning.add(job);
+        }
+
+        return job;
     }
 
     static constexpr std::uint32_t endedBit = 0x80000000U;
@@ -248,12 +263,14 @@ class Attachment {
     std::atomic<std::uint32_t> pending{0};
     std::atomic<std::uint32_t> storedPosting{0};
     bool storedEnded = false;
-    std::mutex storedJobsMutex;
-    Job* storedFirstJob = nullptr;
-    Job* storedLastJob = nullptr;
+    mutable std::mutex storedJobsMutex;
+    JobList storedQueued;
+    JobList storedRunning;
     Waiter* storedResting = nullptr;
     mutable std::mutex storedProvidersMutex;
     std::unordered_map<const void*, std::uint32_t> storedProviders;
+    mutable std::mutex storedStreamsMutex;
+    std::unordered_map<const StreamProducer*, std::shared_ptr<StreamProducer>> storedStreams;
 };
 
 }  // namespace polyglue::dart

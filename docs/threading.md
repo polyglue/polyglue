@@ -148,7 +148,7 @@ Cancelling an async call asks the implementation to stop and ends the caller's f
 ## 🧹 When a Thread or Isolate Ends
 
 - A thread that ends needs no cleanup. The objects it got stay valid for other threads until they are released.
-- A Dart isolate calls `await PolyGlue.close()` before it ends. It clears the services the isolate set and detaches it. A call that reaches an ended isolate fails with `ClosedContext`. See [A Dart Program Never Ends](troubleshooting.md#-a-dart-program-never-ends).
+- A Dart isolate calls `await PolyGlue.close()` before it ends. It clears the services the isolate set, ends its open streams and detaches it. A call that reaches an ended isolate, or one that still runs on it, fails with `ClosedContext`. See [A Dart Program Never Ends](troubleshooting.md#-a-dart-program-never-ends).
 - An implementation that holds callbacks or streams releases them when its work ends, so no thread calls into a language that already shut down.
 
 ## 🚪 Detach a Language

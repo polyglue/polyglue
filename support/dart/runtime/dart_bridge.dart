@@ -5,10 +5,12 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'dart_attachment.dart';
+import 'failure_message.dart';
 import 'polyglue_byte_values.dart';
 import 'polyglue_bytes_view.dart';
-import 'polyglue_token.dart';
 import 'polyglue_error.dart';
+import 'polyglue_token.dart';
+import 'polyglue_transfer.dart';
 import 'record_list_codec.dart';
 import 'scalar_arrays.dart';
 import 'text_values.dart';
@@ -36,6 +38,8 @@ typedef _StaticDart = int Function(Pointer<DartAttachment>, Pointer<Uint64>, Poi
 typedef _BindNative = Uint32 Function(Pointer<DartAttachment>, Uint32, Pointer<PolyGlueToken>);
 typedef _BindDart = int Function(Pointer<DartAttachment>, int, Pointer<PolyGlueToken>);
 typedef _Exchange = int Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
+typedef _DiscardNative = Void Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _DiscardDart = void Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>);
 typedef _DetailsReadNative = Uint32 Function(Pointer<Void>, Uint32, Pointer<PolyGlueBytesView>);
 typedef _DetailsReadDart = int Function(Pointer<Void>, int, Pointer<PolyGlueBytesView>);
 typedef _DetailsReportNative = Void Function(Pointer<Pointer<Void>>, Uint32, Pointer<Uint8>, Uint64, Pointer<Uint8>, Uint64, Pointer<Uint8>, Uint64);
@@ -49,7 +53,7 @@ final class DartBridge {
   // The isolate attaches once to the app binary, and every module of the app checks its contracts through the same attachment.
   DartBridge(DynamicLibrary library) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
-    if (abi() != 7) {
+    if (abi() != 8) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 
@@ -128,6 +132,10 @@ final class DartBridge {
   final _roots = <int, _CallbackRoot>{};
   final _operations = <int, void Function()>{};
   final _observers = <int, StreamController<void>>{};
+
+  // The native streams this isolate reads, and the ones its implementations produce by the key that tells of a reader that left. Closing ends both.
+  final _pumps = <_StreamPump<Object?>>{};
+  final _feeds = <int, _StreamFeed<Object?>>{};
   final _openReferences = _OpenReferences();
   final _observations = <int, Pointer<PolyGlueToken>>{};
   late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_async_watch');
@@ -137,26 +145,12 @@ final class DartBridge {
   late final _watchStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_watch');
   late final _cancelStream = _library.lookupFunction<_StreamTicketNative, _StreamTicketDart>('polyglue_dart_stream_cancel');
   late final _releaseStream = _library.lookupFunction<_StreamTicketNative, _StreamTicketDart>('polyglue_dart_stream_release');
-  late final _createStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_stream_create');
-  late final _watchProducer = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_producer_watch');
+  late final _createStream = _library.lookupFunction<_StreamCreateNative, _StreamCreateDart>('polyglue_dart_stream_create');
+  late final _watchProducer = _library.lookupFunction<Uint32 Function(Pointer<_StreamProducer>, Uint32), int Function(Pointer<_StreamProducer>, int)>('polyglue_dart_stream_producer_watch');
   late final _weaken = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_weak_weaken');
-  late final _endStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Uint32), int Function(Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_end');
-  late final _endStreamWithDetails = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Uint32, Pointer<Void>), int Function(Pointer<PolyGlueToken>, int, Pointer<Void>)>('polyglue_dart_stream_fail');
+  late final _finishStream = _library.lookupFunction<_StreamFinishNative, _StreamFinishDart>('polyglue_dart_stream_finish');
 
-  // Ends a stream with the details of a Dart failure. Without memory for them the stream still ends with the status.
-  void _failStream(Pointer<PolyGlueToken> producer, int status, Object error) {
-    final details = _allocateBytes(8).cast<Pointer<Void>>();
-    details.value = nullptr;
-
-    try {
-      _reportFailure(details, status, error);
-      _endStreamWithDetails(producer, status, details.value);
-    } finally {
-      _free(details.cast());
-    }
-  }
-
-  // Releases a stream source the collector dropped before anything listened to it, which stops its producer.
+  // Releases a stream source the collector dropped before anything listened to it, or a subscription its isolate left open when it ended, which stops the producer.
   late final NativeFinalizer _streamFinalizer = _nativeFinalizer('polyglue_dart_stream_finalize');
   late final _nextJob = _library.lookupFunction<_JobNextNative, _JobNextDart>('polyglue_dart_job_next');
   late final _finishJob = _library.lookupFunction<_JobFinishNative, _JobFinishDart>('polyglue_dart_job_finish');
@@ -217,18 +211,18 @@ final class DartBridge {
     }
   }
 
-  R invoke<R>(ProviderOwner owner, String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
+  R invoke<R>(ProviderOwner owner, String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode, [String? discard]) {
     _checkOwner(owner);
     final call = _library.lookupFunction<_CallNative, _CallDart>(symbol);
 
-    return owner._borrow((attachment, token) => _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output, details) => call(attachment, token, words, input, result, output, details)));
+    return owner._borrow((attachment, token) => _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, discard, (words, input, result, output, details) => call(attachment, token, words, input, result, output, details)));
   }
 
-  R invokeStatic<R>(String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
+  R invokeStatic<R>(String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode, [String? discard]) {
     _ensureOpen();
     final call = _library.lookupFunction<_StaticNative, _StaticDart>(symbol);
 
-    return _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output, details) => call(_attachment, words, input, result, output, details));
+    return _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, discard, (words, input, result, output, details) => call(_attachment, words, input, result, output, details));
   }
 
   /// Tells whether the provider of a received reference advertises a derived interface, which the generated entry checks through the interface's contract.
@@ -299,17 +293,10 @@ final class DartBridge {
     return owner._borrow((_, token) => _own(_newToken((output) => _retain(token, output))));
   }
 
-  /// Writes the token of an owner into the result words of a Dart implementation and hands it to native code, which releases it after delivering the result.
-  void transferOwner(ProviderOwner owner, Pointer<Uint64> words) {
-    _checkOwner(owner);
-    final token = owner._detach();
-    final source = token.cast<Uint64>();
-
-    for (var index = 0; index < _tokenWords; ++index) {
-      words[index] = source[index];
-    }
-
-    _free(token.cast());
+  /// Writes the token of an owner into the result words of a Dart implementation. The returned transfer hands the owner to native code, which releases it after delivering the result, or releases it here when the result fails.
+  PolyGlueTransfer transferOwner(ProviderOwner owner, Pointer<Uint64> words) {
+    lendOwner(owner, words);
+    return PolyGlueTransfer(() => _free(owner._detach().cast()), owner.release);
   }
 
   /// Writes a weak ticket for the implementation an owner holds into [weak], which never keeps that implementation alive, and returns the status. Generated code reaches it through PolyGlueWeakRef.
@@ -318,10 +305,16 @@ final class DartBridge {
     return owner._borrow((_, token) => _weaken(token, weak));
   }
 
-  /// Takes over the owner token that a native call wrote into its result words.
+  /// Takes over the owner token that a native call wrote into its result words, and clears those words, so native code releases only the owners Dart never took over.
   ProviderOwner adoptOwner(Pointer<Uint64> words) {
     _ensureOpen();
-    return _own(_copyToken(words));
+    final owner = _own(_copyToken(words));
+
+    for (var index = 0; index < _tokenWords; ++index) {
+      words[index] = 0;
+    }
+
+    return owner;
   }
 
   /// Borrows the scoped callback lease that native code lends to a Dart implementation for one call. Native code revokes the lease when the call returns, so releasing the owner only forgets it.
@@ -342,7 +335,7 @@ final class DartBridge {
     });
   }
 
-  R _exchange<R>(int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode, _Exchange call) {
+  R _exchange<R>(int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode, String? discard, _Exchange call) {
     final words = _allocateBytes(8 * (inputWidth + resultWidth + 1)).cast<Uint64>();
     final details = (words + inputWidth + resultWidth).cast<Pointer<Void>>();
     details.value = nullptr;
@@ -359,7 +352,16 @@ final class DartBridge {
             throw PolyGlueError(PolyGlueStatus.of(status), _adoptDetails(details.value));
           }
 
-          return decode(result, output);
+          try {
+            return decode(result, output);
+          } catch (_) {
+            // The owners Dart took over cleared their words, so native code releases the ones the failed conversion never reached.
+            if (discard != null) {
+              _library.lookupFunction<_DiscardNative, _DiscardDart>(discard)(result, output._values);
+            }
+
+            rethrow;
+          }
         }),
       );
     } finally {
@@ -394,7 +396,7 @@ final class DartBridge {
     }
   }
 
-  // Publishes what a Dart implementation reported for its failure, so the native caller receives the operation, phase and message.
+  // Publishes what a Dart implementation reported for its failure, so the native caller receives the operation, phase and message. Without memory for them the caller still receives the status.
   void _reportFailure(Pointer<Pointer<Void>> details, int status, Object error) {
     if (details == nullptr) {
       return;
@@ -404,10 +406,14 @@ final class DartBridge {
     final operation = known?.operation ?? '';
     final reportedPhase = known?.phase ?? '';
     final phase = reportedPhase.isEmpty ? 'provider' : reportedPhase;
-    final message = known?.message ?? error.toString();
+    final message = known?.message ?? failureMessage(error);
     final parts = [utf8.encode(operation), utf8.encode(phase), utf8.encode(message)];
     final size = parts.fold<int>(0, (total, part) => total + part.length);
-    final buffer = _allocateBytes(size == 0 ? 1 : size).cast<Uint8>();
+    final buffer = _allocate(size == 0 ? 1 : size).cast<Uint8>();
+
+    if (buffer == nullptr) {
+      return;
+    }
 
     try {
       final bytes = buffer.asTypedList(size == 0 ? 1 : size);
@@ -423,6 +429,23 @@ final class DartBridge {
       _reportDetails(details, status, buffer, operationSize, buffer + operationSize, phaseSize, buffer + operationSize + phaseSize, parts[2].length);
     } finally {
       _free(buffer.cast());
+    }
+  }
+
+  // The details of a failed stream, which its end takes, or null without memory for them.
+  Pointer<Void> _describeFailure(int status, Object error) {
+    final output = _allocate(sizeOf<Pointer<Void>>()).cast<Pointer<Void>>();
+
+    if (output == nullptr) {
+      return nullptr;
+    }
+
+    try {
+      output.value = nullptr;
+      _reportFailure(output, status, error);
+      return output.value;
+    } finally {
+      _free(output.cast());
     }
   }
 
@@ -537,6 +560,15 @@ final class DartBridge {
       unawaited(controller.close());
     }
 
+    // Nothing may reach a stream once the isolate detached, so both ends of every open stream end here with the reason.
+    final retired = [for (final pump in _pumps.toList()) pump.close()];
+
+    for (final feed in _feeds.values.toList()) {
+      feed.close();
+    }
+
+    await Future.wait(retired);
+
     // An implementation may close while native code calls it, so the references go after that call returns, when none is borrowed.
     await Future<void>.value();
     _openReferences.release();
@@ -565,7 +597,7 @@ final class DartBridge {
       return;
     }
 
-    if (_jobs != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty) {
+    if (_jobs != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty || _pumps.isNotEmpty || _feeds.isNotEmpty) {
       throw const PolyGlueError(PolyGlueStatus.drainPending);
     }
 
@@ -590,6 +622,8 @@ final class DartBridge {
 
     return owner;
   }
+
+  PolyGlueError _closedStream() => const PolyGlueError(PolyGlueStatus.closedContext, PolyGlueErrorDetails('', 'close', 'PolyGlue closed in Dart while the stream was open'));
 
   void _ensureOpen() {
     if (_closed) {
@@ -667,6 +701,13 @@ final class DartBridge {
   void _onReleased(int key) {
     if (key == 0) {
       _runJobs();
+      return;
+    }
+
+    final feed = _feeds[key];
+
+    if (feed != null) {
+      feed.abandon();
       return;
     }
 

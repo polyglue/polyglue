@@ -1,44 +1,83 @@
 part of 'dart_bridge.dart';
 
-typedef _StreamOfferNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _StreamOfferDart = int Function(Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+// The native producer of one stream a Dart implementation returned. The attachment owns it until the stream ends.
+final class _StreamProducer extends Opaque {}
+
+typedef _StreamCreateNative = Uint32 Function(Pointer<DartAttachment>, Uint32, Pointer<Pointer<_StreamProducer>>, Pointer<PolyGlueToken>);
+typedef _StreamCreateDart = int Function(Pointer<DartAttachment>, int, Pointer<Pointer<_StreamProducer>>, Pointer<PolyGlueToken>);
+typedef _StreamOfferNative = Uint32 Function(Pointer<_StreamProducer>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _StreamOfferDart = int Function(Pointer<_StreamProducer>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _StreamFinishNative = Uint32 Function(Pointer<_StreamProducer>, Uint32, Pointer<Void>);
+typedef _StreamFinishDart = int Function(Pointer<_StreamProducer>, int, Pointer<Void>);
 
 extension DartStreamProducers on DartBridge {
-  /// Writes the source of a new native stream into the result words of a Dart implementation and feeds it from the Dart stream on this isolate. Native code takes over the source. The Dart stream is paused after each item until native code accepts it, and it is cancelled when the reader cancels.
+  /// Writes the source of a new native stream into the result words of a Dart implementation and feeds it from the Dart stream on this isolate. Native code takes over the source. The feed listens to the Dart stream when the reader asks for the first item, pauses it after each item until native code accepts it, and cancels it when the reader leaves.
   /// An item that lends references returns how to release them, which runs once native code has copied the item.
   void writeStream<T>(Stream<T> stream, Pointer<Uint64> words, String offerSymbol, int width, bool hasValues, void Function()? Function(T, Pointer<Uint64>, DartByteValues) encode) {
     _ensureOpen();
     final offer = _library.lookupFunction<_StreamOfferNative, _StreamOfferDart>(offerSymbol);
-    final producer = _newToken((output) => _createStream(output, words.cast<PolyGlueToken>()));
-    _StreamFeed<T>(this, producer, offer, width, hasValues, encode).start(stream);
+    _StreamFeed<T>(this, stream, offer, width, hasValues, encode).open(words);
   }
 }
 
 // Offers the items of one Dart stream to its native stream. One item waits at most, and the producer watch wakes the feed when the reader asks for more.
 final class _StreamFeed<T> {
-  _StreamFeed(this._bridge, this._producer, this._offer, this._width, this._hasValues, this._encode);
+  _StreamFeed(this._bridge, this._stream, this._offer, this._width, this._hasValues, this._encode);
 
   final DartBridge _bridge;
-  final Pointer<PolyGlueToken> _producer;
+  final Stream<T> _stream;
   final _StreamOfferDart _offer;
   final int _width;
   final bool _hasValues;
   final void Function()? Function(T, Pointer<Uint64>, DartByteValues) _encode;
-  late final StreamSubscription<T> _subscription;
+  late final int _key;
+  late final Pointer<_StreamProducer> _producer;
+  int _demand = 0;
+  StreamSubscription<T>? _subscription;
   late T _pending;
   Object? _refusal;
   bool _holding = false;
   bool _done = false;
   bool _finished = false;
 
-  void start(Stream<T> stream) {
-    _subscription = stream.listen(_add, onError: _fail, onDone: _complete, cancelOnError: true);
+  void open(Pointer<Uint64> words) {
+    _key = _bridge._allocateKey();
+    final output = _bridge._allocateBytes(sizeOf<Pointer<Void>>()).cast<Pointer<_StreamProducer>>();
+
+    try {
+      PolyGlueError.check(_bridge._createStream(_bridge._attachment, _key, output, words.cast<PolyGlueToken>()));
+      _producer = output.value;
+    } finally {
+      _bridge._free(output.cast());
+    }
+
+    _bridge._feeds[_key] = this;
+    _watch(_listen);
+  }
+
+  // The reader left, so nothing reads another item and the Dart stream stops.
+  void abandon() => _finish(PolyGlueStatus.cancelled.code);
+
+  // The isolate closes PolyGlue, so the reader receives the reason.
+  void close() => _finish(PolyGlueStatus.closedContext.code, _bridge._closedStream());
+
+  void _listen() {
+    try {
+      _subscription = _stream.listen(_add, onError: _fail, onDone: _complete, cancelOnError: true);
+    } catch (error) {
+      _fail(error);
+    }
   }
 
   void _add(T item) {
+    // A stream that ignores its cancellation may still emit.
+    if (_finished) {
+      return;
+    }
+
     _pending = item;
     _holding = true;
-    _subscription.pause();
+    _subscription!.pause();
     _deliver();
   }
 
@@ -56,14 +95,15 @@ final class _StreamFeed<T> {
   }
 
   void _deliver() {
+    final status = _offerPending();
+
+    // The adapter of an item may close PolyGlue, which already ended this stream.
     if (_finished) {
       return;
     }
 
-    final status = _offerPending();
-
     if (status == PolyGlueStatus.notReady.code) {
-      _watch();
+      _watch(_deliver);
       return;
     }
 
@@ -80,7 +120,7 @@ final class _StreamFeed<T> {
       return;
     }
 
-    _subscription.resume();
+    _subscription!.resume();
   }
 
   // An item that cannot be encoded is the producer failing, so it ends the stream as a provider failure with the message of its error.
@@ -99,7 +139,7 @@ final class _StreamFeed<T> {
         }
 
         try {
-          return _offer(_producer, words, values._values);
+          return _finished ? PolyGlueStatus.closedContext.code : _offer(_producer, words, values._values);
         } finally {
           settle?.call();
         }
@@ -109,15 +149,18 @@ final class _StreamFeed<T> {
     }
   }
 
-  void _watch() {
+  // Runs the next step once the reader asks for an item.
+  void _watch(void Function() next) {
     final key = _bridge._allocateKey();
-    _bridge._operations[key] = _deliver;
-    final status = _bridge._watchProducer(_bridge._attachment, _producer, key);
+    final status = _bridge._watchProducer(_producer, key);
 
     if (status != PolyGlueStatus.ok.code) {
-      _bridge._operations.remove(key);
       _finish(status);
+      return;
     }
+
+    _demand = key;
+    _bridge._operations[key] = next;
   }
 
   // A reader that cancelled has already ended the stream, so only the producer's own outcome is reported. A failed producer passes the message of its error to the reader.
@@ -127,18 +170,12 @@ final class _StreamFeed<T> {
     }
 
     _finished = true;
+    _bridge._feeds.remove(_key);
+    _bridge._operations.remove(_demand);
+    _bridge._finishStream(_producer, status, error == null ? nullptr : _bridge._describeFailure(status, error));
 
     if (!_done) {
-      unawaited(_subscription.cancel());
+      unawaited(_subscription?.cancel());
     }
-
-    if (error == null) {
-      _bridge._endStream(_producer, status);
-    } else {
-      _bridge._failStream(_producer, status, error);
-    }
-
-    _bridge._releaseStream(_producer);
-    _bridge._free(_producer.cast());
   }
 }

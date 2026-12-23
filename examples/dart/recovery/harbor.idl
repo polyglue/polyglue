@@ -1,0 +1,61 @@
+/// A boat implemented in C++, which counts the boats still afloat, so a check can prove that a failed call keeps none.
+interface Boat +cpp {
+    static afloat(): int32;
+    name(): string;
+}
+
+record Berth {
+    boat: Boat;
+    label: string;
+}
+
+/// A boat with a weight the app's own adapter converts and can refuse.
+record Cargo {
+    boat: Boat;
+    weight: Tonnage;
+}
+
+/// A crew Dart hands to C++ with a photo it shares.
+record Shift {
+    crew: Crew;
+    photo: DataRef;
+    label: string;
+}
+
+interface Crew +dart {
+    async work(task: int32): int32;
+}
+
+interface Pilot +dart {
+    berths(boat: Boat): list<Berth>;
+    shifts(): list<Shift>;
+    crash(): int32;
+    tides(): Stream<int32>;
+}
+
+/// The app names a captain whose constructor fails.
+@dart.implementation("StrandedCaptain")
+interface Captain +dart {
+    rank(): int32;
+}
+
+/// The harbor runs each Dart implementation from native threads and keeps how the call ended as an outcome.
+interface Harbor +cpp {
+    static create(): Harbor;
+    /// Takes the oldest outcome, or an empty text while there is none.
+    static outcome(): string;
+    /// The wave producers still running.
+    static producing(): int32;
+    berths(pilot: Pilot): string;
+    shifts(pilot: Pilot): string;
+    cargo(): list<Cargo>;
+    async cargoLater(): list<Cargo>;
+    cargoStream(): Stream<list<Cargo>>;
+    waves(): Stream<int32>;
+    crash(pilot: Pilot): void;
+    work(crew: Crew, task: int32): void;
+    /// Reads tides until the count is reached, or until the stream ends when the count is negative.
+    readTides(pilot: Pilot, count: int32): void;
+    dropTides(pilot: Pilot): void;
+    captain(): string;
+}

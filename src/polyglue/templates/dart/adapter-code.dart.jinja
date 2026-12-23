@@ -1,4 +1,4 @@
-{% from "dart/result.dart.jinja" import decode_result, encode_result %}
+{% from "dart/result.dart.jinja" import decode_result, write_result %}
 {% from "dart/calls.dart.jinja" import body with context %}
 {% set call_only = profile.call_only(interface) %}
 {% set operations = profile.operations(interface) %}
@@ -80,11 +80,7 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
 {% endif %}
 {% if operation.result.c_name != "void" %}
                 final value = {{ call }};
-{% if operation.result.result_arguments %}
-{{ encode_result(operation.result, profile) }}
-{% else %}
-                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
-{% endif %}
+{{ write_result(operation, profile) }}
 {% else %}
                 {{ call }};
 {% endif %}
@@ -102,19 +98,29 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
     return (operation, input, inputValues, output, outputValues) async {
         switch (operation) {
 {% for operation in operations if operation.async_contract %}
+{% set call %}await provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %}){% endset %}
+{% set run %}
+{% if operation.result.c_name != "void" %}
+                final value = {{ call }};
+{{ write_result(operation, profile) }}
+{%- else %}
+                {{ call }};
+{% endif %}
+{% endset %}
             case {{ operations.index(operation) }}:
 {% if profile.exchanges(operation) %}
                 final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);
 {% endif %}
-{% if operation.result.c_name != "void" %}
-                final value = await provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
-{% if operation.result.result_arguments %}
-{{ encode_result(operation.result, profile) }}
+{% if profile.receives_callbacks(operation) %}
+
+                // A callback lent to the operation is valid until the operation completes.
+                try {
+{{ run | indent(4, first=true) }}                } finally {
+                    polyglueExchange.close();
+                }
+
 {% else %}
-                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
-{% endif %}
-{% else %}
-                await provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+{{ run -}}
 {% endif %}
                 return;
 {% endfor %}
@@ -167,7 +173,7 @@ void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interfa
 {% endif %}
 
     if (exchange.implementation) {
-        exchange.bridge.transferOwner(owner, words + offset);
+        exchange.transfers.add(exchange.bridge.transferOwner(owner, words + offset));
     } else {
         exchange.bridge.lendOwner(owner, words + offset);
     }

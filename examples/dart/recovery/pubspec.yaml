@@ -1,0 +1,7 @@
+name: harbor_app
+publish_to: none
+environment:
+  sdk: ">=3.14.1 <4.0.0"
+dependencies:
+  harbor:
+    path: ../bundle/dart

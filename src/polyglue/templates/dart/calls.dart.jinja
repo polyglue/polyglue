@@ -4,7 +4,7 @@
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
     {{ profile.encode(arg.type, "polyglueArg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.invalidArgument") }}
 {% endfor %}
-}, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% elif operation.result.stream_element %}=> {{ profile.read_stream(operation.result, "output", bridge) }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %})
+}, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% elif operation.result.stream_element %}=> {{ profile.read_stream(operation.result, "output", bridge) }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %}{% if profile.transfers(operation.result) %}, 'polyglue_dart_discard_{{ operation.function }}'{% endif %})
 {%- endmacro %}
 {% macro body(operation, call, bridge) %}
 {% if profile.exchanges(operation) %}

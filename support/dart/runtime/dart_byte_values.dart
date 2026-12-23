@@ -119,9 +119,13 @@ final class DartByteValues {
       final items = <T>[];
 
       for (var item = 0; item < count; ++item) {
+        final start = position;
+
         for (var at = 0; at < codec.width; ++at) {
           words[at] = next();
         }
+
+        final spans = <int, (int, int)>{};
 
         final value = _bridge._withValues(codec.slots.isEmpty ? 0 : codec.width, (values) {
           for (final slot in codec.slots) {
@@ -136,10 +140,24 @@ final class DartByteValues {
             }
 
             values._allocate(slot, size).setAll(0, Uint8List.sublistView(packed, position, position + size));
+            spans[slot] = (position, position + size);
             position += size;
           }
 
-          return codec.read(words, values);
+          try {
+            return codec.read(words, values);
+          } finally {
+            // An owner Dart took over leaves cleared words in the element, which go back into the list, so native code releases only the others when a later part fails.
+            if (codec.owners) {
+              for (var at = 0; at < codec.width; ++at) {
+                data.setInt64(start + 8 * at, words[at], Endian.little);
+              }
+
+              for (final MapEntry(key: slot, value: (from, to)) in spans.entries) {
+                packed.setRange(from, to, values._read(slot));
+              }
+            }
+          }
         });
         items.add(value);
       }

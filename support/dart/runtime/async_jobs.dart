@@ -50,14 +50,14 @@ extension DartAsyncJobs on DartBridge {
           continue;
         }
 
-        _startJob(job.job, job.key, job.operation, job.input, job.inputValues, job.output, job.outputValues);
+        _startJob(job.job, job.key, job.operation, job.input, job.inputValues, job.output, job.outputValues, job.details);
       }
     } finally {
       _free(view.cast());
     }
   }
 
-  void _startJob(Pointer<Void> job, int key, int operation, Pointer<Uint64> input, Pointer<PolyGlueByteValues> inputValues, Pointer<Uint64> output, Pointer<PolyGlueByteValues> outputValues) {
+  void _startJob(Pointer<Void> job, int key, int operation, Pointer<Uint64> input, Pointer<PolyGlueByteValues> inputValues, Pointer<Uint64> output, Pointer<PolyGlueByteValues> outputValues, Pointer<Pointer<Void>> details) {
     final start = _roots[key]?.start;
 
     if (start == null) {
@@ -76,13 +76,19 @@ extension DartAsyncJobs on DartBridge {
       work = Future<void>.error(error, stack);
     }
 
-    final outcome = work.then<int>((_) => 0, onError: (Object error) => _failureStatus(error));
+    final outcome = work.then<int>((_) => 0, onError: (Object error) => _reportedStatus(details, error));
     outcome.then((status) {
       inputBytes._close();
       outputBytes._close();
       _jobs--;
       _finishJob(job, status);
     });
+  }
+
+  int _reportedStatus(Pointer<Pointer<Void>> details, Object error) {
+    final status = _failureStatus(error);
+    _reportFailure(details, status, error);
+    return status;
   }
 
   // A Dart implementation reports a status through PolyGlueError. Any other error is a provider failure.

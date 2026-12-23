@@ -7,6 +7,7 @@
 #include <memory>
 #include <new>
 #include <polyglue/dart-entry.hpp>
+#include <polyglue/dart-failure.hpp>
 #include <polyglue/dart-job.hpp>
 #include <polyglue/dart-visit.hpp>
 #include <span>
@@ -41,14 +42,10 @@ class Provider {
         const auto away = visits ? &Provider::visit : &Provider::queue;
         const auto run = entered ? &Provider::invoke : away;
         const auto status = (this->*run)(operation, input, output, inputValues, outputValues, &reported);
-        const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(reported, polyglue_error_details_destroy);
+        const auto owned = Failure::own(reported);
 
         if (status != Status::Ok && owned) {
-            const auto reportedOperation = polyglue_error_details_operation(owned.get());
-            const auto reportedPhase = polyglue_error_details_phase(owned.get());
-            const auto name = reportedOperation.size != 0 ? reportedOperation : abi::BytesView{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()};
-            const auto phase = reportedPhase.size != 0 ? reportedPhase : polyglue_error_text("provider");
-            polyglue_error_details_publish(details, status, name, phase, polyglue_error_details_message(owned.get()));
+            Failure::publish(details, status, owned.get(), operationName);
         }
 
         return status;
@@ -141,7 +138,7 @@ class Provider {
         job.bind(storedAttachment, storedKey);
 
         if (!storedAttachment->enqueue(&job)) {
-            polyglue_error_details_publish(reported, Status::ClosedContext, abi::BytesView{}, polyglue_error_text("entry"), polyglue_error_text("The isolate that runs this Dart implementation has ended"));
+            Failure::explain(reported, Status::ClosedContext, Failure::isolateEnded);
             return Status::ClosedContext;
         }
 

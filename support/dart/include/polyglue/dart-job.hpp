@@ -7,7 +7,10 @@
 #include <memory>
 #include <new>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/dart-failure.hpp>
 #include <polyglue/dart-waiter.hpp>
+#include <string_view>
+#include <utility>
 
 namespace polyglue::dart {
 
@@ -52,18 +55,19 @@ class Job {
         job->inputSlots = job->storedInputValues.get();
         job->outputWords = job->storedOutput.get();
         job->outputSlots = job->storedOutputValues.get();
+        job->storedDetails = &job->storedReported;
         return job;
     }
 
     static Job waiting(std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues, abi::ErrorDetails** details, Waiter& waiter) noexcept {
-        Job job(operation, abi::Token{}, abi::Token{}, nullptr);
-        job.inputWords = input;
-        job.inputSlots = inputValues;
-        job.outputWords = output;
-        job.outputSlots = outputValues;
-        job.storedDetails = details;
-        job.storedWaiter = &waiter;
-        return job;
+        return Job(operation, input, inputValues, output, outputValues, details, waiter);
+    }
+
+    Job(const Job&) = delete;
+    Job& operator=(const Job&) = delete;
+
+    ~Job() {
+        polyglue_error_details_destroy(storedReported);
     }
 
     // A failure the implementation reported keeps its status. A status no completion may carry becomes a provider failure.
@@ -120,8 +124,21 @@ class Job {
         return outputSlots;
     }
 
+    // Where the implementation reports its failure: the details of the waiting caller, or those the job itself keeps until the operation completes.
     abi::ErrorDetails** details() const noexcept {
         return storedDetails;
+    }
+
+    // The reported details of a failed operation for its completion, which takes them, or null when nothing was reported.
+    abi::ErrorDetails* takeFailure(Status status, std::string_view operationName) noexcept {
+        const auto reported = Failure::own(std::exchange(storedReported, nullptr));
+        abi::ErrorDetails* failure = nullptr;
+
+        if (reported) {
+            Failure::publish(&failure, status, reported.get(), operationName);
+        }
+
+        return failure;
     }
 
     Waiter* waiter() const noexcept {
@@ -136,12 +153,19 @@ class Job {
         return storedNext;
     }
 
-    void link(Job* next) noexcept {
+    Job* previous() const noexcept {
+        return storedPrevious;
+    }
+
+    void link(Job* previous, Job* next) noexcept {
+        storedPrevious = previous;
         storedNext = next;
     }
 
    private:
     Job(std::uint32_t operation, abi::Token completion, abi::Token execution, Finish finish) noexcept : storedOperation(operation), storedCompletion(completion), storedExecution(execution), storedFinish(finish) {}
+
+    Job(std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues, abi::ErrorDetails** details, Waiter& waiter) noexcept : storedOperation(operation), storedCompletion{}, storedExecution{}, storedFinish(nullptr), inputWords(input), inputSlots(inputValues), outputWords(output), outputSlots(outputValues), storedDetails(details), storedWaiter(&waiter) {}
 
     Attachment* storedAttachment = nullptr;
     std::uint32_t storedKey = 0;
@@ -157,8 +181,10 @@ class Job {
     const detail::ByteValues* inputSlots = nullptr;
     std::uint64_t* outputWords = nullptr;
     detail::ByteValues* outputSlots = nullptr;
+    abi::ErrorDetails* storedReported = nullptr;
     abi::ErrorDetails** storedDetails = nullptr;
     Waiter* storedWaiter = nullptr;
+    Job* storedPrevious = nullptr;
     Job* storedNext = nullptr;
 };
 

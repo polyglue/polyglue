@@ -1,0 +1,17 @@
+schema_version: 1
+name: Tonnage
+version: "1.0.0"
+representation: float64
+semantics: value
+ownership: value
+targets:
+  cpp:
+    expose_representation: true
+  dart:
+    type: Tonnage
+    imports: [package:harbor_app/tonnage.dart]
+    adapter:
+      type: TonnageAdapter
+      imports: [package:harbor_app/tonnage_adapter.dart]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

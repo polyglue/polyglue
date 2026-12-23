@@ -61,7 +61,7 @@ final class _StreamSource implements _OpenReference {
 }
 
 // Moves the items of one subscription into the controller on the isolate, watching the subscription whenever no event is ready.
-final class _StreamPump<T> {
+final class _StreamPump<T> implements Finalizable {
   _StreamPump(this._bridge, this._take, this._decode);
 
   final DartBridge _bridge;
@@ -69,21 +69,28 @@ final class _StreamPump<T> {
   final T Function(Pointer<Uint64>, DartByteValues) _decode;
   late final StreamController<T> controller;
   Pointer<PolyGlueToken> _subscription = nullptr;
+  final _retired = Completer<void>();
   bool _requested = false;
   bool _watching = false;
   bool _scheduled = false;
   bool _finished = false;
 
   void listen(_StreamSource source) {
-    final token = source._take();
-
     try {
-      _subscription = _bridge._newToken((output) => _bridge._subscribeStream(token, output));
+      _bridge._ensureOpen();
+      final token = source._take();
+
+      try {
+        _subscription = _bridge._newToken((output) => _bridge._subscribeStream(token, output));
+      } finally {
+        _bridge._free(token.cast());
+      }
+
+      _bridge._streamFinalizer.attach(this, _subscription.cast(), detach: this);
+      _bridge._pumps.add(this);
     } catch (error, stack) {
       _finish(error, stack);
       return;
-    } finally {
-      _bridge._free(token.cast());
     }
 
     pump();
@@ -128,6 +135,12 @@ final class _StreamPump<T> {
 
     try {
       final status = _take(_subscription, event, reader.function, details);
+
+      // An adapter that converts the item may close PolyGlue, which already ended this stream.
+      if (_finished) {
+        return false;
+      }
+
       reader.rethrowFailure();
 
       if (status == PolyGlueStatus.notReady.code) {
@@ -203,6 +216,22 @@ final class _StreamPump<T> {
     PolyGlueError.check(cancelled);
   }
 
+  // Ends the stream when the isolate closes PolyGlue, and completes once the subscription and its watch have gone. A paused listener receives the error when it resumes.
+  Future<void> close() async {
+    if (!_finished) {
+      _finished = true;
+      PolyGlueError.check(_bridge._cancelStream(_subscription));
+      controller.addError(_bridge._closedStream());
+      unawaited(controller.close());
+
+      if (!_watching) {
+        _releaseSubscription();
+      }
+    }
+
+    await _retired.future;
+  }
+
   void _finish(Object? error, StackTrace? stack) {
     _finished = true;
 
@@ -230,6 +259,9 @@ final class _StreamPump<T> {
     }
 
     _subscription = nullptr;
+    _bridge._streamFinalizer.detach(this);
+    _bridge._pumps.remove(this);
+    _retired.complete();
 
     try {
       PolyGlueError.check(_bridge._releaseStream(subscription));

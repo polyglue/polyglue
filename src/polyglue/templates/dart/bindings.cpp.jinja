@@ -1,6 +1,23 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, read_value, write_value, release_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, read_value, write_value, release_decoded %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 {% from "dart/async-provider.cpp.jinja" import provide_async %}
+{# Releases the owners a value still holds in the words Dart read. Dart clears the words of each owner it takes over, so only those a failed conversion never reached are left. #}
+{% macro discard(name, type, profile) %}
+static void {{ name }}([[maybe_unused]] const std::uint64_t* words, [[maybe_unused]] const polyglue::detail::ByteValues* values) noexcept {
+{% if profile.packed_lists(profile.glue) %}
+    [[maybe_unused]] polyglue::detail::ListViews lists(values);
+{% endif %}
+    {{ type.c_name | cpp_abi }} value{};
+    const auto read = [&]() noexcept -> ::polyglue::Status {
+{{ read_value(type, "value", "words", 0, "values", "", "::polyglue::Status::InvalidDescriptor", jni=false, packed_lists=profile.packed_lists(profile.glue)) | trim | indent(8, first=true) }}
+        return ::polyglue::Status::Ok;
+    };
+
+    if (read() == ::polyglue::Status::Ok) {
+{{ release_decoded(type, "value", jni=false) | trim | indent(8, first=true) }}
+    }
+}
+{% endmacro %}
 {% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ profile.provide_name(owner, operation) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 #include {{ profile.header }}
 
@@ -23,6 +40,9 @@
 {% endif %}
 #include <polyglue/dart-provider.hpp>
 #include <polyglue/dart-services.hpp>
+{% if profile.produced_streams(plan) %}
+#include <polyglue/dart-stream-producer.hpp>
+{% endif %}
 #include <polyglue/word-references.hpp>
 #include <utility>
 {% if profile.packed_lists(profile.glue) %}
@@ -59,7 +79,7 @@ class WordBridge {
 {% for interface in plan.interfaces if interface.implementable_in("dart") %}
 {% for operation in profile.operations(interface) %}
 {% if operation.async_contract %}
-{{ provide_async(operation, loop.index0, profile, packed_lists=profile.packed_lists(profile.glue), owner=none if operation in interface.operations else interface.c_name) -}}
+{{ provide_async(operation, loop.index0, profile, profile.operation_label(interface, operation), packed_lists=profile.packed_lists(profile.glue), owner=none if operation in interface.operations else interface.c_name) -}}
 {% else %}
 {# An inherited operation reaches the Dart implementation through its own index after the operations the interface declares. #}
 {{ provide(operation, loop.index0, profile, "polyglue::dart", profile.operation_label(interface, operation), packed_lists=profile.packed_lists(profile.glue), name=profile.provide_name(interface, operation)) -}}
@@ -74,6 +94,16 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_tab
     {{ profile.provide_name(interface, operation) }},
 {% endfor %}
 };
+
+{% endfor %}
+{% for interface in plan.interfaces %}
+{% for operation in (interface.operations | list) + (interface.statics | list) if profile.transfers(operation.result) %}
+{{ discard(("discard_" ~ operation.function) | camel, operation.result, profile) | trim }}
+
+{% endfor %}
+{% endfor %}
+{% for stream in plan.streams if profile.handles(stream.stream_element) %}
+{{ discard(("discard_" ~ stream.stream) | camel, stream.stream_element, profile) | trim }}
 
 {% endfor %}
 {% endfilter %}
@@ -168,9 +198,17 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
 {% set receiver = operation in interface.operations %}
+{% set discards = "WordBridge::" ~ ("discard_" ~ operation.function) | camel if profile.transfers(operation.result) else none %}
 {% if operation.async_contract %}
 {% include "dart/async.cpp.jinja" %}
 {% else %}
+{% if discards %}
+// Dart calls it when it cannot convert the result of the operation, so no owner is left behind.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_discard_{{ operation.function }}(const std::uint64_t* result, const polyglue::detail::ByteValues* outputValues) {
+    {{ discards }}(result, outputValues);
+}
+
+{% endif %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue::dart::Attachment* attachment, {% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) {
     if ({% if receiver %}owner == nullptr || {% endif %}{% if input_width %}arguments == nullptr || {% endif %}{% if output_width %}result == nullptr || {% endif %}!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
         return ::polyglue::Status::InvalidArgument;
@@ -228,7 +266,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
 {% if stream.stream in profile.produced_streams(plan) %}
 
 // Offers one item a Dart stream produced, read from the words Dart wrote. A stream without room answers NOT_READY, and Dart waits on the producer watch.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offer_{{ stream.stream }}(const polyglue_token* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offer_{{ stream.stream }}(const polyglue::dart::StreamProducer* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {
     if (producer == nullptr || item == nullptr || !polyglue::detail::ByteValues::matches(inputValues, {{ width if slots else 0 }})) {
         return ::polyglue::Status::InvalidArgument;
     }
@@ -238,7 +276,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offe
 {% endif %}
     {{ element.c_name | cpp_abi }} value{};
 {{ read_value(element, "value", "item", 0, "inputValues", "", "::polyglue::Status::InvalidArgument", jni=false, packed_lists=profile.packed_lists(profile.glue)) | trim | indent(4, first=true) }}
-    return {{ stream.stream }}_offer(*producer, value);
+    return {{ stream.stream }}_offer(producer->token(), value);
 }
 {% endif %}
 
@@ -306,6 +344,16 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
         return written;
     }
 
+{% if profile.handles(element) %}
+    const auto delivered = decode(words.data(), {{ "values.get()" if slots else "nullptr" }});
+
+    if (delivered != ::polyglue::Status::Ok) {
+        WordBridge::{{ ("discard_" ~ stream.stream) | camel }}(words.data(), {{ "values.get()" if slots else "nullptr" }});
+    }
+
+    return delivered;
+{% else %}
     return decode(words.data(), {{ "values.get()" if slots else "nullptr" }});
+{% endif %}
 }
 {% endfor %}

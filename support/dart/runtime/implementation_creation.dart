@@ -35,14 +35,17 @@ final class _ImplementationCreation<T extends Object> {
 
     try {
       return _created = _create();
-    } on PolyGlueError {
+    } on PolyGlueError catch (error) {
+      _failure = _message(error);
       rethrow;
     } catch (error) {
-      final message = 'Creating $_name for $_service failed: $error';
+      final message = _message(error);
       _failure = message;
       throw PolyGlueError(PolyGlueStatus.providerFailed, PolyGlueErrorDetails('', 'create', message));
     } finally {
       _creating = false;
     }
   }
+
+  String _message(Object error) => 'Creating $_name for $_service failed: ${failureMessage(error)}';
 }

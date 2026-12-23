@@ -54,7 +54,14 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
 
 {% endif %}
 {{ write_value(operation.result, "owned", "words.data()", 0, "values.get()" if output_slots else "nullptr", owned=true, jni=false) | trim | indent(12, first=true) }}
-            return deliver(words.data(), {{ "values.get()" if output_slots else "nullptr" }});
+            const auto accepted = deliver(words.data(), {{ "values.get()" if output_slots else "nullptr" }});
+
+            // Dart took over every reference it read, and the others are released here when it could not convert the value.
+            if (accepted != ::polyglue::Status::Ok) {
+                {{ discards }}(words.data(), {{ "values.get()" if output_slots else "nullptr" }});
+            }
+
+            return accepted;
         }();
         // clang-format on
         {{ operation.result.owned_name }}_clear(&owned);
@@ -79,7 +86,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
 
         // The operation keeps its own result, so Dart adopts a retained reference, which is released here when it never reaches Dart.
         if (delivered != ::polyglue::Status::Ok) {
-{{ release_value(operation.result, "words", 0, jni=false) | trim | indent(12, first=true) }}
+            {{ discards }}(words.data(), {{ "values.get()" if output_slots else "nullptr" }});
         }
 
         return delivered;

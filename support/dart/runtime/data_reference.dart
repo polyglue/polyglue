@@ -29,7 +29,7 @@ final class PolyGlueData implements Finalizable {
     }
   }
 
-  /// Takes over the owner token that native code wrote into the words of a call, such as a `DataRef` result. Generated code calls it.
+  /// Takes over the owner token that native code wrote into the words of a call, such as a `DataRef` result, and clears those words, so native code releases only the owners Dart never took over. Generated code calls it.
   factory PolyGlueData.adopt(Pointer<Uint64> words, int offset) {
     final natives = _DataNatives.instance;
 
@@ -38,6 +38,7 @@ final class PolyGlueData implements Finalizable {
 
       for (var index = 0; index < 4; ++index) {
         target[index] = words[offset + index];
+        words[offset + index] = 0;
       }
 
       return 0;
@@ -142,11 +143,6 @@ final class PolyGlueData implements Finalizable {
     _handle = nullptr;
   }
 
-  /// Writes a new reference into the words of a call, which native code owns from then on. Generated code calls it for a DataRef a Dart implementation returns.
-  void transfer(Pointer<Uint64> words, int offset) {
-    PolyGlueError.check(_natives.retain(_borrow(), (words + offset).cast()));
-  }
-
   /// Takes the owner native code transferred to a caller, or retains the reference it lent a Dart implementation, as the exchange of the call decides. Generated code calls it for a DataRef inside another value.
   factory PolyGlueData.receive(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
     return exchange.implementation ? PolyGlueData.retain(words, offset) : PolyGlueData.adopt(words, offset);
@@ -155,7 +151,8 @@ final class PolyGlueData implements Finalizable {
   /// Lends this reference to native code for a call, which the exchange keeps it reachable for, or hands native code a new reference from a Dart implementation. Generated code calls it for a DataRef inside another value.
   void send(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
     if (exchange.implementation) {
-      transfer(words, offset);
+      final copy = _natives.create((owner) => _natives.retain(_borrow(), owner))..encode(words, offset);
+      exchange.transfers.add(PolyGlueTransfer(copy._handOver, copy.release));
       return;
     }
 
@@ -170,6 +167,13 @@ final class PolyGlueData implements Finalizable {
     for (var index = 0; index < 4; ++index) {
       words[offset + index] = handle[index];
     }
+  }
+
+  // Gives up the reference without releasing it, because native code owns it now.
+  void _handOver() {
+    _finalizer.detach(this);
+    _natives.free(_handle.cast());
+    _handle = nullptr;
   }
 
   NativeFinalizer get _finalizer => _borrowed ? _natives.storageFinalizer : _natives.finalizer;

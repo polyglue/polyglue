@@ -16,6 +16,7 @@
 #include <polyglue/dart-creators.hpp>
 #include <polyglue/dart-job.hpp>
 #include <polyglue/dart-releaser.hpp>
+#include <polyglue/dart-stream-producer.hpp>
 #include <polyglue/data-lease.hpp>
 #include <system_error>
 #include <thread>
@@ -61,7 +62,7 @@ class Finalized {
 }  // namespace polyglue::dart
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
-    return 7;
+    return 8;
 }
 
 // Each isolate attaches to the process runtime, so closing the attachment clears the services it set. The api is the function table of the Dart VM that runs the isolate.
@@ -300,33 +301,23 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
     return ticket == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_release(*ticket, nullptr);
 }
 
-// Creates a stream that a Dart implementation produces. Dart keeps the producer, and the source goes to native code in the result words.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_create(polyglue_token* producer, polyglue_token* source) {
-    if (producer == nullptr || source == nullptr) {
-        return polyglue::Status::InvalidArgument;
-    }
-
-    polyglue::abi::Token context{};
-    const auto status = polyglue_runtime_context(&context, nullptr);
-    return status != polyglue::Status::Ok ? status : polyglue_stream_create(context, polyglue::abi::streamDefaultCapacity, producer, source, nullptr);
+// Creates a stream that a Dart implementation produces. The attachment keeps the producer until Dart ends it, and the source goes to native code in the result words. The key is posted once when the reader leaves.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_create(dart::Attachment* attachment, std::uint32_t key, dart::StreamProducer** producer, polyglue_token* source) {
+    return dart::StreamProducer::create(attachment, key, producer, source);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_producer_watch(dart::Attachment* attachment, const polyglue_token* producer, std::uint32_t key) {
-    return dart::Watch::arm(attachment, producer, key, polyglue_stream_producer_watch);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_producer_watch(const dart::StreamProducer* producer, std::uint32_t key) {
+    return producer == nullptr || key == 0 ? polyglue::Status::InvalidArgument : producer->watchDemand(key);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_end(const polyglue_token* producer, polyglue_status status) {
-    return producer == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_end(*producer, status, nullptr);
-}
-
-// Ends a stream with the details a failed Dart producer reported, which this call takes. Without details it ends with the status alone.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_fail(const polyglue_token* producer, polyglue_status status, polyglue_error_details* details) {
+// Ends a stream and forgets its producer. A failed Dart producer passes the details it reported, which this call takes, and without details the stream ends with the status alone.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_finish(dart::StreamProducer* producer, polyglue_status status, polyglue_error_details* details) {
     if (producer == nullptr) {
         polyglue_error_details_destroy(details);
         return polyglue::Status::InvalidArgument;
     }
 
-    return details == nullptr ? polyglue_stream_end(*producer, status, nullptr) : polyglue_stream_fail(*producer, details, nullptr);
+    return dart::StreamProducer::finish(producer, static_cast<polyglue::Status>(status), details);
 }
 
 // A NativeFinalizer calls this when the collector drops a stream that Dart never listened to, so its producer stops. The releaser thread releases the source and frees its token.
@@ -513,6 +504,7 @@ class Jobs {
     // Completes the operation with the result the Dart implementation wrote, or fails it, then ends the implementation's execution. A waiting job belongs to its caller, which resumes once it is signalled.
     static void finish(Job* job, Status status) noexcept {
         auto* attachment = job->attachment();
+        attachment->retire(job);
 
         if (auto* waiter = job->waiter()) {
             attachment->discardPending();
@@ -541,12 +533,29 @@ class Jobs {
 class IsolateEnd {
    public:
     static void cleanUp(Attachment* attachment) noexcept {
+        while (auto* job = attachment->unfinished()) {
+            abandon(job);
+        }
+
         while (auto* job = attachment->takeJob()) {
-            Jobs::finish(job, Status::ClosedContext);
+            abandon(job);
+        }
+
+        while (const auto producer = attachment->openStream()) {
+            abi::ErrorDetails* details = nullptr;
+            Failure::explain(&details, Status::ClosedContext, Failure::isolateEnded);
+            (void)StreamProducer::finish(producer.get(), Status::ClosedContext, details);
         }
 
         (void)polyglue_dart_close_services(attachment);
         (void)polyglue_dart_detach(attachment, 0);
+    }
+
+   private:
+    // The caller learns why its call never finished. An implementation that already reported its own failure keeps it.
+    static void abandon(Job* job) noexcept {
+        Failure::explain(job->details(), Status::ClosedContext, Failure::isolateEnded);
+        Jobs::finish(job, Status::ClosedContext);
     }
 };
 
@@ -579,7 +588,7 @@ extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_job_finish(dart
     }
 }
 
-// Runs when the isolate group of an attachment ends while the attachment is still open, as in a Flutter hot restart. The isolate can no longer run Dart code or receive posts, so its queued operations fail, its implementations leave their slots and its observations close. Those steps notify other isolates, and the VM forbids any listener call during a finalizer, so one cleanup thread runs them after the finalizer returns. A finalizer has no caller to report to: when the thread cannot start, the attachment stays open and its slots keep their implementations, and an attachment with work still pending stays allocated, because that work may still reach it.
+// Runs when the isolate group of an attachment ends while the attachment is still open, as in a Flutter hot restart. The isolate can no longer run Dart code or receive posts, so its queued and running operations and its streams fail, its implementations leave their slots and its observations close. Those steps notify other isolates, and the VM forbids any listener call during a finalizer, so one cleanup thread runs them after the finalizer returns. A finalizer has no caller to report to: when the thread cannot start, the attachment stays open and its slots keep their implementations, and an attachment with work still pending stays allocated, because that work may still reach it.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_isolate_end(void* attachment) {
     auto* ended = static_cast<dart::Attachment*>(attachment);
     ended->end();

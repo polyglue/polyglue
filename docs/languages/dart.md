@@ -106,7 +106,7 @@ To fail early instead of at the first call, open the binary when the app starts:
 await PolyGlue.load();
 ```
 
-When an isolate is done, `await PolyGlue.close()` clears the services it set, releases the native references the isolate still holds, waits for the other languages to release the Dart objects they hold and detaches the isolate. A language with a garbage collector releases them when its collector runs. A later call on that isolate fails with `PolyGlueStatus.closedContext`. If an isolate ends without calling it, as in a Flutter hot restart, PolyGlue clears its services and observations when the isolate's group shuts down. An isolate from `Isolate.spawn` or `Isolate.run` shares its group with the isolate that started it, so call `await PolyGlue.close()` there. The objects you get from calls need no closing, because the garbage collector frees them.
+When an isolate is done, `await PolyGlue.close()` clears the services it set, releases the native references the isolate still holds, waits for the other languages to release the Dart objects they hold and detaches the isolate. A language with a garbage collector releases them when its collector runs. A later call on that isolate fails with `PolyGlueStatus.closedContext`. If an isolate ends without calling it, as in a Flutter hot restart, PolyGlue clears its services and observations when the isolate's group shuts down, and callers of its running async operations and readers of its streams receive `PolyGlueStatus.closedContext`. An isolate from `Isolate.spawn` or `Isolate.run` shares its group with the isolate that started it, so call `await PolyGlue.close()` there. The objects you get from calls need no closing, because the garbage collector frees them.
 
 The full commands that CI runs, including `dart pub get` and an AOT build with `dart compile exe`, are in the Values step of [.github/workflows/dart.yml](../../.github/workflows/dart.yml).
 
@@ -1501,6 +1501,7 @@ await for (final walk in kennel.walks(5)) {
 - Stopping early, with `take`, `break` or `cancel`, cancels the stream, and the next `send` of the C++ producer fails.
 - A stream that the producer ends with a failure throws a `PolyGlueError` with that status, and its `details.message` is the message the producer gave.
 - A stream nobody listens to is released when the collector frees it.
+- When you call `PolyGlue.close()` while the stream is open, it ends with a `PolyGlueError` whose status is `closedContext`.
 - A stream of interface references or `DataRef` items hands Dart a reference it owns, like the result of a call, so each object stays valid after the next item arrives.
 - An async operation returns a `Future<Stream<T>>`. Await it, then listen to the stream.
 
@@ -1547,7 +1548,7 @@ final frames = await kennel.frames(2).toList();
 
 This comes from [streams_check.dart](../../examples/dart/streams/streams_check.dart).
 
-A Dart implementation returns any Dart `Stream<T>`, such as an `async*` function. PolyGlue listens to it on the isolate and pauses it after each item until the reader asks for more. When the reader cancels, PolyGlue cancels the subscription, so the `finally` block of an `async*` function runs. A stream that fails with a `PolyGlueError` ends with its status, and any other error ends it with `providerFailed`. Either way the reader receives the error's message.
+A Dart implementation returns any Dart `Stream<T>`, such as an `async*` function. PolyGlue listens to it on the isolate when the reader asks for the first item, and pauses it after each item until the reader asks for more. When the reader stops, PolyGlue cancels the subscription at once, even while your stream waits for something, so the `onCancel` of a `StreamController` runs. An `async*` function reaches its `finally` block at its next `yield`, as with every Dart listener. A stream nobody reads never starts. A stream that fails with a `PolyGlueError` ends with its status, and any other error ends it with `providerFailed`. Either way the reader receives the error's message.
 
 📄 **IDL · Describe a Walker That Dart Implements**
 
@@ -1979,7 +1980,7 @@ This comes from [cancellation_check.dart](../../examples/dart/cancellation/cance
 
 ### 🧾 Results
 
-`Result<T, E>` becomes `Result<T, E>`, and `Result<void, E>` becomes `VoidResult<E>`. Check `isSuccess` before you read `value` or `error`. This comes from the [login example](../../examples/login/login.idl).
+`Result<T, E>` becomes `Result<T, E>`, and `Result<void, E>` becomes `VoidResult<E>`. Check `isSuccess` before you read `value` or `error`. A result copies the lists and sets you give it, so later changes to them do not reach it. It keeps the map you pass, so do not change that map afterwards. This comes from the [login example](../../examples/login/login.idl).
 
 📄 **IDL · Describe a Sign-In That Can Fail**
 

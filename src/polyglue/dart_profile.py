@@ -278,7 +278,8 @@ class DartProfile:
         slots = ", ".join(str(slot) for slot in self.layout.element_slots(element))
         write = self.encode(element, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
         read = self.decode(element, "polyglueWords", 0, "polyglueValues", exchange)
-        return f"RecordListCodec<{self.type(element)}>({self.layout.width(element)}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
+        owners = ", owners: true" if DartProfile.handles(element) else ""
+        return f"RecordListCodec<{self.type(element)}>({self.layout.width(element)}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read}{owners})"
 
     # The packed codec of a set or a map: a set element is its key, and a map entry is its key followed by its value.
     def keyed_codec(self, native_type: NativeType, invalid: str, exchange: str) -> str:
@@ -287,18 +288,19 @@ class DartProfile:
         assert key is not None
         slots = ", ".join(str(slot) for slot in self.layout.entry_slots(native_type))
         width = self.layout.entry_width(native_type)
+        owners = ", owners: true" if DartProfile.handles(native_type) else ""
 
         if value is None:
             write = self.encode(key, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
             read = self.decode(key, "polyglueWords", 0, "polyglueValues", exchange)
-            return f"RecordListCodec<{self.type(key)}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
+            return f"RecordListCodec<{self.type(key)}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read}{owners})"
 
         offset = self.layout.width(key)
         write = " ".join((self.encode(key, "polyglueItem.key", "polyglueWords", 0, "polyglueValues", invalid, exchange), self.encode(value, "polyglueItem.value", "polyglueWords", offset, "polyglueValues", invalid, exchange)))
         read_key = self.decode(key, "polyglueWords", 0, "polyglueValues", exchange)
         read_value = self.decode(value, "polyglueWords", offset, "polyglueValues", exchange)
         entry = f"MapEntry<{self.type(key)}, {self.type(value)}>"
-        return f"RecordListCodec<{entry}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {entry}({read_key}, {read_value}))"
+        return f"RecordListCodec<{entry}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {entry}({read_key}, {read_value}){owners})"
 
     # Dart names constants in camelCase (section 7.2).
     @staticmethod
@@ -463,6 +465,11 @@ class DartProfile:
     @staticmethod
     def handles(native_type: NativeType) -> bool:
         return native_type.captures_owners
+
+    # A result that hands owners to its caller, who takes them over one by one. A stream source crosses whole.
+    @staticmethod
+    def transfers(result: NativeType) -> bool:
+        return DartProfile.handles(result) and result.stream_element is None
 
     # A call that passes interface references or shared bytes, directly or inside a value, keeps an exchange that decides their ownership.
     @staticmethod

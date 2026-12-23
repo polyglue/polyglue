@@ -2,7 +2,7 @@
 // Generated code uses the declarations it marks deprecated.
 // ignore_for_file: deprecated_member_use_from_same_package
 
-{% endif %}{% from "dart/result.dart.jinja" import encode_result %}
+{% endif %}{% from "dart/result.dart.jinja" import write_result %}
 {% from "dart/calls.dart.jinja" import body with context %}
 {% set types = profile.operation_types(interface) %}
 {% set operation = interface.operations[0] %}
@@ -14,15 +14,15 @@ DartDispatch dispatch{{ interface.cpp_name }}(DartBridge bridge, {{ interface.cp
 {% if profile.exchanges(operation) %}
                 final polyglueExchange = PolyGlueExchange.implementation(bridge);
 {% endif %}
-{% if operation.result.c_name != "void" %}
-                final value = provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
-{% if operation.result.result_arguments %}
-{{ encode_result(operation.result, profile) }}
-{% else %}
-                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
+{% set call %}provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %}){% endset %}
+{% if profile.receives_callbacks(operation) %}
+{% set call = "polyglueExchange.closeAfter(() => " ~ call ~ ")" %}
 {% endif %}
+{% if operation.result.c_name != "void" %}
+                final value = {{ call }};
+{{ write_result(operation, profile) }}
 {% else %}
-                provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+                {{ call }};
 {% endif %}
                 return;
             default:
@@ -41,7 +41,7 @@ void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interfa
 /// Hands native code an owner for a function a Dart implementation returns, which native code releases after delivering the result.
 void polyglueTransfer{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
     final owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', value, dispatch{{ interface.cpp_name }}(exchange.bridge, value));
-    exchange.bridge.transferOwner(owner, words + offset);
+    exchange.transfers.add(exchange.bridge.transferOwner(owner, words + offset));
 }
 
 /// Takes over a callback a native call returned, which the function keeps until the collector frees it.

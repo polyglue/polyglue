@@ -22,9 +22,22 @@ T snapshotResultValue<T>(T value) {
     List<double> items => List<double>.unmodifiable(items),
     List<String> items => textList.snapshot(items),
     List<Uint8List> items => byteList.snapshot(items),
+    List items => _snapshotItems(items),
+    Set items => items.toSet(),
     _ => value,
   };
   return snapshot as T;
+}
+
+// Copies a list of any other element type. The copy keeps the element type of the list, which the static type here no longer names.
+List<Object?> _snapshotItems(List<Object?> items) {
+  final copy = items.toList(growable: false);
+
+  for (var index = 0; index < copy.length; ++index) {
+    copy[index] = snapshotResultValue(copy[index]);
+  }
+
+  return copy;
 }
 
 bool sameResultValue(Object? left, Object? right) {

@@ -1,15 +1,17 @@
 {% from "tagged-word-codecs.cpp.jinja" import read_value, write_value %}
-{% macro provide_async(operation, index, profile, packed_lists=false, owner=none) %}
+{% macro provide_async(operation, index, profile, label, packed_lists=false, owner=none) %}
 {# An operation a derived interface inherits gets its own entry and finish, which reach the derived implementation through its own index. #}
 {% set suffix = operation.function if owner is none else owner ~ "_" ~ operation.function %}
 {% set input = profile.layout.field_width(operation.arguments) %}
 {% set output = profile.layout.width(operation.result) %}
 {% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_bytes = profile.layout.byte_slots(operation.result) %}
-// Completes the operation with the result words the Dart implementation wrote, or fails it with the status the implementation reported.
+// Completes the operation with the result words the Dart implementation wrote, or fails it with the status and details the implementation reported.
 static ::polyglue::abi::Status POLYGLUE_CALL {{ ("finish_" ~ suffix) | camel }}(polyglue::dart::Job& job, ::polyglue::Status status) noexcept {
     if (status != ::polyglue::Status::Ok) {
-        return {{ operation.async_prefix }}_fail(job.completion(), polyglue::dart::Job::terminal(status));
+        const auto terminal = polyglue::dart::Job::terminal(status);
+        auto* failure = job.takeFailure(terminal, "{{ label }}");
+        return failure != nullptr ? {{ operation.async_prefix }}_fail_details(job.completion(), failure) : {{ operation.async_prefix }}_fail(job.completion(), terminal);
     }
 {% if output %}
 
