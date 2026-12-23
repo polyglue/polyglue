@@ -1,7 +1,7 @@
 name: pairs_host
 publish_to: none
 environment:
-  sdk: ">=3.14.1 <4.0.0"
+  sdk: ">=3.14.0 <4.0.0"
 dependencies:
   conformance_pairs:
     path: ../generated/dart/dart
