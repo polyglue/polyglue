@@ -35,10 +35,10 @@ internal class KotlinSlotConsumer(private val partner: SlotPartner, private val 
     }
 
     /** Calls the clerk of a host before it detaches, and returns the check that finds the slot empty after that. */
-    fun meet(): () -> Unit {
+    fun meet(): Runnable {
         val clerk = ServiceRegistry.get(Clerk::class)
         check(holds(clerk, 9)) { "The clerk of $provider is not in the slot" }
-        return { require(isEmpty(clerk), "host-detach") }
+        return Runnable { require(isEmpty(clerk), "host-detach") }
     }
 
     private fun isEmpty(clerk: Clerk): Boolean = !ServiceRegistry.contains(Clerk::class) && recorder.failure { clerk.name() } == PolyGlueStatus.MissingService

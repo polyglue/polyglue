@@ -17,3 +17,6 @@ targets:
   python: {}
   csharp:
     namespace: Conformance.Pairs
+  dart:
+    package: conformance_pairs
+    implementations: dart/lib/mark_adapter.dart

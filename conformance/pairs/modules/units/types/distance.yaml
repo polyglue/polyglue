@@ -44,3 +44,11 @@ targets:
       type: Conformance.Hosts.DistanceAdapter
       to_representation: ToRepresentation
       from_representation: FromRepresentation
+  dart:
+    type: Distance
+    imports: [package:pairs_host/distance.dart]
+    adapter:
+      type: DistanceAdapter
+      imports: [package:pairs_host/distance_adapter.dart]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

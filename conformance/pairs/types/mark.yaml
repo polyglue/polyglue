@@ -44,3 +44,11 @@ targets:
       type: Conformance.Hosts.MarkAdapter
       to_representation: ToRepresentation
       from_representation: FromRepresentation
+  dart:
+    type: Mark
+    imports: [package:pairs_host/mark.dart]
+    adapter:
+      type: MarkAdapter
+      imports: [package:pairs_host/mark_adapter.dart]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

@@ -7,18 +7,18 @@ using PolyGlue;
 
 namespace Conformance.CSharp;
 
-// C# as one host of the process. The C++ host calls each function with the name of a provider and reads whether it is done.
+// C# as one host of the process. The C++ host calls each action with the name of a host and reads whether it is done.
 public static class CSharpHost
 {
     private static Clerk? met;
 
-    // Returns one when the function is done, zero when it is not, and minus one after a failure, which it prints.
+    // Returns one when the action is done, zero when it is not, and minus one after a failure, which it prints.
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    public static unsafe int Call(byte* function, byte* host)
+    public static unsafe int Call(byte* action, byte* other)
     {
         try
         {
-            return Run(Marshal.PtrToStringUTF8((nint)function), Marshal.PtrToStringUTF8((nint)host)!) ? 1 : 0;
+            return Run(Marshal.PtrToStringUTF8((nint)action), Marshal.PtrToStringUTF8((nint)other)!) ? 1 : 0;
         }
         catch (Exception error)
         {
@@ -27,15 +27,16 @@ public static class CSharpHost
         }
     }
 
-    private static bool Run(string? function, string host) => function switch
+    private static bool Run(string? action, string other) => action switch
     {
-        "join" => Join(host),
-        "verify" => Verify(host),
-        "attach" => Attach(host),
+        "join" => Join(other),
+        "verify" => Verify(other),
+        "attach" => Attach(other),
+        "collect" => Collect(),
         "detach" => Detach(),
-        "meet" => Meet(host),
-        "miss" => Miss(host),
-        _ => throw new ArgumentException($"The C# host has no function {function}"),
+        "meet" => Meet(other),
+        "miss" => Miss(other),
+        _ => throw new ArgumentException($"The C# host has no action {action}"),
     };
 
     private static bool Join(string host)
@@ -75,6 +76,14 @@ public static class CSharpHost
         return ServiceRegistry.Get<Clerk>().Name() == $"{host}:9";
     }
 
+    // Releases the references of the consumers that ended, so their hosts can release the objects.
+    private static bool Collect()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        return true;
+    }
+
     // Reports whether C# left the process runtime. Another host can still hold a C# object for a moment.
     private static bool Detach()
     {
@@ -85,9 +94,6 @@ public static class CSharpHost
     // Calls the clerk of a host before it detaches, and Miss finds the slot empty after that.
     private static bool Meet(string provider)
     {
-        // The references of the consumers go away now, so the host can release its objects.
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
         met = ServiceRegistry.Get<Clerk>();
         return met.Name() == $"{provider}:9";
     }

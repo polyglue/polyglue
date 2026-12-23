@@ -26,7 +26,7 @@ from python_travel_consumer import PythonTravelConsumer
 from python_travel_partner import PythonTravelPartner
 
 
-# Python as one host of the process. The C++ host calls each function with the name of a provider and reads whether it is done.
+# Python as one host of the process. The C++ host calls each action with the name of a host and reads whether it is done.
 class PythonHost:
     loop = PythonLoop()
     met: Clerk | None = None
@@ -69,6 +69,12 @@ class PythonHost:
         ServiceRegistry.set(Clerk, PythonClerk(9))
         return ServiceRegistry.get(Clerk).name() == f"{host}:9"
 
+    # Releases the references of the consumers that ended, so their hosts can release the objects.
+    @staticmethod
+    def collect(host: str) -> bool:
+        gc.collect()
+        return True
+
     # Reports whether Python left the process runtime. Another host can still hold a Python object for a moment.
     @staticmethod
     def detach(host: str) -> bool:
@@ -85,8 +91,6 @@ class PythonHost:
     # Calls the clerk of a host before it detaches, and miss finds the slot empty after that.
     @staticmethod
     def meet(provider: str) -> bool:
-        # The references of the consumers go away now, so the host can release its objects.
-        gc.collect()
         PythonHost.met = ServiceRegistry.get(Clerk)
         return PythonHost.met.name() == f"{provider}:9"
 

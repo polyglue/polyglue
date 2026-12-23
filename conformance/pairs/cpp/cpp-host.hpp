@@ -8,9 +8,24 @@
 #include <string>
 #include <utility>
 
+#include "cpp-buffer-consumer.hpp"
+#include "cpp-buffer-partner.hpp"
 #include "cpp-clerk.hpp"
+#include "cpp-consumer.hpp"
+#include "cpp-flow-consumer.hpp"
+#include "cpp-flow-partner.hpp"
+#include "cpp-model-consumer.hpp"
+#include "cpp-model-partner.hpp"
+#include "cpp-object-consumer.hpp"
+#include "cpp-object-partner.hpp"
+#include "cpp-partner.hpp"
 #include "cpp-recorder.hpp"
 #include "cpp-slot-consumer.hpp"
+#include "cpp-slot-partner.hpp"
+#include "cpp-stamp-consumer.hpp"
+#include "cpp-stamp-partner.hpp"
+#include "cpp-travel-consumer.hpp"
+#include "cpp-travel-partner.hpp"
 #include "pairs.hpp"
 
 namespace conformance::pairs {
@@ -18,6 +33,49 @@ namespace conformance::pairs {
 // C++ as a host with an attachment of its own, and as the caller of a clerk whose host detaches.
 class CppHost {
    public:
+    static bool run(const std::string& action, const std::string& other) {
+        if (action == "join") {
+            join(other);
+        } else if (action == "verify") {
+            verify(other);
+        } else if (action == "attach") {
+            attach();
+        } else if (action == "detach") {
+            detach();
+        } else if (action == "meet") {
+            meet(other);
+        } else if (action == "miss") {
+            miss(other);
+        } else {
+            throw std::invalid_argument("C++ has no action " + action);
+        }
+
+        return true;
+    }
+
+   private:
+    static void join(const std::string& host) {
+        Roster::join(host, std::make_shared<CppPartner>());
+        Roster::joinStamps(host, std::make_shared<CppStampPartner>());
+        Roster::joinModels(host, std::make_shared<CppModelPartner>());
+        Roster::joinObjects(host, std::make_shared<CppObjectPartner>());
+        Roster::joinFlows(host, FlowPartner::wrap(std::make_shared<CppFlowPartner>()));
+        Roster::joinBuffers(host, BufferPartner::wrap(std::make_shared<CppBufferPartner>()));
+        Roster::joinSlots(host, std::make_shared<CppSlotPartner>());
+        Roster::joinTravels(host, TravelPartner::wrap(std::make_shared<CppTravelPartner>()));
+    }
+
+    static void verify(const std::string& provider) {
+        CppConsumer(Roster::find(provider), provider).verify();
+        CppStampConsumer(Roster::findStamps(provider), provider).verify();
+        CppModelConsumer(Roster::findModels(provider), provider).verify();
+        CppObjectConsumer(Roster::findObjects(provider), provider).verify();
+        CppFlowConsumer(Roster::findFlows(provider), provider).verify();
+        CppBufferConsumer(Roster::findBuffers(provider), provider).verify();
+        CppSlotConsumer(Roster::findSlots(provider), provider).verify();
+        CppTravelConsumer(Roster::findTravels(provider), provider).verify();
+    }
+
     static void attach() {
         polyglue_token scope{};
         polyglue_token clerk{};
@@ -43,7 +101,6 @@ class CppHost {
         CppRecorder(provider).require(CppSlotConsumer::isEmpty(*clerk), "services.slot.host-detach", "input-output");
     }
 
-   private:
     static polyglue::detail::HostAttachment& attachment() {
         static polyglue::detail::HostAttachment attachment(isCurrent);
         return attachment;

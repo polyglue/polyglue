@@ -57,14 +57,17 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "11.0.x"
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: "3.14.1"
       - run: uv sync --locked
-      - name: Execute every ordered pair of C, C++, Java, Kotlin, Python and C# with CheckJNI
+      - name: Execute every ordered pair of C, C++, Java, Kotlin, Python, C# and Dart in one process
         run: |
-          # CMake, Gradle and the JVM on Windows need drive paths, which pwd -W gives in Git Bash.
+          # CMake, Gradle and Dart on Windows need drive paths, which pwd -W gives in Git Bash.
           root=$(pwd -W 2>/dev/null || pwd)
           work="$root/build/pairs"
           mkdir -p "$work" "$root/build/results"
-          # The JVM process also runs the CPython of the locked environment, which needs its home, its library and the folders of the Python host.
+          # The Dart process also runs the JVM, .NET and the CPython of the locked environment, which needs its home, its library and the folders of the Python host.
           python=$(uv run --locked python -c "import pathlib, sys; print(pathlib.Path(sys._base_executable).as_posix())")
           home=$(uv run --locked python -c "import pathlib, sys; print(pathlib.Path(sys.base_prefix).as_posix())")
           separator=":"
@@ -76,20 +79,28 @@ jobs:
               uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "$work/$target-$module"
             done
           done
-          cmake -S conformance/pairs/jvm -B "$work/native" -DPOLYGLUE_BUNDLES="$work" -DPython3_EXECUTABLE="$python" -DCMAKE_BUILD_TYPE=Release
+          # The Dart packages find each other through the output folder of each module, so they stay there.
+          uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --target dart
+          cmake -S conformance/pairs/native -B "$work/native" -DPOLYGLUE_BUNDLES="$work" -DPython3_EXECUTABLE="$python" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          # The C# host goes beside the app binary, so C# opens the binary that the JVM loaded.
+          # The C# host goes beside the app binary, so C# opens the binary that Dart loaded.
           dotnet build conformance/pairs/csharp/PairsHost.csproj --configuration Release --artifacts-path "$work/dotnet" --output "$work/native/lib" -p:PolyGlueBundles="$work"
-          PYTHONHOME="$home" PYTHONPATH="$search" PYTHONDONTWRITEBYTECODE=1 examples/jvm/gradlew --no-daemon --project-dir conformance/pairs/jvm -PpolyglueBundles="$work" -PpolyglueLibraryPath="$work/native/lib" run --args="$work/passed.txt"
-          uv run --locked python tools/conformance.py collect --platform ${{ matrix.platform }} --revision "$GITHUB_SHA" --fixture conformance/pairs/pairs.idl --abi-profile 64-bit-little-endian --output build/results/jvm-${{ matrix.platform }}.json "$work/passed.txt"
+          examples/jvm/gradlew --no-daemon --project-dir conformance/pairs/jvm -PpolyglueBundles="$work" -PpolyglueJars="$work/native/java/lib" installJars
+          dart format --page-width=320 conformance/pairs/dart && git diff --exit-code -- conformance/pairs/dart
+          dart pub get --offline --enforce-lockfile --directory conformance/pairs/dart
+          dart analyze --fatal-infos conformance/pairs/dart
+          # Dart opens the app binary by its name, which Windows finds through PATH and Linux through LD_LIBRARY_PATH.
+          if [ "$RUNNER_OS" = "Windows" ]; then export PATH="$(cygpath -u "$work/native/lib"):$PATH"; else export LD_LIBRARY_PATH="$work/native/lib"; fi
+          (cd conformance/pairs/dart && PYTHONHOME="$home" PYTHONPATH="$search" PYTHONDONTWRITEBYTECODE=1 dart run bin/pairs_check.dart "$work/passed.txt")
+          uv run --locked python tools/conformance.py collect --platform ${{ matrix.platform }} --revision "$GITHUB_SHA" --fixture conformance/pairs/pairs.idl --abi-profile 64-bit-little-endian --output build/results/${{ matrix.platform }}.json "$work/passed.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: results-jvm-${{ matrix.platform }}
+          name: results-${{ matrix.platform }}
           path: build/results
           if-no-files-found: error
       - name: Record evidence
         if: ${{ !cancelled() }}
-        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version" --tool "dotnet=dotnet --version"
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version" --tool "dotnet=dotnet --version" --tool "dart=dart --version"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -126,7 +137,7 @@ jobs:
         run: |
           uv run --locked python tools/conformance.py inventory --check
           # The scope grows with every host and category that runs. The first line of the report compares it with the whole inventory.
-          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --host c --host cpp --host java --host kotlin --host python --host csharp --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked python --version"

@@ -1,0 +1,13 @@
+name: pairs_host
+publish_to: none
+environment:
+  sdk: ">=3.14.1 <4.0.0"
+dependencies:
+  conformance_pairs:
+    path: ../generated/dart/dart
+  conformance_rails:
+    path: ../modules/rails/generated/dart/dart
+  conformance_roads:
+    path: ../modules/roads/generated/dart/dart
+  conformance_units:
+    path: ../modules/units/generated/dart/dart

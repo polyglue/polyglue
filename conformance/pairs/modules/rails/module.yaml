@@ -18,3 +18,7 @@ targets:
   python: {}
   csharp:
     namespace: Conformance.Rails
+  dart:
+    package: conformance_rails
+    include_prefix: conformance/rails
+    implementations: ../../dart/lib/distance_adapter.dart

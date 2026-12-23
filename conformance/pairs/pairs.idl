@@ -56,29 +56,12 @@ interface Roster +cpp {
     static joinTravels(host: string, partner: TravelPartner): void;
     static findTravels(host: string): TravelPartner;
     static passed(caseId: string, usage: string, consumer: string, provider: string): void;
-    /// Adds the partners that C and C++ implement.
-    static joinNative(): void;
-    /// Runs the C and C++ consumers against the partner of a host.
-    static verifyNative(provider: string): void;
-    /// Starts Python in this process and adds the partners it implements.
-    static joinPython(): void;
-    /// Runs the Python consumers against the partner of a host.
-    static verifyPython(provider: string): void;
-    /// Starts C# in this process and adds the partners it implements.
-    static joinCsharp(): void;
-    /// Runs the C# consumers against the partner of a host.
-    static verifyCsharp(provider: string): void;
+    /// Runs one action of a host other than Dart, such as verify, with the name of a host and answers whether it is done. The actions run one after another on a thread of their own, so the caller stays free to answer calls.
+    static async run(host: string, action: string, other: string): bool;
     /// Returns bytes whose memory reports when it is freed.
     static trackedData(): DataRef;
     /// Returns how many of those memories were freed.
     static freedCount(): int32;
-    /// Puts a clerk of C, C++, Python or C# in its slot through an attachment of that host alone, which detach closes.
-    static attach(host: string): void;
-    /// Reports whether the host is detached. It is not while another host holds one of its objects.
-    static detach(host: string): bool;
-    /// Makes C, C++, Python and C# call the clerk of a host before it detaches, and find the slot empty after that.
-    static meetClerk(provider: string): void;
-    static missClerk(provider: string): void;
     /// Forgets the partners of a host, so it can detach.
     static leave(host: string): void;
     /// Writes one line for every passed case.

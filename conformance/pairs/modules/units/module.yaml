@@ -17,3 +17,7 @@ targets:
   python: {}
   csharp:
     namespace: Conformance.Units
+  dart:
+    package: conformance_units
+    include_prefix: conformance/units
+    implementations: ../../dart/lib/distance_adapter.dart
