@@ -5,7 +5,7 @@ import java.util.Arrays;
 /**
  * Observes cooperative cancellation without the right to cancel.
  *
- * <p>The collector releases a token Java owns once nothing refers to it, and release() releases it at once. A token Java receives in an implementation is lent for that call. Call retain() to keep observing after the call returns.
+ * <p>The collector releases a token Java owns once nothing refers to it, and release() releases it at once. A token Java receives in an implementation is lent for that call. Call retain() to keep observing after the call returns. A Java implementation of an async operation owns the token it receives.
  */
 public final class CancellationToken {
     private final PolyGlueHandle storedHandle;

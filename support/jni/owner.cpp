@@ -2,6 +2,7 @@
 
 #include <polyglue/jni-async-consumer.hpp>
 #include <polyglue/jni-provider.hpp>
+#include <polyglue/jni-signal.hpp>
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueProvider_nativeRelease(JNIEnv* env, jclass, jlongArray owner) {
     polyglue::abi::Token token{};
@@ -40,4 +41,15 @@ extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_support_AsyncProvider_native
     polyglue::abi::Token token{};
     uint8_t cancelled = 0;
     return !polyglue::jni::Values::readToken(env, execution, token) || polyglue_async_execution_cancelled(token, &cancelled, nullptr) != polyglue::Status::Ok || cancelled ? JNI_TRUE : JNI_FALSE;
+}
+
+// Tells the JVM implementation of a running operation when its caller cancels it, at once if that already happened. Ending the execution retires the watch.
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_AsyncProvider_nativeWatch(JNIEnv* env, jclass, jlongArray execution, jobject signal) {
+    polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, execution, token)) {
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue::jni::Signal::watch(env, token, signal, polyglue_async_execution_watch));
 }

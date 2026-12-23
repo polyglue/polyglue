@@ -51,6 +51,7 @@ public final class AsyncConsumer<T> {
     private long[] storedObserver;
     private T storedValue;
     private boolean storedMaterialized;
+    private PolyGlueRuntimeError storedFailure;
 
     private AsyncConsumer(Decoder<T> decoder, Outcome<T> outcome, long[] source, long[] token) {
         storedDecoder = decoder;
@@ -63,7 +64,14 @@ public final class AsyncConsumer<T> {
     public static <T> Call start(PolyGlueContext context, CancellationToken declared, Decoder<T> decoder, Starter starter, Outcome<T> outcome) {
         long[] source = new long[4];
         long[] token = new long[4];
-        PolyGlueRuntimeError.check(nativeCancellation(context.token(), source, token));
+
+        try {
+            PolyGlueRuntimeError.check(nativeCancellation(context.token(), source, token));
+        } catch (PolyGlueRuntimeError error) {
+            outcome.fail(error);
+            return new Call(null);
+        }
+
         AsyncConsumer<T> consumer = new AsyncConsumer<>(decoder, outcome, source, token);
 
         if (declared != null) {
@@ -78,13 +86,23 @@ public final class AsyncConsumer<T> {
             consumer.storedObserver = observer;
         }
 
-        int status = starter.start(token, consumer);
+        int status = consumer.begin(starter);
 
         if (status != 0) {
             consumer.complete(status, null, null, null);
         }
 
         return consumer.storedCall;
+    }
+
+    // A reference that was already released fails the start before native code runs, and the outcome receives that error.
+    private int begin(Starter starter) {
+        try {
+            return starter.start(storedToken, this);
+        } catch (PolyGlueRuntimeError error) {
+            storedFailure = error;
+            return error.getStatus().getCode();
+        }
     }
 
     // The call keeps its own reference to the declared token, because the application may release its own while the call runs.
@@ -103,12 +121,15 @@ public final class AsyncConsumer<T> {
             storedMaterialized = true;
             return 0;
         } catch (PolyGlueRuntimeError error) {
-            return error.getStatus().getCode();
+            storedFailure = error;
         } catch (OutOfMemoryError error) {
-            return PolyGlueStatus.ResourceExhausted.getCode();
+            storedFailure = new PolyGlueRuntimeError(PolyGlueStatus.ResourceExhausted);
         } catch (RuntimeException error) {
-            return PolyGlueStatus.InvalidDescriptor.getCode();
+            storedFailure = new PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor);
+            storedFailure.initCause(error);
         }
+
+        return storedFailure.getStatus().getCode();
     }
 
     // Native code calls this once, after the operation ends, so the call releases its source and token before the outcome runs. A failure carries the operation, phase and message the failing side published, or null parts when it published none.
@@ -129,6 +150,12 @@ public final class AsyncConsumer<T> {
 
         if (cancelled) {
             storedOutcome.fail(new PolyGlueRuntimeError(PolyGlueStatus.Cancelled));
+            return;
+        }
+
+        // This side refused the start or the result, so its own error says why.
+        if (storedFailure != null) {
+            storedOutcome.fail(storedFailure);
             return;
         }
 

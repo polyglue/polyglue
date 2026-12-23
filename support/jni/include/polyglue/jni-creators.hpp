@@ -37,6 +37,7 @@ class Creators {
     static abi::Status POLYGLUE_CALL createImplementation(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
     static Status fail(Status status, const std::string& identity, const std::string& message, abi::ErrorDetails** details) noexcept;
     static std::string describe(JNIEnv* env, jthrowable error);
+    static jobject callObject(JNIEnv* env, jobject target, const char* name, const char* signature, jstring argument) noexcept;
 
     static std::mutex& mutex() noexcept;
     static std::vector<Entry>& entries() noexcept;

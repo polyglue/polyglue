@@ -117,12 +117,14 @@ public final class LedgerChecks {
             verifyAsyncInheritance();
             verifyCancellation();
             verifyStreams();
+            StreamLifecycleChecks.verify();
             verifyBuffers();
             verifyWeakReferences();
             verifyImports();
             verifyReferences();
             verifyRelease();
             verifyServices();
+            AsyncLifecycleChecks.verify();
             verifyFactories();
             CameraChecks.verify();
             SubscriptionsChecks.verify();
@@ -790,7 +792,7 @@ public final class LedgerChecks {
         Vault vault = ServiceRegistry.get(Vault.class);
         PolyGlueRuntimeError sealed = error(vault::open);
         check(sealed.getStatus() == PolyGlueStatus.ProviderFailed && "ledger.Vault".equals(sealed.getDetails().getOperation()) && "create".equals(sealed.getDetails().getPhase()), "A failed creation names the service and the create phase");
-        check(sealed.getDetails().getMessage().contains("Creating polyglue.example.ClosedVault for ledger.Vault failed: java.lang.IllegalStateException: The vault is sealed"), "A failed creation carries the constructor's message");
+        check(sealed.getDetails().getMessage().contains("Creating polyglue.example.ClosedVault for ledger.Vault failed: java.lang.IllegalStateException: The vault is sealed 🔒"), "A failed creation carries the constructor's message");
         PolyGlueRuntimeError retried = error(vault::open);
         check(retried.getStatus() == PolyGlueStatus.MissingService && retried.getDetails().getMessage().contains("A failed creation is not retried"), "A later call explains that the creation is not retried");
     }

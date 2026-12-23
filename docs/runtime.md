@@ -73,6 +73,7 @@ Along with the status, every failure carries error details: the operation, the p
 | `InternalError` | PolyGlue found a broken internal rule. Report it as a bug. |
 | `ProviderFailed` | The implementation failed, such as by throwing an exception. |
 | `Cancelled` | The operation was cancelled. |
+| `DeadlineExceeded` | A Kotlin implementation ran out of its own `withTimeout`. |
 | `HostLost` | The language that should finish the operation shut down first. |
 | `NotReady` | The web module was not loaded with `PolyGlue.load()` yet. |
 | `SchedulerRejected` | A scheduler refused to queue work. |
@@ -86,4 +87,4 @@ Along with the status, every failure carries error details: the operation, the p
 | `PrecisionLoss` | A value cannot be represented exactly in this language, such as a time with more precision than the language keeps. |
 | `MissingBinary` | The app binary was not found. The message names the file. See [Troubleshooting](troubleshooting.md). |
 
-The ABI also reserves `MissingStaticBinding`, `DuplicateStaticBinding`, `UnsupportedSync` and `DeadlineExceeded`. No call returns them today.
+The ABI also reserves `MissingStaticBinding`, `DuplicateStaticBinding` and `UnsupportedSync`. No call returns them today.

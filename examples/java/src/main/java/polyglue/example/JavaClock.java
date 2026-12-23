@@ -20,7 +20,7 @@ import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
 
 // The IDL names this clock with @java.implementation, so the first C++ call through the empty Clock slot creates it. It answers later on another thread, so C++ waits for a Java future that another thread completes.
-public final class JavaClock implements Clock {
+public class JavaClock implements Clock {
     private static final Instant NOW = Instant.parse("2026-12-01T10:15:30.123456Z");
     private static final AtomicInteger CREATED = new AtomicInteger();
     private static final AtomicBoolean IDLING = new AtomicBoolean();

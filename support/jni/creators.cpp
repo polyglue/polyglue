@@ -115,26 +115,39 @@ Status Creators::fail(Status status, const std::string& identity, const std::str
     return status;
 }
 
-// The text of a Java exception is its toString, which names its class and message.
+// The text of a Java exception is its toString, which names its class and message. JNI reads a string as modified UTF-8, which is not the text of the ABI, so Java encodes it.
 std::string Creators::describe(JNIEnv* env, jthrowable error) {
-    const auto type = env->GetObjectClass(error);
-    const auto method = type == nullptr ? nullptr : env->GetMethodID(type, "toString", "()Ljava/lang/String;");
-    const auto text = method == nullptr ? nullptr : static_cast<jstring>(env->CallObjectMethod(error, method));
+    const std::string missing = "an exception without a description";
+    const auto text = static_cast<jstring>(callObject(env, error, "toString", "()Ljava/lang/String;", nullptr));
+    const auto charset = text == nullptr ? nullptr : env->NewStringUTF("UTF-8");
+    const auto encoded = charset == nullptr ? nullptr : static_cast<jbyteArray>(callObject(env, text, "getBytes", "(Ljava/lang/String;)[B", charset));
 
-    if (text == nullptr || env->ExceptionCheck()) {
+    if (encoded == nullptr) {
         env->ExceptionClear();
-        return "an exception without a description";
+        return missing;
     }
 
-    const auto chars = env->GetStringUTFChars(text, nullptr);
-    std::string description = chars == nullptr ? "an exception without a description" : chars;
-
-    if (chars != nullptr) {
-        env->ReleaseStringUTFChars(text, chars);
-    }
-
+    std::string description(static_cast<std::size_t>(env->GetArrayLength(encoded)), '\0');
+    env->GetByteArrayRegion(encoded, 0, static_cast<jsize>(description.size()), reinterpret_cast<jbyte*>(description.data()));
+    env->DeleteLocalRef(encoded);
+    env->DeleteLocalRef(charset);
     env->DeleteLocalRef(text);
     return description;
+}
+
+// Calls a method that returns an object. A failure of the method gives null.
+jobject Creators::callObject(JNIEnv* env, jobject target, const char* name, const char* signature, jstring argument) noexcept {
+    const auto type = env->GetObjectClass(target);
+    const auto method = env->GetMethodID(type, name, signature);
+    const auto result = method == nullptr ? nullptr : env->CallObjectMethod(target, method, argument);
+    env->DeleteLocalRef(type);
+
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return nullptr;
+    }
+
+    return result;
 }
 
 std::mutex& Creators::mutex() noexcept {
