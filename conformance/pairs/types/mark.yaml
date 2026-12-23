@@ -38,3 +38,9 @@ targets:
       imports: [python_mark_adapter]
       to_representation: to_representation
       from_representation: from_representation
+  csharp:
+    type: Conformance.Hosts.Mark
+    adapter:
+      type: Conformance.Hosts.MarkAdapter
+      to_representation: ToRepresentation
+      from_representation: FromRepresentation

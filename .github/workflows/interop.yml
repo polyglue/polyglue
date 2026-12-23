@@ -54,8 +54,11 @@ jobs:
             conformance/pairs/jvm/gradle.lockfile
             examples/jvm/gradle/wrapper/gradle-wrapper.properties
             .github/workflows/interop.yml
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "11.0.x"
       - run: uv sync --locked
-      - name: Execute every ordered pair of C, C++, Java, Kotlin and Python with CheckJNI
+      - name: Execute every ordered pair of C, C++, Java, Kotlin, Python and C# with CheckJNI
         run: |
           # CMake, Gradle and the JVM on Windows need drive paths, which pwd -W gives in Git Bash.
           root=$(pwd -W 2>/dev/null || pwd)
@@ -69,12 +72,14 @@ jobs:
           search="$root/conformance/pairs/python"
           for module in units roads rails pairs; do
             search="$search$separator$work/python-$module/python"
-            for target in cpp java kotlin python; do
+            for target in cpp java kotlin python csharp; do
               uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "$work/$target-$module"
             done
           done
           cmake -S conformance/pairs/jvm -B "$work/native" -DPOLYGLUE_BUNDLES="$work" -DPython3_EXECUTABLE="$python" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          # The C# host goes beside the app binary, so C# opens the binary that the JVM loaded.
+          dotnet build conformance/pairs/csharp/PairsHost.csproj --configuration Release --artifacts-path "$work/dotnet" --output "$work/native/lib" -p:PolyGlueBundles="$work"
           PYTHONHOME="$home" PYTHONPATH="$search" PYTHONDONTWRITEBYTECODE=1 examples/jvm/gradlew --no-daemon --project-dir conformance/pairs/jvm -PpolyglueBundles="$work" -PpolyglueLibraryPath="$work/native/lib" run --args="$work/passed.txt"
           uv run --locked python tools/conformance.py collect --platform ${{ matrix.platform }} --revision "$GITHUB_SHA" --fixture conformance/pairs/pairs.idl --abi-profile 64-bit-little-endian --output build/results/jvm-${{ matrix.platform }}.json "$work/passed.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -84,7 +89,7 @@ jobs:
           if-no-files-found: error
       - name: Record evidence
         if: ${{ !cancelled() }}
-        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version"
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version" --tool "dotnet=dotnet --version"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -121,7 +126,7 @@ jobs:
         run: |
           uv run --locked python tools/conformance.py inventory --check
           # The scope grows with every host and category that runs. The first line of the report compares it with the whole inventory.
-          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --host c --host cpp --host java --host kotlin --host python --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --host c --host cpp --host java --host kotlin --host python --host csharp --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked python --version"

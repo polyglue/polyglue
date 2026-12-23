@@ -16,3 +16,5 @@ targets:
   kotlin:
     include_prefix: conformance/roads
   python: {}
+  csharp:
+    namespace: Conformance.Roads

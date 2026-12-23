@@ -15,3 +15,5 @@ targets:
   kotlin:
     include_prefix: conformance/units
   python: {}
+  csharp:
+    namespace: Conformance.Units

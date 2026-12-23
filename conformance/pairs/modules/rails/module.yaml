@@ -16,3 +16,5 @@ targets:
   kotlin:
     include_prefix: conformance/rails
   python: {}
+  csharp:
+    namespace: Conformance.Rails

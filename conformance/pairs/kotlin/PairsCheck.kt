@@ -2,7 +2,7 @@ package conformance.pairs.kotlin
 
 import conformance.pairs.JavaHost
 
-/** Runs every ordered pair of C, C++, Java, Kotlin and Python in one JVM process and writes the passed cases to the file named by the argument. */
+/** Runs every ordered pair of C, C++, Java, Kotlin, Python and C# in one JVM process and writes the passed cases to the file named by the argument. */
 public fun main(arguments: Array<String>) {
     Roster.joinNative()
     JavaHost.join()
@@ -15,7 +15,8 @@ public fun main(arguments: Array<String>) {
     Roster.joinSlots("kotlin", KotlinSlotPartner())
     Roster.joinTravels("kotlin", KotlinTravelPartner())
     Roster.joinPython()
-    val hosts = listOf("c", "cpp", "java", "kotlin", "python")
+    Roster.joinCsharp()
+    val hosts = listOf("c", "cpp", "java", "kotlin", "python", "csharp")
 
     for (provider in hosts) {
         Roster.verifyNative(provider)
@@ -37,6 +38,10 @@ public fun main(arguments: Array<String>) {
 
         if (provider != "python") {
             Roster.verifyPython(provider)
+        }
+
+        if (provider != "csharp") {
+            Roster.verifyCsharp(provider)
         }
     }
 

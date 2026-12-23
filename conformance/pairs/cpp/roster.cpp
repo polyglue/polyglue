@@ -19,6 +19,7 @@
 #include "cpp-tracked-data.hpp"
 #include "cpp-travel-consumer.hpp"
 #include "cpp-travel-partner.hpp"
+#include "csharp-runtime.hpp"
 #include "native-c.hpp"
 #include "pairs.hpp"
 #include "python-runtime.hpp"
@@ -95,6 +96,15 @@ void Roster::verifyPython(std::string provider) {
     PythonRuntime::expect("verify", provider);
 }
 
+void Roster::joinCsharp() {
+    CsharpRuntime::start();
+    CsharpRuntime::expect("join", "csharp");
+}
+
+void Roster::verifyCsharp(std::string provider) {
+    CsharpRuntime::expect("verify", provider);
+}
+
 void Roster::joinTravels(std::string host, std::shared_ptr<TravelPartner> partner) {
     RosterBook::shared().joinTravels(host, std::move(partner));
 }
@@ -116,6 +126,8 @@ void Roster::attach(std::string host) {
         NativeC::expect(c_host_attach(), "C could not attach");
     } else if (host == "python") {
         PythonRuntime::expect("attach", host);
+    } else if (host == "csharp") {
+        CsharpRuntime::expect("attach", host);
     } else {
         CppHost::attach();
     }
@@ -124,6 +136,10 @@ void Roster::attach(std::string host) {
 bool Roster::detach(std::string host) {
     if (host == "python") {
         return PythonRuntime::call("detach", host);
+    }
+
+    if (host == "csharp") {
+        return CsharpRuntime::call("detach", host);
     }
 
     if (host == "c") {
@@ -147,6 +163,10 @@ void Roster::meetClerk(std::string provider) {
     if (provider != "python") {
         PythonRuntime::expect("meet", provider);
     }
+
+    if (provider != "csharp") {
+        CsharpRuntime::expect("meet", provider);
+    }
 }
 
 void Roster::missClerk(std::string provider) {
@@ -160,6 +180,10 @@ void Roster::missClerk(std::string provider) {
 
     if (provider != "python") {
         PythonRuntime::expect("miss", provider);
+    }
+
+    if (provider != "csharp") {
+        CsharpRuntime::expect("miss", provider);
     }
 }
 

@@ -15,3 +15,5 @@ targets:
     package: conformance.pairs
   kotlin: {}
   python: {}
+  csharp:
+    namespace: Conformance.Pairs

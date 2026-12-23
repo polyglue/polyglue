@@ -38,3 +38,9 @@ targets:
       imports: [python_distance_adapter]
       to_representation: to_representation
       from_representation: from_representation
+  csharp:
+    type: Conformance.Hosts.Distance
+    adapter:
+      type: Conformance.Hosts.DistanceAdapter
+      to_representation: ToRepresentation
+      from_representation: FromRepresentation

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The app binary starts .NET itself, which needs the runtime configuration of this library. -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <!-- PolyGlueBundles is the directory of the generated bundles, one per target and module, such as csharp-pairs. -->
+  <ItemGroup>
+    <Compile Include="$(PolyGlueBundles)/csharp-*/csharp/**/*.cs" />
+    <Compile Include="$(PolyGlueBundles)/csharp-pairs/support/csharp/runtime/*.cs" />
+  </ItemGroup>
+
+</Project>
