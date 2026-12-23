@@ -42,6 +42,14 @@ class Attachment {
         return storedVm.currentIsolate() == storedIsolate || storedVm.ownsIsolate(storedPort);
     }
 
+    const Vm& vm() const noexcept {
+        return storedVm;
+    }
+
+    Vm::Isolate isolate() const noexcept {
+        return storedIsolate;
+    }
+
     void addPending() noexcept {
         pending.fetch_add(1, std::memory_order_relaxed);
     }

@@ -115,10 +115,21 @@ class DartCrossingTest {
         return false;
     }
 
+    // No isolate is pinned to a thread here, so no call enters one.
+    static void enterIsolate(void*) {
+        std::abort();
+    }
+
+    static void exitIsolate() {
+        std::abort();
+    }
+
     inline static const Entry functions[] = {
         {"Dart_CurrentIsolate", reinterpret_cast<void (*)()>(currentIsolate)},
         {"Dart_GetMainPortId", reinterpret_cast<void (*)()>(mainPort)},
         {"Dart_GetCurrentThreadOwnsIsolate", reinterpret_cast<void (*)()>(ownsIsolate)},
+        {"Dart_EnterIsolate", reinterpret_cast<void (*)()>(enterIsolate)},
+        {"Dart_ExitIsolate", reinterpret_cast<void (*)()>(exitIsolate)},
         {nullptr, nullptr},
     };
     inline static const Api api{2, 0, functions};

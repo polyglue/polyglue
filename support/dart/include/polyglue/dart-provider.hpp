@@ -8,6 +8,7 @@
 #include <new>
 #include <polyglue/dart-entry.hpp>
 #include <polyglue/dart-job.hpp>
+#include <polyglue/dart-visit.hpp>
 #include <span>
 #include <string_view>
 
@@ -26,17 +27,20 @@ class Provider {
         attachment->notifyAndRemovePending(key);
     }
 
-    // A failure that never reaches Dart names this operation, and a Dart failure publishes its own details through the dispatcher. A call from another thread waits until the isolate has run it on its event loop.
+    // A failure that never reaches Dart names this operation, and a Dart failure publishes its own details through the dispatcher. The thread of the isolate runs the call at once, and a call from another thread waits until the isolate has run it on its event loop.
     Status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** details, std::string_view operationName) const noexcept {
         const auto entered = Entry::admits(storedAttachment);
+        const auto visits = !entered && Visit::admits(*storedAttachment);
 
-        if (!entered && storedAttachment->onIsolate()) {
-            polyglue_error_details_publish(details, Status::InvalidState, abi::BytesView{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()}, polyglue_error_text("entry"), polyglue_error_text("A call on the isolate thread reaches Dart only while Dart is calling native code"));
+        if (!entered && !visits && storedAttachment->onIsolate()) {
+            polyglue_error_details_publish(details, Status::InvalidState, abi::BytesView{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()}, polyglue_error_text("entry"), polyglue_error_text("A finalizer or a leaf call on the isolate thread cannot run Dart code"));
             return Status::InvalidState;
         }
 
         abi::ErrorDetails* reported = nullptr;
-        const auto status = entered ? storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues, &reported) : queue(operation, input, output, inputValues, outputValues, &reported);
+        const auto away = visits ? &Provider::visit : &Provider::queue;
+        const auto run = entered ? &Provider::invoke : away;
+        const auto status = (this->*run)(operation, input, output, inputValues, outputValues, &reported);
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(reported, polyglue_error_details_destroy);
 
         if (status != Status::Ok && owned) {
@@ -122,6 +126,15 @@ class Provider {
     }
 
    private:
+    Status invoke(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** reported) const noexcept {
+        return storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues, reported);
+    }
+
+    Status visit(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** reported) const noexcept {
+        const Visit entered(*storedAttachment);
+        return invoke(operation, input, output, inputValues, outputValues, reported);
+    }
+
     Status queue(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** reported) const noexcept {
         Waiter waiter;
         auto job = Job::waiting(operation, input.data(), inputValues, output.data(), outputValues, reported, waiter);

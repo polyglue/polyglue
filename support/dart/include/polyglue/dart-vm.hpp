@@ -23,7 +23,10 @@ class Vm {
         output.storedCurrentIsolate = reinterpret_cast<CurrentIsolate>(find(api->functions, "Dart_CurrentIsolate"));
         output.storedMainPort = reinterpret_cast<MainPort>(find(api->functions, "Dart_GetMainPortId"));
         output.storedOwnsIsolate = reinterpret_cast<OwnsIsolate>(find(api->functions, "Dart_GetCurrentThreadOwnsIsolate"));
-        return output.storedCurrentIsolate != nullptr && output.storedMainPort != nullptr && output.storedOwnsIsolate != nullptr;
+        output.storedEnterIsolate = reinterpret_cast<EnterIsolate>(find(api->functions, "Dart_EnterIsolate"));
+        output.storedExitIsolate = reinterpret_cast<ExitIsolate>(find(api->functions, "Dart_ExitIsolate"));
+        const auto identified = output.storedCurrentIsolate != nullptr && output.storedMainPort != nullptr && output.storedOwnsIsolate != nullptr;
+        return identified && output.storedEnterIsolate != nullptr && output.storedExitIsolate != nullptr;
     }
 
     // The isolate the calling thread runs now, or null on a thread that runs none.
@@ -41,11 +44,23 @@ class Vm {
         return storedOwnsIsolate(port);
     }
 
+    // Makes the isolate current on the calling thread, which must run none.
+    void enterIsolate(Isolate isolate) const noexcept {
+        storedEnterIsolate(isolate);
+    }
+
+    // Leaves the current isolate, so the calling thread runs none.
+    void exitIsolate() const noexcept {
+        storedExitIsolate();
+    }
+
    private:
     using Function = void (*)();
     using CurrentIsolate = Isolate (*)();
     using MainPort = Port (*)();
     using OwnsIsolate = bool (*)(Port);
+    using EnterIsolate = void (*)(Isolate);
+    using ExitIsolate = void (*)();
 
     struct Entry {
         const char* name;
@@ -73,6 +88,8 @@ class Vm {
     CurrentIsolate storedCurrentIsolate = nullptr;
     MainPort storedMainPort = nullptr;
     OwnsIsolate storedOwnsIsolate = nullptr;
+    EnterIsolate storedEnterIsolate = nullptr;
+    ExitIsolate storedExitIsolate = nullptr;
 };
 
 }  // namespace polyglue::dart
