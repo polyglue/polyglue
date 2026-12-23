@@ -72,8 +72,8 @@ SUPPORT_TYPES = {
     "ServiceRegistry",
     "System",
 }
-# The object members every generated class already has, and the names the generated proxies use themselves.
-CLASS_MEMBERS = {"Dispose", "Equals", "Finalize", "GetHashCode", "GetType", "MemberwiseClone", "Owner", "ToString"}
+# The members every generated class already has.
+CLASS_MEMBERS = {"Dispose", "Equals", "Finalize", "GetHashCode", "GetType", "MemberwiseClone", "ToString"}
 # The members the compiler adds to every record.
 RECORD_MEMBERS = {"Deconstruct", "EqualityContract", "PrintMembers"}
 KEYWORDS = {

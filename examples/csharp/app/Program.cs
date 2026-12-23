@@ -47,7 +47,7 @@ public static class Program
     {
         // The garbage collector releases a reference you stop using. A using declaration disposes this one at once when the method ends.
         using var ledger = Ledger.Create("Ana");
-        Expect.True(ledger.Holder() == "Ana", "A static factory reaches the C++ implementation");
+        Expect.True(ledger.Owner() == "Ana", "A static factory reaches the C++ implementation");
 
         var salary = new Entry("Salário 💡", new Amount(500_000, "BRL"), Kind.Income, Marks.Starred | Marks.Locked, null, new byte[] { 0, 255, 7 }, 0.5, sbyte.MinValue);
         var rent = new Entry("rent", new Amount(long.MaxValue / 2, "BRL"), Kind.Expense, Marks.Starred, "May", null, -0.0, 127);

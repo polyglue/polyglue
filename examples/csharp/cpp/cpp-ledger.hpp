@@ -20,7 +20,7 @@ class CppLedger final : public Ledger {
    public:
     explicit CppLedger(std::string holder) : storedHolder(std::move(holder)) {}
 
-    std::string holder() override {
+    std::string owner() override {
         return storedHolder;
     }
 

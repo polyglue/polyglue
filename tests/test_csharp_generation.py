@@ -216,6 +216,16 @@ def test_csharp_rejects_colliding_names(tmp_path, source, settings, message):
     assert error.value.code == "CSHARP_NAME_COLLISION" and message in str(error.value)
 
 
+# The generated classes hold their native reference behind an internal interface, so an app can use the name for an operation or a field.
+def test_csharp_leaves_the_name_owner_to_the_app(tmp_path):
+    source = "record Desk { owner: string; } interface Shop +cpp { owner(): string; } interface Stand +cpp +csharp { owner(): Desk; }"
+    Compiler.from_file(project(tmp_path / "demo", source)).generate("csharp", tmp_path / "out")
+
+    generated = tmp_path / "out/csharp"
+    assert "public string Owner() => ShopBinding.Owner(storedOwner);" in (generated / "Shop.cs").read_text(encoding="utf-8")
+    assert "public Desk Owner() => StandBinding.Owner(storedOwner);" in (generated / "StandProxy.cs").read_text(encoding="utf-8")
+
+
 def importing(path: Path, source: str, namespace: str) -> Path:
     shared = path / "shared"
     shared.mkdir(parents=True)

@@ -65,8 +65,6 @@ using {{ imported }};
         storedOwner = owner;
     }
 
-    internal global::PolyGlue.PolyGlueOwner Owner => storedOwner;
-
     global::PolyGlue.PolyGlueOwner global::PolyGlue.PolyGlueHeld.Owner => storedOwner;
 {% if interface.c_name in plan.weak_targets %}
 
@@ -80,7 +78,7 @@ using {{ imported }};
 {% for operation in profile.class_operations(interface) %}
 {% set declaring = profile.declaring(interface, operation) %}
 
-{{ notes.doc(declaring.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(declaring.c_name ~ "." ~ operation.c_name, "    ") }}    public {{ "async " if profile.awaits(interface, operation) }}{{ profile.result_type(operation, interface) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ "await " if profile.awaits(interface, operation) }}{{ declaring.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "Owner") }});
+{{ notes.doc(declaring.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(declaring.c_name ~ "." ~ operation.c_name, "    ") }}    public {{ "async " if profile.awaits(interface, operation) }}{{ profile.result_type(operation, interface) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ "await " if profile.awaits(interface, operation) }}{{ declaring.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "((global::PolyGlue.PolyGlueHeld)this).Owner" if inherits else "storedOwner") }});
 {% endfor %}
 {% if not inherits %}
 
