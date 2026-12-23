@@ -1,16 +1,11 @@
+{% from "objc/support-imports.jinja" import support_imports %}
 {% set success, failure = result.result_arguments %}
 {% set name = profile.prefix ~ profile.result_name(result) %}
 {% set imports, classes, protocols = profile.forward_declarations([success, failure]) %}
 #pragma once
 
 #import <Foundation/Foundation.h>
-{% if profile.uses_time([success, failure]) %}
-#import <polyglue/objc-time.h>
-{% endif %}
-{% if profile.uses_weak([success, failure]) %}
-#import <polyglue/objc-weak-ref.h>
-{% endif %}
-{% for dependency in profile.dependencies %}
+{{ support_imports([success, failure], profile) }}{% for dependency in profile.dependencies %}
 #import "{{ dependency.umbrella }}"
 {% endfor %}
 {% for header in imports %}

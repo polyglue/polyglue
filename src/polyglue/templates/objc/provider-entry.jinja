@@ -34,7 +34,7 @@
                     NSMutableData *buffer{{ operation.arguments.index(arg) + 1 }} = polyglue::ObjcData::copy(arg{{ operation.arguments.index(arg) + 1 }});
 {% endfor %}
 {% if operation.result.optional_payload %}
-                    {{ profile.type(operation.result) }}value = nil;
+                    {{ profile.property(operation.result, "value") }} = nil;
 
                     if (!{{ call }}) {
                         return polyglue::ObjcBridge::providerFailure(error, details, "{{ label }}");
@@ -124,7 +124,7 @@
 {%- endfor %}
  {{ parts[-1] }}:^({% if operation.result.c_name != "void" %}{{ profile.completion_value(operation) }} result, {% endif %}NSError *_Nullable error)
 {%- endmacro %}
-{% macro async_entry(operation, profile, provider_type, guard="", available="") %}
+{% macro async_entry(operation, profile, provider_type, label, guard="", available="") %}
 {% set result = operation.result %}
 {% set name = ("provide_" ~ operation.function) | camel %}
 {% set parameters %}void *cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}{% endset %}
@@ -161,7 +161,7 @@
 
             if ([run isCancelled]) {
                 if ([run claim]) {
-                    (void){{ operation.async_prefix }}_fail(completion, ::polyglue::Status::Cancelled);
+                    [run failWithStatus:polyglue::Status::Cancelled];
                 }
 
                 [run finish];
@@ -176,14 +176,18 @@
                         }
 
 {% if result.c_name == "void" %}
-                        (void)(error != nil ? {{ operation.async_prefix }}_fail(run.completion, polyglue::ObjcBridge::asyncFailure(error)) : {{ operation.async_prefix }}_complete(run.completion));
+                        if (error != nil) {
+                            [run failWithError:error operation:"{{ label }}"];
+                        } else {
+                            (void){{ operation.async_prefix }}_complete(run.completion);
+                        }
 {% else %}
 {% if result.optional_payload is none and profile.returns_object(result) %}
                         if (error != nil || result == nil) {
 {% else %}
                         if (error != nil) {
 {% endif %}
-                            (void){{ operation.async_prefix }}_fail(run.completion, polyglue::ObjcBridge::asyncFailure(error));
+                            [run failWithError:error operation:"{{ label }}"];
                             [run finish];
                             return;
                         }
@@ -192,13 +196,23 @@
                         NSError *lendError = nil;
                         PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::{{ "ObjcCallback" if result.callback else "ObjcInterface" }}<{{ result.interface }}_table>::lend(result, &lendError);
                         ::polyglue::abi::Token owner{};
-                        const auto read = lent == nil ? polyglue::ObjcBridge::asyncFailure(lendError) : [lent readOwner:&owner];
-                        (void)(read == ::polyglue::Status::Ok ? {{ operation.async_prefix }}_complete(run.completion, owner) : {{ operation.async_prefix }}_fail(run.completion, read));
+                        const auto read = lent == nil ? polyglue::ObjcBridge::providerFailure(lendError) : [lent readOwner:&owner];
+
+                        if (read == ::polyglue::Status::Ok) {
+                            (void){{ operation.async_prefix }}_complete(run.completion, owner);
+                        } else {
+                            [run failWithStatus:read operation:"{{ label }}"];
+                        }
 {% elif result.stream %}
                         // The completion adopts the source on every path, so a stream the caller never takes is released and its pump stops.
                         ::polyglue::abi::Token source{};
                         const auto pumped = [PolyGlueObjcStreamPump pump:result offer:&polyglue::ObjcStreamWriter<{{ result.stream }}_event>::offer source:&source];
-                        (void)(pumped == ::polyglue::Status::Ok ? {{ operation.async_prefix }}_complete(run.completion, source) : {{ operation.async_prefix }}_fail(run.completion, pumped));
+
+                        if (pumped == ::polyglue::Status::Ok) {
+                            (void){{ operation.async_prefix }}_complete(run.completion, source);
+                        } else {
+                            [run failWithStatus:pumped operation:"{{ label }}"];
+                        }
 {% else %}
                         ::polyglue::abi::Status status = ::polyglue::Status::ProviderFailed;
 
@@ -221,7 +235,8 @@
 
                         // A value that never reached the completion fails the operation instead.
                         if (status != ::polyglue::Status::Ok) {
-                            (void){{ operation.async_prefix }}_fail(run.completion, status == ::polyglue::Status::InvalidArgument ? ::polyglue::Status::InvalidDescriptor : status);
+                            const auto refused = status == ::polyglue::Status::InvalidArgument ? ::polyglue::Status::InvalidDescriptor : static_cast<::polyglue::Status>(status);
+                            [run failWithStatus:refused operation:"{{ label }}"];
                         }
 {% endif %}
 {% endif %}
@@ -229,9 +244,15 @@
                         [run finish];
                     }
                 }];
+            } @catch (NSException *exception) {
+                if ([run claim]) {
+                    [run failWithException:exception operation:"{{ label }}"];
+                }
+
+                [run finish];
             } @catch (id) {
                 if ([run claim]) {
-                    (void){{ operation.async_prefix }}_fail(completion, ::polyglue::Status::ProviderFailed);
+                    [run failWithStatus:polyglue::Status::ProviderFailed operation:"{{ label }}"];
                 }
 
                 [run finish];

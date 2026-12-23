@@ -486,6 +486,14 @@ void CppTimeline::remember(::polyglue::WeakRef<Host> host) {
     return storedRemembered;
 }
 
+Sheet CppTimeline::echoSheet(Sheet sheet) {
+    return sheet;
+}
+
+Reading CppTimeline::echoReading(Reading reading) {
+    return reading;
+}
+
 Watch CppTimeline::rewatch(Watch watch) {
     watch.name += "!";
     return watch;

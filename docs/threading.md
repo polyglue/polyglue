@@ -143,7 +143,7 @@ A Dart implementation needs one extra rule. Never hold the isolate inside your o
 
 ## 🛑 Cancel Work
 
-Cancelling an async call asks the implementation to stop and ends the caller's future, task or promise as cancelled. It does not prove that the implementation stopped its work. [Cancellation](idl-feature-guide.md#-cancellation) shows the cancellation API of every language.
+Cancelling an async call asks the implementation to stop and ends the caller's future, task or promise as cancelled. It does not prove that the implementation stopped its work. A Swift implementation runs in a task that PolyGlue cancels, so it checks `Task.isCancelled`. An Objective-C implementation has no task, so it stops early only when its operation declares a `CancellationToken` that the caller cancels. [Cancellation](idl-feature-guide.md#-cancellation) shows the cancellation API of every language.
 
 ## 🧹 When a Thread or Isolate Ends
 

@@ -1,10 +1,8 @@
+{% from "objc/support-imports.jinja" import support_imports %}
 #pragma once
 
 #import <polyglue/objc-status.h>
-{% if profile.uses_time(profile.interface_types(interface)) %}
-#import <polyglue/objc-time.h>
-{% endif %}
-
+{{ support_imports(profile.interface_types(interface), profile) }}
 {% for dependency in profile.dependencies %}
 #import "{{ dependency.umbrella }}"
 {% endfor %}

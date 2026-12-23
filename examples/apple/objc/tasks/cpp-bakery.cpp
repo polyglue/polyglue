@@ -151,6 +151,24 @@ int64_t CppBakery::stopEarly(std::shared_ptr<objc_tasks::Oven> oven) {
     return total;
 }
 
+// The pump asks the silent oven for its first item at once, so the subscription ends while the Objective-C stream waits.
+void CppBakery::leave(std::shared_ptr<objc_tasks::Oven> oven) {
+    auto items = oven->silent().subscribe();
+    items.cancel();
+}
+
+int32_t CppBakery::dropped(std::shared_ptr<objc_tasks::Oven> oven) {
+    auto items = oven->dropped().subscribe();
+
+    try {
+        (void)items.next();
+    } catch (const polyglue::RuntimeError& failure) {
+        return static_cast<int32_t>(failure.status());
+    }
+
+    return 0;
+}
+
 // Reads the stream an async Objective-C operation completes with, once it arrives.
 std::shared_ptr<objc_tasks::Baker> CppBakery::hand(std::shared_ptr<objc_tasks::Baker> baker) {
     return baker;
@@ -255,6 +273,12 @@ int32_t CppBakery::steppedWith(std::shared_ptr<objc_tasks::Taster> taster) {
     const auto step = taster->stepper(3);
     const auto copied = step;
     return step(2) + copied(3);
+}
+
+int32_t CppBakery::sparedWith(std::shared_ptr<objc_tasks::Taster> taster) {
+    const auto none = taster->spare(0);
+    const auto step = taster->spare(4);
+    return none || !step ? -1 : (*step)(5);
 }
 
 int32_t CppBakery::maybe(int32_t count, std::optional<objc_tasks::Step> step) {
@@ -440,8 +464,26 @@ int32_t CppBakery::served(std::shared_ptr<objc_tasks::Baker> baker) {
         baker->reset().get();
         return -4;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != polyglue::Status::InvalidState) {
+        if (error.status() != polyglue::Status::DeadlineExceeded || std::string_view(error.what()) != "The oven is still cold" || error.details().phase() != "provider" || error.details().operation() != "objc_tasks.Baker.reset") {
             return -5;
+        }
+    }
+
+    try {
+        (void)baker->label({"broken", 1}).get();
+        return -9;
+    } catch (const polyglue::RuntimeError& error) {
+        if (error.status() != polyglue::Status::InvalidDescriptor || error.details().operation() != "objc_tasks.Baker.label" || error.details().phase() != "provider" || error.details().message().empty()) {
+            return -10;
+        }
+    }
+
+    try {
+        (void)baker->maybe("raise").get();
+        return -6;
+    } catch (const polyglue::RuntimeError& error) {
+        if (error.status() != polyglue::Status::ProviderFailed || std::string_view(error.what()) != "No baker is named raise" || error.details().phase() != "provider" || error.details().operation() != "objc_tasks.Baker.maybe") {
+            return -8;
         }
     }
 
@@ -521,6 +563,20 @@ Labels CppBakery::labels() {
 
     storedWorkers.emplace_back([producer = std::move(producer)]() mutable {
         if (producer.send(std::optional<std::string>("rye")) == polyglue::Status::Ok && producer.send(std::optional<std::string>()) == polyglue::Status::Ok) {
+            (void)producer.end();
+        }
+    });
+
+    return std::move(source);
+}
+
+Slips CppBakery::slips() {
+    auto [producer, source] = Slips::create(2);
+
+    storedWorkers.emplace_back([producer = std::move(producer)]() mutable {
+        std::shared_ptr<objc_tasks::Receipt> receipt = std::make_shared<CppReceipt>("slip");
+
+        if (producer.send(std::optional(std::move(receipt))) == polyglue::Status::Ok && producer.send(std::nullopt) == polyglue::Status::Ok) {
             (void)producer.end();
         }
     });

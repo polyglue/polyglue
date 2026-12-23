@@ -17,7 +17,6 @@ class ObjcBridge {
     static BOOL check(abi::Status status, abi::ErrorDetails *_Nullable details, NSError *_Nullable *_Nullable error);
     static Status providerFailure(NSError *_Nullable error, abi::ErrorDetails *_Nullable *_Nullable details, const char *operation);
     static Status exceptionFailure(NSException *exception, abi::ErrorDetails *_Nullable *_Nullable details, const char *operation);
-    static Status asyncFailure(NSError *_Nullable error);
     static void POLYGLUE_CALL destroyProvider(void *cookie);
 
    private:

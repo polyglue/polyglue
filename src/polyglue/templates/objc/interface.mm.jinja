@@ -19,7 +19,7 @@
 {% if interface.implementation %}
 #import <polyglue/objc-creators-private.h>
 {% endif %}
-{% if profile.uses_cancellation(interface) %}
+{% if profile.declares_async(interface) or profile.uses_cancellation(profile.interface_types(interface)) %}
 #import <polyglue/objc-cancellation-private.h>
 {% endif %}
 {% if profile.uses_data(profile.interface_types(interface)) %}
@@ -89,7 +89,7 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 {% for operation in inherited + (interface.operations | list) %}
 {% set key = note_key(operation) | string %}
 {% if operation.async_prefix %}
-{{ async_entry(operation, profile, "id<" ~ name ~ ">", notes.guard(key), notes.attribute(key)) }}
+{{ async_entry(operation, profile, "id<" ~ name ~ ">", interface.identity ~ "." ~ operation.logical_name, notes.guard(key), notes.attribute(key)) }}
 {% else %}
 {{ sync_entry(operation, profile, "id<" ~ name ~ ">", send(operation, profile), interface.identity ~ "." ~ operation.logical_name, notes.guard(key), notes.attribute(key)) }}
 {% endif %}

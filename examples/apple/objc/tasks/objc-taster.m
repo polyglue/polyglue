@@ -155,6 +155,11 @@ static TasksTransform prefixed(NSString *prefix) {
     };
 }
 
+- (BOOL)spare:(int32_t)factor result:(TasksStep _Nullable *_Nonnull)result error:(NSError *_Nullable *_Nullable)error {
+    *result = factor == 0 ? nil : [self stepper:factor error:error];
+    return YES;
+}
+
 // Asks the C++ lambda for a receipt and reads its label.
 - (nullable NSString *)label:(TasksIssue)issue error:(NSError *_Nullable *_Nullable)error {
     TasksReceipt *receipt = issue(@"wheat", error);

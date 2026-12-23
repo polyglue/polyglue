@@ -199,6 +199,8 @@ static void checkCallbacks(TasksBakery *bakery) {
     CHECK([[bakery labelWith:taster error:&error] isEqualToString:@"wheat receipt"]);
     int32_t stepped = 0;
     CHECK([bakery steppedWith:taster result:&stepped error:&error] && stepped == 15);
+    int32_t spared = 0;
+    CHECK([bakery sparedWith:taster result:&spared error:&error] && spared == 20);
     int32_t retasted = 0;
     CHECK([bakery retastedWith:taster result:&retasted error:&error] && retasted == 12);
     int32_t maybe = 0;
@@ -343,6 +345,9 @@ static void checkStreams(TasksBakery *bakery) {
     PolyGlueObjcStream *labels = [bakery labelsWithError:&error];
     CHECK([next(labels, &error) isEqual:@"rye"] && next(labels, &error) == [NSNull null] && next(labels, &error) == nil && error == nil);
 
+    PolyGlueObjcStream *slips = [bakery slipsWithError:&error];
+    CHECK([[next(slips, &error) labelWithError:&error] isEqualToString:@"slip"] && next(slips, &error) == [NSNull null] && next(slips, &error) == nil && error == nil);
+
     __block PolyGlueObjcStream<NSString *> *batch = nil;
     await(^(dispatch_semaphore_t done) {
       [bakery batch:2
@@ -374,6 +379,21 @@ static void checkProducedStreams(TasksBakery *bakery) {
 
     int64_t total = 0;
     CHECK([bakery stopEarly:oven result:&total error:&error] && total == 6);
+
+    // A producer that releases its deliver block without calling it ends the stream as a provider failure.
+    int32_t dropped = 0;
+    CHECK([bakery dropped:oven result:&dropped error:&error] && dropped == PolyGlueStatusProviderFailed);
+
+    // A C++ reader that leaves cancels the Objective-C stream that waits for its next item.
+    CHECK([bakery leave:oven error:&error]);
+    NSError *left = nil;
+
+    for (int attempt = 0; attempt < 1000 && left.code != PolyGlueStatusCancelled; ++attempt) {
+        CHECK(next(oven.waiting, &left) == nil);
+        usleep(1000);
+    }
+
+    CHECK(left.code == PolyGlueStatusCancelled);
 
     // The pump asks once ahead of demand, so the producer block runs at most four times and then never again.
     [NSThread sleepForTimeInterval:0.2];

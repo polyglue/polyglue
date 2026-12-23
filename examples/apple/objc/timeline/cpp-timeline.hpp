@@ -28,6 +28,8 @@ class CppTimeline final : public Timeline::Provider {
     std::shared_ptr<Host> invite(std::string name) override;
     Admission admit(Admission admission) override;
     Entry echo(Entry entry) override;
+    Sheet echoSheet(Sheet sheet) override;
+    Reading echoReading(Reading reading) override;
     Flag flip(Flag flag) override;
     std::optional<Entry> maybe(std::optional<Entry> entry) override;
     std::chrono::year_month_day nextDay(std::chrono::year_month_day day) override;

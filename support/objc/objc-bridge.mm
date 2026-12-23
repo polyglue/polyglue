@@ -95,21 +95,17 @@ NSString *ObjcBridge::text(abi::BytesView view) {
     return [[NSString alloc] initWithBytes:view.data length:static_cast<NSUInteger>(view.size) encoding:NSUTF8StringEncoding] ?: @"";
 }
 
+// A PolyGlue error keeps its status. NotReady and DrainPending describe a wait and never the outcome of an operation, so the runtime refuses them as one.
 Status ObjcBridge::providerFailure(NSError *error) {
-    if ([error.domain isEqualToString:PolyGlueObjcErrorDomain] && error.code > static_cast<NSInteger>(Status::Ok) && error.code <= static_cast<NSInteger>(Status::ProviderFailed)) {
-        return static_cast<Status>(error.code);
+    const auto code = error.code;
+    const auto defined = code > static_cast<NSInteger>(Status::Ok) && code <= static_cast<NSInteger>(Status::MissingBinary);
+    const auto waits = code == static_cast<NSInteger>(Status::NotReady) || code == static_cast<NSInteger>(Status::DrainPending);
+
+    if ([error.domain isEqualToString:PolyGlueObjcErrorDomain] && defined && !waits) {
+        return static_cast<Status>(code);
     }
 
     return Status::ProviderFailed;
-}
-
-// An async implementation may also report cancellation, which a synchronous one never does.
-Status ObjcBridge::asyncFailure(NSError *error) {
-    if ([error.domain isEqualToString:PolyGlueObjcErrorDomain] && error.code == static_cast<NSInteger>(Status::Cancelled)) {
-        return Status::Cancelled;
-    }
-
-    return providerFailure(error);
 }
 
 void POLYGLUE_CALL ObjcBridge::destroyProvider(void *cookie) {

@@ -85,11 +85,60 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
     assert "polyglue_" not in reader
 
 
+def test_objc_headers_import_the_support_class_of_a_type_at_any_depth(tmp_path):
+    source = """
+    record Album { photos: list<map<string, DataRef>>; }
+    variant Shelf { Empty; Photo: optional<DataRef>; }
+    interface Camera +cpp { shoot(): Result<DataRef, string>; stop(tokens: optional<DataRef>): void; }
+    callback Watch(token: CancellationToken, photo: DataRef): void;
+    interface Studio +cpp { watch(watch: Watch): void; }
+    """
+    (tmp_path / "module.yaml").write_text("module: {name: demo}\nsources: [service.idl]\n", encoding="utf-8")
+    (tmp_path / "service.idl").write_text(source, encoding="utf-8")
+    objc = tmp_path / "generated/objc"
+    Compiler.from_file(tmp_path / "module.yaml").generate("objc", tmp_path / "generated")
+    data = "#import <polyglue/objc-data.h>"
+    watch = (objc / "demo-watch.h").read_text(encoding="utf-8")
+
+    assert data in (objc / "demo-album.h").read_text(encoding="utf-8")
+    assert data in (objc / "demo-shelf.h").read_text(encoding="utf-8")
+    assert data in watch and "#import <polyglue/objc-cancellation.h>" in watch
+    assert all(data in header.read_text(encoding="utf-8") for header in objc.glob("demo-*result*.h"))
+    assert "objc-data" not in (objc / "demo-studio.h").read_text(encoding="utf-8")
+
+
+def test_objc_members_named_like_other_declarations_stay_distinct(tmp_path):
+    source = "record Value { owner: string; storedOwner: string; storedOwnerValue: string; rows: list<array<int32>>; } enum State { nil = 0, Idle = 1 } interface Service { load(nil: int32): State; }"
+    (tmp_path / "service.idl").write_text(source, encoding="utf-8")
+
+    for name, swift_names in (("named", "true"), ("plain", "false")):
+        config = tmp_path / f"{name}.yaml"
+        config.write_text(f"module: {{name: demo}}\nsources: [service.idl]\ntargets:\n  objc: {{swift_names: {{enabled: {swift_names}}}}}\n", encoding="utf-8")
+        Compiler.from_file(config).generate("objc", tmp_path / name)
+
+    named = tmp_path / "named/objc"
+    record = (named / "demo-value.mm").read_text(encoding="utf-8")
+
+    assert "@synthesize owner = storedOwnerValueValue;" in record
+    assert "@synthesize storedOwner = storedStoredOwner;" in record
+    assert "@synthesize storedOwnerValue = storedStoredOwnerValue;" in record
+    assert 'DemoStateNil __attribute__((swift_name("Nil"))) = 0,' in (named / "demo-state.h").read_text(encoding="utf-8")
+    assert "DemoStateNil = 0," in (tmp_path / "plain/objc/demo-state.h").read_text(encoding="utf-8")
+    assert "(int32_t)nil " not in (named / "demo-service.h").read_text(encoding="utf-8")
+    assert "capture.requireObject(value, [DemoInt32Array class]);" in (named / "records-private.h").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize(
     ("module", "source", "message"),
     [
         ("demo", "record Value { hash: uint64; }", "property conflicts"),
         ("demo", "record Value { newOwner: uint64; }", "property conflicts"),
+        ("demo", "record Value { retainCount: uint64; }", "property conflicts"),
+        ("demo", "record Value { nil: uint64; }", "nil is a macro in Objective-C, so it cannot name the field Value.nil"),
+        ("demo", "variant Value { self: int32; }", "variant case"),
+        ("demo", "variant Value { Nil: int32; }", "nil is a macro in Objective-C, so it cannot name the variant case Value.Nil"),
+        ("demo", "interface Service { put(id: int32, nil: int32): void; }", "nil is a macro in Objective-C, so it cannot name the parameter nil of Service.put"),
+        ("demo", "interface Service { subscript(id: int32): int32; }", "Swift imports no Objective-C method named subscript"),
         ("demo", "interface Service { copyRecord(): int64; }", "ARC method family"),
         ("demo", "record Foundation { id: uint64; }", "Swift importer name"),
         ("poly_glue_objc", "record Provider { id: uint64; }", "Swift importer name"),

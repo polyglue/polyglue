@@ -4,6 +4,7 @@
 
 @implementation ObjcOven {
     atomic_long storedAsked;
+    void (^storedDeliver)(NSNumber *_Nullable, NSError *_Nullable);
 }
 
 - (NSInteger)asked {
@@ -45,6 +46,20 @@
     return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(NSNumber *_Nullable, NSError *_Nullable)) {
       atomic_fetch_add(&self->storedAsked, 1);
       deliver(@(next++), nil);
+    }];
+}
+
+// The oven keeps the deliver block, so only a reader that leaves ends this stream.
+- (nullable PolyGlueObjcStream<NSNumber *> *)silentWithError:(NSError *_Nullable *_Nullable)error {
+    self.waiting = [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(NSNumber *_Nullable, NSError *_Nullable)) {
+      self->storedDeliver = [deliver copy];
+    }];
+    return self.waiting;
+}
+
+- (nullable PolyGlueObjcStream<NSNumber *> *)droppedWithError:(NSError *_Nullable *_Nullable)error {
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(NSNumber *_Nullable, NSError *_Nullable)) {
+      (void)deliver;
     }];
 }
 

@@ -3,6 +3,7 @@
 {% set tag = profile.variant_tag(variant.type) %}
 {% set payloads = variant.fields | rejectattr("type.c_name", "eq", "void") | list %}
 #import "records-private.h"
+#import <polyglue/objc-equality-private.h>
 {% if payloads | selectattr("type.float_width") | list %}
 #include <polyglue/float-word.hpp>
 {% endif %}
@@ -11,10 +12,10 @@
 stored{{ case.cpp_name }}
 {%- endmacro %}
 {% macro equal(case) -%}
-{% if profile.is_object(case.type) %}({{ stored(case) }} == other->{{ stored(case) }} || [{{ stored(case) }} isEqual:other->{{ stored(case) }}]){% elif profile.float_width(case.type) %}polyglue::FloatWord::comparable({{ stored(case) }}) == polyglue::FloatWord::comparable(other->{{ stored(case) }}){% else %}{{ stored(case) }} == other->{{ stored(case) }}{% endif %}
+{% if profile.is_object(case.type) %}polyglue::ObjcEquality::same({{ stored(case) }}, other->{{ stored(case) }}){% elif profile.float_width(case.type) %}polyglue::FloatWord::comparable({{ stored(case) }}) == polyglue::FloatWord::comparable(other->{{ stored(case) }}){% else %}{{ stored(case) }} == other->{{ stored(case) }}{% endif %}
 {%- endmacro %}
 {% macro hash(case) -%}
-{% if profile.is_object(case.type) %}[{{ stored(case) }} hash]{% elif profile.float_width(case.type) %}static_cast<NSUInteger>(polyglue::FloatWord::comparable({{ stored(case) }})){% else %}static_cast<NSUInteger>({{ stored(case) }}){% endif %}
+{% if profile.is_object(case.type) %}polyglue::ObjcEquality::hash({{ stored(case) }}){% elif profile.float_width(case.type) %}static_cast<NSUInteger>(polyglue::FloatWord::comparable({{ stored(case) }})){% else %}static_cast<NSUInteger>({{ stored(case) }}){% endif %}
 {%- endmacro %}
 @implementation {{ name }} {
     {{ tag }} storedTag;

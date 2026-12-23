@@ -65,6 +65,8 @@ interface Taster +cpp +objc {
     label(issue: Issue): string;
     /// Returns a step block that C++ owns and calls after this operation returned.
     stepper(factor: int32): Step;
+    /// Returns a step block for a factor that is not zero, and none otherwise.
+    spare(factor: int32): optional<Step>;
     /// Sums an optional step block over a count, or answers -1 without one.
     retaste(count: int32, step: optional<Step>): int32;
     /// Hands the survey callback a step block that multiplies by ten.
@@ -97,6 +99,10 @@ interface Oven +objc {
     names(): Stream<string>;
     spoiled(): Stream<int32>;
     endless(): Stream<int64>;
+    /// Never delivers an item, so its reader waits until it leaves.
+    silent(): Stream<int64>;
+    /// Releases its deliver block without calling it.
+    dropped(): Stream<int64>;
 }
 
 /// Objective-C completes an async operation with a stream, and C++ reads it through the service slot.
@@ -138,11 +144,16 @@ interface Bakery +cpp {
     burnt(): Stream<int32>;
     tickets(count: int32): Stream<Receipt>;
     labels(): Stream<optional<string>>;
+    slips(): Stream<optional<Receipt>>;
     async batch(count: int32): Stream<string>;
     rolled(oven: Oven): int64;
     named(oven: Oven): string;
     spoiled(oven: Oven): int32;
     stopEarly(oven: Oven): int64;
+    /// Leaves the silent stream of an oven while it waits for its first item.
+    leave(oven: Oven): void;
+    /// Reads a stream whose producer drops its deliver block and answers the status it ends with.
+    dropped(oven: Oven): int32;
     batched(): int64;
     /// Proofs on a worker thread and adds what the step block answers for each index, so the block works until the proof completes.
     async proof(count: int32, step: Step): int32;
@@ -169,6 +180,8 @@ interface Bakery +cpp {
     multiplier(factor: int32): Step;
     /// Calls the step block an Objective-C taster returns, after the call and through a copy.
     steppedWith(taster: Taster): int32;
+    /// Asks an Objective-C taster for no step block and then for one, and answers what the second one returns.
+    sparedWith(taster: Taster): int32;
     /// Sums an optional step callback over a count, or answers -1 without one.
     maybe(count: int32, step: optional<Step>): int32;
     /// Passes an Objective-C taster no step block, then one that doubles, and answers the doubled sum.

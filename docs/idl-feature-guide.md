@@ -815,7 +815,7 @@ var gift = new DeliveryOptions("Main Street 1", true, 500, null);
 var same = home == gift;
 ```
 
-Java and C# have no default arguments, so a record with defaults gets a second constructor that takes only the fields without a default. A Python record with defaults takes its fields by keyword. C++, Swift, TypeScript and C# compare with the PolyGlue rule, where all NaN values are equal and `+0` differs from `-0`, and the other languages use their own record equality. In C++, Swift and TypeScript, a record that holds an interface, a callback, a `DataRef`, a weak reference, a stream or a cancellation token gets no generated equality, and in C# it keeps the equality of the compiler, which compares that object by identity.
+Java and C# have no default arguments, so a record with defaults gets a second constructor that takes only the fields without a default. A Python record with defaults takes its fields by keyword. C++, Swift, Objective-C, TypeScript and C# compare with the PolyGlue rule, where all NaN values are equal and `+0` differs from `-0`, and the other languages use their own record equality. In C++, Swift and TypeScript, a record that holds an interface, a callback, a `DataRef`, a weak reference, a stream or a cancellation token gets no generated equality, and in C# it keeps the equality of the compiler, which compares that object by identity.
 
 ## 🔌 Service Slots
 

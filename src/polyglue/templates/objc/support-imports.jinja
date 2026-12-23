@@ -1,0 +1,18 @@
+{# The support headers a generated header needs for the types it names at any depth, so it compiles on its own. #}
+{% macro support_imports(types, profile, async=false) %}
+{% if profile.uses_time(types) %}
+#import <polyglue/objc-time.h>
+{% endif %}
+{% if async or profile.uses_cancellation(types) %}
+#import <polyglue/objc-cancellation.h>
+{% endif %}
+{% if profile.uses_data(types) %}
+#import <polyglue/objc-data.h>
+{% endif %}
+{% if profile.uses_weak(types) %}
+#import <polyglue/objc-weak-ref.h>
+{% endif %}
+{% if profile.uses_streams(types) %}
+#import <polyglue/objc-stream.h>
+{% endif %}
+{% endmacro %}

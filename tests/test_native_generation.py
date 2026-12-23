@@ -490,8 +490,8 @@ def test_objc_value_lists_use_foundation_types_and_scoped_native_storage(tmp_pat
     assert "capture.captureList<NSData>(value)" in internal
     numeric = (sources / "objc-options-numeric-lists.mm").read_text(encoding="utf-8")
     assert "options.switches = @[@YES, @NO, @YES];" in numeric
-    assert "polyglue::ObjcScalarLists::equalFloats<float>" in numeric
-    assert "polyglue::ObjcScalarLists::hashFloats<double>" in numeric
+    assert "polyglue::ObjcEquality::same(" in numeric
+    assert "polyglue::ObjcEquality::hash(" in numeric
     assert "read<uint64_t, false>(owner, ::polyglue::abi::listU64)" in internal
 
 

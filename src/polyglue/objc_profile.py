@@ -11,6 +11,7 @@ from polyglue.native_interface import NativeInterface
 from polyglue.native_names import module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
+from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.objc_swift_names import ObjcSwiftNames
 from polyglue.output_files import add_output_file
@@ -19,7 +20,9 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 METHOD_FAMILY = re.compile(r"(?:alloc|copy|init|mutableCopy|new)(?:[A-Z]|$)")
-OBJECT_PROPERTIES = {"class", "debugDescription", "description", "hash", "isProxy", "superclass"}
+OBJECT_PROPERTIES = {"autorelease", "class", "dealloc", "debugDescription", "description", "hash", "isProxy", "release", "retain", "retainCount", "self", "superclass"}
+# The macros every Foundation header brings, which replace a member of the same name before the compiler sees it. The native contract already refuses the names that C and C++ reserve.
+OBJC_MACROS = {"EOF", "FALSE", "INFINITY", "NAN", "NO", "NULL", "Nil", "TRUE", "YES", "nil"}
 # Swift imports each generated type under its bare name, so a keyword, a module the importer needs or a support type in the same module would be a real collision there.
 # The parameters a generated declaration adds after the IDL ones, and the words a parameter cannot take because Objective-C gives them meaning in a method or block.
 OBJC_PARAMETER_NAMES = frozenset({"_cmd", "bycopy", "byref", "completion", "error", "id", "in", "inout", "instancetype", "nil", "oneway", "out", "result", "self", "super"})
@@ -86,7 +89,7 @@ class ObjcProfile:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Interface {interface.cpp_name} is implemented in Objective-C but inherits {interface.ancestors[0].cpp_name}, which Objective-C only calls", span)
         plan_types = [field.type for record in plan.records for field in record.fields] + [native_type for interface in plan.interfaces for native_type in self.interface_types(interface)] + [constant.type for constant in plan.constants]
         time_types = TIME_IMPORTS if self.uses_time(plan_types) else set()
-        cancellation_types = CANCELLATION_IMPORTS if any(self.uses_cancellation(interface) for interface in self.interfaces) else set()
+        cancellation_types = CANCELLATION_IMPORTS if self.uses_cancellation(plan_types) or any(self.declares_async(interface) for interface in self.interfaces) else set()
         service_types = {"ServiceObservation"} if any(not interface.pure_static for interface in self.interfaces) else set()
         data_types = {"ObjcData"} if plan.uses_buffers else set()
         self.weak = self.uses_weak(plan_types)
@@ -163,6 +166,7 @@ class ObjcProfile:
 
                 for case in record.fields:
                     name = self.case_name(case)
+                    self.validate_member(name, f"variant case {record.type.cpp_name}.{case.cpp_name}", span)
 
                     if name in OBJECT_PROPERTIES or name in VARIANT_MEMBERS or METHOD_FAMILY.match(name):
                         raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C variant case conflicts with an NSObject member, the tag property or an ARC convention: {case.cpp_name}", span)
@@ -170,6 +174,8 @@ class ObjcProfile:
                 continue
 
             for field in record.fields:
+                self.validate_macro(field.cpp_name, f"field {record.type.cpp_name}.{field.cpp_name}", span)
+
                 if field.cpp_name in OBJECT_PROPERTIES or METHOD_FAMILY.match(field.cpp_name):
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C property conflicts with an NSObject member or ARC convention: {field.cpp_name}", span)
 
@@ -179,20 +185,25 @@ class ObjcProfile:
             for operation in (*interface.operations, *interface.statics):
                 self.check_selector(operation, span)
 
+                if not interface.callback:
+                    self.validate_member(operation.cpp_name, f"operation {interface.cpp_name}.{operation.cpp_name}", span)
+
+                    for argument in operation.arguments[1:]:
+                        self.validate_macro(argument.cpp_name, f"parameter {argument.cpp_name} of {interface.cpp_name}.{operation.cpp_name}", span)
+
                 if METHOD_FAMILY.match(operation.cpp_name):
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
 
-            # Overloads and renamed operations must still end with distinct selectors, separately for instance and class methods.
+            # Overloads and renamed operations must still end with distinct selectors, separately for instance and class methods. An async operation of a class also has a start method.
             for operations in (interface.operations, interface.statics):
                 selectors: set[str] = set()
 
                 for operation in operations:
-                    selector = self.selector(operation)
+                    for selector in self.selectors(interface, operation):
+                        if selector in selectors:
+                            raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C selector is already used in {interface.cpp_name}: {selector}. Give each overload a distinct @objc.name", span)
 
-                    if selector in selectors:
-                        raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C selector is already used in {interface.cpp_name}: {selector}. Give each overload a distinct @objc.name", span)
-
-                    selectors.add(selector)
+                        selectors.add(selector)
 
             # Objective-C calls static operations through the class of a call-only interface.
             if interface.implementable_in("objc") and interface.statics:
@@ -201,6 +212,17 @@ class ObjcProfile:
     def validate_type(self, name: str, span: SourceSpan) -> None:
         if name in self.import_types or f"{self.prefix}{name}" in SUPPORT_CLASSES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name or Foundation declaration: {name}", span)
+
+    def validate_macro(self, name: str, owner: str, span: SourceSpan) -> None:
+        if name in OBJC_MACROS:
+            raise SemanticError("OBJC_NAME_COLLISION", f"{name} is a macro in Objective-C, so it cannot name the {owner}. Rename it with @objc.name", span)
+
+    # Swift reads a method named subscript as a subscript, which needs another declaration.
+    def validate_member(self, name: str, owner: str, span: SourceSpan) -> None:
+        self.validate_macro(name, owner, span)
+
+        if name == "subscript" and self.swift_names.enabled:
+            raise SemanticError("OBJC_NAME_COLLISION", f"Swift imports no Objective-C method named subscript, so it cannot name the {owner}. Rename it with @objc.name", span)
 
     def type(self, native_type: NativeType) -> str:
         if native_type.external in self.adapters:
@@ -385,12 +407,13 @@ class ObjcProfile:
         protocols = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.interface and not inner.callback and inner.cpp_name not in self.call_only}
         return sorted(imports), sorted(classes), sorted(protocols)
 
-    # Dates, timestamps and durations are support classes, so a header that reaches one imports them.
-    @staticmethod
-    def uses_data(types: list[NativeType]) -> bool:
-        return any(native_type.buffer for native_type in types)
+    # A header that reaches a type at any depth, such as inside an optional, a list, a map or a result, imports the support class that holds it.
+    def uses_data(self, types: list[NativeType]) -> bool:
+        return any(inner.buffer for native_type in types for inner in self.nested_types(native_type))
 
-    # A header that reaches a WeakRef at any depth, such as inside an optional, a list, a map or a result, imports the support class that holds it.
+    def uses_cancellation(self, types: list[NativeType]) -> bool:
+        return any(inner.cancellation for native_type in types for inner in self.nested_types(native_type))
+
     def uses_weak(self, types: list[NativeType]) -> bool:
         return any(inner.weak_target is not None for native_type in types for inner in self.nested_types(native_type))
 
@@ -461,6 +484,22 @@ class ObjcProfile:
     def float_width(self, native_type: NativeType) -> int:
         return 0 if native_type.external in self.adapters else native_type.float_width
 
+    # The instance variable behind each property of a record. A name that another property has takes a Value suffix, because a synthesized property hides the variable.
+    @staticmethod
+    def stored_names(record: NativeRecord) -> tuple[str, ...]:
+        properties = {field.cpp_name for field in record.fields}
+        names: list[str] = []
+
+        for field in record.fields:
+            name = f"stored{field.cpp_name[:1].upper()}{field.cpp_name[1:]}"
+
+            while name in properties or name in names:
+                name += "Value"
+
+            names.append(name)
+
+        return tuple(names)
+
     @staticmethod
     def copies_field(native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
@@ -518,6 +557,16 @@ class ObjcProfile:
     def selector(self, operation: NativeOperation) -> str:
         return "".join(f"{part}:" for part in self.selector_parts(operation))
 
+    # Every selector an operation declares. A class that Objective-C only calls also starts each async operation as a call it can cancel.
+    def selectors(self, interface: NativeInterface, operation: NativeOperation) -> list[str]:
+        start = f"start{operation.cpp_name[0].upper()}{operation.cpp_name[1:]}"
+
+        if not operation.async_prefix or interface.cpp_name not in self.call_only:
+            return [self.selector(operation)]
+
+        labels = [start, *(argument.cpp_name for argument in operation.arguments[1:]), "completion"] if operation.arguments else [f"{start}WithCompletion"]
+        return [self.selector(operation), "".join(f"{label}:" for label in labels)]
+
     # A selector names every parameter of the Objective-C method, including the result, error and completion parameters, so its keyword count must match them.
     def check_selector(self, operation: NativeOperation, span: SourceSpan) -> None:
         if not operation.selector:
@@ -559,7 +608,7 @@ class ObjcProfile:
         for argument in operation.arguments:
             name = argument.cpp_name
 
-            while name in OBJC_PARAMETER_NAMES or name in names:
+            while name in OBJC_PARAMETER_NAMES or name in OBJC_MACROS or name in names:
                 name += "Value"
 
             names.append(name)
@@ -606,10 +655,9 @@ class ObjcProfile:
         owner = self.interface_owner(interface)
         return f"{self.prefix}{interface.cpp_name}" if owner is None else owner.interface_name(interface)
 
-    # A declared CancellationToken and the cancellable start of an async operation both use the cancellation support classes.
-    def uses_cancellation(self, interface: NativeInterface) -> bool:
-        operations = [*interface.operations, *interface.statics, *self.inherited_operations(interface)]
-        return any(operation.async_prefix or any(argument.type.cancellation for argument in operation.arguments) for operation in operations)
+    # The cancellable start of an async operation uses the cancellation support classes.
+    def declares_async(self, interface: NativeInterface) -> bool:
+        return any(operation.async_prefix for operation in (*interface.operations, *interface.statics, *self.inherited_operations(interface)))
 
     def object_type(self, interface: NativeInterface) -> str:
         name = self.interface_name(interface)
@@ -637,6 +685,13 @@ class ObjcProfile:
 
     def private_header(self) -> str:
         return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", self.module).lower() + "-private.h"
+
+    # NS_SWIFT_NAME expands its argument, so a member named like a macro gives its name as a string.
+    def member_swift_name(self, name: str) -> str:
+        if name in OBJC_MACROS:
+            return f' __attribute__((swift_name("{name}")))' if self.swift_names.enabled else ""
+
+        return f" NS_SWIFT_NAME({name})"
 
     # The Swift name of a type drops only the affixes Objective-C naming added: the class prefix, and the naming prefix and suffix when the name came from the naming policy rather than an explicit name.
     def swift_type(self, name: str, logical: str, category: str) -> str:

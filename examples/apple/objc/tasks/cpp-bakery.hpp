@@ -18,6 +18,7 @@ using Crumbs = decltype(std::declval<objc_tasks::Bakery&>().crumbs());
 using Burnt = decltype(std::declval<objc_tasks::Bakery&>().burnt());
 using Tickets = decltype(std::declval<objc_tasks::Bakery&>().tickets(0));
 using Labels = decltype(std::declval<objc_tasks::Bakery&>().labels());
+using Slips = decltype(std::declval<objc_tasks::Bakery&>().slips());
 using Batch = decltype(std::declval<objc_tasks::Bakery&>().batch(0).get());
 
 // A C++ bakery that completes async calls, calls the blocks Objective-C passes, awaits an Objective-C baker and produces streams from worker threads.
@@ -46,11 +47,14 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     Burnt burnt() override;
     Tickets tickets(int32_t count) override;
     Labels labels() override;
+    Slips slips() override;
     void batch(int32_t count, polyglue::Completion<Batch> completion) override;
     int64_t rolled(std::shared_ptr<objc_tasks::Oven> oven) override;
     std::string named(std::shared_ptr<objc_tasks::Oven> oven) override;
     int32_t spoiled(std::shared_ptr<objc_tasks::Oven> oven) override;
     int64_t stopEarly(std::shared_ptr<objc_tasks::Oven> oven) override;
+    void leave(std::shared_ptr<objc_tasks::Oven> oven) override;
+    int32_t dropped(std::shared_ptr<objc_tasks::Oven> oven) override;
     int64_t batched() override;
     void proof(int32_t count, objc_tasks::Step step, polyglue::Completion<int32_t> completion) override;
     int32_t kneaded() override;
@@ -65,6 +69,7 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     std::string labelWith(std::shared_ptr<objc_tasks::Taster> taster) override;
     objc_tasks::Step multiplier(int32_t factor) override;
     int32_t steppedWith(std::shared_ptr<objc_tasks::Taster> taster) override;
+    int32_t sparedWith(std::shared_ptr<objc_tasks::Taster> taster) override;
     int32_t maybe(int32_t count, std::optional<objc_tasks::Step> step) override;
     int32_t retastedWith(std::shared_ptr<objc_tasks::Taster> taster) override;
     int32_t survey(int32_t count, objc_tasks::Survey survey) override;

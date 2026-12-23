@@ -18,6 +18,7 @@ def generate(tmp_path: Path, source: str) -> Path:
 OVERLOAD_CASES = [
     ("interface Finder { find(number: int64): string; find(name: string): int64; }", "NATIVE_UNSUPPORTED", "Overloaded operation find needs @objc.name on every overload"),
     ('interface Finder { @objc.name("look") find(number: int64): string; @objc.name("look") find(name: string): int64; }', "NATIVE_NAME_COLLISION", "Native identifier collision: look"),
+    ("interface Runner +cpp { async run(id: int32): int32; async startRun(id: int32): int32; }", "OBJC_NAME_COLLISION", "Objective-C selector is already used in Runner: startRun:completion:"),
     ("interface Counter { count(): int32; countWithResult(value: int32): void; }", "OBJC_NAME_COLLISION", "Objective-C selector is already used in Counter: countWithResult:error:"),
 ]
 

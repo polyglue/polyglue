@@ -30,7 +30,7 @@ uv run --locked python tools/evidence-report.py --revision "$(git rev-parse HEAD
 | `cxx.yml` | Linux | Host | Every C++ example, each generated header compiled on its own, the signature inventory, the HTTP and camera fixtures and allocation failures injected into the generated glue. |
 | `compilers.yml` | Linux, Windows | Host | The C and C++ examples with GCC, Clang and MSVC. |
 | `swift.yml` | macOS | Host, Simulator | Every Swift example, strict concurrency checks, the fault sweep, and the audio, registry and player checks on an iOS simulator. |
-| `objective-c.yml` | macOS | Host, Simulator | Every Objective-C example, its Swift import names, the fault sweep and checks on an iOS simulator. |
+| `objective-c.yml` | macOS | Host, Simulator | Every Objective-C example, each generated header compiled on its own, its Swift import names, the fault sweep and checks on an iOS simulator. |
 | `apple.yml` | macOS | Simulator or Build-only | The C, C++, Objective-C and Swift checks for iPadOS, tvOS, watchOS, visionOS and Mac Catalyst. A platform without a simulator runtime on the host reports build-only. |
 | `kotlin.yml` | Linux, Windows, Android | Host, Emulator | Kotlin on the desktop JVM with CheckJNI, including the Kotlin and Java external type adapters, and Kotlin on an Android emulator with CheckJNI. |
 | `java.yml` | Linux, Windows | Host | Java on the desktop JVM with CheckJNI, the signature inventory and the fault sweep. |

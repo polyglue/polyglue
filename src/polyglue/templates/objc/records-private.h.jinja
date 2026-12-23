@@ -362,7 +362,7 @@ inline {{ element.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}
 {% else %}
 {% if element.record or element.external in profile.adapters %}
     capture.requireObject(value, [{{ profile.name(element) }} class]);
-{% elif element.temporal or element.uuid or element.result_arguments or element.data_ref %}
+{% elif element.temporal or element.uuid or element.result_arguments or element.data_ref or profile.is_array(element) %}
     capture.requireObject(value, [{{ profile.type(element) | replace(" *", "") }} class]);
 {% elif element.weak_target %}
     capture.requireObject(value, [PolyGlueObjcWeakRef class]);
@@ -631,7 +631,7 @@ struct ObjcStreamReader<{{ stream.stream }}_event> {
         try {
             @try {
 {% if element.optional_payload %}
-                *item = {{ to_objc(element, "event.value", profile) }} ?: [NSNull null];
+                *item = static_cast<id>({{ to_objc(element, "event.value", profile) }}) ?: [NSNull null];
 {% elif profile.is_object(element) %}
                 *item = {{ to_objc(element, "event.value", profile) }};
 {% else %}

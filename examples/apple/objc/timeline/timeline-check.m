@@ -136,6 +136,28 @@ static void checkRecords(TimelineTimeline *timeline) {
     CHECK(error == nil && [visited.note isEqualToString:@"1969-12-31 3 -4"]);
 }
 
+static TimelineSheet *sheet(double cell, id ratio, NSNumber *peak) {
+    const int32_t values[] = {1, 2};
+    TimelineInt32Array *row = [[TimelineInt32Array alloc] initWithValues:values count:2 error:nil];
+    return [[TimelineSheet alloc] initWithOwner:@"ana" storedOwner:@"bia" cells:@[ @[ @1.5 ], @[ @(cell) ] ] ratios:@{@"a" : ratio} peak:peak grid:@[ row ]];
+}
+
+// Floats compare the same at any depth of a collection: every NaN is equal, and +0 differs from -0.
+static void checkSheets(TimelineTimeline *timeline) {
+    NSError *error = nil;
+    TimelineSheet *first = sheet(NAN, @(0.0f), @(-0.0));
+    TimelineSheet *copied = [timeline echoSheet:first error:&error];
+    CHECK(error == nil && [copied.owner isEqualToString:@"ana"] && [copied.storedOwner isEqualToString:@"bia"]);
+    CHECK(copied.grid.count == 1 && [copied.grid[0] valueAtIndex:1] == 2 && [copied isEqual:first] && copied.hash == first.hash);
+    CHECK([sheet(-NAN, @(0.0f), @(-0.0)) isEqual:first] && sheet(-NAN, @(0.0f), @(-0.0)).hash == first.hash);
+    CHECK(![sheet(0.0, @(0.0f), nil) isEqual:sheet(-0.0, @(0.0f), nil)] && ![sheet(1, @(0.0f), nil) isEqual:sheet(1, @(-0.0f), nil)]);
+    CHECK(![sheet(1, @(1.0f), @(0.0)) isEqual:sheet(1, @(1.0f), @(-0.0))] && ![sheet(1, @(1.0f), nil) isEqual:sheet(1, [NSNull null], nil)]);
+
+    TimelineReading *reading = [TimelineReading samples:@[ @(NAN), @(-0.0) ]];
+    CHECK([[timeline echoReading:reading error:&error] isEqual:[TimelineReading samples:@[ @(-NAN), @(-0.0) ]]]);
+    CHECK(![reading isEqual:[TimelineReading samples:@[ @(NAN), @(0.0) ]]] && ![reading isEqual:[TimelineReading missing:@"x"]]);
+}
+
 // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order in both directions, and a list keeps duplicate ids.
 static void checkAgenda(TimelineTimeline *timeline) {
     NSError *error = nil;
@@ -475,6 +497,7 @@ int main(void) {
         checkDates(timeline);
         checkInstants(timeline);
         checkRecords(timeline);
+        checkSheets(timeline);
         checkAgenda(timeline);
         checkVerdicts(timeline);
         checkWeakReferences(timeline);

@@ -1,4 +1,5 @@
 #import <polyglue/objc-async-execution-private.h>
+#import <polyglue/objc-bridge-private.h>
 
 #include <atomic>
 
@@ -37,6 +38,40 @@
     return storedClaimed.exchange(true) ? NO : YES;
 }
 
+- (void)failWithStatus:(polyglue::Status)status {
+    polyglue::abi::AsyncPayload payload{};
+    (void)polyglue_async_complete(storedCompletion, storedContract, status, &payload, nullptr);
+}
+
+// A value that could not cross has no error of its own, so the name of its status explains it.
+- (void)failWithStatus:(polyglue::Status)status operation:(const char *)operation {
+    polyglue::abi::ErrorDetails *details = nullptr;
+    polyglue_error_details_publish(&details, status, polyglue_error_text(operation), polyglue_error_text("provider"), polyglue_error_text(polyglue_status_name(status)));
+    [self failWithStatus:status details:details];
+}
+
+- (void)failWithError:(NSError *_Nullable)error operation:(const char *)operation {
+    polyglue::abi::ErrorDetails *details = nullptr;
+    const auto status = polyglue::ObjcBridge::providerFailure(error, &details, operation);
+    [self failWithStatus:status details:details];
+}
+
+- (void)failWithException:(NSException *)exception operation:(const char *)operation {
+    polyglue::abi::ErrorDetails *details = nullptr;
+    const auto status = polyglue::ObjcBridge::exceptionFailure(exception, &details, operation);
+    [self failWithStatus:status details:details];
+}
+
+// The runtime takes the details in every case. Without memory for them the operation still fails with its status.
+- (void)failWithStatus:(polyglue::Status)status details:(polyglue::abi::ErrorDetails *_Nullable)details {
+    if (details == nullptr) {
+        [self failWithStatus:status];
+        return;
+    }
+
+    (void)polyglue_async_fail(storedCompletion, storedContract, details, nullptr);
+}
+
 - (void)finish {
     if (storedFinished.exchange(true)) {
         return;
@@ -50,8 +85,7 @@
 - (void)dealloc {
     // An implementation that drops its completion block without calling it still ends the operation, as a provider failure.
     if ([self claim]) {
-        polyglue::abi::AsyncPayload payload{};
-        (void)polyglue_async_complete(storedCompletion, storedContract, polyglue::Status::ProviderFailed, &payload, nullptr);
+        [self failWithStatus:polyglue::Status::ProviderFailed];
     }
 
     [self finish];

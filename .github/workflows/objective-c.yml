@@ -281,6 +281,12 @@ jobs:
           done
           swiftc -typecheck -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/named/objc" -Xcc "-I$work/named/support/objc/include" -Xcc "-I$work/named/support/c/include" examples/apple/objc/swift-names/NamedCheck.swift
           swiftc -typecheck -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/plain/objc" -Xcc "-I$work/plain/support/objc/include" -Xcc "-I$work/plain/support/c/include" examples/apple/objc/swift-names/PlainCheck.swift
+      - name: Generated headers compile on their own
+        run: |
+          uv run --locked python tools/check-headers.py $(ls -d build/objc*/objc | grep -v objc-external-types) build/objc-greetings/subscriptions-objc build/objc-modules/pantry-objc build/objc-accounts/domain-objc build/objc-swift-names/named
+          uv run --locked python tools/check-headers.py build/objc-modules/kitchen-objc --dependency build/objc-modules/pantry-objc
+          uv run --locked python tools/check-headers.py build/objc-accounts/repository-objc --dependency build/objc-accounts/domain-objc
+          uv run --locked python tools/check-headers.py build/objc-external-types/objc --include examples/native-external-types/objc
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --kind simulator --tool "cmake=cmake --version" --tool "clang=clang --version" --tool "xcode=xcodebuild -version"

@@ -6,6 +6,7 @@ record Order {
 enum Availability {
     Idle = 0,
     Busy = 1,
+    nil = 2,
 }
 
 @objc.name("CrateProtocol")

@@ -2,6 +2,7 @@
 
 #import <Foundation/Foundation.h>
 #include <polyglue/async.h>
+#include <polyglue/status.hpp>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -14,6 +15,11 @@ __attribute__((objc_subclassing_restricted))
 @property(nonatomic, readonly) polyglue::abi::Token completion;
 - (BOOL)isCancelled;
 - (BOOL)claim;
+// Fails the operation. The caller reads its name, the provider phase and a message, except for a cancellation.
+- (void)failWithStatus:(polyglue::Status)status;
+- (void)failWithStatus:(polyglue::Status)status operation:(const char *)operation;
+- (void)failWithError:(NSError *_Nullable)error operation:(const char *)operation;
+- (void)failWithException:(NSException *)exception operation:(const char *)operation;
 - (void)finish;
 @end
 

@@ -1,12 +1,13 @@
 {% set success, failure = result.result_arguments %}
 {% set name = profile.prefix ~ profile.result_name(result) %}
 #import "records-private.h"
+#import <polyglue/objc-equality-private.h>
 
 {% macro equal(type, field) -%}
-{% if profile.is_object(type) %}(stored{{ field }} == other->stored{{ field }} || [stored{{ field }} isEqual:other->stored{{ field }}]){% elif type.float_width %}polyglue::FloatWord::comparable(stored{{ field }}) == polyglue::FloatWord::comparable(other->stored{{ field }}){% else %}stored{{ field }} == other->stored{{ field }}{% endif %}
+{% if profile.is_object(type) %}polyglue::ObjcEquality::same(stored{{ field }}, other->stored{{ field }}){% elif type.float_width %}polyglue::FloatWord::comparable(stored{{ field }}) == polyglue::FloatWord::comparable(other->stored{{ field }}){% else %}stored{{ field }} == other->stored{{ field }}{% endif %}
 {%- endmacro %}
 {% macro hash(type, field) -%}
-{% if profile.is_object(type) %}[stored{{ field }} hash]{% elif type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable(stored{{ field }})){% else %}static_cast<NSUInteger>(stored{{ field }}){% endif %}
+{% if profile.is_object(type) %}polyglue::ObjcEquality::hash(stored{{ field }}){% elif type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable(stored{{ field }})){% else %}static_cast<NSUInteger>(stored{{ field }}){% endif %}
 {%- endmacro %}
 {% if profile.float_width(success) or profile.float_width(failure) %}
 #include <polyglue/float-word.hpp>

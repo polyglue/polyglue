@@ -10,12 +10,23 @@
 }
 
 - (void)label:(TasksOrder *)order completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
+    // Half of a surrogate pair is not text, so this result cannot cross.
+    if ([order.name isEqualToString:@"broken"]) {
+        const unichar half = 0xD800;
+        completion([NSString stringWithCharacters:&half length:1], nil);
+        return;
+    }
+
     completion([@"label " stringByAppendingString:order.name], nil);
 }
 
 - (void)maybe:(NSString *)name completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
     if ([name isEqualToString:@"drop"]) {
         return;
+    }
+
+    if ([name isEqualToString:@"raise"]) {
+        [NSException raise:NSInvalidArgumentException format:@"No baker is named raise"];
     }
 
     completion([name isEqualToString:@"none"] ? nil : [name stringByAppendingString:@"?"], nil);
@@ -26,7 +37,7 @@
 }
 
 - (void)resetWithCompletion:(void (^)(NSError *_Nullable))completion {
-    completion([NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusInvalidState userInfo:nil]);
+    completion([NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusDeadlineExceeded userInfo:@{NSLocalizedDescriptionKey : @"The oven is still cold"}]);
 }
 
 @end

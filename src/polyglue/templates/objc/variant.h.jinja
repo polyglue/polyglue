@@ -1,13 +1,11 @@
+{% from "objc/support-imports.jinja" import support_imports %}
 {% set name = profile.prefix ~ variant.type.cpp_name %}
 {% set payloads = variant.fields | rejectattr("type.c_name", "eq", "void") | list %}
 {% set imports, classes, protocols = profile.forward_declarations(payloads | map(attribute="type") | list) %}
 #pragma once
 
 #import <Foundation/Foundation.h>
-{% if profile.uses_time(payloads | map(attribute="type") | list) %}
-#import <polyglue/objc-time.h>
-{% endif %}
-#import "{{ profile.stem(variant.type.c_name) }}-tag.h"
+{{ support_imports(payloads | map(attribute="type") | list, profile) }}#import "{{ profile.stem(variant.type.c_name) }}-tag.h"
 {% for dependency in profile.dependencies %}
 #import "{{ dependency.umbrella }}"
 {% endfor %}

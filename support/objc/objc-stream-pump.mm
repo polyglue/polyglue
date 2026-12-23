@@ -24,6 +24,19 @@
     }
 
     PolyGlueObjcStreamPump *pump = [[self alloc] initWithStream:stream offer:offer producer:producer];
+
+    // A reader that leaves while the Objective-C stream waits for its next item stops that stream as well. The runtime keeps the pump until the stream ends.
+    void *cookie = (__bridge_retained void *)pump;
+    polyglue::abi::Notification stopped{cookie, [](void *data) { [PolyGlueObjcStreamPump stop:data]; }, [](void *data) { [PolyGlueObjcStreamPump destroy:data]; }};
+    status = static_cast<polyglue::Status>(polyglue_stream_producer_cancel_watch(producer, &stopped, nullptr));
+
+    if (status != polyglue::Status::Ok) {
+        [self destroy:cookie];
+        [pump end:status];
+        polyglue_stream_clear(source);
+        return status;
+    }
+
     [pump next];
     return polyglue::Status::Ok;
 }
@@ -85,7 +98,7 @@
 
 // A failed Objective-C stream passes the description of its NSError to the reader. Without memory for it the stream still ends with the status.
 - (void)finish:(NSError *_Nullable)error {
-    const auto status = error == nil ? polyglue::Status::Ok : polyglue::ObjcBridge::asyncFailure(error);
+    const auto status = error == nil ? polyglue::Status::Ok : polyglue::ObjcBridge::providerFailure(error);
     polyglue::abi::ErrorDetails *details = nullptr;
 
     if (status != polyglue::Status::Ok && status != polyglue::Status::Cancelled) {
@@ -116,6 +129,17 @@
 
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
           [pump offer];
+        });
+    }
+}
+
++ (void)stop:(void *)cookie {
+    @autoreleasepool {
+        PolyGlueObjcStreamPump *pump = (__bridge PolyGlueObjcStreamPump *)cookie;
+        PolyGlueObjcStream *stream = pump->storedStream;
+
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+          [stream cancel];
         });
     }
 }

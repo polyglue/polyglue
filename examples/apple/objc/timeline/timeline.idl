@@ -59,6 +59,22 @@ record Pass {
     seat: int32;
 }
 
+/// A sheet keeps measurements at any depth of its collections. One field has the name another field would store its value in.
+record Sheet {
+    owner: string;
+    storedOwner: string;
+    cells: list<list<float64>>;
+    ratios: map<string, optional<float32>>;
+    peak: optional<float64>;
+    grid: list<array<int32>>;
+}
+
+/// A reading holds measurements inside its cases.
+variant Reading {
+    Samples: list<float64>;
+    Missing: string;
+}
+
 /// A watch names a host without keeping it alive, directly and as an optional backup.
 record Watch {
     name: string;
@@ -93,6 +109,10 @@ interface Timeline +cpp {
     invite(name: string): Host;
     admit(admission: Admission): Admission;
     echo(entry: Entry): Entry;
+    /// Returns the sheet as it came.
+    echoSheet(sheet: Sheet): Sheet;
+    /// Returns the reading as it came.
+    echoReading(reading: Reading): Reading;
     flip(flag: Flag): Flag;
     maybe(entry: optional<Entry>): optional<Entry>;
     nextDay(day: date): date;

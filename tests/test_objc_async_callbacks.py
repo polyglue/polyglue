@@ -46,7 +46,7 @@ def test_async_operations_take_completion_blocks_that_swift_imports_as_async(tmp
     assert "const std::unique_ptr<demo_optional_string_owned, decltype(&demo_optional_string_owned_clear)> owned(result, demo_optional_string_owned_clear);" in tasks_source
     assert "dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{" in tasks_source
     assert "PolyGlueObjcAsyncExecution *run = [[PolyGlueObjcAsyncExecution alloc] initWithCompletion:completion execution:execution contract:demo_worker_run_contract()];" in worker
-    assert "(void)demo_worker_run_fail(run.completion, polyglue::ObjcBridge::asyncFailure(error));" in worker
+    assert '[run failWithError:error operation:"demo.Worker.run"];' in worker
     assert "PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<demo_handle_table>::lend(result, &lendError);" in worker
     assert "#import <polyglue/objc-async-execution-private.h>" in worker
     assert "objc-async" not in (objc / "demo-handle.mm").read_text(encoding="utf-8")
@@ -124,7 +124,7 @@ def test_streams_are_read_once_with_completion_blocks_and_boxed_items(tmp_path):
     assert "- (nullable PolyGlueObjcStream<id> *)labelsWithError:" in sensor
     assert "void (^)(PolyGlueObjcStream<NSString *> * _Nullable result, NSError * _Nullable error)" in sensor
     assert "*item = @(event.value);" in reader
-    assert "*item = polyglue::ObjcConversion<demo_optional_string>::toObjc(event.value) ?: [NSNull null];" in reader
+    assert "*item = static_cast<id>(polyglue::ObjcConversion<demo_optional_string>::toObjc(event.value)) ?: [NSNull null];" in reader
 
 
 # A stream an Objective-C implementation returns is pumped into a new native stream through a writer that unboxes each item.

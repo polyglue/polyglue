@@ -1,7 +1,6 @@
 #pragma once
 
 #include <polyglue/objc-values-private.h>
-#include <polyglue/float-word.hpp>
 
 namespace polyglue {
 
@@ -46,36 +45,6 @@ class ObjcScalarLists {
     template <typename Element, int (*Valid)(Element)>
     static NSArray<NSNumber *> *readNominal(abi::Token owner, abi::ScalarKind kind) {
         return ObjcValues::readArray<NSArray<NSNumber *>, boxNominal<Element, Valid>>(owner, kind);
-    }
-
-    template <typename Element>
-    static bool equalFloats(NSArray<NSNumber *> *left, NSArray<NSNumber *> *right) {
-        if (left == right) {
-            return true;
-        }
-
-        if (left == nil || right == nil || left.count != right.count) {
-            return false;
-        }
-
-        for (NSUInteger index = 0; index < left.count; ++index) {
-            if (floatBits<Element>(left[index]) != floatBits<Element>(right[index])) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    template <typename Element>
-    static NSUInteger hashFloats(NSArray<NSNumber *> *values) {
-        NSUInteger hash = 0;
-
-        for (NSNumber *number in values) {
-            hash = hash * 31 + static_cast<NSUInteger>(floatBits<Element>(number));
-        }
-
-        return hash;
     }
 
    private:
@@ -130,11 +99,6 @@ class ObjcScalarLists {
         }
 
         return boxList<Element, false>(view);
-    }
-
-    template <typename Element>
-    static auto floatBits(NSNumber *number) noexcept {
-        return FloatWord::comparable(static_cast<Element>(number.doubleValue));
     }
 };
 

@@ -273,6 +273,7 @@ Every template can also use these helpers:
 | `objc/records-private.h.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/result.h.jinja` | `objc` | One file per `Result` type | `profile`, `result` |
 | `objc/result.mm.jinja` | `objc` | One file per `Result` type | `profile`, `result` |
+| `objc/support-imports.jinja` | `objc` | Partial | The including template's variables |
 | `objc/umbrella.h.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/value-conversions.jinja` | `objc` | Partial | The including template's variables |
 | `objc/variant-tag.h.jinja` | `objc` | One file per variant | `profile`, `variant` |
@@ -285,7 +286,7 @@ Every template can also use these helpers:
 | `swift/async-consumer.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/async-provider.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/callback.swift.jinja` | `swift` | Partial | The including template's variables |
-| `swift/bindings.swift.jinja` | `swift` | One file per module | `arena_values`, `constant_names`, `error_enums`, `members`, `plan`, `swift_imports`, `swift_module`, `throwing_types`, `variant_cases` |
+| `swift/bindings.swift.jinja` | `swift` | One file per module | `arena_values`, `constant_names`, `members`, `plan`, `swift_imports`, `swift_module`, `throwing_types`, `variant_cases` |
 | `swift/constants.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/enums.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/implementations.c.jinja` | `swift` | One file per module that names Swift implementations | `interfaces`, `plan`, `swift_module` |

@@ -1,3 +1,4 @@
+{% from "objc/support-imports.jinja" import support_imports %}
 {% from "objc/interface-method.jinja" import async_method, async_swift_names, method, start_method, start_swift_name, swift_name %}
 #pragma once
 
@@ -7,22 +8,7 @@
 {% endif %}
 #import <polyglue/objc-host.h>
 #import <polyglue/objc-service-observation.h>
-{% if profile.uses_time(profile.interface_types(interface)) %}
-#import <polyglue/objc-time.h>
-{% endif %}
-{% if profile.uses_cancellation(interface) %}
-#import <polyglue/objc-cancellation.h>
-{% endif %}
-{% if profile.uses_data(profile.interface_types(interface)) %}
-#import <polyglue/objc-data.h>
-{% endif %}
-{% if profile.uses_weak(profile.interface_types(interface)) %}
-#import <polyglue/objc-weak-ref.h>
-{% endif %}
-{% if profile.uses_streams(profile.interface_types(interface)) %}
-#import <polyglue/objc-stream.h>
-{% endif %}
-
+{{ support_imports(profile.interface_types(interface), profile, async=profile.declares_async(interface)) }}
 {% for dependency in profile.dependencies %}
 #import "{{ dependency.umbrella }}"
 {% endfor %}

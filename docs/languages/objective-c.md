@@ -750,7 +750,7 @@ case DemoEntryTagNote:
 }
 ```
 
-Swift sees `Entry.note("Olá")` and `entry.tag == .note`. Two variants are equal when they hold the same case with an equal payload. A tag that the native side never declared fails the call with `PolyGlueStatusInvalidDescriptor`.
+Swift sees `Entry.note("Olá")` and `entry.tag == .note`. Two variants are equal when they hold the same case with an equal payload. Records, variants and results compare floats by their bits, directly and inside lists, maps and optional values: every NaN is equal and `+0` differs from `-0`. A tag that the native side never declared fails the call with `PolyGlueStatusInvalidDescriptor`.
 
 ### 📅 Dates, Timestamps and Durations
 
@@ -865,7 +865,7 @@ CalcHttpClient *client = [CalcHttpClient sharedWithError:&error];
 
 [downloads-check.m](../../examples/apple/objc/downloads/downloads-check.m) checks `create` and `shared` on the C++ downloader.
 
-An Objective-C class that implements an async operation receives the same completion block and calls it once, from any thread. An error from `PolyGlueObjcErrorDomain` keeps its code, `PolyGlueStatusCancelled` included, and any other error becomes `PolyGlueStatusProviderFailed`. If the implementation releases the block without calling it, the caller gets `PolyGlueStatusProviderFailed`. The full example is [tasks-check.m](../../examples/apple/objc/tasks/tasks-check.m), with the Swift side in [ImportedTasksCheck.swift](../../examples/apple/objc/tasks/ImportedTasksCheck.swift).
+An Objective-C class that implements an async operation receives the same completion block and calls it once, from any thread. An error from `PolyGlueObjcErrorDomain` keeps its code, `PolyGlueStatusCancelled` included, and any other error becomes `PolyGlueStatusProviderFailed`. The codes `PolyGlueStatusNotReady` and `PolyGlueStatusDrainPending` describe a wait, so they become `PolyGlueStatusProviderFailed` too. The caller also receives the `localizedDescription` of the error, or the reason of an exception the method raised. When the caller cancels, your method keeps running and its late answer is ignored. To stop early, declare a [`CancellationToken`](#-cancellation) parameter and read it. If the implementation releases the block without calling it, the caller gets `PolyGlueStatusProviderFailed`. The full example is [tasks-check.m](../../examples/apple/objc/tasks/tasks-check.m), with the Swift side in [ImportedTasksCheck.swift](../../examples/apple/objc/tasks/ImportedTasksCheck.swift).
 
 ### ⏳ Interfaces Inside Async Values
 
@@ -1362,9 +1362,9 @@ while let loaf = try await loaves.next() {
 }
 ```
 
-Swift imports `nextWithCompletion:` as `next() async throws`, which returns `nil` at the end. The `tasks` example checks every case in the `objective-c.yml` workflow: a whole stream, a failed one, early cancellation, interface items, optional items and an async result.
+Swift imports `nextWithCompletion:` as `next() async throws`, which returns `nil` at the end. The `tasks` example checks every case in the `objective-c.yml` workflow: a whole stream, a failed one, early cancellation, interface items, optional items, optional interface items and an async result.
 
-An implementation returns a stream it builds with `streamWithProducer:`. PolyGlue runs the producer block once for each item the reader needs. The block calls `deliver` once, from any thread: with the item, with `nil` to end the stream, or with an error to fail it. An error in `PolyGlueObjcErrorDomain` ends the stream with its status, and any other error ends it with `ProviderFailed`. Either way the reader receives the error's `localizedDescription`. When the reader cancels, the block is not called again.
+An implementation returns a stream it builds with `streamWithProducer:`. PolyGlue runs the producer block once for each item the reader needs. The block calls `deliver` once, from any thread, and a second call does nothing: with the item, with `nil` to end the stream, or with an error to fail it. An error in `PolyGlueObjcErrorDomain` ends the stream with its status, and any other error ends it with `ProviderFailed`. Either way the reader receives the error's `localizedDescription`. A block that releases `deliver` without calling it ends the stream with `ProviderFailed`. When the reader cancels, PolyGlue also cancels your stream, even while it waits for an item, and the block is not called again.
 
 📄 **IDL · Describe an Oven That Objective-C Implements**
 
@@ -1825,7 +1825,7 @@ int64_t length = 0;
 [ledger findByName:@"four" result:&length error:&error];
 ```
 
-C++ keeps both overloads as `find`. A type can use a name such as `Error`, `FieldValue` or `PolyGlueValue`. Only names that would be ambiguous for Swift's importer fail with `OBJC_NAME_COLLISION`: Swift keywords such as `Self`, `Swift`, `Foundation`, `ObjectiveC`, `NSObject`, `ObjcStatus`, `ServiceObservation` when the module has a service, and `ObjcDate`, `ObjcTimestamp` and `ObjcDuration` when it uses dates or times.
+C++ keeps both overloads as `find`. A type can use a name such as `Error`, `FieldValue` or `PolyGlueValue`. Only names that would be ambiguous for Swift's importer fail with `OBJC_NAME_COLLISION`: Swift keywords such as `Self`, `Swift`, `Foundation`, `ObjectiveC`, `NSObject`, `ObjcStatus`, `ServiceObservation` when the module has a service, and `ObjcDate`, `ObjcTimestamp` and `ObjcDuration` when it uses dates or times. A member also fails when Objective-C cannot declare it: a field named like an `NSObject` method such as `hash`, `retain` or `self`, a field, operation or parameter named like a macro such as `nil` or `YES`, and an operation named `subscript` when Swift names are enabled. Give it another name with `@objc.name`.
 
 ### 🍏 Apple Availability
 

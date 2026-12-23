@@ -1,4 +1,5 @@
 #import <polyglue/objc-bridge-private.h>
+#import <polyglue/objc-stream-delivery-private.h>
 #import <polyglue/objc-stream-private.h>
 
 @implementation PolyGlueObjcStream {
@@ -105,7 +106,7 @@
     }
 }
 
-// Runs the producer once for the waiting read. The stream stays alive until the producer delivers, and a delivery after a cancellation finds no waiting read.
+// Runs the producer once for the waiting read. The stream stays alive until the producer delivers or releases its deliver block, and a delivery after a cancellation finds no waiting read.
 - (void)produceWithCompletion:(void (^)(id _Nullable, NSError *_Nullable))completion {
     auto status = polyglue::Status::Ok;
     BOOL ended = NO;
@@ -127,8 +128,11 @@
         return;
     }
 
-    storedProducer(^(id _Nullable item, NSError *_Nullable error) {
+    PolyGlueObjcStreamDelivery *delivery = [[PolyGlueObjcStreamDelivery alloc] initWithReceiver:^(id _Nullable item, NSError *_Nullable error) {
       [self produced:item error:error];
+    }];
+    storedProducer(^(id _Nullable item, NSError *_Nullable error) {
+      [delivery deliver:item error:error];
     });
 }
 
