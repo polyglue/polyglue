@@ -1,0 +1,15 @@
+schema_version: 1
+name: Nickname
+version: "1.0.0"
+representation: string
+semantics: value
+ownership: value
+targets:
+  cpp:
+    type: app::Nickname
+    includes: [app/nickname.hpp]
+    adapter:
+      type: app::NicknameAdapter
+      includes: [app/nickname-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

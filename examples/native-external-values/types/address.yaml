@@ -1,0 +1,15 @@
+schema_version: 1
+name: Address
+version: "1.0.0"
+representation: tour.AddressValue
+semantics: value
+ownership: value
+targets:
+  cpp:
+    type: app::Address
+    includes: [app/address.hpp]
+    adapter:
+      type: app::AddressAdapter
+      includes: [app/address-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

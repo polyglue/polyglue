@@ -56,6 +56,15 @@ class ListValue {
         return {bytes.data(), bytes.size()};
     }
 
+    // Holds the representation an adapter made for an external type, whose storage the C value borrows.
+    template <typename Representation>
+    const Representation& keep(Representation representation) {
+        auto stored = std::make_shared<const Representation>(std::move(representation));
+        const auto& result = *stored;
+        representations.push_back(std::move(stored));
+        return result;
+    }
+
     // Encodes any sized range, such as a vector, a set or a map, into one owned element array.
     template <typename Storage, typename Values, typename Encode>
     abi::ArrayView viewNominal(const Values& values, Encode encode) {
@@ -201,6 +210,7 @@ class ListValue {
     std::vector<std::vector<abi::BytesView>> buffers;
     std::vector<std::vector<std::uint8_t>> booleanBuffers;
     std::vector<std::unique_ptr<void, decltype(&std::free)>> nominalBuffers;
+    std::vector<std::shared_ptr<const void>> representations;
     std::uint64_t storedBytes{};
 };
 

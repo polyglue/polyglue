@@ -1,0 +1,9 @@
+module:
+  name: tour
+sources: [tour.idl]
+external_types:
+  - types/address.yaml
+  - types/nickname.yaml
+  - types/position.yaml
+targets:
+  cpp: {}

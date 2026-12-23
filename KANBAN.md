@@ -2,12 +2,13 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (4 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (1 task) | TESTING (0 tasks) | DONE (225 tasks, 30 days) |
+| TODO (3 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (1 task) | TESTING (0 tasks) | DONE (226 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
+| — | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
@@ -6641,21 +6642,23 @@ Objective-C method declarations and callback block typedefs show the IDL paramet
 ### KB-564
 
 - **Title:** Convert external types in the remaining C++ positions
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
 - **Parent:** [KB-403](#kb-403)
+- **Finished:** 2026-12-23
+- **Progress:** C++ adapters convert callback arguments and results and stream elements, and a representation that owns storage converts at every depth, because the call keeps what the adapter returned until it ends. `examples/native-external-values` crosses the C ABI with three external types in all of these positions and with rejected values on each side. It passed locally under AddressSanitizer and UndefinedBehaviorSanitizer with Clang and GCC 16 and under ThreadSanitizer, and the CXX and Support workflows run it. The native glue of every other target compiled against the same module, and a second module compiled over its records. Constants, generic record arguments, lists of numbers or text, set keys and weak references keep a rejection at the IDL line, documented in [the guide](docs/external-types.md). The work also fixed `static async` operations with records, which did not compile in C++, and `examples/native-async-statics` now covers one.
 
 #### Description
 
-C++ adapters convert external types in operations, records, variants and the containers they hold. Callbacks, constants, generic record arguments, lists of numbers or text, set keys, streams, weak references and held representations that own storage still fail with `NATIVE_UNSUPPORTED` (section 5.13). Rough estimate.
+C++ adapters converted external types only in operations, records, variants and the containers they hold. Callbacks, constants, generic record arguments, lists of numbers or text, set keys, streams, weak references and held representations that own storage failed with `NATIVE_UNSUPPORTED` (section 5.13). Rough estimate.
 
 #### Acceptance criteria
 
-- [ ] Callbacks take and return external types through the C++ adapter.
-- [ ] A held representation that owns storage, such as a record with text, converts without a borrowed view outliving the adapter's result.
-- [ ] Generic record arguments, scalar and text lists, set keys, streams and weak references convert or keep a documented rejection.
+- [x] Callbacks take and return external types through the C++ adapter.
+- [x] A held representation that owns storage, such as a record with text, converts without a borrowed view outliving the adapter's result.
+- [x] Generic record arguments, scalar and text lists, set keys, streams and weak references convert or keep a documented rejection.
 
 #### Attachments
 

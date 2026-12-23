@@ -290,13 +290,13 @@ def test_a_cpp_adapter_converts_direct_arguments_and_results(tmp_path):
     assert header.index("struct GeoPointValue {") < header.index("#include <geo-point-adapter.hpp>") < header.index("class Locations {")
 
 
-@pytest.mark.parametrize(("use", "line", "where"), [("callback Located(point: GeoPoint): void;\n", 15, "in a callback"), ("callback Track(points: list<GeoPoint>): void;\n", 15, "in a callback"), ("record Boxed {\n    box: Box<optional<GeoPoint>>;\n}\n", 16, "as a type argument of a generic record")])
+@pytest.mark.parametrize(("use", "line", "where"), [("record Boxed {\n    box: Box<optional<GeoPoint>>;\n}\n", 16, "as a type argument of a generic record")])
 def test_a_cpp_adapter_rejects_other_positions_at_the_idl_location_before_any_write(tmp_path, use, line, where):
     config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
     (tmp_path / "geo/geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
 
     with pytest.raises(
-        SemanticError, match=f"uses external type geo.GeoPoint {where}. A cpp adapter converts an external type in operation arguments and results, records, variants and the containers they hold, but not in callbacks, constants or generic records, so set targets.cpp.expose_representation in types/geo-point.yaml"
+        SemanticError, match=f"uses external type geo.GeoPoint {where}. A cpp adapter converts an external type in operation arguments and results, records, variants and the containers they hold, but not in constants or generic records, so set targets.cpp.expose_representation in types/geo-point.yaml"
     ) as raised:
         Compiler.from_file(config).generate("cpp", tmp_path / "out")
 
@@ -340,28 +340,66 @@ LABEL_USE = "\nrecord LabelValue {\n    text: string;\n}\n\nrecord Sign {\n    l
 CELSIUS = DESCRIPTOR.replace("name: GeoPoint", "name: Celsius").replace("geo.GeoPointValue", "float64")
 
 
-@pytest.mark.parametrize(
-    ("descriptor_text", "use", "reason"),
-    [
-        (LABEL, "record Sign {\n    label: Label;\n}\n", "held by a record, a variant or a container while its representation owns storage"),
-        (LABEL, "interface Signs +cpp {\n    static create(): Signs;\n    find(): optional<Label>;\n}\n", "held by a record"),
-        (CELSIUS, "interface Gauges +cpp {\n    static create(): Gauges;\n    read(): list<Celsius>;\n}\n", "an element of a list of numbers or text"),
-    ],
-)
-def test_a_cpp_adapter_inside_a_value_needs_a_representation_it_can_hold(tmp_path, descriptor_text, use, reason):
-    config = write_module(tmp_path / "geo", {"types/held.yaml": descriptor_text})
-    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord LabelValue {\n    text: string;\n}\n\n" + use, encoding="utf-8")
+# The C value borrows the text of the representation an adapter makes, so every conversion keeps the representation in the storage of its call.
+def test_a_cpp_adapter_keeps_a_representation_that_owns_storage_for_the_call(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/label.yaml": LABEL})
+    use = "\ncallback Rename(label: Label): Label;\n\ninterface Labels {\n    all(labels: map<string, Label>): optional<Label>;\n    async next(sign: Sign): Label;\n    watch(rename: Rename): Stream<Label>;\n}\n"
+    (tmp_path / "geo/geo.idl").write_text(IDL + LABEL_USE + use, encoding="utf-8")
+    output = tmp_path / "out"
 
-    with pytest.raises(SemanticError, match=reason) as raised:
+    Compiler.from_file(config).generate("cpp", output)
+    header = read_header(output / "geo.hpp")
+    kept = "listValues.keep(::polyglue::detail::ExternalConversion::run([&] { return ::app::maps::GeoPointAdapter::toRepresentation("
+
+    assert header.count("::app::maps::GeoPointAdapter::toRepresentation(") == header.count(kept) > 0
+    assert "static geo_sign toNative(const ::geo::Sign& value, ::polyglue::detail::ListValue& listValues)" in header
+    assert "static geo_optional_external_geo_label toNative(const ::std::optional<::app::maps::GeoPoint>& value, ::polyglue::detail::ListValue& listValues)" in header
+    assert "using Rename = ::std::function<::app::maps::GeoPoint(::app::maps::GeoPoint)>;" in header
+
+
+# A stream of an external type and a stream of its representation convert differently, so each has its own codec.
+def test_a_cpp_adapter_converts_stream_elements_with_a_codec_of_their_own(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\ninterface Route {\n    points(): Stream<GeoPoint>;\n    values(): Stream<GeoPointValue>;\n}\n", encoding="utf-8")
+
+    Compiler.from_file(config).generate("cpp", tmp_path / "out")
+    header = read_header(tmp_path / "out/geo.hpp")
+
+    assert "virtual ::polyglue::StreamSource<::app::maps::GeoPoint, ::geo::detail::StreamGeoGeoPointCodec> points() = 0;" in header
+    assert "struct StreamGeoGeoPointCodec {" in header and "struct StreamGeoGeoPointValueCodec {" in header
+
+
+@pytest.mark.parametrize("use", ["interface Gauges +cpp {\n    static create(): Gauges;\n    read(): list<Celsius>;\n}\n", "callback Read(values: list<Celsius>): void;\n"])
+def test_a_cpp_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path, use):
+    config = write_module(tmp_path / "geo", {"types/celsius.yaml": CELSIUS})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="an element of a list of numbers or text") as raised:
         Compiler.from_file(config).generate("cpp", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
 
 
+def test_a_kotlin_adapter_converts_neither_callbacks_nor_stream_elements(tmp_path):
+    exposed_cpp = DESCRIPTOR.replace(CPP_TARGET, "  cpp: {expose_representation: true}\n")
+
+    for name, use, reason in (
+        ("callback", "callback Located(point: GeoPoint): void;\n", "but not in callbacks, constants or generic records, so set targets.kotlin."),
+        ("stream", "interface Route {\n    points(): Stream<GeoPoint>;\n}\n", "is an element of a stream, which no kotlin adapter converts. Set targets.kotlin."),
+    ):
+        config = write_module(tmp_path / name, {"types/geo-point.yaml": exposed_cpp})
+        (tmp_path / name / "geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
+
+        with pytest.raises(SemanticError, match=reason) as raised:
+            Compiler.from_file(config).generate("kotlin", tmp_path / "out")
+
+        assert raised.value.code == "NATIVE_UNSUPPORTED"
+
+
 def test_every_target_follows_the_cpp_adapter_and_a_c_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
-    (tmp_path / "field/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): void;\n", encoding="utf-8")
+    (tmp_path / "field/geo.idl").write_text(IDL + "\nrecord Boxed {\n    box: Box<GeoPoint>;\n}\n", encoding="utf-8")
 
     with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")

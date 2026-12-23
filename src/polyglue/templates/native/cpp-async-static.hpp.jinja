@@ -1,9 +1,12 @@
-{% set captures_lists = operation.arguments | selectattr("type.captures_list") | list %}
+{% set captures_lists = plan.stores_any(operation.arguments) %}
 {% set captures_providers = operation.arguments | selectattr("type.captures_providers") | list %}
 {# An adapter can fail while it converts an argument, so a start that converts one may throw. #}
 {% set adapts = namespace(argument=false) %}
 {% for arg in operation.arguments if plan.adapts(arg.type, "cpp") %}{% set adapts.argument = true %}{% endfor %}
 inline ::polyglue::Future<{{ qualified(operation.result) }}> {{ interface.statics_of }}::{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+    using detail::Bridge;
+    using detail::Conversion;
+
     const auto start = [&](::polyglue::abi::Token* operation){% if not captures_lists and not captures_providers and not adapts.argument %} noexcept{% endif %} {
 {% if captures_lists %}
         ::polyglue::detail::ListValue listValues;

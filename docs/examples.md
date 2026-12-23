@@ -64,7 +64,7 @@ Each of these examples focuses on one feature and runs from C, C++ or both, and 
 | [native-async](../examples/native-async) | Async operations in both directions. | `c`, `cxx`, `dart` |
 | [native-async-interfaces](../examples/native-async-interfaces) | Interfaces with async operations passed as values. | `cxx` |
 | [native-async-references](../examples/native-async-references) | Interface references through async operations. | `c`, `cxx` |
-| [native-async-statics](../examples/native-async-statics) | Async `static` operations. | `cxx` |
+| [native-async-statics](../examples/native-async-statics) | Async `static` operations with text, numbers and records. | `cxx` |
 | [native-async-streams](../examples/native-async-streams) | Streams returned by async operations. | `c`, `cxx` |
 | [native-buffers](../examples/native-buffers) | Shared buffers. | `cxx` |
 | [native-callbacks](../examples/native-callbacks) | Scoped, retained and one-shot callbacks. | `cxx` |
@@ -73,6 +73,7 @@ Each of these examples focuses on one feature and runs from C, C++ or both, and 
 | [native-data-values](../examples/native-data-values) | `DataRef` values in records and results. | `c`, `cxx` |
 | [native-equality](../examples/native-equality) | Structural equality of records and variants. | `cxx`, `swift`, `wasm` |
 | [native-external-types](../examples/native-external-types) | Two external types, a point over a record and a distance over a number: C++ host classes with adapters, called from C through their representations, and Kotlin, Java, Swift, Objective-C, Dart, Dart Web, JavaScript, Python and C# host types with their own adapters. | `c`, `csharp`, `dart`, `kotlin`, `objective-c`, `python-bindings`, `swift`, `wasm` |
+| [native-external-values](../examples/native-external-values) | External types in C++ inside callbacks, streams, records, variants and containers, also over text and a record that owns memory. | `cxx`, `support` |
 | [native-faults](../examples/native-faults) | Allocation failures injected into the generated glue of each language. | `csharp`, `cxx`, `dart`, `java`, `objective-c`, `python-bindings`, `swift`, `wasm` |
 | [native-generics](../examples/native-generics) | Generic records and specialization aliases. | `c`, `cxx` |
 | [native-inheritance](../examples/native-inheritance) | Single interface inheritance with base views. | `c`, `cxx` |

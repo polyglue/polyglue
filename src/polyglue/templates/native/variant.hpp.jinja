@@ -1,6 +1,6 @@
 template <>
 struct Conversion<{{ record.type.c_name | cpp_abi }}> {
-    static {{ record.type.c_name | cpp_abi }} toNative(const {{ qualified(record.type) }}& value{% if record.type.captures_list %}, ::polyglue::detail::ListValue& listValues{% endif %}{% if record.type.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
+    static {{ record.type.c_name | cpp_abi }} toNative(const {{ qualified(record.type) }}& value{% if plan.stores(record.type) %}, ::polyglue::detail::ListValue& listValues{% endif %}{% if record.type.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
         {{ record.type.c_name | cpp_abi }} result{};
 
         switch (value.value.index()) {

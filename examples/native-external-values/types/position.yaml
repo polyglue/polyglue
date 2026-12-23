@@ -1,0 +1,15 @@
+schema_version: 1
+name: Position
+version: "1.0.0"
+representation: tour.PositionValue
+semantics: value
+ownership: value
+targets:
+  cpp:
+    type: app::Position
+    includes: [app/position.hpp]
+    adapter:
+      type: app::PositionAdapter
+      includes: [app/position-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

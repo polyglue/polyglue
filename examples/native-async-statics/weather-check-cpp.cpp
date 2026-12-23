@@ -17,6 +17,12 @@ class WeatherCheck {
             return fail("A static async operation returns its result");
         }
 
+        const auto extended = weather::Weather::extend({"Lisbon", {21, 23}}, 25).get();
+
+        if (extended != weather::Report{"Lisbon", {21, 23, 25}}) {
+            return fail("A static async operation takes and returns a record");
+        }
+
         try {
             (void)weather::Weather::forecast("Lisbon", 0).get();
             return fail("A failed static async operation throws");

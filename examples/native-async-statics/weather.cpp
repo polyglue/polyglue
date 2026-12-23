@@ -14,6 +14,12 @@ void weather::Weather::forecast(std::string city, std::int32_t days, polyglue::C
     (void)completion.complete(city + ": sunny for " + std::to_string(days) + " days, update " + std::to_string(weather::app::Station::updates()));
 }
 
+// Adds the temperature of one more day to a report.
+void weather::Weather::extend(weather::Report report, std::int32_t temperature, polyglue::Completion<weather::Report> completion) {
+    report.temperatures.push_back(temperature);
+    (void)completion.complete(report);
+}
+
 // Downloads new weather data and finishes the operation.
 void weather::Weather::refresh(polyglue::Completion<void> completion) {
     weather::app::Station::update();

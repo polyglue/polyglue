@@ -1,7 +1,16 @@
+/// The temperatures of a city, one for each day.
+record Report {
+    city: string;
+    temperatures: list<int32>;
+}
+
 /// A weather station implemented in C++. Every language asks it for a forecast without creating an instance.
 interface Weather +cpp {
     /// Describes the weather of a city for the next days, or fails when the number of days is not positive.
     static async forecast(city: string, days: int32): string;
+
+    /// Adds the temperature of one more day to a report.
+    static async extend(report: Report, temperature: int32): Report;
 
     /// Downloads new weather data.
     static async refresh(): void;

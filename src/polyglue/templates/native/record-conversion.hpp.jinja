@@ -1,5 +1,5 @@
 {% set scope = "Conversion<" ~ record.type.c_name ~ ">::" if mode == "define" else "" %}
-{% set signature_to = record.type.c_name ~ " " ~ scope ~ "toNative(const " ~ qualified(record.type) ~ "& value" ~ (", ::polyglue::detail::ListValue& listValues" if record.type.captures_list else "") ~ (", ::polyglue::detail::ProviderScope& providers" if record.type.captures_providers else "") ~ ")" %}
+{% set signature_to = record.type.c_name ~ " " ~ scope ~ "toNative(const " ~ qualified(record.type) ~ "& value" ~ (", ::polyglue::detail::ListValue& listValues" if plan.stores(record.type) else "") ~ (", ::polyglue::detail::ProviderScope& providers" if record.type.captures_providers else "") ~ ")" %}
 {% set signature_from = qualified(record.type) ~ " " ~ scope ~ "fromNative(const " ~ record.type.c_name ~ "& value)" ~ (" noexcept" if not record.type.owned_name and "cpp" not in record.type.adapted else "") %}
 {% set signature_owned = qualified(record.type) ~ " " ~ scope ~ "fromOwned(const " ~ (record.type.owned_name or "") ~ "& value)" %}
 {% set to_value %}{ {% for field in record.fields %}{{ to_c(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endset %}

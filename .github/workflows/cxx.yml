@@ -127,6 +127,14 @@ jobs:
           cmake --build build/stream-value-consumer --parallel
           ctest --test-dir build/stream-value-consumer --output-on-failure --output-junit junit.xml
 
+      - name: External values
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-external-values/module.yaml --target cpp --output build/generated-external-values
+          cmake -S examples/native-external-values -B build/external-value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-external-values" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/external-value-consumer --parallel
+          ctest --test-dir build/external-value-consumer --output-on-failure --output-junit junit.xml
+
       - name: Sets and maps
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

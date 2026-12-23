@@ -1,5 +1,5 @@
     {{ result_type(operation) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
-{% set captures_lists = operation.arguments | selectattr("type.captures_list") | list %}
+{% set captures_lists = plan.stores_any(operation.arguments) %}
 {% set captures_providers = operation.arguments | selectattr("type.captures_providers") | list %}
 {# An adapter can fail while it converts an argument, so a start that converts one may throw. #}
 {% set adapts = namespace(argument=false) %}

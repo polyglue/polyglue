@@ -3,7 +3,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.functi
     const auto& function = static_cast<polyglue_holder_{{ callback.c_name }}*>(cookie)->function;
 
     try {
-{% if invoke.result.captures_list %}
+{% if plan.stores(invoke.result) %}
         ::polyglue::detail::ListValue listValues;
 {% endif %}
 {% if invoke.result.captures_providers %}
@@ -42,7 +42,7 @@ inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(
 {% if invoke.result.c_name != "void" %}
     {{ (invoke.result.owned_name or invoke.result.c_name) | cpp_abi }} polyglueResult{};
 {% endif %}
-{% if invoke.arguments | selectattr("type.captures_list") | list %}
+{% if plan.stores_any(invoke.arguments) %}
     ::polyglue::detail::ListValue listValues;
 {% endif %}
 {% if invoke.arguments | selectattr("type.captures_providers") | list %}

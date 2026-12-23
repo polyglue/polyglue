@@ -346,7 +346,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
         # A host type keeps its own equality, which PolyGlue cannot see, so a record that holds an external type converted by an adapter on any target derives no equality on any target.
         if adapted or any(holds_capability(field.type) for field in fields):
-            types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields), adapted=adapted)
+            types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields), adapted=adapted, keeps_representation=keeps_representation((field.type for field in fields), adapter_languages))
 
         lowered = NativeRecord(types[identity], fields)
         layouts[record.type.c_name] = lowered
@@ -729,6 +729,12 @@ def holds_capability(native_type: NativeType) -> bool:
 
     inner = (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value, *native_type.result_arguments)
     return any(holds_capability(item) for item in inner if item is not None)
+
+
+# A C++ adapter makes a representation with storage of its own for a field, at any depth.
+def keeps_representation(fields: Iterable[NativeType], languages: dict[tuple[str, ...], frozenset[str]]) -> bool:
+    nested = (item for field in fields for item in NativePlan.nested(field))
+    return any(item.keeps_representation or ("cpp" in languages.get(item.external, frozenset()) and bool(item.owned_name)) for item in nested)
 
 
 # The languages whose adapters convert an external type at any depth of the types, including the fields of the records they hold.
@@ -1125,7 +1131,7 @@ def lower_stream(node: TypeExpression, scope: SourceScope, types: dict[tuple[str
         raise unsupported("Stream elements with callbacks or tokens are not implemented", node.arguments[0].span)
 
     stream = f"{prefix}_stream_{payload_name(element, prefix)}"
-    return NativeType(("Stream", *element.identity), "polyglue_token", "", owned_name="polyglue_token", stream=stream, stream_element=element)
+    return NativeType(("Stream", *(element.external or element.identity)), "polyglue_token", "", owned_name="polyglue_token", stream=stream, stream_element=element)
 
 
 def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, result: bool = False, parameter: bool = False) -> NativeType:

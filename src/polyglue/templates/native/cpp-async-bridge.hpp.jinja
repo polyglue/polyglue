@@ -8,12 +8,12 @@ extern "C" {% if not owner_class %}inline {% endif %}polyglue_status POLYGLUE_CA
 {% endif %}
     const auto submit = [](::polyglue::abi::Token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
 {# An adapter that fails to convert the result fails the operation with its status instead of escaping the completion. #}
-{% if operation.result.captures_list or operation.result.captures_providers or plan.adapts(operation.result, "cpp") %}
+{% if plan.stores(operation.result) or operation.result.captures_providers or plan.adapts(operation.result, "cpp") %}
         ::polyglue::abi::ErrorDetails* details = nullptr;
         ::polyglue::Status failure;
 
         try {
-{% if operation.result.captures_list %}
+{% if plan.stores(operation.result) %}
             ::polyglue::detail::ListValue listValues;
 {% endif %}
 {% if operation.result.captures_providers %}

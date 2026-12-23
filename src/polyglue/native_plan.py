@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
 from polyglue.contract_fingerprint import ContractFingerprint
@@ -134,6 +134,18 @@ class NativePlan:
     def adapts(self, native_type: NativeType, language: str) -> bool:
         adapters = self.cpp_adapters if language == "cpp" else self.adapters
         return any(item.external in adapters or language in item.adapted for item in NativePlan.nested(native_type))
+
+    # A C++ conversion of this type fills storage that the C value borrows until the call ends: list descriptors, or a representation an adapter made.
+    def stores(self, native_type: NativeType) -> bool:
+        return any(item.captures_list or item.keeps_representation or (item.external in self.cpp_adapters and item.owned_name) for item in NativePlan.nested(native_type))
+
+    def stores_any(self, arguments: Iterable[NativeField]) -> bool:
+        return any(self.stores(argument.type) for argument in arguments)
+
+    # The representation itself, which its own conversion reads.
+    @staticmethod
+    def unadapted(native_type: NativeType) -> NativeType:
+        return replace(native_type, external=())
 
     # The records, variants and containers whose conversion on the target runs an adapter, by C name.
     def adapted_types(self, language: str) -> frozenset[str]:

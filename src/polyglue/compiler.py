@@ -55,6 +55,8 @@ VALUE_ADAPTERS = frozenset({"swift", "objc"})
 # The targets that convert an external type through the adapter its descriptor names, and the positions where they do. C has no adapter and uses the representation.
 ADAPTER_TARGETS = frozenset({"cpp", "kotlin", "java", "swift", "objc", "dart", "wasm", "python", "csharp"})
 CONVERTED_POSITIONS = frozenset({"operation", "field", "nested"})
+# The targets whose adapters also convert the arguments and results of callbacks.
+CALLBACK_ADAPTERS = frozenset({"cpp"})
 POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside a container", "generic": "as a type argument of a generic record"}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 # The targets that generate an npm package.
@@ -201,39 +203,33 @@ class Compiler:
 
             # Every target that holds C++ implementation code converts with the C++ adapter, so its positions apply to each of them.
             for language in sorted({target, "cpp"} & external.targets.keys()):
-                converted = language in ADAPTER_TARGETS and position in CONVERTED_POSITIONS
+                converted = language in ADAPTER_TARGETS and (position in CONVERTED_POSITIONS or (position == "callback" and language in CALLBACK_ADAPTERS))
 
                 if module in reachable and external.targets[language].adapter is not None and not converted:
-                    limit = "converts an external type in operation arguments and results, records, variants and the containers they hold, but not in callbacks, constants or generic records" if language in ADAPTER_TARGETS else "is not generated"
+                    others = "constants or generic records" if language in CALLBACK_ADAPTERS else "callbacks, constants or generic records"
+                    limit = f"converts an external type in operation arguments and results, records, variants and the containers they hold, but not in {others}" if language in ADAPTER_TARGETS else "is not generated"
                     raise SemanticError("NATIVE_UNSUPPORTED", f"Module {'.'.join(module)} uses external type {'.'.join(identity)} {POSITION_NAMES[position]}. A {language} adapter {limit}, so set targets.{language}.expose_representation in {external.descriptor} to use its representation on {language}.", span)
 
-    # A held value converts into one C value that outlives the adapter's result, so a C++ adapter inside a record, a variant or a container returns a representation that owns no storage the C value could borrow. Lists of numbers or text, set keys, streams and weak references hold their elements in forms no adapter converts, on C++ or on the target.
+    # Lists of numbers or text, set keys and weak references hold their elements in forms no adapter converts, and only the C++ adapter converts the elements of a stream.
     @staticmethod
     def check_adapted_types(analysis: SourceAnalysis, plan: NativePlan, manifest: SourceManifest, target: str) -> None:
-        fields = [field.type for record in plan.records for field in record.fields]
-        signatures = [root for operation in plan.operations for root in (operation.result, *(argument.type for argument in operation.arguments))]
-        walked = [(item, True) for root in fields for item in NativePlan.nested(root)]
-        walked.extend((item, index > 0) for root in signatures for index, item in enumerate(NativePlan.nested(root)))
-
-        for native_type, held in walked:
-            elements = (native_type.array_element, native_type.list_element, native_type.set_key, native_type.stream_element, native_type.weak_target)
-            unconverted = next((element for element in elements if element is not None and (element.external in plan.cpp_adapters or element.external in plan.adapters)), None)
+        for native_type in plan.held_types:
+            elements = (native_type.array_element, native_type.list_element, native_type.set_key, native_type.weak_target)
+            element = next((item for item in elements if item is not None and (item.external in plan.cpp_adapters or item.external in plan.adapters)), None)
+            streamed = native_type.stream_element
             reference = target in VALUE_ADAPTERS and native_type.external in plan.adapters and native_type.interface
-            stored = held and native_type.external in plan.cpp_adapters and native_type.owned_name
-            external = unconverted.external if unconverted is not None else native_type.external
 
-            if unconverted is None and not reference and not stored:
+            if element is not None:
+                external, reason = element.external, "an element of a list of numbers or text, a set key or a weak reference target"
+            elif target != "cpp" and streamed is not None and streamed.external in plan.adapters:
+                external, reason = streamed.external, f"an element of a stream, which no {target} adapter converts"
+            elif reference:
+                external, reason = native_type.external, f"a resource, whose reference no {target} adapter converts"
+            else:
                 continue
 
-            language = target if external in plan.adapters and not stored else "cpp"
+            language = target if external in plan.adapters else "cpp"
             span = next(span for (module, identity, _), span in sorted(analysis.external_uses.items()) if module == manifest.name and identity == external)
-            reason = (
-                "an element of a list of numbers or text, a set key, a stream element or a weak reference target"
-                if unconverted is not None
-                else f"a resource, whose reference no {target} adapter converts"
-                if reference
-                else "held by a record, a variant or a container while its representation owns storage such as text, lists or references"
-            )
             raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. Set targets.{language}.expose_representation in its descriptor to use the representation there.", span)
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | EsmPackage | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:

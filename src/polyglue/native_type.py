@@ -33,6 +33,8 @@ class NativeType:
     holds_callbacks: bool = False
     # The languages whose adapters convert an external type that a record holds at any depth, also inside the records of other modules, so converting the record on them can fail.
     adapted: frozenset[str] = frozenset()
+    # A record that holds, at any depth, an external type whose C++ adapter makes a representation with storage of its own. The C value borrows that storage, so the conversion keeps the representation.
+    keeps_representation: bool = False
     record_element: "NativeType | None" = None
     variant: bool = False
     temporal: str = ""

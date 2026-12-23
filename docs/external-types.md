@@ -747,11 +747,13 @@ var left = service.Remaining(leg, new Distance(400));
 | `optional<T>`, `Result<T, E>` and the values of a `map` | ✅ |
 | `list<T>` when the representation is a record or a variant | ✅ |
 | `list<T>` when the representation is a number, a `bool`, an enum, flags or text | ❌ |
-| Callbacks, constants, streams, set elements, map keys and generic records | ❌ |
+| Arguments and results of callbacks, and the items of a `Stream` | C++ only |
+| Constants, set elements, map keys, `WeakRef<T>` and generic records | ❌ |
 
 A position that does not work stops the generation with `NATIVE_UNSUPPORTED` and names the line of the IDL.
 
-- A representation that owns memory, such as a record with a `string`, has more limits. It works as a direct argument or result. Inside a record or a container it works only when the `cpp` mapping exposes the representation.
+- A representation can own memory, such as a record with a `string`. It works in every position above, and the generated code keeps it until the call ends.
+- Callbacks and streams convert only in C++. In the other languages, set `expose_representation: true`, and they use the plain representation there.
 - Records that hold one compare it with its own equality in Objective-C, Kotlin, Java, Dart, Python and C#. In C++, Swift and JavaScript such a record has no comparison, so compare its fields.
 
 ## 🚨 Reject a Bad Value
