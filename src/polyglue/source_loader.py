@@ -3,6 +3,7 @@ from pathlib import Path
 
 from lark import UnexpectedInput, UnexpectedToken
 
+from polyglue.idl_token_error import IdlTokenError
 from polyglue.semantic_error import SemanticError
 from polyglue.source_parser import parse_source
 from polyglue.source_span import SourceSpan
@@ -75,8 +76,8 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
 
             location = SourceSpan(path.as_posix(), line, column, line, column, offset, offset)
             raise SemanticError("IDL_SYNTAX", "Invalid IDL syntax", location) from error
-        except ValueError as error:
-            raise SemanticError("IDL_LITERAL_OR_LIMIT", f"{error}{chain}", span) from error
+        except IdlTokenError as error:
+            raise SemanticError("IDL_LITERAL_OR_LIMIT", f"{error}{chain}", SourceSpan.from_token(path.as_posix(), error.token)) from error
 
         units.append(unit)
 

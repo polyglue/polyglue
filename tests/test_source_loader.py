@@ -93,8 +93,13 @@ def test_invalid_syntax_and_nesting_are_not_swallowed(tmp_path):
     assert raised.value.span.line == 2
     assert raised.value.span.column == 8
     path.write_text("record A { x: list<int32>; }", encoding="utf-8")
-    with pytest.raises(ValueError, match="nesting limit"):
+    with pytest.raises(SemanticError, match="nesting limit") as raised:
         load_source_units({("domain",): [path]}, max_depth=1)
+    assert (raised.value.span.line, raised.value.span.column) == (1, 19)
+    path.write_text('record A {}\nconst Half: string = "\\uD800";', encoding="utf-8")
+    with pytest.raises(SemanticError, match="half of a surrogate pair") as raised:
+        load_source_units({("domain",): [path]})
+    assert (raised.value.code, raised.value.span.line, raised.value.span.column) == ("IDL_LITERAL_OR_LIMIT", 2, 22)
 
 
 def test_cumulative_budget_across_modules_and_conflicting_owners(tmp_path):

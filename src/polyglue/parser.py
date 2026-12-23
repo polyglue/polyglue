@@ -4,6 +4,8 @@ from importlib.resources import files
 
 from lark import Lark, Tree
 
+from polyglue.idl_token_error import IdlTokenError
+
 PARSER = Lark(files("polyglue").joinpath("idl.lark").read_text(encoding="utf-8"), parser="lalr", lexer="basic", propagate_positions=True)
 IDENTIFIER = re.compile(PARSER.get_terminal("IDENTIFIER").pattern.to_regexp())
 
@@ -23,16 +25,19 @@ def parse_idl(source: str, *, max_bytes: int = 16 * 1024 * 1024, max_depth: int 
 
     for token in PARSER.lex(source):
         if token.type == "STRING":
-            json.loads(token).encode("utf-8")
+            try:
+                json.loads(token).encode("utf-8")
+            except UnicodeEncodeError as error:
+                raise IdlTokenError("The string contains half of a surrogate pair. Write the character itself or both of its \\u escapes", token) from error
         elif token.value in ("<", "{", "[", "("):
             depth += 1
 
             if depth > max_depth:
-                raise ValueError(f"IDL nesting limit exceeded at {token.line}:{token.column}")
+                raise IdlTokenError("IDL nesting limit exceeded", token)
         elif token.value in (">", "}", "]", ")"):
             depth -= 1
 
             if depth < 0:
-                raise ValueError(f"Unmatched closing delimiter at {token.line}:{token.column}")
+                raise IdlTokenError("Unmatched closing delimiter", token)
 
     return PARSER.parse(source)

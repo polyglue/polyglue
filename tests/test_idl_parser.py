@@ -1,6 +1,7 @@
 import pytest
 from lark import UnexpectedInput
 
+from polyglue.idl_token_error import IdlTokenError
 from polyglue.parser import parse_idl
 
 
@@ -73,9 +74,9 @@ def test_invalid_syntax(source):
         parse_idl(source)
 
 
-@pytest.mark.parametrize("source", [r'const S: string = "\uD800";', 'const S: string = "\ud800";'])
-def test_invalid_unicode(source):
-    with pytest.raises(UnicodeEncodeError):
+@pytest.mark.parametrize(("source", "error"), [(r'const S: string = "\uD800";', IdlTokenError), ('const S: string = "\ud800";', UnicodeEncodeError)])
+def test_invalid_unicode(source, error):
+    with pytest.raises(error):
         parse_idl(source)
 
 
