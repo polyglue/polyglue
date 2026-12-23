@@ -26,7 +26,7 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
 {% if operation.result.stream %}
     /* The completion takes the stream source, which a source ticket cannot share. */
     *data = result;
-    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy, sizeof(*data) + size};
 {% elif operation.result.owner_token %}
     polyglue_token retained = {{ plan.guard }}_ZERO;
     status = {{ copy(operation.result, "completion", "result", "retained") }};
@@ -39,7 +39,7 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
     }
 
     *data = retained;
-    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy, sizeof(*data) + size};
 {% elif operation.result.captures_tokens %}
     uint8_t *cursor = (uint8_t *)(data + 1);
     *data = {{ capture(operation.result, "result", "&cursor") }};
@@ -54,11 +54,11 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
         return status == POLYGLUE_OK ? failure : status;
     }
 
-    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_held_destroy};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_held_destroy, sizeof(*data) + size};
 {% else %}
     uint8_t *cursor = (uint8_t *)(data + 1);
     *data = {{ capture(operation.result, "result", "&cursor") }};
-    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_destroy};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_destroy, sizeof(*data) + size};
 {% endif %}
     status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload, NULL);
 
@@ -100,11 +100,11 @@ static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_comp
 
 {% if operation.result.owner_token %}
     *data = result;
-    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy, sizeof(*data) + size};
 {% else %}
     uint8_t *cursor = (uint8_t *)(data + 1);
     *data = {{ capture(operation.result, "result", "&cursor") }};
-    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_held_destroy};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_held_destroy, sizeof(*data) + size};
 {% endif %}
     status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload, NULL);
 

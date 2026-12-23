@@ -116,9 +116,31 @@ polyglue_token context = POLYGLUE_TOKEN_INIT;
 polyglue_status status = polyglue_context_open(&options, &context, NULL);
 ```
 
-The limits are `providers`, `operations`, `cancellations`, `values`, `references`, `attachments`, `streams` and `data`.
+The limits on live objects are `providers`, `operations`, `cancellations`, `values`, `references`, `attachments`, `streams` and `data`. Six more limits bound memory and access:
 
-To check that a test released everything it created, read the live objects of each kind with `polyglue_context_counts_read`. Fill the header, and the call fills one count per kind, with the same names as the limits. `polyglue_runtime_context` gives the context of the process runtime, which holds the service slots.
+| Limit | What it bounds |
+| --- | --- |
+| `ownedBytes` | The bytes of all shared buffers. Slices and extra owners of a buffer add nothing, and memory you lend is yours. |
+| `temporaryBytes` | The bytes of the live value buffers, which carry text, bytes and lists between languages. |
+| `accessLeases` | The calls in progress, the leases and the reads and writes of shared buffers. |
+| `attachmentRoots` | The implementations that one attachment keeps alive. |
+| `attachmentQueuedBytes` | The arguments of the async operations that one attachment has not finished. |
+| `streamQueuedBytes` | The items that wait in one stream. |
+
+⚙️ **C · Limit the Memory of a Context**
+
+```c
+polyglue_context_options options = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_context_options)}};
+options.ownedBytes = (polyglue_limit){1, 0, 64 * 1024 * 1024};
+options.streamQueuedBytes = (polyglue_limit){1, 0, 1024 * 1024};
+
+polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_status status = polyglue_context_open(&options, &context, NULL);
+```
+
+A full stream never loses an item. The offer returns `POLYGLUE_NOT_READY`, and `polyglue_stream_producer_watch` tells the producer when there is space for it. Only an item larger than the whole limit fails, with `POLYGLUE_RESOURCE_EXHAUSTED`.
+
+To check that a test released everything it created, read the live objects of each kind with `polyglue_context_counts_read`. Fill the header, and the call fills one count per kind, with the same names as the limits, and also the bytes in use in `ownedBytes`, `temporaryBytes` and `queuedBytes` and the accesses in `accessLeases`. `polyglue_runtime_context` gives the context of the process runtime, which holds the service slots.
 
 ⚙️ **C · Read the Live Objects of a Context**
 

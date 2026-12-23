@@ -11,6 +11,7 @@
 #include "context.hpp"
 #include "correlation-ids.hpp"
 #include "executor-binding.hpp"
+#include "resource-budget.hpp"
 
 namespace polyglue {
 
@@ -28,6 +29,8 @@ struct Attachment {
     std::map<std::string, std::shared_ptr<ExecutorBinding>> named;
     std::atomic<std::uint64_t> liveProviders{0};
     std::atomic<std::uint64_t> executions{0};
+    // The arguments of the async operations that the attachment has not finished.
+    ResourceBudget queuedBytes{context->limits.limit(ContextBudget::attachmentQueuedBytes), &context->queuedBytes};
     bool closing = false;
 };
 

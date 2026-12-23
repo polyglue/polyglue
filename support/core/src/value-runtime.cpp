@@ -58,7 +58,7 @@ Status Runtime::captureValue(detail::Token scope, abi::ValueKind kind, std::uint
 
         value = std::make_shared<ValueBuffer>(context, kind);
 
-        if (!value->counted()) {
+        if (!value->counted() || !value->reserve(size)) {
             return Status::ResourceExhausted;
         }
     }

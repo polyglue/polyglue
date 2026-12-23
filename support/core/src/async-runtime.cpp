@@ -79,6 +79,13 @@ Status Runtime::prepare(detail::Token control, detail::Token owner, abi::Contrac
     }
 
     state->work = std::make_shared<AsyncWork>(provider, table, entry);
+    auto* attachment = provider->attachment();
+    auto& queue = attachment == nullptr ? context->queuedBytes : attachment->queuedBytes;
+
+    if (!state->work->queued.acquire(queue, arguments.size)) {
+        return Status::ResourceExhausted;
+    }
+
     asyncTickets.emplace(token.ticket, AsyncTicket{token.context, state});
     state->work->arguments.accept(arguments);
     state->track();

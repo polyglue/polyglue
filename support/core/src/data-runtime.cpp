@@ -114,10 +114,13 @@ Status Runtime::beginDataAccess(detail::Token owner, bool write, DataTicket& tic
         if (!ticket.writable || storage.owners.load(std::memory_order_acquire) != 1 || storage.leases.load(std::memory_order_acquire) != 0) {
             return Status::InvalidState;
         }
-
-        storage.writing = true;
     }
 
+    if (!storage.context().accessLeases.reserve(1)) {
+        return Status::ResourceExhausted;
+    }
+
+    storage.writing = write;
     storage.leases.fetch_add(1, std::memory_order_acq_rel);
     return Status::Ok;
 }
@@ -131,6 +134,7 @@ void Runtime::endDataAccess(const DataTicket& ticket, bool write) {
         }
 
         ticket.storage->leases.fetch_sub(1, std::memory_order_acq_rel);
+        ticket.storage->context().accessLeases.release(1);
     }
 
     storedDataDrained.notify_all();

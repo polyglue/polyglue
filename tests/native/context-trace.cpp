@@ -114,8 +114,8 @@ class ContextTraceTest {
         CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &attachment, nullptr) == Status::Ok);
         Fixture fixture;
         const auto owner = provider(attachment, fixture);
-        abi::AsyncPayload arguments{&fixture, noop};
-        abi::AsyncPayload moreArguments{&fixture, noop};
+        abi::AsyncPayload arguments{&fixture, noop, sizeof(fixture)};
+        abi::AsyncPayload moreArguments{&fixture, noop, sizeof(fixture)};
         abi::Token prepared{};
         abi::Token preparedAgain{};
         abi::Token completed{};

@@ -87,7 +87,7 @@ polyglue::abi::Status polyglue::CoreFunctions::asyncComplete(polyglue::abi::Toke
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::asyncFail(polyglue::abi::Token completion, polyglue::abi::ContractId operationContract, polyglue::abi::ErrorDetails* details) {
-    polyglue::abi::AsyncPayload payload{details, polyglue::FailureDetails::destroy};
+    polyglue::abi::AsyncPayload payload{details, polyglue::FailureDetails::destroy, 0};
 
     if (details == nullptr) {
         return polyglue::Status::InvalidArgument;

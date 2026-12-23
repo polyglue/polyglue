@@ -105,7 +105,7 @@ class AsyncRacesTest {
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, &fixture, destroyProvider};
         abi::Token provider{};
         CHECK(polyglue_provider_create(context, &descriptor, &provider, nullptr) == Status::Ok);
-        abi::AsyncPayload arguments{&fixture, destroyArgs};
+        abi::AsyncPayload arguments{&fixture, destroyArgs, sizeof(fixture)};
         abi::Token prepared{};
         CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, admit, &arguments, &prepared, nullptr) == Status::Ok);
         CHECK(polyglue_provider_release(provider, nullptr) == Status::Ok);
@@ -126,7 +126,7 @@ class AsyncRacesTest {
         abi::Token operation{};
         CHECK(polyglue_async_start(prepared, &operation, nullptr) == Status::Ok);
         CHECK(polyglue_async_prepared_release(prepared, nullptr) == Status::Ok);
-        abi::AsyncPayload result{&fixture, destroyResult};
+        abi::AsyncPayload result{&fixture, destroyResult, sizeof(fixture)};
         CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &result, nullptr) == Status::Ok);
 
         std::barrier gate(2);
@@ -153,7 +153,7 @@ class AsyncRacesTest {
         gate.arrive_and_wait();
         materializer.join();
 
-        abi::AsyncPayload late{&fixture, destroyResult};
+        abi::AsyncPayload late{&fixture, destroyResult, sizeof(fixture)};
         CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &late, nullptr) == Status::Cancelled && late.data == nullptr);
         CHECK(fixture.resultDestroys == 2);
         CHECK(polyglue_async_operation_release(operation, nullptr) == Status::Ok);
@@ -182,7 +182,7 @@ class AsyncRacesTest {
         CHECK(ready.signals == 0 && ready.destroys == 1);
         std::uint8_t cancelled = 4;
         CHECK(polyglue_async_execution_cancelled(fixture.admitted.execution, &cancelled, nullptr) == Status::Ok && cancelled == 0);
-        abi::AsyncPayload dropped{&fixture, destroyResult};
+        abi::AsyncPayload dropped{&fixture, destroyResult, sizeof(fixture)};
         CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &dropped, nullptr) == Status::HostLost && dropped.data == nullptr);
         CHECK(fixture.resultDestroys == 1 && fixture.argumentDestroys == 0);
         endExecution(fixture);
@@ -279,7 +279,7 @@ class AsyncRacesTest {
 
         // clang-format off
         std::thread producer([&] {
-            abi::AsyncPayload result{&fixture, destroyResult};
+            abi::AsyncPayload result{&fixture, destroyResult, sizeof(fixture)};
             CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &result, nullptr) == Status::Ok);
         });
         // clang-format on
@@ -358,7 +358,7 @@ class AsyncRacesTest {
 
         // clang-format off
         std::thread producer([&] {
-            abi::AsyncPayload result{&fixture, destroyResult};
+            abi::AsyncPayload result{&fixture, destroyResult, sizeof(fixture)};
             CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &result, nullptr) == Status::Ok);
             endExecution(fixture);
         });

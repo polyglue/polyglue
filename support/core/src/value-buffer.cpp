@@ -11,10 +11,15 @@ ValueBuffer::ValueBuffer(std::shared_ptr<Context> context, abi::ValueKind kind) 
 
 ValueBuffer::~ValueBuffer() {
     storedStorage.reset();
+    storedReservation.reset();
 
     if (storedCounted) {
         storedContext->retire(storedContext->liveValues);
     }
+}
+
+bool ValueBuffer::reserve(std::uint64_t size) noexcept {
+    return storedReservation.acquire(storedContext->temporaryBytes, size);
 }
 
 std::span<std::uint8_t> ValueBuffer::allocate(std::uint64_t size) {

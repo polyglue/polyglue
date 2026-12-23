@@ -43,7 +43,7 @@ static polyglue_status POLYGLUE_CALL apply(void* cookie, polyglue_token completi
     ++fixture->calls;
 
     if (fixture->rawResult) {
-        polyglue_async_payload payload = {&fixture->rawResult, destroy};
+        polyglue_async_payload payload = {&fixture->rawResult, destroy, sizeof(fixture->rawResult)};
         CHECK(polyglue_async_complete(completion, async_example_toggle_apply_contract(), POLYGLUE_OK, &payload, NULL) == POLYGLUE_OK);
     } else if (enabled) {
         CHECK(async_example_toggle_apply_complete(completion, 2) == POLYGLUE_INVALID_DESCRIPTOR);

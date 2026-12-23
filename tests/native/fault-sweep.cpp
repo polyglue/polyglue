@@ -162,7 +162,7 @@ class FaultSweep {
 
     static void openWithPrepared(Fixture& fixture) {
         openWithProvider(fixture);
-        fixture.payload = {&fixture, count};
+        fixture.payload = {&fixture, count, sizeof(fixture)};
         CHECK(polyglue_async_prepare(fixture.context, fixture.provider, contract, sizeof(table), contract, enter, &fixture.payload, &fixture.prepared, nullptr) == Status::Ok);
     }
 
@@ -277,7 +277,7 @@ class FaultSweep {
             {"cancellation subscribe", openWithToken, [](Fixture& f) { return polyglue_cancel_token_subscribe(f.second, &f.notification, &f.first, nullptr); }, notificationKept, [](Fixture& f) { releaseToken(f.first, polyglue_cancel_observer_release); releaseToken(f.second, polyglue_cancel_token_release); releaseToken(f.provider, polyglue_cancel_source_release); }},
             {"stream create", open, [](Fixture& f) { return polyglue_stream_create(f.context, 4, &f.first, &f.second, nullptr); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_stream_release); releaseToken(f.second, polyglue_stream_release); }},
             {"stream subscribe", openWithStream, [](Fixture& f) { return polyglue_stream_subscribe(f.second, &f.first, nullptr); }, [](Fixture& f) { CHECK(f.first.ticket == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_stream_release); releaseToken(f.second, polyglue_stream_release); releaseToken(f.provider, polyglue_stream_release); }},
-            {"async prepare", openWithProvider, [](Fixture& f) { f.payload = {&f, count}; return polyglue_async_prepare(f.context, f.provider, contract, sizeof(table), contract, enter, &f.payload, &f.first, nullptr); }, [](Fixture& f) { CHECK(f.first.ticket == 0 && f.payload.data == &f && f.destroys == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_async_prepared_release); releaseToken(f.provider, polyglue_provider_release); }},
+            {"async prepare", openWithProvider, [](Fixture& f) { f.payload = {&f, count, sizeof(f)}; return polyglue_async_prepare(f.context, f.provider, contract, sizeof(table), contract, enter, &f.payload, &f.first, nullptr); }, [](Fixture& f) { CHECK(f.first.ticket == 0 && f.payload.data == &f && f.destroys == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_async_prepared_release); releaseToken(f.provider, polyglue_provider_release); }},
             {"async start", openWithPrepared, [](Fixture& f) { return polyglue_async_start(f.prepared, &f.first, nullptr); }, payloadKept, [](Fixture& f) { completeStarted(f); releaseToken(f.provider, polyglue_provider_release); }},
             {"transfer create", openWithDestination, [](Fixture& f) { return polyglue_transfer_create(f.provider, f.attachment, &f.transfer, nullptr); }, [](Fixture& f) { CHECK(f.transfer.ticket == 0 && f.destroys == 0); }, [](Fixture& f) { if (f.transfer.ticket != 0) { CHECK(polyglue_transfer_abandon(f.transfer, nullptr) == Status::Ok); f.transfer = {}; } releaseToken(f.provider, polyglue_provider_release); CHECK(polyglue_attachment_close(f.attachment, nullptr) == Status::Ok); releaseToken(f.attachment, polyglue_attachment_release); }},
             {"transfer claim", openWithTransfer, [](Fixture& f) { return polyglue_transfer_claim(f.transfer, f.attachment, &f.first, nullptr); }, providerKept, releaseTransfer},
@@ -299,7 +299,7 @@ class FaultSweep {
         }
 
         if (fixture.entries != 0) {
-            abi::AsyncPayload result{&fixture, keep};
+            abi::AsyncPayload result{&fixture, keep, sizeof(fixture)};
             CHECK(polyglue_async_complete(fixture.invocation.completion, contract, Status::Ok, &result, nullptr) == Status::Ok);
             CHECK(polyglue_async_execution_end(fixture.invocation.execution, nullptr) == Status::Ok);
             CHECK(polyglue_async_execution_release(fixture.invocation.execution, nullptr) == Status::Ok);

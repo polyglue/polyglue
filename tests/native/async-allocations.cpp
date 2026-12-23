@@ -61,7 +61,7 @@ class AsyncAllocationsTest {
         abi::Token context{};
         CHECK(polyglue_context_open(nullptr, &context, nullptr) == Status::Ok);
         const auto provider = bind(context, fixture);
-        abi::AsyncPayload arguments{&fixture, destroy};
+        abi::AsyncPayload arguments{&fixture, destroy, sizeof(fixture)};
         abi::Token prepared{};
 
         allocationsBeforeFailure = 0;
@@ -94,13 +94,13 @@ class AsyncAllocationsTest {
         CHECK(polyglue_cancel_source_create(context, &source, nullptr) == Status::Ok);
         CHECK(polyglue_cancel_source_token(source, &token, nullptr) == Status::Ok);
         const auto provider = bind(context, fixture);
-        abi::AsyncPayload arguments{&fixture, destroy};
+        abi::AsyncPayload arguments{&fixture, destroy, sizeof(fixture)};
         abi::Token prepared{};
         abi::Token operation{};
         CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared, nullptr) == Status::Ok);
         CHECK(polyglue_async_start_observing(prepared, token, &operation, nullptr) == Status::Ok);
         CHECK(polyglue_provider_release(provider, nullptr) == Status::Ok);
-        abi::AsyncPayload result{&fixture, destroy};
+        abi::AsyncPayload result{&fixture, destroy, sizeof(fixture)};
         abi::AsyncDelivery delivery{};
         abi::Notification notification{&fixture, notify, destroy};
 

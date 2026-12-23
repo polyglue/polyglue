@@ -35,7 +35,7 @@ class AbiInventory:
             known["polyglue_token"] = (32, 8)
             known["polyglue_bytes_view"] = self.struct(profile.name, (("data", "const uint8_t *", POINTER), ("size", "uint64_t", "uint64_t")))[:2]
             known["polyglue_mutable_bytes_view"] = known["polyglue_bytes_view"]
-            known["polyglue_async_payload"] = self.struct(profile.name, (("data", "void *", POINTER), ("destroy", "function pointer", POINTER)))[:2]
+            known["polyglue_async_payload"] = self.struct(profile.name, (("data", "void *", POINTER), ("destroy", "function pointer", POINTER), ("size", "uint64_t", "uint64_t")))[:2]
             known.update({name: (8, 8) for name in ("polyglue_date", "polyglue_timestamp", "polyglue_duration")})
             known["polyglue_uuid"] = (16, 1)
 

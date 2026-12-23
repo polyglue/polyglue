@@ -40,7 +40,7 @@ class StreamEngineTest {
     }
 
     static abi::AsyncPayload item(std::uint64_t value) {
-        return {new std::uint64_t(value), destroyItem};
+        return {new std::uint64_t(value), destroyItem, sizeof(value)};
     }
 
     static std::uint64_t valueOf(const abi::StreamEvent& event) {

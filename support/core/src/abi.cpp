@@ -362,7 +362,7 @@ polyglue::abi::Status polyglue::CoreFunctions::streamCancel(polyglue::abi::Token
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::streamOffer(polyglue::abi::Token producer, polyglue::abi::AsyncPayload* item) {
-    if (!AbiBoundary::aligned(item) || (item->data != nullptr && item->destroy == nullptr)) {
+    if (!AbiBoundary::validPayload(item)) {
         return polyglue::Status::InvalidArgument;
     }
 
@@ -388,7 +388,7 @@ polyglue::abi::Status polyglue::CoreFunctions::streamEnd(polyglue::abi::Token pr
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::streamFail(polyglue::abi::Token producer, polyglue::abi::ErrorDetails* details) {
-    polyglue::abi::AsyncPayload failure{details, polyglue::FailureDetails::destroy};
+    polyglue::abi::AsyncPayload failure{details, polyglue::FailureDetails::destroy, 0};
 
     if (details == nullptr) {
         return polyglue::Status::InvalidArgument;
@@ -422,7 +422,7 @@ class DataAbi {
     static inline std::atomic<uint64_t> copies{0};
     static inline std::atomic<uint64_t> copiedBytes{0};
 
-    static Status publish(abi::Token scope, const std::function<std::shared_ptr<DataStorage>(std::shared_ptr<Context>)>& build, abi::Token* owner) noexcept {
+    static Status publish(abi::Token scope, std::uint64_t bytes, const std::function<std::shared_ptr<DataStorage>(std::shared_ptr<Context>, ResourceReservation)>& build, abi::Token* owner) noexcept {
         std::shared_ptr<Context> context;
         auto status = AbiBoundary::callRuntime(&Runtime::admitData, scope, context);
 
@@ -430,10 +430,17 @@ class DataAbi {
             return status;
         }
 
+        // The bytes are reserved before the build allocates them, and a refused adoption leaves the memory with its caller.
+        ResourceReservation reservation;
+
+        if (!reservation.acquire(context->ownedBytes, bytes)) {
+            return Status::ResourceExhausted;
+        }
+
         std::shared_ptr<DataStorage> storage;
 
         try {
-            storage = build(std::move(context));
+            storage = build(std::move(context), std::move(reservation));
         } catch (const std::bad_alloc&) {
             return Status::ResourceExhausted;
         }
@@ -451,7 +458,7 @@ polyglue::abi::Status polyglue::CoreFunctions::dataAllocate(polyglue::abi::Token
         return polyglue::Status::InvalidArgument;
     }
 
-    return DataAbi::publish(scope, [size](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), std::vector<uint8_t>(static_cast<std::size_t>(size))); }, owner);
+    return DataAbi::publish(scope, size, [size](std::shared_ptr<polyglue::Context> context, polyglue::ResourceReservation reservation) { return std::make_shared<polyglue::DataStorage>(std::move(context), std::move(reservation), std::vector<uint8_t>(static_cast<std::size_t>(size))); }, owner);
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::dataCopy(polyglue::abi::Token scope, polyglue::abi::BytesView bytes, polyglue::abi::Token* owner) {
@@ -459,7 +466,7 @@ polyglue::abi::Status polyglue::CoreFunctions::dataCopy(polyglue::abi::Token sco
         return polyglue::Status::InvalidArgument;
     }
 
-    const auto status = DataAbi::publish(scope, [bytes](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), std::vector<uint8_t>(bytes.data, bytes.data + bytes.size)); }, owner);
+    const auto status = DataAbi::publish(scope, bytes.size, [bytes](std::shared_ptr<polyglue::Context> context, polyglue::ResourceReservation reservation) { return std::make_shared<polyglue::DataStorage>(std::move(context), std::move(reservation), std::vector<uint8_t>(bytes.data, bytes.data + bytes.size)); }, owner);
 
     if (status == polyglue::Status::Ok) {
         DataAbi::copies.fetch_add(1, std::memory_order_relaxed);
@@ -474,7 +481,7 @@ polyglue::abi::Status polyglue::CoreFunctions::dataAdopt(polyglue::abi::Token sc
         return polyglue::Status::InvalidArgument;
     }
 
-    return DataAbi::publish(scope, [=](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), data, size, deleter, cookie); }, owner);
+    return DataAbi::publish(scope, size, [=](std::shared_ptr<polyglue::Context> context, polyglue::ResourceReservation reservation) { return std::make_shared<polyglue::DataStorage>(std::move(context), std::move(reservation), data, size, deleter, cookie); }, owner);
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::dataLend(polyglue::abi::Token scope, uint8_t* data, uint64_t size, uint8_t writable, polyglue::abi::Token* owner) {
@@ -482,7 +489,7 @@ polyglue::abi::Status polyglue::CoreFunctions::dataLend(polyglue::abi::Token sco
         return polyglue::Status::InvalidArgument;
     }
 
-    return DataAbi::publish(scope, [=](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), data, size, writable == 1); }, owner);
+    return DataAbi::publish(scope, 0, [=](std::shared_ptr<polyglue::Context> context, polyglue::ResourceReservation) { return std::make_shared<polyglue::DataStorage>(std::move(context), data, size, writable == 1); }, owner);
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::dataRevoke(polyglue::abi::Token owner) {

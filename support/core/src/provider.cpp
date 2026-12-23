@@ -33,8 +33,9 @@ bool Provider::accept() noexcept {
         return false;
     }
 
-    if (storedAttachment) {
-        storedAttachment->liveProviders.fetch_add(1, std::memory_order_relaxed);
+    if (storedAttachment && !Context::reserve(storedAttachment->liveProviders, storedContext->limits.limit(ContextBudget::attachmentRoots))) {
+        storedContext->retire(storedContext->liveProviders);
+        return false;
     }
 
     storedAccepted = true;

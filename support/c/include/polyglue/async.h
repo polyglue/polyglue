@@ -11,9 +11,11 @@ extern "C" {
 
 typedef void(POLYGLUE_CALL* polyglue_async_destroy)(void* data);
 
+/* An envelope that owns the data of a call, a result or a stream item. The size is the bytes of the allocation, which count while the envelope waits in a queue, and an envelope without data has the size 0. */
 typedef struct polyglue_async_payload {
     void* data;
     polyglue_async_destroy destroy;
+    uint64_t size;
 } polyglue_async_payload;
 
 typedef struct polyglue_async_invocation {

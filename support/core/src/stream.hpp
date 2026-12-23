@@ -13,6 +13,7 @@
 
 #include "context.hpp"
 #include "notification.hpp"
+#include "resource-budget.hpp"
 
 namespace polyglue {
 
@@ -21,7 +22,7 @@ namespace polyglue {
 class Stream {
    public:
     // The constructor may throw, because libstdc++ allocates while it default-constructs the queue. The runtime builds a stream where an allocation failure becomes RESOURCE_EXHAUSTED.
-    Stream(std::shared_ptr<Context> context, std::uint32_t capacity) : storedContext(std::move(context)), storedCapacity(capacity) {
+    Stream(std::shared_ptr<Context> context, std::uint32_t capacity) : storedContext(std::move(context)), storedCapacity(capacity), storedBytes(storedContext->limits.limit(ContextBudget::streamQueuedBytes), &storedContext->queuedBytes) {
         storedCounted = storedContext->reserve(ContextCounter::streams);
     }
 
@@ -86,11 +87,30 @@ class Stream {
                 return Status::InvalidState;
             }
 
+            // An item larger than the whole byte limit never fits, so waiting would not help its producer.
+            if (!storedBytes.holds(item.size)) {
+                return Status::ResourceExhausted;
+            }
+
             if (!subscribed || storedDemand == 0 || storedQueue.size() >= storedCapacity) {
                 return Status::NotReady;
             }
 
-            storedQueue.push_back(std::exchange(item, {}));
+            // An item over the byte limit waits like one over the capacity, and the producer watch then waits for its size.
+            if (!storedBytes.admits(item.size)) {
+                storedRefused = item.size;
+                return Status::NotReady;
+            }
+
+            storedQueue.push_back(item);
+
+            if (!storedBytes.reserve(item.size)) {
+                storedQueue.pop_back();
+                return Status::ResourceExhausted;
+            }
+
+            item = {};
+            storedRefused = 0;
             --storedDemand;
             ready.swap(consumerReady);
         }
@@ -147,6 +167,7 @@ class Stream {
             if (!storedQueue.empty()) {
                 event = {abi::streamItem, Status::Ok, storedQueue.front()};
                 storedQueue.pop_front();
+                storedBytes.release(event.item.size);
                 ready.swap(producerReady);
             } else if (ended && !storedDelivered) {
                 storedDelivered = true;
@@ -193,7 +214,7 @@ class Stream {
     }
 
     Status watchProducer(abi::Notification& notification) {
-        return watch(notification, producerReady, [this] { return storedCancelled || (subscribed && storedDemand > 0 && storedQueue.size() < storedCapacity); });
+        return watch(notification, producerReady, [this] { return storedCancelled || (subscribed && storedDemand > 0 && storedQueue.size() < storedCapacity && storedBytes.admits(storedRefused)); });
     }
 
     void abandonUnclaimed() {
@@ -238,9 +259,11 @@ class Stream {
         return Status::Ok;
     }
 
-    static void release(std::deque<abi::AsyncPayload>& items) noexcept {
+    void release(std::deque<abi::AsyncPayload>& items) noexcept {
         for (auto& item : items) {
+            const auto size = item.size;
             release(item);
+            storedBytes.release(size);
         }
 
         items.clear();
@@ -259,6 +282,9 @@ class Stream {
     std::deque<abi::AsyncPayload> storedQueue;
     const std::uint32_t storedCapacity;
     bool storedCounted = false;
+    // The bytes of the queued items, which are guarded by the stream lock except when dropped items return them.
+    ResourceBudget storedBytes;
+    std::uint64_t storedRefused = 0;
     std::uint64_t storedDemand = 0;
     bool subscribed = false;
     bool ended = false;

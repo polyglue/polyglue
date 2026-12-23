@@ -202,7 +202,7 @@ typedef struct polyglue_limit {
     uint64_t maximum;
 } polyglue_limit;
 
-// Each limit bounds the live objects of one kind in the context. A creation beyond a limit fails with POLYGLUE_RESOURCE_EXHAUSTED.
+// The first eight limits bound the live objects of one kind in the context, and the others bound bytes, accesses and roots. A creation beyond a limit fails with POLYGLUE_RESOURCE_EXHAUSTED.
 typedef struct polyglue_context_options {
     polyglue_abi_header header;
     polyglue_limit providers;
@@ -213,6 +213,18 @@ typedef struct polyglue_context_options {
     polyglue_limit attachments;
     polyglue_limit streams;
     polyglue_limit data;
+    /* The bytes of the buffers that DataRef owners share, where a slice adds nothing. */
+    polyglue_limit ownedBytes;
+    /* The bytes of the live value buffers, which carry text, bytes and lists between languages. */
+    polyglue_limit temporaryBytes;
+    /* The calls in progress, the leases and the reads and writes of shared buffers. */
+    polyglue_limit accessLeases;
+    /* The implementations that one attachment keeps alive. */
+    polyglue_limit attachmentRoots;
+    /* The bytes of the arguments of the async operations that one attachment has not finished. */
+    polyglue_limit attachmentQueuedBytes;
+    /* The bytes of the items that wait in one stream. An offer that must wait for space returns POLYGLUE_NOT_READY, and only an item larger than the limit fails. */
+    polyglue_limit streamQueuedBytes;
     /* 1 records the context's transitions in its bounded trace log, and 0, the default, records nothing. */
     uint32_t traceEnabled;
     uint32_t reserved;
@@ -229,6 +241,11 @@ typedef struct polyglue_context_counts {
     uint64_t attachments;
     uint64_t streams;
     uint64_t data;
+    /* The bytes in use of each budget, and the accesses in progress. The queued bytes add up every attachment and stream. */
+    uint64_t ownedBytes;
+    uint64_t temporaryBytes;
+    uint64_t queuedBytes;
+    uint64_t accessLeases;
 } polyglue_context_counts;
 
 /* The transitions a context traces. Each event names the runtime-generated IDs of its context, attachment and async operation, never a handle, value or pointer. */

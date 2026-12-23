@@ -404,6 +404,10 @@ Status Runtime::countContext(detail::Token control, abi::ContextCounts& counts) 
     counts.attachments = context->liveAttachments.load(std::memory_order_acquire);
     counts.streams = context->liveStreams.load(std::memory_order_acquire);
     counts.data = context->liveData.load(std::memory_order_acquire);
+    counts.ownedBytes = context->ownedBytes.used();
+    counts.temporaryBytes = context->temporaryBytes.used();
+    counts.queuedBytes = context->queuedBytes.used();
+    counts.accessLeases = context->accessLeases.used();
     return Status::Ok;
 }
 
@@ -450,7 +454,13 @@ Status Runtime::lease(detail::Token owner, std::uint32_t flags, detail::Token& l
         return Status::ResourceExhausted;
     }
 
-    storedTickets.emplace(token.ticket, Ticket{token.context, provider, flags == abi::leaseOneShot});
+    Ticket ticket{token.context, provider, flags == abi::leaseOneShot};
+
+    if (!ticket.access.acquire(contexts.at(owner.context)->accessLeases, 1)) {
+        return Status::ResourceExhausted;
+    }
+
+    storedTickets.emplace(token.ticket, std::move(ticket));
     lease = token;
     return Status::Ok;
 }
@@ -684,7 +694,13 @@ Status Runtime::admit(detail::Token owner, const std::shared_ptr<Provider>& prov
         return Status::ResourceExhausted;
     }
 
-    storedTickets.emplace(pin.ticket, Ticket{pin.context, provider});
+    Ticket ticket{pin.context, provider};
+
+    if (!ticket.access.acquire(contexts.at(owner.context)->accessLeases, 1)) {
+        return Status::ResourceExhausted;
+    }
+
+    storedTickets.emplace(pin.ticket, std::move(ticket));
 
     if (oneShot) {
         entry->consumed = true;

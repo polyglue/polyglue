@@ -102,7 +102,7 @@ static inline polyglue_status {{ stream.stream }}_offer(polyglue_token producer,
     }
 
 {% endif %}
-    polyglue_async_payload item = {data, {{ stream.stream }}_destroy};
+    polyglue_async_payload item = {data, {{ stream.stream }}_destroy, sizeof(*data){% if owned and not holder %} + size{% endif %}};
     const polyglue_status status = polyglue_stream_offer(producer, &item, NULL);
 
     if (status != POLYGLUE_OK) {

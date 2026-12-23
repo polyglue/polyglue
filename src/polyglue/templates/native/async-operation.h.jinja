@@ -167,6 +167,7 @@ static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_star
 {% endfor %}
     payload.data = arguments;
     payload.destroy = {% if retained %}{{ operation.async_prefix }}_arguments_destroy{% else %}{{ operation.async_prefix }}_destroy{% endif %};
+    payload.size = sizeof(*arguments){% if owned_arguments %} + inputSize{% endif %};
 {% endif %}
 
     polyglue_token prepared = {{ plan.guard }}_ZERO;
@@ -241,6 +242,7 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
     *data = result;
     payload.data = data;
     payload.destroy = {{ operation.async_prefix }}_destroy;
+    payload.size = sizeof(*data);
 {% endif %}
 
     const polyglue_status status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload, NULL);

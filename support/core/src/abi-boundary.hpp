@@ -5,6 +5,7 @@
 #include <polyglue/executor.h>
 #include <polyglue/notification.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <new>
@@ -37,7 +38,7 @@ class AbiBoundary {
     }
 
     static bool validPayload(const abi::AsyncPayload* payload) noexcept {
-        return aligned(payload) && ((payload->data == nullptr) == (payload->destroy == nullptr));
+        return aligned(payload) && ((payload->data == nullptr) == (payload->destroy == nullptr)) && ((payload->data == nullptr) == (payload->size == 0));
     }
 
     static bool overlaps(const void* left, std::size_t leftSize, const void* right, std::size_t rightSize) noexcept {
@@ -89,22 +90,32 @@ class AbiBoundary {
             return Status::InvalidDescriptor;
         }
 
-        const abi::Limit* const entries[] = {&options->providers, &options->operations, &options->cancellations, &options->values, &options->references, &options->attachments, &options->streams, &options->data};
+        const std::array<const abi::Limit*, ContextLimits::counters> counters{&options->providers, &options->operations, &options->cancellations, &options->values, &options->references, &options->attachments, &options->streams, &options->data};
+        const std::array<const abi::Limit*, ContextLimits::budgets> budgets{&options->ownedBytes, &options->temporaryBytes, &options->accessLeases, &options->attachmentRoots, &options->attachmentQueuedBytes, &options->streamQueuedBytes};
 
-        for (std::size_t index = 0; index < ContextLimits::count; ++index) {
-            const auto& entry = *entries[index];
-
-            if (entry.isSet > 1 || entry.reserved != 0 || (entry.isSet == 1 && entry.maximum == 0)) {
-                return Status::InvalidDescriptor;
-            }
-
-            if (entry.isSet == 1) {
-                limits.set(static_cast<ContextCounter>(index), entry.maximum);
-            }
+        if (!readLimits<ContextCounter>(counters, limits) || !readLimits<ContextBudget>(budgets, limits)) {
+            return Status::InvalidDescriptor;
         }
 
         tracing = options->traceEnabled == 1;
         return Status::Ok;
+    }
+
+    template <typename Kind, std::size_t Count>
+    static bool readLimits(const std::array<const abi::Limit*, Count>& entries, ContextLimits& limits) noexcept {
+        for (std::size_t index = 0; index < Count; ++index) {
+            const auto& entry = *entries[index];
+
+            if (entry.isSet > 1 || entry.reserved != 0 || (entry.isSet == 1 && entry.maximum == 0)) {
+                return false;
+            }
+
+            if (entry.isSet == 1) {
+                limits.set(static_cast<Kind>(index), entry.maximum);
+            }
+        }
+
+        return true;
     }
 
     // Executor names are short lowercase identifiers, and the owner executor is always bound at attach.

@@ -148,6 +148,11 @@ set_target_properties(context-limits PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQ
 target_link_libraries(context-limits PRIVATE polyglue::runtime Threads::Threads)
 add_test(NAME context-limits COMMAND context-limits)
 
+add_executable(context-budgets context-budgets.cpp)
+set_target_properties(context-budgets PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(context-budgets PRIVATE polyglue::runtime Threads::Threads)
+add_test(NAME context-budgets COMMAND context-budgets)
+
 add_executable(context-trace context-trace.cpp)
 set_target_properties(context-trace PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(context-trace PRIVATE polyglue::runtime)

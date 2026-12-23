@@ -12,6 +12,7 @@
 #include "context-counter.hpp"
 #include "context-limits.hpp"
 #include "correlation-ids.hpp"
+#include "resource-budget.hpp"
 #include "trace-log.hpp"
 
 namespace polyglue {
@@ -29,6 +30,11 @@ struct Context {
     }
 
     const ContextLimits limits;
+    ResourceBudget ownedBytes{limits.limit(ContextBudget::ownedBytes)};
+    ResourceBudget temporaryBytes{limits.limit(ContextBudget::temporaryBytes)};
+    ResourceBudget accessLeases{limits.limit(ContextBudget::accessLeases)};
+    // The bytes that wait in every queue of the context. The limits belong to each attachment and each stream.
+    ResourceBudget queuedBytes;
     const std::uint64_t correlation = CorrelationIds::next();
     TraceLog trace;
     std::atomic<std::uint64_t> liveProviders{0};
@@ -48,8 +54,10 @@ struct Context {
 
     // A reservation counts one live object only while the counter stays within its limit, so concurrent creations never exceed it and a refused one changes nothing.
     bool reserve(ContextCounter counter) noexcept {
-        auto& live = counterFor(counter);
-        const auto limit = limits.limit(counter);
+        return reserve(counterFor(counter), limits.limit(counter));
+    }
+
+    static bool reserve(std::atomic<std::uint64_t>& live, std::optional<std::uint64_t> limit) noexcept {
         auto current = live.load(std::memory_order_relaxed);
 
         do {

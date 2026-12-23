@@ -152,12 +152,12 @@ class BridgeBench {
     }
 
     static void asyncRoundTrip() {
-        polyglue_async_payload arguments{&invocation, keep};
+        polyglue_async_payload arguments{&invocation, keep, sizeof(invocation)};
         polyglue_token prepared{};
         polyglue_token operation{};
         CHECK(polyglue_async_prepare(context, provider, contract, sizeof(Table), contract, enter, &arguments, &prepared, nullptr) == POLYGLUE_OK);
         CHECK(polyglue_async_start(prepared, &operation, nullptr) == POLYGLUE_OK);
-        polyglue_async_payload result{&invocation, keep};
+        polyglue_async_payload result{&invocation, keep, sizeof(invocation)};
         CHECK(polyglue_async_complete(invocation.completion, contract, POLYGLUE_OK, &result, nullptr) == POLYGLUE_OK);
         CHECK(polyglue_async_execution_end(invocation.execution, nullptr) == POLYGLUE_OK);
         CHECK(polyglue_async_execution_release(invocation.execution, nullptr) == POLYGLUE_OK);

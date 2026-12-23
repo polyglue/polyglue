@@ -2343,8 +2343,8 @@ Runtime resource limits are typed options passed when a context, attachment or s
 | `max_conversion_bytes` | 268435456 | One invocation |
 | `max_owned_buffer_bytes` | 268435456 | One DataRef allocation or adoption |
 | `max_context_owned_bytes`, `max_context_temporary_bytes`, `max_context_operations`, `max_context_access_leases` | Unset | Context aggregates |
-| `max_attachment_queued_bytes`, `max_attachment_roots` | Unset | Attachment aggregates |
-| `max_subscription_queued_bytes` | Unset | Subscription aggregate |
+| `max_attachment_queued_bytes`, `max_attachment_roots` | Unset | Each attachment of the context |
+| `max_stream_queued_bytes` | Unset | Each stream of the context |
 | `stream_capacity` | 16 | Default lossless subscription capacity |
 | `max_pending_dispatch` | 64 | One bound executor |
 | `trace_enabled` | false | Context diagnostics |
@@ -2866,24 +2866,24 @@ ResourceLimits is a typed context option with snake_case keys whose finite defau
 
 | Optional limit key | Accounting |
 | --- | --- |
-| max_context_owned_bytes | Unique owned allocation bytes, not slices |
-| max_context_temporary_bytes | Outstanding conversion reservations |
-| max_subscription_queued_bytes | Pending and posted envelopes per subscription |
-| max_attachment_queued_bytes | Pending and posted envelopes per attachment |
+| max_context_owned_bytes | The bytes of each DataRef storage once, not its slices, retained owners or lent memory |
+| max_context_temporary_bytes | The bytes of the live value buffers |
+| max_stream_queued_bytes | The items that wait in one stream until the consumer takes them |
+| max_attachment_queued_bytes | The arguments of the async operations of one attachment until their execution ends |
 | max_context_operations | Operations until execution and completion drain |
-| max_attachment_roots | Strong and weak host roots, including pending release |
-| max_context_access_leases | Borrows, pins and leases, including pending cleanup |
+| max_attachment_roots | The live providers of one attachment, including pending release |
+| max_context_access_leases | Pinned calls, leases and the reads and writes of a DataRef |
 
 - The per-invocation conversion limit counts all charged temporaries cumulatively. The temporary-bytes limit tracks outstanding reservations.
 - Reserve atomically before allocating, retaining or posting. Roll back on failure, transfer to the real owner on commit and release when use ends, without double counting.
-- Reserve capacity and metadata, not just length. Reallocation reserves the overlapping peak. Adopted external storage is charged at least its capacity.
-- A queued shared buffer may charge its length per queue while counting once as owned.
-- Queue budgets never bypass context budgets. Exhaustion is a typed error or backpressure, never a drop. Limits never bypass overflow checks.
-- Counters are overflow-checked and thread-safe, with separate active, retiring, pending, released and irrecoverable metrics.
+- Reserve the size of the allocation, not the length in use. Adopted external storage is charged its full size. The control records of each object have a fixed size, so the limits on live objects bound them.
+- An envelope counts the bytes of its own allocation. A shared buffer it names counts once as owned, and queueing it adds no bytes.
+- Queue budgets never bypass context budgets. Exhaustion is a typed error or backpressure, never a drop. A completion result is never refused, because its operation already has a place. Limits never bypass overflow checks.
+- Counters are overflow-checked and thread-safe.
 
 Limits are protective accounting, not a process memory guarantee.
 
-Status: `polyglue_context_open` takes `polyglue_context_options` with an optional positive limit on the live providers, operations, cancellation sources, value buffers, context references, attachments, streams and data owners of the context, where an unset limit leaves the kind unbounded and a set limit of zero is rejected. Each kind is reserved atomically before its object is published, a refused creation returns `RESOURCE_EXHAUSTED` without side effects, and releasing an object returns its place, proven by a threaded native test under the sanitizers. `polyglue_context_counts_read` reads the live count of each kind, and the Flutter audio test uses it to prove that every C++, platform and Dart provider of the shared slot returns to its baseline. Byte budgets for owned, temporary and queued bytes and per-attachment and per-subscription limits are planned.
+Status: `polyglue_context_open` takes `polyglue_context_options` with an optional positive limit on the live providers, operations, cancellation sources, value buffers, context references, attachments, streams and data owners of the context, where an unset limit leaves the kind unbounded and a set limit of zero is rejected. Each kind is reserved atomically before its object is published, a refused creation returns `RESOURCE_EXHAUSTED` without side effects, and releasing an object returns its place, proven by a threaded native test under the sanitizers. `polyglue_context_counts_read` reads the live count of each kind, and the Flutter audio test uses it to prove that every C++, platform and Dart provider of the shared slot returns to its baseline. The same options take the limits `ownedBytes`, `temporaryBytes` and `accessLeases` of the context, `attachmentRoots` and `attachmentQueuedBytes` of each attachment and `streamQueuedBytes` of each stream. Bytes are reserved before the allocation or the post. An offer that finds no space for its bytes returns `NOT_READY` and the producer watch fires once the item fits, while an item larger than the limit fails with `RESOURCE_EXHAUSTED`. `polyglue_context_counts_read` also reads the owned, temporary and queued bytes and the accesses in use. `tests/native/context-budgets.cpp` proves exact limits, refusals without side effects and the return to the baseline, with threads and under the sanitizers.
 
 **Quiescence.** Shutdown is quiescent when no admitted or starting execution, prepared capture, materializer, notification, mandatory release or rollback remains. Inert metadata and independent native owners may remain and are reported separately. Admission is blocked first. Quiescence is tested through an atomic predicate on counter transitions, never by polling. Unrelated attachments and application threads are not awaited.
 
