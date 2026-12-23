@@ -12,12 +12,10 @@ namespace polyglue::dart {
 class Waiter {
    public:
     void signal(Status status) noexcept {
-        {
-            const std::lock_guard lock(storedMutex);
-            storedStatus = status;
-            storedDone = true;
-        }
-
+        // The caller owns the waiter and destroys it as soon as it sees the result, so the notification ends before the lock opens.
+        const std::lock_guard lock(storedMutex);
+        storedStatus = status;
+        storedDone = true;
         storedCondition.notify_one();
     }
 
