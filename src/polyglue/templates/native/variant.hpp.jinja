@@ -1,37 +1,59 @@
+{% set scope = "Conversion<" ~ record.type.c_name ~ ">::" if mode == "define" else "" %}
+{% set indent = "" if mode == "define" else "    " %}
+{% set signature_to = record.type.c_name ~ " " ~ scope ~ "toNative(const " ~ qualified(record.type) ~ "& value" ~ (", ::polyglue::detail::ListValue& listValues" if plan.stores(record.type) else "") ~ (", ::polyglue::detail::ProviderScope& providers" if record.type.captures_providers else "") ~ ")" %}
+{% macro signature_from(owned) -%}{{ qualified(record.type) }} {{ scope }}{{ "fromOwned" if owned else "fromNative" }}(const {{ record.type.owned_name if owned else record.type.c_name }}& value){%- endmacro %}
+{% macro to_body() %}
+{{ indent }}    {{ record.type.c_name | cpp_abi }} result{};
+
+{{ indent }}    switch (value.value.index()) {
+{% for case in record.fields %}
+{{ indent }}    case {{ loop.index0 }}:
+{{ indent }}        result.tag = {{ loop.index0 }}u;
+{% if case.type.c_name != "void" %}
+{{ indent }}        result.payload.{{ case.c_member }} = {{ to_c(case.type, "::std::get<" ~ loop.index0 ~ ">(value.value).value") }};
+{% endif %}
+{{ indent }}        break;
+{% endfor %}
+{{ indent }}    default:
+{{ indent }}        throw ::polyglue::RuntimeError(::polyglue::Status::InvalidArgument);
+{{ indent }}    }
+
+{{ indent }}    return result;
+{% endmacro %}
+{% macro from_body(owned) %}
+{{ indent }}    switch (value.tag) {
+{% for case in record.fields %}
+{{ indent }}    case {{ loop.index0 }}u:
+{{ indent }}        return {{ qualified(record.type) }}{ {{ qualified(record.type) }}::{{ case.cpp_name }}{ {% if case.type.c_name != "void" %}{{ from_c(case.type, "value.payload." ~ case.c_member, owned=owned) }}{% endif %} } };
+{% endfor %}
+{{ indent }}    default:
+{{ indent }}        throw ::polyglue::RuntimeError(::polyglue::Status::InvalidDescriptor);
+{{ indent }}    }
+{% endmacro %}
+{% if mode == "define" %}
+inline {{ signature_to }} {
+{{ to_body() }}}
+
+inline {{ signature_from(false) }} {
+{{ from_body(false) }}}
+
+inline {{ signature_from(true) }} {
+{{ from_body(true) }}}
+{% else %}
 template <>
 struct Conversion<{{ record.type.c_name | cpp_abi }}> {
-    static {{ record.type.c_name | cpp_abi }} toNative(const {{ qualified(record.type) }}& value{% if plan.stores(record.type) %}, ::polyglue::detail::ListValue& listValues{% endif %}{% if record.type.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
-        {{ record.type.c_name | cpp_abi }} result{};
+{% if mode == "declare" %}
+    static {{ signature_to }};
+    static {{ signature_from(false) }};
+    static {{ signature_from(true) }};
+{% else %}
+    static {{ signature_to }} {
+{{ to_body() }}    }
+{% for owned in ([false, true] if record.type.owned_name else [false]) %}
 
-        switch (value.value.index()) {
-    {% for case in record.fields %}
-        case {{ loop.index0 }}:
-            result.tag = {{ loop.index0 }}u;
-    {% if case.type.c_name != "void" %}
-            result.payload.{{ case.c_member }} = {{ to_c(case.type, "::std::get<" ~ loop.index0 ~ ">(value.value).value") }};
-    {% endif %}
-            break;
-    {% endfor %}
-        default:
-            throw ::polyglue::RuntimeError(::polyglue::Status::InvalidArgument);
-        }
-
-        return result;
-    }
-
-    {% for owned in ([false, true] if record.type.owned_name else [false]) %}
-    static {{ qualified(record.type) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ record.type.owned_name if owned else record.type.c_name }}& value) {
-        switch (value.tag) {
-    {% for case in record.fields %}
-        case {{ loop.index0 }}u:
-            return {{ qualified(record.type) }}{ {{ qualified(record.type) }}::{{ case.cpp_name }}{ {% if case.type.c_name != "void" %}{{ from_c(case.type, "value.payload." ~ case.c_member, owned=owned) }}{% endif %} } };
-    {% endfor %}
-        default:
-            throw ::polyglue::RuntimeError(::polyglue::Status::InvalidDescriptor);
-        }
-    }
-    {% if not loop.last %}
-
-    {% endif %}
-    {% endfor %}
+    static {{ signature_from(owned) }} {
+{{ from_body(owned) }}    }
+{% endfor %}
+{% endif %}
 };
+{% endif %}

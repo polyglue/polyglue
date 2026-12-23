@@ -2382,7 +2382,7 @@ A C# variant is an abstract record, and each case is a sealed record nested in i
 
 ## ✅ Results
 
-A `Result<T, E>` returns a business failure as a value, separate from runtime errors.
+A `Result<T, E>` returns a business failure as a value, separate from runtime errors. A `Result` cannot hold another `Result` directly. Put the inner one in a record field instead.
 
 📄 **IDL · Describe a Payment**
 

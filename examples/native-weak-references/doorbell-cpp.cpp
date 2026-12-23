@@ -123,6 +123,14 @@ class WeakDoorbell final : public Doorbell::Provider {
         // clang-format on
     }
 
+    void seek(std::string room, polyglue::Completion<polyglue::Result<WeakRef<Housemate>, Absence>> completion) override {
+        // clang-format off
+        storedWorkers.emplace_back([answer = find(std::move(room)), completion = std::move(completion)]() mutable {
+            CHECK(completion.complete(std::move(answer)) == polyglue::Status::Ok);
+        });
+        // clang-format on
+    }
+
     // A stream sends its items from another thread, and each item keeps its own weak ticket until the reader clears it.
     Visitors visitors() override {
         auto [producer, source] = Visitors::create();
@@ -187,6 +195,8 @@ class DoorbellChecks {
         CHECK(!rooms.at("garden").lock() && !found.value().lock() && doorbell->find("garden").error() == Absence::Away);
 
         const auto knocked = doorbell->knock(weak).get();
+        const auto sought = doorbell->seek("attic").get();
+        CHECK(sought.isSuccess() && sought.value().lock()->answer("abc").get() == 13 && doorbell->seek("cellar").get().error() == Absence::Away);
         const auto planned = doorbell->plan(Shift{"porch", weak, std::nullopt}).get();
         CHECK(knocked.lock()->answer("a").get() == 11 && planned.name == "porch?" && planned.target.lock() && !planned.backup.has_value());
 
@@ -206,7 +216,7 @@ class DoorbellChecks {
 
         // The doorbell, the returned weak references and the record copies never kept the housemate alive.
         CHECK(doorbell->ring("abc") == -1);
-        CHECK(!weak.lock() && !current.lock() && !scheduled.target.lock() && !scheduled.backup->lock() && !gathered[0].lock() && !knocked.lock() && !planned.target.lock() && !visitors[0].lock() && !night->target.lock());
+        CHECK(!weak.lock() && !current.lock() && !scheduled.target.lock() && !scheduled.backup->lock() && !gathered[0].lock() && !knocked.lock() && !sought.value().lock() && !planned.target.lock() && !visitors[0].lock() && !night->target.lock());
         verifyRejections();
         polyglue::ServiceRegistry::clear<Doorbell>();
     }

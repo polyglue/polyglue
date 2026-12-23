@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from struct import unpack
 
 from polyglue.collection_value import SourceValue
@@ -31,7 +32,8 @@ def c_scalar(native_type: NativeType, value: SourceValue, members: dict[tuple[st
     return integer(native_type.c_name, payload)
 
 
-def cpp_scalar(native_type: NativeType, value: SourceValue) -> str:
+# The spelling gives the qualified C++ name of an enum or flags type, which another module can declare.
+def cpp_scalar(native_type: NativeType, value: SourceValue, spelling: Callable[[NativeType], str]) -> str:
     payload = value.payload
     assert isinstance(payload, int | bytes)
 
@@ -46,10 +48,10 @@ def cpp_scalar(native_type: NativeType, value: SourceValue) -> str:
         return c_float(native_type.float_width, payload)
 
     if native_type.nominal == "enum":
-        return f"static_cast<{native_type.cpp_name}>({payload})"
+        return f"static_cast<{spelling(native_type)}>({payload})"
 
     if native_type.nominal == "flags":
-        return f"{native_type.cpp_name}::fromBits(UINT32_C({payload}))"
+        return f"{spelling(native_type)}::fromBits(UINT32_C({payload}))"
 
     if native_type.boolean:
         return "true" if payload else "false"

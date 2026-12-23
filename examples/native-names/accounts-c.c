@@ -29,13 +29,28 @@ static polyglue_status POLYGLUE_CALL availability(void* cookie, names_availabili
     return POLYGLUE_OK;
 }
 
+static polyglue_status POLYGLUE_CALL entry(void* cookie, uint64_t id, names_store_entry_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    const names_entry result = {.tag = 0, .payload.account = {id, {(const uint8_t*)"Bo", 2}}};
+    return submit(resultCookie, result);
+}
+
+static polyglue_status POLYGLUE_CALL echo(void* cookie, names_entry value, names_store_echo_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    return submit(resultCookie, value);
+}
+
 static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
 /* An explicit C name replaces the derived stem of a type, field, enum value, operation or constant. */
 int main(void) {
-    static const names_store_table table = {{POLYGLUE_ABI_VERSION, sizeof(names_store_table)}, fetch, availability};
+    static const names_store_table table = {{POLYGLUE_ABI_VERSION, sizeof(names_store_table)}, fetch, availability, entry, echo};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     names_account_owned account = {0, POLYGLUE_TOKEN_INIT};

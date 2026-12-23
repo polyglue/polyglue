@@ -134,7 +134,7 @@ An object you bind yourself with a `_bind` function belongs to the context you p
 
 ## 🔤 A Name Is a Keyword in C or C++
 
-The generator stops with `NATIVE_NAME: Name cannot be emitted as a native identifier: delete`. The IDL name is a reserved word in C or C++, such as `delete`, `new` or `default`. Give the declaration another name for those languages, one annotation per line. Every other language keeps the IDL name:
+The generator stops with `NATIVE_NAME: Name cannot be emitted as a native identifier: delete`. The IDL name is a reserved word in C or C++, such as `delete`, `new` or `default`, or a macro of the C library, such as `errno` or `stdin`. Give the declaration another name for those languages, one annotation per line. Every other language keeps the IDL name:
 
 📄 **IDL · Name the Delete Operation Remove in C and C++**
 

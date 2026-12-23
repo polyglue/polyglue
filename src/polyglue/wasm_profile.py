@@ -10,7 +10,6 @@ from polyglue.instance_naming import InstanceNaming
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import WASM_ARRAY_TYPES, float_from_bits, wasm_default
 from polyglue.native_interface import NativeInterface
-from polyglue.native_lowering import plan_types
 from polyglue.native_names import camel_from_snake, module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
@@ -246,17 +245,17 @@ class WasmProfile:
     # A bundle imports the uuid helpers only when one of its types names a uuid.
     @staticmethod
     def uses_uuid(plan: NativePlan) -> bool:
-        return any(native_type.uuid for native_type in plan_types(plan))
+        return any(native_type.uuid for native_type in plan.named_types)
 
     # A bundle imports PolyGlueData, and its glue the data lease, only when one of its types names a buffer.
     @staticmethod
     def uses_buffers(plan: NativePlan) -> bool:
-        return any(native_type.buffer for native_type in plan_types(plan))
+        return any(native_type.buffer for native_type in plan.named_types)
 
     # A bundle imports the weak reference helpers only when one of its types names a WeakRef.
     @staticmethod
     def uses_weak(plan: NativePlan) -> bool:
-        return any(native_type.weak_target is not None for native_type in plan_types(plan))
+        return any(native_type.weak_target is not None for native_type in plan.named_types)
 
     @staticmethod
     def packed(plan: NativePlan) -> list[NativeType]:

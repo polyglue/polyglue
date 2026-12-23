@@ -240,7 +240,7 @@ class PythonProfile:
 
     # The Python literal of a declared default or constant.
     def default(self, field: NativeField) -> str:
-        return python_default(field, self.members)
+        return python_default(field, self.members, lambda native_type: self.named(native_type.c_name, native_type.cpp_name))
 
     # A dataclass cannot put a field without a default after one with a default, so a record with defaults takes its fields by keyword.
     @staticmethod

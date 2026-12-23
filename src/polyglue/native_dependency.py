@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from polyglue.abi_inventory import AbiInventory
@@ -11,3 +12,15 @@ class NativeDependency:
     namespace: str
     inventory: AbiInventory
     checked_types: frozenset[str]
+    dependencies: "tuple[NativeDependency, ...]" = ()
+
+    # The modules reached through the dependencies, each once.
+    @staticmethod
+    def reached(dependencies: "Iterable[NativeDependency]") -> "tuple[NativeDependency, ...]":
+        found: dict[tuple[str, ...], NativeDependency] = {}
+
+        for dependency in dependencies:
+            for item in (dependency, *NativeDependency.reached(dependency.dependencies)):
+                found.setdefault(item.plan.module, item)
+
+        return tuple(found.values())

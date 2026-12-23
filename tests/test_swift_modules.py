@@ -69,3 +69,19 @@ def test_a_swift_weak_reference_to_an_imported_interface_uses_the_declaring_modu
 
     assert "return polyglueWeak_domain_clock(taking: result)" in source
     assert "package func polyglueWeak_domain_clock" not in source
+
+
+def test_a_closure_of_an_imported_callback_names_every_module_its_signature_reaches(tmp_path):
+    sources = {"sizes": ("enum Size { Small = 1 }", ""), "ticks": ("import sizes.Size; callback Tick(size: Size): int32; callback Relay(first: Tick, second: Tick): int32;", "sizes"), "shop": ("import ticks.Relay; interface Shop { run(relay: Relay): int32; }", "ticks")}
+
+    for name, (source, dependency) in sources.items():
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "main.idl").write_text(source, encoding="utf-8")
+        dependencies = f"dependencies:\n  {dependency}: {{path: ../{dependency}/module.yaml}}\n" if dependency else ""
+        (folder / "module.yaml").write_text(f"module: {{name: {name}}}\nsources: [main.idl]\n{dependencies}targets:\n  swift: {{}}\n", encoding="utf-8")
+
+    Compiler.from_file(tmp_path / "shop/module.yaml").generate("swift", tmp_path / "out")
+    swift = (tmp_path / "out/shop.swift").read_text(encoding="utf-8")
+
+    assert "import Sizes\n" in swift and "import Ticks\n" in swift and "Sizes.Size" in swift

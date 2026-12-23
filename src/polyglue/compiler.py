@@ -41,7 +41,24 @@ from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
 from polyglue.swift_parameters import swift_parameter, swift_parameters
-from polyglue.swift_profile import swift_arena_values, swift_argument, swift_callbacks, swift_closure, swift_constant_names, swift_descendants, swift_identifier, swift_inherited, swift_label, swift_member_names, swift_module_name, swift_throwing_types, swift_type, swift_variant_cases, swift_weak_targets, validate_swift
+from polyglue.swift_profile import (
+    swift_arena_values,
+    swift_argument,
+    swift_callbacks,
+    swift_closure,
+    swift_closure_modules,
+    swift_constant_names,
+    swift_descendants,
+    swift_identifier,
+    swift_inherited,
+    swift_label,
+    swift_module_name,
+    swift_throwing_types,
+    swift_type,
+    swift_variant_cases,
+    swift_weak_targets,
+    validate_swift,
+)
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
@@ -283,7 +300,7 @@ class Compiler:
                 nested = tuple(dependency(item.module) for item in dependency_plan.imports)
                 inventory = AbiInventory(dependency_plan, (item.inventory for item in nested))
                 checked = dependency_plan.checked_types(frozenset().union(*(item.checked_types for item in nested)))
-                cache[name] = NativeDependency(dependency_plan, f"{swift_module}NativeABI", swift_module, inventory, checked)
+                cache[name] = NativeDependency(dependency_plan, f"{swift_module}NativeABI", swift_module, inventory, checked, nested)
                 return cache[name]
 
             # The Python and C# glue include the C header of the C++ bundle, so their dependencies publish their headers through the C++ prefix.
@@ -296,7 +313,7 @@ class Compiler:
             nested = tuple(dependency(item.module) for item in dependency_plan.imports)
             inventory = AbiInventory(dependency_plan, (item.inventory for item in nested))
             checked = dependency_plan.checked_types(frozenset().union(*(item.checked_types for item in nested)))
-            cache[name] = NativeDependency(dependency_plan, f"{prefix}/{name[-1].replace('_', '-')}", manifests[name].cpp_namespace or dependency_plan.namespace, inventory, checked)
+            cache[name] = NativeDependency(dependency_plan, f"{prefix}/{name[-1].replace('_', '-')}", manifests[name].cpp_namespace or dependency_plan.namespace, inventory, checked, nested)
             return cache[name]
 
         dependencies = tuple(dependency(item.module) for item in plan.imports)
@@ -631,7 +648,7 @@ class Compiler:
         context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external, "specialized": specialized, "foreign": foreign}
         note_style = {"wasm": "typescript"}.get(target, target)
         environment.globals.update(c_notes=NoteRenderer(plan.notes, "c"), notes=NoteRenderer(plan.notes, note_style))
-        environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.enums for member in definition.members})
+        environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.named_enums for member in definition.members})
         # An app can hold copies of these C headers from several bundles, so every target writes the same ones and their guards agree. Only the Swift importer reads the Swift one, which has a name of its own.
         headers = HeaderUnits(plan, self.config_span()) if target != "swift" else None
         units = headers.units() if headers is not None else ()
@@ -662,10 +679,20 @@ class Compiler:
             interfaces = (*plan.interfaces, *(interface for dependency in dependencies for interface in dependency.plan.interfaces))
             call_only = frozenset(interface.cpp_name for interface in interfaces if not interface.implementable_in("swift"))
             environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited, swift_parameters=swift_parameters, weak_targets=swift_weak_targets(plan))
-            callbacks = swift_callbacks(plan)
-            environment.globals["swift_closure"] = lambda invoke: swift_closure(invoke, call_only, external, callbacks)
+            # The closure of an imported callback names the types of its signature, which can come from any module its own module reaches.
+            reached = NativeDependency.reached(dependencies)
+            callbacks = swift_callbacks(plan, *(dependency.plan for dependency in reached))
+            external = {identity: dependency.namespace for dependency in reached for identity in dependency.plan.declared_identities}
+            swift_imports = {dependency.namespace for dependency in dependencies} | swift_closure_modules(plan, callbacks, external)
+            environment.globals.update(callbacks=callbacks, swift_closure=lambda invoke: swift_closure(invoke, call_only, external, callbacks))
             environment.filters["swift_parameter"] = swift_parameter
-            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_label=swift_label, swift_argument=swift_argument, swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable, adapters=plan.adapters))
+            environment.filters.update(
+                swift_default=lambda field, members: swift_default(field, members, lambda native_type: swift_type(native_type, external=external)),
+                swift_id=swift_identifier,
+                swift_label=swift_label,
+                swift_argument=swift_argument,
+                swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable, adapters=plan.adapters),
+            )
             adapted_types = plan.adapted_types("swift")
             # The module that owns an external type converts it for the modules that import it, so only the owner compiles with the adapter.
             imported_adapters = {identity for dependency in dependencies for identity in dependency.plan.adapters if identity[:-1] == dependency.plan.module}
@@ -684,18 +711,7 @@ class Compiler:
             foreign_bases = [(owners[c_name], ancestor) for c_name, ancestor in sorted({ancestor.c_name: ancestor for interface in plan.interfaces for ancestor in interface.ancestors if ancestor.c_name in owners}.items())]
             files[swift_file] = (
                 environment.get_template("swift/bindings.swift.jinja")
-                .render(
-                    plan=plan,
-                    throwing_types=throwing_types,
-                    error_enums=error_enums,
-                    members=swift_member_names(plan),
-                    variant_cases=swift_variant_cases(plan),
-                    arena_values=arena_values,
-                    constant_names=constant_names,
-                    swift_module=swift_module,
-                    swift_imports=sorted({dependency.namespace for dependency in dependencies}),
-                    foreign_bases=foreign_bases,
-                )
+                .render(plan=plan, throwing_types=throwing_types, error_enums=error_enums, members=plan.enum_member_names, variant_cases=swift_variant_cases(plan), arena_values=arena_values, constant_names=constant_names, swift_module=swift_module, swift_imports=sorted(swift_imports), foreign_bases=foreign_bases)
                 .encode("utf-8")
             )
             files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render(swift_module=swift_module).encode("utf-8")

@@ -107,19 +107,11 @@ static inline polyglue_status polyglue_private_distinct_{{ keyed.c_name }}(const
 }
 
 static inline polyglue_status polyglue_private_check_{{ keyed.c_name }}({{ keyed.c_name }} value, uint64_t *total) {
-    const uint64_t alignment = {{ plan.guard }}_ALIGNOF({{ item }});
+    const polyglue_status itemsStatus = polyglue_items_measure(value.items, value.count, sizeof({{ item }}), {{ plan.guard }}_ALIGNOF({{ item }}), total);
 
-    if ((value.count != 0 && !value.items) || value.count > (UINT64_MAX - alignment) / sizeof({{ item }})) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (itemsStatus != POLYGLUE_OK) {
+        return itemsStatus;
     }
-
-    const uint64_t bytes = value.count * sizeof({{ item }}) + alignment;
-
-    if (*total > UINT64_MAX - bytes) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-    *total += bytes;
 
     for (uint64_t index = 0; index < value.count; ++index) {
 {% if key.owned_name or key.boolean or key.c_name in checked_types %}

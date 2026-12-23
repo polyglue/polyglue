@@ -458,7 +458,7 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
     cpp = read_header(tmp_path / "cpp/nominal-lists.hpp")
     assert "::std::vector<Availability> availabilities;" in cpp
     assert "::std::optional<::std::vector<Sharing>> grants;" in cpp
-    assert "::std::vector<Availability>{static_cast<Availability>(-7), static_cast<Availability>(5), static_cast<Availability>(-7)}" in cpp
+    assert "::std::vector<::nominal_lists::Availability>{static_cast<::nominal_lists::Availability>(-7), static_cast<::nominal_lists::Availability>(5), static_cast<::nominal_lists::Availability>(-7)}" in cpp
     assert "listValues.viewNominal<nominal_lists_sharing>" in cpp
 
     source = "enum Availability { Ready = 7 } interface Service { run(input: list<Availability>): list<Availability>; }"
@@ -1220,8 +1220,8 @@ def test_public_constants_render_exact_c_and_cpp_values(tmp_path):
     assert "#define DEMO_INITIAL DEMO_MODE_READY\n" in header and "#define DEMO_GRANTED ((demo_access)UINT32_C(2))\n" in header
     assert "static const demo_array_int32 DEMO_PRIMES = { polyglue_private_constant_demo_primes, UINT64_C(2) };" in header
     assert "static const demo_list_mode DEMO_NOTHING = { NULL, UINT64_C(0) };" in header
-    assert "inline constexpr int64_t LOW = INT64_MIN;" in cpp and "inline constexpr bool ENABLED = false;" in cpp and "inline constexpr Mode INITIAL = static_cast<Mode>(7);" in cpp
-    assert "inline constexpr Access GRANTED = Access::fromBits(UINT32_C(2));" in cpp and 'inline constexpr ::std::string_view NAME{ "a\\042\\077\\303\\251", 5 };' in cpp
+    assert "inline constexpr int64_t LOW = INT64_MIN;" in cpp and "inline constexpr bool ENABLED = false;" in cpp and "inline constexpr Mode INITIAL = static_cast<::demo::Mode>(7);" in cpp
+    assert "inline constexpr Access GRANTED = ::demo::Access::fromBits(UINT32_C(2));" in cpp and 'inline constexpr ::std::string_view NAME{ "a\\042\\077\\303\\251", 5 };' in cpp
     assert 'inline const ::std::vector<::std::string> LABELS{ ::std::string("x", 1) };' in cpp and "inline const ::std::vector<Mode> NOTHING{};" in cpp and "#include <string_view>" in cpp
 
 

@@ -41,6 +41,20 @@ class Garden final : public garden::Garden {
     }
 
     garden::Forest plant(garden::Forest forest) override { return forest; }
+
+    garden::Corner turn(garden::Bed bed) override { return {{bed, {"new", {}}}}; }
+
+    garden::Chain<std::string> link(garden::Chain<int32_t> chain) override {
+        garden::Chain<std::string> result{std::to_string(chain.value), {}};
+
+        for (auto& next : chain.next) {
+            result.next.push_back(link(std::move(next)));
+        }
+
+        return result;
+    }
+
+    garden::Note annotate(garden::Note note) override { return {garden::Note::Parts{{note, {garden::Note::Empty{}}}}}; }
 };
 
 }  // namespace garden::check
@@ -63,6 +77,17 @@ int main() {
         } catch (const polyglue::RuntimeError& error) {
             CHECK(error.status() == polyglue::Status::InvalidDescriptor);
         }
+
+        const auto corner = garden->turn({"old", {{{"inner", {}}}}});
+        CHECK(corner.beds.size() == 2 && corner.beds[0].corner.beds[0].label == "inner" && corner.beds[1].label == "new");
+
+        const auto chain = garden->link({1, {{2, {{3, {}}}}, {4, {}}}});
+        CHECK(chain.value == "1" && chain.next.size() == 2 && chain.next[0].next[0].value == "3" && chain.next[1].value == "4");
+
+        const garden::Note text{garden::Note::Text{"dry"}};
+        const garden::Note linked{garden::Note::Linked{{{text, {{text, {}}}}}}};
+        const garden::Note expected{garden::Note::Parts{{linked, {garden::Note::Empty{}}}}};
+        CHECK(garden->annotate(linked) == expected);
 
         const garden::Forest grove{{{root, {}}}};
         const garden::Forest forest{{{{"top", {}}, {grove, grove}}}};

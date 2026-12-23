@@ -109,7 +109,7 @@ class KotlinProfile:
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         # Kotlin names each concrete generic instance after its C name, such as PageUser, and the JNI glue only uses C names.
         plan = InstanceNaming.plan(plan)
-        environment.filters["kotlin_default"] = kotlin_default
+        environment.filters["kotlin_default"] = lambda field, members: kotlin_default(field, members, lambda native_type: self.qualified(native_type, native_type.cpp_name))
         directory = "kotlin/" + self.package.replace(".", "/")
         record_template = environment.get_template("kotlin/record.kt.jinja")
         interface_template = environment.get_template("kotlin/interface.kt.jinja")

@@ -1,8 +1,27 @@
-import domain.{User, Role, Clock, Tally};
+import domain.{User, Role, Clock, Tally, Shade, Size, Shipment, Refund, Bell, Notice};
 
 record Account {
     owner: User;
     role: Role;
+}
+
+/// The enum of these defaults belongs to the domain module.
+record Label {
+    shade: Shade = Shade.Dark;
+    accents: list<Shade> = [Shade.Light, Shade.Dark];
+    text: string = "none";
+}
+
+const DefaultShade: Shade = Shade.Dark;
+
+/// The repository module names each of these domain types in one position only.
+interface Catalog {
+    sizes(values: set<Size>): int32;
+    weigh(shipments: map<string, Shipment>): int32;
+    settle(refund: Result<list<Refund>, string>): int32;
+    watch(bell: WeakRef<Bell>): int32;
+    notify(notice: optional<Notice>): int32;
+    label(): Label;
 }
 
 /// A clock that also measures elapsed time, inheriting the domain module's clock.

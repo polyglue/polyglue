@@ -284,7 +284,7 @@ def test_a_cpp_adapter_converts_direct_arguments_and_results(tmp_path):
 
     assert "virtual ::app::maps::GeoPoint move(::app::maps::GeoPoint point, double meters) = 0;" in header
     assert "virtual ::polyglue::Future<::app::maps::GeoPoint> last() = 0;" in header
-    assert "::polyglue::detail::ExternalConversion::run([&] { return ::app::maps::GeoPointAdapter::fromRepresentation(Conversion<geo_geo_point_value>::fromNative(arg1)); })" in header
+    assert "::polyglue::detail::ExternalConversion::run([&] { return ::app::maps::GeoPointAdapter::fromRepresentation(::geo::detail::Conversion<geo_geo_point_value>::fromNative(arg1)); })" in header
     assert "::polyglue::detail::ExternalConversion::run([&] { return ::app::maps::GeoPointAdapter::toRepresentation(value); })" in header
     assert "#include <app/maps/geo-point.hpp>" in header
     assert header.index("struct GeoPointValue {") < header.index("#include <geo-point-adapter.hpp>") < header.index("class Locations {")

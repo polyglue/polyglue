@@ -66,7 +66,13 @@ def semantic_type(native_type: NativeType) -> CanonicalValue:
     if native_type.stream_element is not None:
         return ("stream", semantic_type(native_type.stream_element))
 
-    element = native_type.array_element or native_type.list_element
+    if native_type.weak_target is not None:
+        return ("weak", semantic_type(native_type.weak_target))
+
+    if native_type.map_value is not None:
+        return ("map", semantic_type(native_type.set_key), semantic_type(native_type.map_value))
+
+    element = native_type.array_element or native_type.list_element or native_type.record_element or native_type.set_key
 
     if element is not None:
         return (native_type.identity[0], semantic_type(element))
@@ -88,6 +94,18 @@ def abi_type(native_type: NativeType) -> CanonicalValue:
     if native_type.stream_element is not None:
         return ("stream", abi_type(native_type.stream_element))
 
+    if native_type.weak_target is not None:
+        return ("weak", abi_type(native_type.weak_target))
+
+    if native_type.map_value is not None:
+        return ("map", abi_type(native_type.set_key), abi_type(native_type.map_value))
+
+    if native_type.set_key is not None:
+        return ("set", abi_type(native_type.set_key))
+
+    if native_type.record_element is not None:
+        return ("list", abi_type(native_type.record_element))
+
     element = native_type.array_element or native_type.list_element
 
     if element is not None:
@@ -104,18 +122,7 @@ def public_type(native_type: NativeType) -> CanonicalValue:
 
 
 def referenced_identities(types: Iterable[NativeType]) -> frozenset[tuple[str, ...]]:
-    pending = list(types)
-    references = set()
-
-    while pending:
-        native_type = pending.pop()
-        pending.extend(native_type.result_arguments)
-        pending.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.stream_element) if item is not None)
-
-        if native_type.record or native_type.nominal or native_type.interface:
-            references.add(native_type.identity)
-
-    return frozenset(references)
+    return frozenset(native_type.identity for native_type in NativePlan.reached(types) if native_type.record or native_type.nominal or native_type.interface)
 
 
 def canonical_value(value: SourceValue | None) -> CanonicalValue:

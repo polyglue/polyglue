@@ -25,7 +25,7 @@ class ListAbi {
     static constexpr std::size_t word = sizeof(std::uint64_t);
 
     static std::uint64_t payloadLimit(std::uint64_t count) noexcept {
-        return count <= abi::defaultMaxValueBytes / sizeof(abi::BytesView) ? abi::defaultMaxValueBytes - (count + 1) * word : 0;
+        return count <= abi::defaultMaxContainerElements ? abi::defaultMaxValueBytes - (count + 1) * word : 0;
     }
 
     static abi::ValueKind elementKind(abi::ListKind kind) noexcept {

@@ -1,6 +1,6 @@
 {% set payload = optional.optional_payload %}
 {# A parameter and a value share one optional of a callback, so it takes any closure and gives a Sendable one that a value can hold. #}
-{% set closure = swift_closure((plan.interfaces | selectattr("c_name", "equalto", payload.interface) | first).operations[0]) if payload.callback else none %}
+{% set closure = swift_closure(callbacks[payload.interface]) if payload.callback else none %}
 {% set swift_optional = "(" ~ closure ~ ")?" if payload.callback else optional | swift_type %}
 package func polyglueWithNative<Output>(_ value: {{ swift_optional }}, _ body: ({{ optional.c_name }}) throws -> Output) {{ "throws" if optional.captures_list or optional.captures_providers or optional.c_name in adapted_types else "rethrows" }} -> Output {
     guard let payload = value else {

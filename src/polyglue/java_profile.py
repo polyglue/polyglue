@@ -254,9 +254,11 @@ class JavaProfile(KotlinProfile):
         return ARRAY_GETS[element.c_name]
 
     # A constant's Java value. Bytes and arrays are built anew on every read, and a list is immutable.
-    @staticmethod
-    def constant(constant: NativeField, members: dict[tuple[str, int], str]) -> str:
-        return java_default(constant, members)
+    def constant(self, constant: NativeField, members: dict[tuple[str, int], str]) -> str:
+        return java_default(constant, members, self.spelling)
+
+    def spelling(self, native_type: NativeType) -> str:
+        return self.qualified(native_type, native_type.cpp_name)
 
     # An array or bytes constant is a method, so Java names it in camelCase.
     @staticmethod
@@ -264,9 +266,8 @@ class JavaProfile(KotlinProfile):
         return camel_from_snake(constant.cpp_name.lower())
 
     # The arguments a record's shorter constructor passes to the full one: each field without a default, or the default it declares.
-    @staticmethod
-    def defaulted(record: NativeRecord, members: dict[tuple[str, int], str]) -> str:
-        return ", ".join(field.cpp_name if field.default is None else java_default(field, members) for field in record.fields)
+    def defaulted(self, record: NativeRecord, members: dict[tuple[str, int], str]) -> str:
+        return ", ".join(field.cpp_name if field.default is None else java_default(field, members, self.spelling) for field in record.fields)
 
     # Java checks every packed value it writes, including the range of an unsigned array element, so any byte slot gives its codec the status of invalid input.
     def needs_failure_status(self, native_type: NativeType) -> bool:

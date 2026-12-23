@@ -118,7 +118,7 @@ package func polyglueFromNative_{{ keyed.c_name }}(_ value: {{ native }}) throws
     var result = {{ swift }}(minimumCapacity: items.count)
 
     for item in items {
-        let key = {% if key.value_kind %}PolyGlueTextKey({{ from_c(key, item_key, retained=true) }}){% else %}{{ from_c(key, item_key, retained=true) }}{% endif +%}
+        let key{% if not key.value_kind %}: {{ key | swift_type }}{% endif %} = {% if key.value_kind %}PolyGlueTextKey({{ from_c(key, item_key, retained=true) }}){% else %}{{ from_c(key, item_key, retained=true) }}{% endif +%}
 {% if keyed.map_value %}
 
         guard result.updateValue({{ from_c(keyed.map_value, "item.value", retained=true) }}, forKey: key) == nil else {

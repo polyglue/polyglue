@@ -617,7 +617,7 @@ demo_list_item_owned_clear(&output);
 
 Read a list of numbers with `polyglue_array_read` and a list kind such as `POLYGLUE_LIST_I32`, which differs from the array kind. A list of enums uses `POLYGLUE_LIST_I32` and a list of flags uses `POLYGLUE_LIST_U32`.
 
-A record can list itself, directly or through other records. Clearing the owned root clears the whole tree. This example comes from [examples/native-recursive-records](../../examples/native-recursive-records/garden-c.c).
+A record or a variant can list itself, directly or through others. Clearing the owned root clears the whole tree. This example comes from [examples/native-recursive-records](../../examples/native-recursive-records/garden-c.c).
 
 📄 **IDL · Describe Branches That Hold More Branches**
 

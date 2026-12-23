@@ -23,6 +23,7 @@ interface Doorbell {
     find(room: string): Result<WeakRef<Housemate>, Absence>;
     async knock(housemate: WeakRef<Housemate>): WeakRef<Housemate>;
     async plan(shift: Shift): Shift;
+    async seek(room: string): Result<WeakRef<Housemate>, Absence>;
     visitors(): Stream<WeakRef<Housemate>>;
     shifts(): Stream<Shift>;
 }

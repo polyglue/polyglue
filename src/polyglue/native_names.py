@@ -4,7 +4,10 @@ from polyglue.name_words import NAME_WORDS
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-KEYWORDS = frozenset(
+# The object-like macros and the function-like assert that the C standard library defines in lowercase. A name in a header fails wherever an application includes their headers first, so they are reserved like the keywords.
+LIBRARY_MACROS = frozenset(["assert", "errno", "stderr", "stdin", "stdout"])
+
+KEYWORDS = LIBRARY_MACROS | frozenset(
     [
         "alignas",
         "alignof",

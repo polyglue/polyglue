@@ -9,6 +9,30 @@ enum Role {
     Member = 2,
 }
 
+enum Shade {
+    Light = 1,
+    Dark = 2,
+}
+
+enum Size {
+    Small = 1,
+    Large = 2,
+}
+
+record Shipment {
+    weight: int32;
+}
+
+record Refund {
+    amount: int32;
+}
+
+interface Bell {
+    ring(): int32;
+}
+
+callback Notice(code: int32): int32;
+
 interface Clock {
     now(): int64;
 }

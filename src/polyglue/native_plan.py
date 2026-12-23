@@ -1,4 +1,4 @@
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 
 from polyglue.contract_fingerprint import ContractFingerprint
@@ -89,9 +89,14 @@ class NativePlan:
         embedded = {value.c_name for value in self.value_layouts if isinstance(value, NativeType) and value.result_arguments}
         return tuple(result for result in self.results if result.c_name not in embedded)
 
+    # The enums and flags whose members this module can name: its own and the imported ones it uses.
+    @property
+    def named_enums(self) -> tuple[NativeEnum, ...]:
+        return (*self.enums, *(definition for item in self.imports for definition in item.enums))
+
     @property
     def enum_member_names(self) -> dict[tuple[str, int], str]:
-        return {(definition.type.c_name, member.value): member.cpp_name for definition in self.enums for member in definition.members}
+        return {(definition.type.c_name, member.value): member.cpp_name for definition in self.named_enums for member in definition.members}
 
     # The instance and static operations of every interface, because both need the support headers of the types they carry.
     @property
@@ -122,6 +127,32 @@ class NativePlan:
     def stored_callback_records(self) -> tuple[NativeRecord, ...]:
         names = {item.c_name for callback in self.stored_callbacks for native_type in (callback.operations[0].result, *(argument.type for argument in callback.operations[0].arguments)) for item in NativePlan.nested(native_type) if item.record}
         return tuple(record for record in self.records if record.type.c_name in names)
+
+    # Every type the generated code of this module names at any depth, including the operations its interfaces inherit from another module.
+    @property
+    def named_types(self) -> Iterator[NativeType]:
+        roots = [field.type for record in self.records for field in record.fields]
+        roots.extend(argument for record in self.records for argument in record.type.generic_arguments)
+        roots.extend(constant.type for constant in self.constants)
+
+        for interface in self.interfaces:
+            for operation in (*interface.operations, *(operation for ancestor in interface.ancestors for operation in ancestor.operations)):
+                roots.append(operation.result)
+                roots.extend(argument.type for argument in operation.arguments)
+
+        return NativePlan.reached(roots)
+
+    # The names of the members of the C++ types this module declares: fields, cases and operations, also inherited ones. A type with one of these names is hidden inside the type that has the member.
+    @property
+    def member_names(self) -> frozenset[str]:
+        fields = (field.cpp_name for record in self.records for field in record.fields)
+        operations = (operation.cpp_name for interface in self.interfaces for owner in (interface, *interface.ancestors) for operation in (*owner.operations, *owner.statics))
+        bases = (ancestor.cpp_name for interface in self.interfaces for ancestor in interface.ancestors if tuple(ancestor.identity.split(".")[:-1]) != self.module)
+        return frozenset((*fields, *operations, *bases))
+
+    @property
+    def declared_identities(self) -> tuple[tuple[str, ...], ...]:
+        return (*(definition.type.identity for definition in self.enums), *(record.type.identity for record in self.records), *(tuple(interface.identity.split(".")) for interface in self.interfaces))
 
     # Every type a record field or an operation names, with every type it holds.
     @property
@@ -162,6 +193,13 @@ class NativePlan:
     def nested(native_type: NativeType) -> tuple[NativeType, ...]:
         inner = (native_type.optional_payload, native_type.record_element, native_type.list_element, native_type.array_element, native_type.set_key, native_type.map_value, *native_type.result_arguments)
         return (native_type, *(item for child in inner if child is not None for item in NativePlan.nested(child)))
+
+    # Every type the roots name at any depth, including the elements of a stream and the target of a weak reference, which a value does not hold.
+    @staticmethod
+    def reached(roots: Iterable[NativeType]) -> Iterator[NativeType]:
+        for item in (item for root in roots for item in NativePlan.nested(root)):
+            yield item
+            yield from NativePlan.reached(inner for inner in (item.stream_element, item.weak_target) if inner is not None)
 
     # The interfaces that a WeakRef parameter or result names, which each get the function that weakens them.
     @property

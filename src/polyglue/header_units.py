@@ -1,5 +1,4 @@
 import re
-from collections.abc import Iterable
 from dataclasses import replace
 
 from polyglue.header_unit import HeaderUnit
@@ -29,42 +28,31 @@ class HeaderUnits:
     def declared_types(self) -> dict[str, tuple[NativeType, ...]]:
         plan = self.plan
         declared: dict[str, tuple[NativeType, ...]] = {definition.type.c_name: () for definition in plan.enums}
-        declared.update({native_type.c_name: self.walk((native_type,)) for native_type in (*plan.arrays, *plan.lists)})
+        declared.update({native_type.c_name: tuple(NativePlan.reached((native_type,))) for native_type in (*plan.arrays, *plan.lists)})
 
         for layout in (*plan.value_layouts, *plan.trailing_results):
             if isinstance(layout, NativeRecord):
-                declared[layout.type.c_name] = self.walk((layout.type, *layout.type.generic_arguments, *(field.type for field in layout.fields)))
+                declared[layout.type.c_name] = tuple(NativePlan.reached((layout.type, *layout.type.generic_arguments, *(field.type for field in layout.fields))))
             else:
-                declared[layout.c_name] = self.walk((layout,))
+                declared[layout.c_name] = tuple(NativePlan.reached((layout,)))
 
-        declared.update({alias.c_name: self.walk((alias.type,)) for alias in plan.aliases})
-        declared.update({stream.stream: self.walk((stream,)) for stream in plan.streams})
+        declared.update({alias.c_name: tuple(NativePlan.reached((alias.type,))) for alias in plan.aliases})
+        declared.update({stream.stream: tuple(NativePlan.reached((stream,))) for stream in plan.streams})
 
         # The hidden contract of static operations belongs to the interface that declares them.
         for interface in plan.interfaces:
             owner = self.owner(interface)
             operations = (*interface.operations, *interface.statics)
-            types = self.walk(root for operation in operations for root in (operation.result, *(argument.type for argument in operation.arguments)))
+            types = NativePlan.reached(root for operation in operations for root in (operation.result, *(argument.type for argument in operation.arguments)))
             declared[owner] = (*declared.get(owner, ()), *types)
 
         if plan.constants:
-            declared[CONSTANTS] = self.walk(constant.type for constant in plan.constants)
+            declared[CONSTANTS] = tuple(NativePlan.reached(constant.type for constant in plan.constants))
 
         return declared
 
     def owner(self, interface: NativeInterface) -> str:
         return next(item.c_name for item in self.plan.interfaces if item.cpp_name == interface.statics_of) if interface.statics_of else interface.c_name
-
-    # A type with every type it names at any depth, including the elements of a stream and the target of a weak reference.
-    @classmethod
-    def walk(cls, roots: Iterable[NativeType]) -> tuple[NativeType, ...]:
-        found: list[NativeType] = []
-
-        for item in (item for root in roots for item in NativePlan.nested(root)):
-            found.append(item)
-            found.extend(cls.walk(inner for inner in (item.stream_element, item.weak_target) if inner is not None))
-
-        return tuple(found)
 
     def linked(self, name: str) -> tuple[str, ...]:
         links = {target for item in self.types[name] for target in (item.c_name, item.interface, item.stream)}

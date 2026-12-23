@@ -1,9 +1,11 @@
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from struct import unpack
 
 from polyglue.collection_value import CollectionValue
 from polyglue.native_field import NativeField
+from polyglue.native_type import NativeType
 from polyglue.swift_profile import swift_identifier, swift_type
 
 WASM_ARRAY_TYPES = {"bool": "Uint8Array", "float32": "Float32Array", "float64": "Float64Array", "int64": "BigInt64Array", "uint64": "BigUint64Array"} | {f"{name}{width}": f"{prefix}{width}Array" for name, prefix in (("int", "Int"), ("uint", "Uint")) for width in (8, 16, 32)}
@@ -12,7 +14,8 @@ JAVA_ARRAY_TYPES = {"bool": "boolean", "int8_t": "byte", "int16_t": "short", "in
 DART_ARRAY_TYPES = {"bool": "List<bool>", "int64": "List<BigInt>", "uint64": "List<BigInt>", "float32": "Float32List", "float64": "Float64List"} | {f"{prefix}{width}": f"{prefix.capitalize()}{width}List" for prefix in ("int", "uint") for width in (8, 16, 32)}
 
 
-def cpp_default(field: NativeField) -> str:
+# The spelling of each default function gives the qualified name of a type, which another module can declare.
+def cpp_default(field: NativeField, spelling: Callable[[NativeType], str]) -> str:
     assert field.default is not None
     payload = field.default.payload
     native_type = field.type.optional_payload or field.type
@@ -23,23 +26,33 @@ def cpp_default(field: NativeField) -> str:
     if isinstance(field.default, CollectionValue):
         element = native_type.array_element or native_type.list_element
         assert element is not None
-        items = ", ".join(cpp_default(replace(field, type=element, default=value)) for value in payload)
-        return f"{native_type.cpp_name}{{{items}}}"
+        items = ", ".join(cpp_default(replace(field, type=element, default=value), spelling) for value in payload)
+        return f"{spelling(native_type)}{{{items}}}"
 
     if isinstance(payload, bytes):
         escaped = "".join(f"\\x{byte:02x}" for byte in payload)
         return f'::std::string("{escaped}", {len(payload)})'
 
+    if native_type.nominal == "flags":
+        return f"{spelling(native_type)}::fromBits(UINT32_C({payload}))"
+
+    if native_type.nominal == "enum":
+        return f"static_cast<{spelling(native_type)}>({payload})"
+
+    return scalar_default(field)
+
+
+# A number, a boolean or an enum value as a C++ literal of its representation.
+def scalar_default(field: NativeField) -> str:
+    assert field.default is not None
+    payload = field.default.payload
+    native_type = field.type.optional_payload or field.type
+    assert isinstance(payload, int)
+
     if native_type.float_width:
         width = native_type.float_width
         number = float_from_bits(payload, width)
         return number.hex() + ("f" if width == 32 else "")
-
-    if native_type.nominal == "flags":
-        return f"{native_type.cpp_name}::fromBits(UINT32_C({payload}))"
-
-    if native_type.nominal == "enum":
-        return f"static_cast<{native_type.cpp_name}>({payload})"
 
     if native_type.boolean:
         return str(payload).lower()
@@ -53,7 +66,7 @@ def cpp_default(field: NativeField) -> str:
     return str(payload)
 
 
-def swift_default(field: NativeField, members: dict[tuple[str, int], str]) -> str:
+def swift_default(field: NativeField, members: dict[tuple[str, int], str], spelling: Callable[[NativeType], str]) -> str:
     assert field.default is not None
     payload = field.default.payload
     native_type = field.type.optional_payload or field.type
@@ -64,7 +77,7 @@ def swift_default(field: NativeField, members: dict[tuple[str, int], str]) -> st
     if isinstance(field.default, CollectionValue):
         element = native_type.array_element or native_type.list_element
         assert element is not None
-        values = ", ".join(swift_default(replace(field, type=element, default=value), members) for value in payload)
+        values = ", ".join(swift_default(replace(field, type=element, default=value), members, spelling) for value in payload)
         return f"{swift_type(native_type)}([{values}])"
 
     if isinstance(payload, bytes):
@@ -77,12 +90,12 @@ def swift_default(field: NativeField, members: dict[tuple[str, int], str]) -> st
 
     if native_type.nominal:
         member = swift_identifier(members[native_type.c_name, payload])
-        return f"{native_type.cpp_name}.{member}"
+        return f"{spelling(native_type)}.{member}"
 
     return str(payload).lower()
 
 
-def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> str:
+def kotlin_default(field: NativeField, members: dict[tuple[str, int], str], spelling: Callable[[NativeType], str]) -> str:
     assert field.default is not None
     payload = field.default.payload
     native_type = field.type.optional_payload or field.type
@@ -93,7 +106,7 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
     if isinstance(field.default, CollectionValue):
         element = native_type.array_element or native_type.list_element
         assert element is not None
-        values = ", ".join(kotlin_default(replace(field, type=element, default=value), members) for value in payload)
+        values = ", ".join(kotlin_default(replace(field, type=element, default=value), members, spelling) for value in payload)
 
         if native_type.identity[0] == "list":
             return f"kotlin.collections.listOf({values})"
@@ -119,7 +132,7 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
         return f"kotlin.Double.fromBits(0x{payload:016x}uL.toLong())"
 
     if native_type.nominal:
-        return f"{native_type.cpp_name}.`{members[native_type.c_name, payload]}`"
+        return f"{spelling(native_type)}.`{members[native_type.c_name, payload]}`"
 
     if native_type.boolean:
         return str(payload).lower()
@@ -142,7 +155,7 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
 
 
 # A Java literal for a default or constant. Unsigned values widen to the next signed type, uint64 is an exact BigInteger and floats keep their exact bits.
-def java_default(field: NativeField, members: dict[tuple[str, int], str], boxed: bool = False) -> str:
+def java_default(field: NativeField, members: dict[tuple[str, int], str], spelling: Callable[[NativeType], str], boxed: bool = False) -> str:
     assert field.default is not None
     payload = field.default.payload
     native_type = field.type.optional_payload or field.type
@@ -155,7 +168,7 @@ def java_default(field: NativeField, members: dict[tuple[str, int], str], boxed:
         element = native_type.array_element or native_type.list_element
         assert element is not None
         listed = native_type.identity[0] == "list"
-        values = ", ".join(java_default(replace(field, type=element, default=value), members, listed) for value in payload)
+        values = ", ".join(java_default(replace(field, type=element, default=value), members, spelling, listed) for value in payload)
 
         if listed:
             return f"java.util.List.of({values})"
@@ -179,7 +192,7 @@ def java_default(field: NativeField, members: dict[tuple[str, int], str], boxed:
         return f"Double.longBitsToDouble(0x{payload:016x}L)"
 
     if native_type.nominal:
-        return f"{native_type.cpp_name}.{members[native_type.c_name, payload]}"
+        return f"{spelling(native_type)}.{members[native_type.c_name, payload]}"
 
     if native_type.boolean:
         return str(payload).lower()
@@ -204,7 +217,7 @@ def java_default(field: NativeField, members: dict[tuple[str, int], str], boxed:
     return str(payload)
 
 
-def python_default(field: NativeField, members: dict[tuple[str, int], str]) -> str:
+def python_default(field: NativeField, members: dict[tuple[str, int], str], spelling: Callable[[NativeType], str]) -> str:
     assert field.default is not None
     payload = field.default.payload
     native_type = field.type.optional_payload or field.type
@@ -216,7 +229,7 @@ def python_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
     if isinstance(field.default, CollectionValue):
         element = native_type.array_element or native_type.list_element
         assert element is not None
-        items = [python_default(replace(field, type=element, default=value), members) for value in payload]
+        items = [python_default(replace(field, type=element, default=value), members, spelling) for value in payload]
         return f"({items[0]},)" if len(items) == 1 else f"({', '.join(items)})"
 
     # Generated Python writes double-quoted literals. Every byte is escaped, and JSON escapes are valid Python string escapes.
@@ -232,7 +245,7 @@ def python_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
         return repr(float_from_bits(payload, native_type.float_width))
 
     if native_type.nominal:
-        return f"{native_type.cpp_name}.{members[native_type.c_name, payload]}"
+        return f"{spelling(native_type)}.{members[native_type.c_name, payload]}"
 
     if native_type.boolean:
         return "True" if payload else "False"
@@ -329,10 +342,10 @@ def objc_default(field: NativeField, prefix: str) -> str:
         assert element is not None
 
         if native_type.identity[0] == "list":
-            items = ("@YES" if value.payload else "@NO" for value in payload) if element.boolean else (f"@({cpp_default(replace(field, type=element, default=value))})" for value in payload)
+            items = ("@YES" if value.payload else "@NO" for value in payload) if element.boolean else (f"@({scalar_default(replace(field, type=element, default=value))})" for value in payload)
             return f"@[{', '.join(items)}]"
 
-        items = ", ".join(cpp_default(replace(field, type=element, default=value)) for value in payload)
+        items = ", ".join(scalar_default(replace(field, type=element, default=value)) for value in payload)
         return f"polyglue::ObjcConversion<{native_type.c_name}>::toObjc({native_type.c_name}{{std::array<{element.c_name}, {len(payload)}>{{{items}}}.data(), {len(payload)}}})"
 
     if isinstance(payload, bytes):
@@ -344,7 +357,7 @@ def objc_default(field: NativeField, prefix: str) -> str:
     elif native_type.boolean:
         value = "YES" if payload else "NO"
     else:
-        value = cpp_default(field)
+        value = scalar_default(field)
 
     return f"@({value})" if field.type.optional_payload else value
 

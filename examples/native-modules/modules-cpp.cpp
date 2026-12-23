@@ -2,10 +2,14 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/data-ref.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/result.hpp>
+#include <polyglue/weak-ref.hpp>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -34,6 +38,21 @@ class Stopwatch final : public repository::Stopwatch {
 
 using Updates = decltype(std::declval<repository::Users&>().updates());
 
+class Bell final : public app::domain::Bell {
+   public:
+    int32_t ring() override { return 4; }
+};
+
+class Catalog final : public repository::Catalog {
+   public:
+    int32_t sizes(std::set<app::domain::Size> values) override { return static_cast<int32_t>(values.size()); }
+    int32_t weigh(std::map<std::string, app::domain::Shipment> shipments) override { return shipments.at("a").weight + shipments.at("b").weight; }
+    int32_t settle(polyglue::Result<std::vector<app::domain::Refund>, std::string> refund) override { return refund.isSuccess() ? refund.value().at(0).amount : -1; }
+    int32_t watch(polyglue::WeakRef<app::domain::Bell> bell) override { return bell.lock()->ring(); }
+    int32_t notify(std::optional<app::domain::Notice> notice) override { return notice ? (*notice)(5) : 0; }
+    repository::Label label() override { return repository::Label(); }
+};
+
 class Users final : public repository::Users {
    public:
     app::domain::User find(uint64_t id) override { return {id, "Bo", true}; }
@@ -59,6 +78,8 @@ class Users final : public repository::Users {
 
 }  // namespace repository::check
 
+using repository::check::Bell;
+using repository::check::Catalog;
 using repository::check::Users;
 
 // A C++ caller of the repository module receives the domain module's own C++ types.
@@ -96,6 +117,20 @@ int main() {
         auto updates = users->updates().subscribe();
         updates.request(1);
         CHECK(!updates.next());
+    }
+
+    // Each domain type that the repository module names in one position alone crosses with its own values.
+    {
+        polyglue::ServiceRegistry::set<repository::Catalog>(std::make_shared<Catalog>());
+        const auto catalog = polyglue::ServiceRegistry::get<repository::Catalog>();
+        CHECK(catalog->sizes({app::domain::Size::Small, app::domain::Size::Large}) == 2);
+        CHECK(catalog->weigh({{"a", {1}}, {"b", {2}}}) == 3);
+        CHECK(catalog->settle(polyglue::Result<std::vector<app::domain::Refund>, std::string>::success({{8}})) == 8);
+        CHECK(catalog->notify([](int32_t code) { return code * 2; }) == 10 && catalog->notify(std::nullopt) == 0);
+
+        const auto label = catalog->label();
+        CHECK(label.shade == repository::DEFAULT_SHADE && label.accents.size() == 2 && label.accents[0] == app::domain::Shade::Light && label.text == "none");
+        polyglue::ServiceRegistry::clear<repository::Catalog>();
     }
 
     polyglue::ServiceRegistry::clear<repository::Users>();

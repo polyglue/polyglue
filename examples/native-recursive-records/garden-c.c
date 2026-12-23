@@ -71,12 +71,36 @@ static polyglue_status POLYGLUE_CALL plant(void* cookie, garden_forest forest, g
     return submit(result, forest);
 }
 
+static polyglue_status POLYGLUE_CALL turn(void* cookie, garden_bed bed, garden_garden_turn_submit submit, void* result, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    const garden_corner corner = {{&bed, 1}};
+    return submit(result, corner);
+}
+
+static polyglue_status POLYGLUE_CALL link_chain(void* cookie, garden_chain_int32 chain, garden_garden_link_submit submit, void* result, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    (void)chain;
+    const garden_chain_string linked = {text("linked"), {NULL, 0}};
+    return submit(result, linked);
+}
+
+static polyglue_status POLYGLUE_CALL annotate(void* cookie, garden_note note, garden_garden_annotate_submit submit, void* result, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    return submit(result, note);
+}
+
 static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
 int main(void) {
-    const garden_garden_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, count, graft, plant};
+    const garden_garden_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, count, graft, plant, turn, link_chain, annotate};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context, NULL) == POLYGLUE_OK);
@@ -110,6 +134,22 @@ int main(void) {
     CHECK(planted.trees.count == 1 && count_owned(&planted.trees.items[0].root) == 3);
     CHECK(planted.trees.items[0].groves.count == 1 && count_owned(&planted.trees.items[0].groves.items[0].trees.items[0].root) == 4);
     garden_forest_owned_clear(&planted);
+
+    garden_bed inside = {text("inside"), {{NULL, 0}}};
+    const garden_bed bed = {text("bed"), {{&inside, 1}}};
+    garden_corner_owned corner = {0};
+    CHECK(garden_garden_turn(owner, bed, &corner, NULL) == POLYGLUE_OK);
+    CHECK(corner.beds.count == 1 && corner.beds.items[0].corner.beds.count == 1);
+    garden_corner_owned_clear(&corner);
+
+    garden_note words[2] = {{.tag = 1, .payload.text = text("wet")}, {.tag = 0}};
+    const garden_note parts = {.tag = 2, .payload.parts = {words, 2}};
+    garden_note_owned noted = {0};
+    CHECK(garden_garden_annotate(owner, parts, &noted, NULL) == POLYGLUE_OK);
+    CHECK(noted.tag == 2 && noted.payload.parts.count == 2 && noted.payload.parts.items[0].tag == 1);
+    garden_note_owned_clear(&noted);
+    words[1].tag = 9;
+    CHECK(garden_garden_annotate(owner, parts, &noted, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
     CHECK(polyglue_provider_release(owner, NULL) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context, NULL) == POLYGLUE_OK);

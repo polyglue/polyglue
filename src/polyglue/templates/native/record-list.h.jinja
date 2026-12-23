@@ -18,19 +18,11 @@ static inline void {{ list.owned_name }}_clear({{ list.owned_name }} *value) {
 
 /* A snapshot reserves the aligned element array as well as the bytes owned by each element. */
 static inline polyglue_status polyglue_private_check_{{ list.c_name }}({{ list.c_name }} value, uint64_t *total) {
-    const uint64_t alignment = {{ plan.guard }}_ALIGNOF({{ element.c_name }});
+    const polyglue_status itemsStatus = polyglue_items_measure(value.items, value.count, sizeof({{ element.c_name }}), {{ plan.guard }}_ALIGNOF({{ element.c_name }}), total);
 
-    if ((value.count != 0 && !value.items) || value.count > (UINT64_MAX - alignment) / sizeof({{ element.c_name }})) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (itemsStatus != POLYGLUE_OK) {
+        return itemsStatus;
     }
-
-    const uint64_t bytes = value.count * sizeof({{ element.c_name }}) + alignment;
-
-    if (*total > UINT64_MAX - bytes) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-    *total += bytes;
 {% if element.owned_name or element.c_name in checked_types %}
 
     for (uint64_t index = 0; index < value.count; ++index) {

@@ -316,7 +316,7 @@ std::optional<int32_t> found = catalog->find("apple");
 std::map<std::string, int32_t> counts = catalog->tags({"new", "sale"});
 ```
 
-A record can list itself, directly or through other records, as in [examples/native-recursive-records](../../examples/native-recursive-records/garden-cpp.cpp). It must reach itself through a list, because an optional or a map value would hold it in place.
+A record or a variant can list itself, directly or through others, as in [examples/native-recursive-records](../../examples/native-recursive-records/garden-cpp.cpp). It must reach itself through a list, because an optional or a map value would hold it in place.
 
 📄 **IDL · Describe Branches That Hold More Branches**
 

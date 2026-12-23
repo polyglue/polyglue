@@ -39,8 +39,13 @@ def test_records_that_list_themselves_are_owned_and_declared_before_their_helper
 
 
 def test_a_record_in_its_own_cycle_through_a_map_value_is_rejected(tmp_path):
-    with pytest.raises(SemanticError, match="holds itself through an optional or map"):
+    with pytest.raises(SemanticError, match="hold themselves in place, also through an optional or a map: tree.Node -> tree.Node"):
         Compiler.from_file(project(tmp_path / "map", "record Node { kids: map<string, Node>; children: list<Node>; }")).validate("cpp")
+
+
+def test_a_generic_instance_that_holds_itself_in_place_is_named_once(tmp_path):
+    with pytest.raises(SemanticError, match=r": tree\.Link -> tree\.Chain<tree\.Link> -> tree\.Link\. Hold one|: tree\.Chain<tree\.Link> -> tree\.Link -> tree\.Chain<tree\.Link>\. Hold one"):
+        Compiler.from_file(project(tmp_path / "generic", "record Chain<T> { value: T; } record Link { next: optional<Chain<Link>>; }")).validate("cpp")
 
 
 def test_managed_targets_reject_records_that_list_themselves(tmp_path):

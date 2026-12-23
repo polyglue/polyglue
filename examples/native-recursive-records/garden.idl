@@ -12,8 +12,33 @@ record Tree {
     groves: list<Forest>;
 }
 
+record Bed {
+    label: string;
+    corner: Corner;
+}
+
+/// A record held in place by the record it lists.
+record Corner {
+    beds: list<Bed>;
+}
+
+record Chain<T> {
+    value: T;
+    next: list<Chain<T>>;
+}
+
+variant Note {
+    Empty;
+    Text: string;
+    Parts: list<Note>;
+    Linked: list<Chain<Note>>;
+}
+
 interface Garden {
     count(branch: Branch): int32;
     graft(branch: Branch): Branch;
     plant(forest: Forest): Forest;
+    turn(bed: Bed): Corner;
+    link(chain: Chain<int32>): Chain<string>;
+    annotate(note: Note): Note;
 }

@@ -62,6 +62,8 @@ FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
 # The C prefix or the C++ template name of each module or declaration, by its identity.
 type NamesByIdentity = Mapping[tuple[str, ...], str]
+# The records each record holds, with whether it holds them through a list.
+type RecordEdges = Mapping[tuple[str, ...], tuple[tuple[tuple[str, ...], bool], ...]]
 
 VALUE_TYPES = {("string",): NativeType(("string",), "polyglue_bytes_view", "::std::string", value_kind="POLYGLUE_VALUE_UTF8", owned_name="polyglue_token"), ("bytes",): NativeType(("bytes",), "polyglue_bytes_view", "::std::vector<::std::uint8_t>", value_kind="POLYGLUE_VALUE_BYTES", owned_name="polyglue_token")}
 SCALAR_SEQUENCES = {(kind,) for kind in ARRAY_KINDS}
@@ -96,11 +98,13 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     declared = NativeSymbols()
 
     owned: dict[str, NativeAlias] = {}
+    enums: dict[tuple[str, ...], NativeEnum] = {}
     templates: dict[tuple[str, ...], str] = {}
 
     for name in dependencies:
         dependency = lower_module(analysis, source_span, target, name, prefixes, types, graph, module_policy(naming, name), declared, dart_web, templates)
         owned.update((alias.type.c_name, alias) for alias in dependency.aliases)
+        enums.update((definition.type.identity, definition) for definition in dependency.enums)
 
     plan = lower_module(analysis, source_span, target, module, prefixes, types, graph, module_policy(naming, module), declared, dart_web, templates)
     imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
@@ -118,14 +122,19 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         if record.type.generic_module and record.type.generic_module != module:
             imported.setdefault(record.type.generic_module, {})
 
-    for native_type in plan_types(plan):
+    for native_type in plan.named_types:
         defining_module = native_type.identity[:-1]
 
         if native_type.identity in types and defining_module != module:
             imported.setdefault(defining_module, {})[native_type.identity] = native_type
 
-    imports = tuple(NativeImport(name, prefixes[name], tuple(native_type for _, native_type in sorted(imported[name].items())), tuple(owned[native_type.c_name] for native_type in imported[name].values() if native_type.c_name in owned)) for name in sorted(imported))
-    return replace(plan, imports=imports)
+    imports = []
+
+    for name, used in sorted(imported.items()):
+        aliases = tuple(owned[native_type.c_name] for native_type in used.values() if native_type.c_name in owned)
+        imports.append(NativeImport(name, prefixes[name], tuple(native_type for _, native_type in sorted(used.items())), aliases, tuple(enums[identity] for identity in sorted(used) if identity in enums)))
+
+    return replace(plan, imports=tuple(imports))
 
 
 def module_prefix(module: tuple[str, ...], c_prefix: str | None, source_span: SourceSpan) -> str:
@@ -142,25 +151,6 @@ def module_prefix(module: tuple[str, ...], c_prefix: str | None, source_span: So
 
 def module_c_parts(module: tuple[str, ...], source_span: SourceSpan) -> tuple[str, ...]:
     return tuple(lower_names(part, source_span, type_name=True, c_prefixed=True)[0] for part in module)
-
-
-def plan_types(plan: NativePlan) -> Iterator[NativeType]:
-    roots = [field.type for record in plan.records for field in record.fields]
-    roots.extend(plan.optionals)
-    roots.extend(plan.results)
-    roots.extend(plan.arrays)
-    roots.extend(plan.lists)
-
-    for interface in plan.interfaces:
-        for operation in interface.operations:
-            roots.append(operation.result)
-            roots.extend(argument.type for argument in operation.arguments)
-
-    while roots:
-        native_type = roots.pop()
-        yield native_type
-        roots.extend(native_type.result_arguments)
-        roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.stream_element) if item is not None)
 
 
 def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefixes: NamesByIdentity, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols, dart_web: bool, templates: dict[tuple[str, ...], str]) -> NativePlan:
@@ -251,7 +241,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
         # A variant lowers like a record whose fields are its cases, with void for a case without payload.
         if isinstance(body, VariantBody):
-            records[identity] = NativeRecord(types[identity], variant_cases(body, scope, types, prefix, naming, results))
+            records[identity] = NativeRecord(types[identity], variant_cases(body, scope, types, prefix, naming, results, types[identity].cpp_name))
             continue
 
         if not isinstance(body, RecordBody) or body.parameters:
@@ -272,16 +262,9 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         identity = (*module, instance.name)
         records[identity] = NativeRecord(types[identity], with_defaults(analysis, lower_fields(source, scope, types, prefix, naming, results=results), declaration.body))
 
-    record_graph = {}
-    record_edges = {}
-
-    for identity, record in records.items():
-        edges = tuple(edge for field in record.fields for edge in record_links(field.type) if edge[0] in records)
-        record_edges[identity] = edges
-        record_graph[identity] = tuple(dependency for dependency, _ in edges)
-
+    record_edges = {identity: tuple(edge for field in record.fields for edge in record_links(field.type) if edge[0] in records) for identity, record in records.items()}
     record_spans = {identity: entries[identity][0].span if identity in entries else source_span for identity in records}
-    recursive = recursive_records(record_edges, record_spans)
+    record_order, recursive = ordered_records(record_edges, record_spans)
 
     if recursive and target not in REFERENCE_TARGETS:
         raise unsupported("Records that list themselves currently require the C or C++ target", record_spans[min(recursive)])
@@ -311,18 +294,12 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
                 types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, captures_weak=weak, holds_capability=capability, holds_callbacks=callbacks, adapted=adapted)
                 captures_changed = True
 
-    # A list inside a cycle needs only a forward declaration of its element, so the order ignores the edges within a cycle.
-    for identity in recursive:
-        record_graph[identity] = tuple(dependency for dependency in record_graph[identity] if dependency not in recursive)
-
     layouts: dict[str, NativeRecord | NativeType] = {}
     arrays: dict[str, NativeType] = {}
     lists: dict[str, NativeType] = {}
 
     for definition in enums:
         graph.add(enum_node(definition))
-
-    record_order = tuple(TopologicalSorter(record_graph).static_order())
 
     for identity in record_order:
         record = records[identity]
@@ -382,7 +359,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             invoke = lowered.operations[0]
 
             signature = (invoke.result, *(argument.type for argument in invoke.arguments))
-            callback_uses[identity] = tuple(item.identity for item in signature if item.callback)
+            callback_uses[identity] = tuple(item.identity for item in NativePlan.reached(signature) if item.callback and item.identity in entries)
             lowered_interfaces.append((identity, declaration, lowered))
 
     # Contracts are sealed after every interface node exists, so interfaces may refer to each other. A base is sealed before the interfaces that inherit it.
@@ -407,8 +384,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
         for operation in interface.operations:
             reserve(operation.function, symbols, declaration.span)
-            candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
-            collect_layouts(layouts, arrays, lists, candidates)
+            roots = (operation.result, *(argument.type for argument in operation.arguments))
+            collect_layouts(layouts, arrays, lists, (item for root in roots for item in (root, *root.result_arguments)))
 
             if operation.result.stream:
                 streams.setdefault(operation.result.stream, operation.result)
@@ -663,7 +640,6 @@ def substitute(node: TypeExpression, parameters: Mapping[str, TypeExpression]) -
     return replace(node, arguments=tuple(substitute(argument, parameters) for argument in node.arguments))
 
 
-# The records that a field reaches through optionals and list elements, which must be lowered before the record that holds the field.
 # Each record a type holds, with whether it is held through a list element and so has no fixed place inside the holder.
 def record_links(native_type: NativeType, listed: bool = False) -> Iterator[tuple[tuple[str, ...], bool]]:
     if native_type.record:
@@ -677,8 +653,8 @@ def record_links(native_type: NativeType, listed: bool = False) -> Iterator[tupl
         yield from record_links(native_type.record_element, True)
 
 
-# Records in a cycle of record references are recursive. Every edge of the cycle must go through a list, because an optional or map value holds its record in place.
-def recursive_records(edges: dict[tuple[str, ...], tuple[tuple[tuple[str, ...], bool], ...]], spans: dict[tuple[str, ...], SourceSpan]) -> frozenset[tuple[str, ...]]:
+# The records each record reaches through its links.
+def reachable_records(edges: RecordEdges) -> dict[tuple[str, ...], set[tuple[str, ...]]]:
     reachable = {}
 
     for start, links in edges.items():
@@ -694,14 +670,22 @@ def recursive_records(edges: dict[tuple[str, ...], tuple[tuple[tuple[str, ...], 
 
         reachable[start] = seen
 
+    return reachable
+
+
+# The records in the order their layouts need, with the ones in a cycle. A list inside a cycle needs only a forward declaration of its element, and every other link of the cycle holds its record in place, so the held record comes first.
+def ordered_records(edges: RecordEdges, spans: Mapping[tuple[str, ...], SourceSpan]) -> tuple[tuple[tuple[str, ...], ...], frozenset[tuple[str, ...]]]:
+    reachable = reachable_records(edges)
     recursive = frozenset(identity for identity in edges if identity in reachable[identity])
+    complete = {identity: tuple(dependency for dependency, listed in links if not (listed and identity in reachable[dependency])) for identity, links in edges.items()}
 
-    for identity in sorted(recursive):
-        for dependency, listed in edges[identity]:
-            if identity in reachable[dependency] and not listed:
-                raise unsupported("A record that holds itself through an optional or map is not implemented. Hold it through a list", spans[identity])
-
-    return recursive
+    try:
+        return tuple(TopologicalSorter(complete).static_order()), recursive
+    except CycleError as error:
+        cycle = error.args[1]
+        # The last part of a generic instance is its whole name, such as shop.Page<shop.Item>.
+        names = (identity[-1] if "<" in identity[-1] else ".".join(identity) for identity in cycle)
+        raise unsupported(f"Records cannot hold themselves in place, also through an optional or a map: {' -> '.join(names)}. Hold one of them through a list", spans[cycle[0]]) from error
 
 
 # A lowered record can gain owned storage, so a type that wraps it reads the record again, through every nested optional and list element.
@@ -722,7 +706,11 @@ def resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], Na
 
     if native_type.result_arguments:
         arguments = tuple(resolve_record_type(argument, types) for argument in native_type.result_arguments)
-        return replace(native_type, result_arguments=arguments, captures_list=any(item.captures_list for item in arguments), captures_providers=any(item.captures_providers for item in arguments), captures_buffers=any(item.captures_buffers for item in arguments))
+        lists = any(item.captures_list for item in arguments)
+        providers = any(item.captures_providers for item in arguments)
+        buffers = any(item.captures_buffers for item in arguments)
+        weak = any(item.captures_weak for item in arguments)
+        return replace(native_type, result_arguments=arguments, captures_list=lists, captures_providers=providers, captures_buffers=buffers, captures_weak=weak)
 
     return replace(types[native_type.identity], external=native_type.external) if native_type.record else native_type
 
@@ -987,6 +975,12 @@ def cpp_key(native_type: NativeType) -> tuple[object, ...]:
     if native_type.callback:
         return ("callback",)
 
+    if native_type.weak_target is not None:
+        return ("weak", cpp_key(native_type.weak_target))
+
+    if native_type.result_arguments:
+        return ("result", *(cpp_key(argument) for argument in native_type.result_arguments))
+
     if native_type.optional_payload is not None:
         return ("optional", cpp_key(native_type.optional_payload))
 
@@ -995,7 +989,11 @@ def cpp_key(native_type: NativeType) -> tuple[object, ...]:
 
     # Sets and maps have no single C++ spelling here, so their key and value types tell their overloads apart.
     if native_type.set_key is not None:
-        return ("map" if native_type.map_value is not None else "set", cpp_key(native_type.set_key), *(() if native_type.map_value is None else cpp_key(native_type.map_value)))
+        return ("map" if native_type.map_value is not None else "set", cpp_key(native_type.set_key), *(() if native_type.map_value is None else (cpp_key(native_type.map_value),)))
+
+    # Two modules can give their declarations the same name.
+    if native_type.record or native_type.nominal or native_type.interface:
+        return native_type.identity
 
     return (re.sub(r"::std::(u?int[0-9]+_t)", r"\1", native_type.cpp_name),)
 
@@ -1056,10 +1054,11 @@ def swift_arguments(method: CallableSignature, arguments: tuple[NativeField, ...
     return tuple(replace(argument, cpp_name="_") if index < omitted and not explicit[index] else argument for index, argument in enumerate(arguments))
 
 
-def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, results: dict[str, NativeType]) -> tuple[NativeField, ...]:
+def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, results: dict[str, NativeType], owner: str) -> tuple[NativeField, ...]:
     cases = []
     c_names: dict[str, SourceSpan | None] = {}
-    cpp_names: dict[str, SourceSpan | None] = {}
+    # Each case is a class nested in the class of the variant, which these languages do not let it be named after.
+    cpp_names: dict[str, SourceSpan | None] = {owner: None} if naming.target in ("cpp", "csharp", "java") else {}
 
     # Java and Kotlin declare each case as a nested class, so its name follows the type rules rather than the enum constant rules.
     category = "types" if naming.target in ("java", "kotlin") else "enum_values"

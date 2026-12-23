@@ -2,9 +2,9 @@
 {% set closure = swift_closure(invoke) %}
 // Holds the Swift closure behind a {{ interface.cpp_name }} callback. A scoped or one-shot closure is cleared when its call returns.
 package final class polyglue_swift_{{ interface.c_name }}_Closure: @unchecked Swift.Sendable {
-    var function: ({{ closure }})?
+    package var function: ({{ closure }})?
 
-    init(_ function: @escaping {{ closure }}) {
+    package init(_ function: @escaping {{ closure }}) {
         self.function = function
     }
 }

@@ -314,8 +314,33 @@ def swift_closure(invoke: NativeOperation, call_only: frozenset[str] = frozenset
     return f"({arguments}) throws -> {result}"
 
 
-def swift_callbacks(plan: NativePlan) -> dict[str, NativeOperation]:
-    return {interface.c_name: interface.operations[0] for interface in plan.interfaces if interface.callback}
+def swift_callbacks(*plans: NativePlan) -> dict[str, NativeOperation]:
+    return {interface.c_name: interface.operations[0] for plan in plans for interface in plan.interfaces if interface.callback}
+
+
+# The Swift modules whose types the callback closures of a module name, also through the callbacks those closures take.
+def swift_closure_modules(plan: NativePlan, callbacks: dict[str, NativeOperation], external: dict[tuple[str, ...], str]) -> set[str]:
+    pending = [item.interface for item in plan.named_types if item.callback]
+    seen: set[str] = set()
+    modules: set[str] = set()
+
+    while pending:
+        name = pending.pop()
+
+        if name in seen:
+            continue
+
+        seen.add(name)
+        invoke = callbacks[name]
+
+        for item in NativePlan.reached((invoke.result, *(argument.type for argument in invoke.arguments))):
+            if item.identity in external:
+                modules.add(external[item.identity])
+
+            if item.callback:
+                pending.append(item.interface)
+
+    return modules
 
 
 def swift_key(native_type: NativeType, external: dict[tuple[str, ...], str] | None = None) -> str:
@@ -360,11 +385,6 @@ def swift_arena_values(plan: NativePlan) -> list[NativeRecord | NativeType]:
 # Swift names constants in camelCase (section 7.2), while the shared plan carries the C++ names.
 def swift_constant_names(plan: NativePlan, span: SourceSpan) -> dict[str, str]:
     return {constant.c_name: constant.cpp_name for constant in plan.constants}
-
-
-# Swift names enum cases and flags members through its naming policy, camelCase by default (section 7.2), or @swift.name.
-def swift_member_names(plan: NativePlan) -> dict[tuple[str, int], str]:
-    return {(definition.type.c_name, member.value): member.cpp_name for definition in plan.enums for member in definition.members}
 
 
 def swift_variant_cases(plan: NativePlan) -> dict[tuple[str, str], str]:

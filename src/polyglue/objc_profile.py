@@ -435,10 +435,10 @@ class ObjcProfile:
         assert isinstance(payload, int)
 
         if native_type.nominal == "enum":
-            return f"{self.prefix}{native_type.cpp_name}{members[native_type.c_name, payload]}"
+            return f"{self.prefix_of(native_type)}{native_type.cpp_name}{members[native_type.c_name, payload]}"
 
         if native_type.nominal == "flags":
-            return f"(({self.prefix}{native_type.cpp_name})UINT32_C({payload}))"
+            return f"(({self.prefix_of(native_type)}{native_type.cpp_name})UINT32_C({payload}))"
 
         if native_type.boolean:
             return "YES" if payload else "NO"
