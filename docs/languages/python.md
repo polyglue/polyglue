@@ -579,7 +579,7 @@ interface Gallery +cpp {
 
 ```python
 class PythonCourier(Courier):
-    async def mount(self, proofs: list[Proof]) -> Proof | None:
+    async def mount(self, proofs: Sequence[Proof]) -> Proof | None:
         await asyncio.sleep(0)
         return None if not proofs else Proof(photo=proofs[-1].photo, caption=proofs[-1].caption + " mounted")
 ```
@@ -863,11 +863,11 @@ def mount(self, prefix: str) -> Mount:
 
 
 def hang(self, mount: Mount) -> str:
-    PythonPrinter.hung = mount
+    self.hung = mount
     return mount.caption("w")
 
 
-def captions(self, prefixes: list[str]) -> list[Caption]:
+def captions(self, prefixes: Sequence[str]) -> list[Caption]:
     return [self.titler(prefix) for prefix in prefixes]
 
 
@@ -908,7 +908,7 @@ def plaque_of(self, prefix: str) -> Plaque:
     return PlaqueCaptioned(self.titler(prefix))
 
 
-def boards(self, prefixes: list[str]) -> dict[str, Caption]:
+def boards(self, prefixes: Sequence[str]) -> dict[str, Caption]:
     return {prefix: self.titler(prefix) for prefix in prefixes}
 ```
 
@@ -970,7 +970,7 @@ interface Gallery +cpp {
 
 ```python
 pacing = await gallery.pacing(2)
-Check.require(pacing(1, 3) and not pacing(2, 3), "The pace stops at the total")
+print(pacing(1, 3))
 ```
 
 🐍 **Python · Complete With a Progress Callback**
@@ -1132,6 +1132,7 @@ interface Retoucher +python {
 🐍 **Python · Pass a Weak Darkroom Inside a Record**
 
 ```python
+backup = Darkroom.weaken(keeper)
 sighted = keeper.resight(Sighting("door", weak, backup))
 locked = sighted.target.lock()
 ```
@@ -1174,11 +1175,11 @@ if isinstance(occupant, Success):
 🐍 **Python · Receive and Return Lists and Results of Weak References**
 
 ```python
-def line(self, rooms: list[PolyGlueWeakRef[Darkroom]]) -> list[PolyGlueWeakRef[Darkroom]]:
+def line(self, rooms: Sequence[PolyGlueWeakRef[Darkroom]]) -> list[PolyGlueWeakRef[Darkroom]]:
     return list(reversed(rooms))
 
 
-def first(self, rooms: list[PolyGlueWeakRef[Darkroom]]) -> Success[PolyGlueWeakRef[Darkroom]] | Failure[str]:
+def first(self, rooms: Sequence[PolyGlueWeakRef[Darkroom]]) -> Success[PolyGlueWeakRef[Darkroom]] | Failure[str]:
     return Success(rooms[0]) if rooms else Failure("nobody")
 ```
 

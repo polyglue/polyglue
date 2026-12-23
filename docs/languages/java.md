@@ -444,7 +444,7 @@ A Java implementation of an async operation returns a future, and C++ waits for 
 ```java
 @Override
 public CompletableFuture<Instant> later(Duration by) {
-    return CompletableFuture.supplyAsync(() -> NOW.plus(by));
+    return CompletableFuture.supplyAsync(() -> Instant.now().plus(by));
 }
 ```
 
@@ -654,6 +654,8 @@ interface Sorter {
 ☕ **Java · Return and Keep Label Lambdas Inside Values**
 
 ```java
+private Parcel wrapped;
+
 @Override
 public Parcel parcel(String prefix) {
     return new Parcel("java", text -> prefix + text, text -> text + "?");
@@ -783,7 +785,7 @@ interface Bank +cpp {
 
 ```java
 Progress pacing = bank.pacing(2).get(5, TimeUnit.SECONDS);
-check(pacing.invoke(1, 3) && !pacing.invoke(2, 3), "The pace stops at the total");
+System.out.println(pacing.invoke(1, 3));
 ```
 
 ☕ **Java · Complete With a Progress Callback**
@@ -826,6 +828,8 @@ interface Clerk +java {
 ☕ **Java · Broadcast to Notifiers and Order Branches**
 
 ```java
+Notifier email = new JavaNotifier();
+Notifier sms = new JavaNotifier();
 int delivered = ledger.broadcast(List.of(email, sms), "all");
 List<Ledger> branches = ledger.branches(List.of("north", "south"));
 Roster roster = ledgers -> List.of(ledgers.get(1), ledgers.get(0));
@@ -1064,6 +1068,8 @@ Darkroom locked = keeper.recall().lock();
 ☕ **Java · Receive and Return a Weak Darkroom in an Implementation**
 
 ```java
+private PolyGlueWeakRef<Darkroom> storedNoticed;
+
 @Override
 public PolyGlueWeakRef<Darkroom> notice(PolyGlueWeakRef<Darkroom> room) {
     storedNoticed = room;
@@ -1097,6 +1103,7 @@ interface Retoucher +java {
 ☕ **Java · Pass a Weak Darkroom Inside a Record**
 
 ```java
+PolyGlueWeakRef<Darkroom> backup = Darkroom.weaken(keeper);
 Sighting sighted = keeper.resight(new Sighting("door", weak, backup));
 Darkroom locked = sighted.target().lock();
 ```
@@ -1196,7 +1203,7 @@ interface Retoucher +java {
 ```java
 @Override
 public CompletableFuture<Crowd> regroupLater(PolyGlueWeakRef<Darkroom> lead, Crowd crowd) {
-    return CompletableFuture.supplyAsync(() -> new Crowd(line(crowd.members()), crowd.rooms(), PolyGlueResult.success(lead)));
+    return CompletableFuture.supplyAsync(() -> new Crowd(List.copyOf(crowd.members()), crowd.rooms(), PolyGlueResult.success(lead)));
 }
 ```
 

@@ -638,7 +638,8 @@ interface Walker +js {
 🟨 **TypeScript · Regroup a Pack and Gather One in JavaScript**
 
 ```ts
-const regrouped: Pack = keeper.regroup(new Pack([local, rex], { ok: false, error: Refusal.Closed }));
+const local: Dog = { name: () => "Bo", legs: () => 4, bark: () => "yip" };
+const regrouped: Pack = keeper.regroup(new Pack([local], { ok: false, error: Refusal.Closed }));
 const walker: Walker = { gather: (pack) => new Pack([local, ...pack.dogs], { ok: true, value: pack.dogs.slice().reverse() }, { spare: pack.dogs }) };
 ```
 
@@ -863,6 +864,11 @@ An `async` operation returns a `Promise`. A C++ implementation can finish it rig
 📄 **IDL · Describe a Post Office With Async Work**
 
 ```idl
+record Parcel {
+    name: string;
+    size: int32;
+}
+
 interface PostOffice +cpp {
     async twice(value: int64): int64;
     async refuse(): void;
@@ -952,14 +958,14 @@ interface Lab +js {
 🟨 **TypeScript · Greet Two Visits**
 
 ```ts
-const last = await postOffice.greet([new Visit(ana, "a"), new Visit(bia, "b")]);
+const customer: Customer = { watch: () => 1, hold: () => {} };
+const last = await postOffice.greet([new Visit(customer, "a"), new Visit(customer, "b")]);
 ```
 
 🟨 **TypeScript · Welcome a Visit With a Promise**
 
 ```ts
 const lab: Lab = {
-    develop: async (photo) => photo,
     welcome: async (visit) => [visit.customer],
 };
 ```

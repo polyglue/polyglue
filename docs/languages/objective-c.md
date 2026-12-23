@@ -686,6 +686,7 @@ interface Timeline +cpp {
 🅾️ **Objective-C · Review a Verdict and Settle It**
 
 ```objc
+TimelinePoint *corner = [[TimelinePoint alloc] initWithX:3 y:4];
 NSArray<TimelineInt32MoodResult *> *history = @[[TimelineInt32MoodResult successWithValue:1], [TimelineInt32MoodResult failureWithError:TimelineMoodBusy]];
 TimelineVerdict *verdict = [[TimelineVerdict alloc] initWithPoints:[TimelineInt32MoodResult successWithValue:4] note:[TimelineStringPointResult failureWithError:corner] history:history pending:nil];
 TimelineVerdict *reviewed = [timeline review:verdict error:&error];
@@ -890,6 +891,8 @@ interface Retoucher +objc {
 🅾️ **Objective-C · Seat Two Hosts**
 
 ```objc
+TimelineHost *ana = [timeline invite:@"Ana" error:&error];
+TimelineHost *rui = [timeline invite:@"Rui" error:&error];
 NSArray<TimelinePass *> *passes = @[[[TimelinePass alloc] initWithHost:ana seat:1], [[TimelinePass alloc] initWithHost:rui seat:2]];
 [timeline seat:passes completion:^(TimelinePass *_Nullable pass, NSError *_Nullable seatError) {
     // pass is the last pass, or nil when seatError is set.
@@ -1149,6 +1152,12 @@ interface Taster {
 🅾️ **Objective-C · Return and Keep Transform Blocks Inside Values**
 
 ```objc
+static TasksTransform prefixed(NSString *prefix) {
+    return ^NSString *_Nullable(NSString *text, NSError **failure) {
+      return [prefix stringByAppendingString:text];
+    };
+}
+
 - (nullable TasksTray *)tray:(NSString *)prefix error:(NSError *_Nullable *_Nullable)error {
     TasksTransform spare = ^NSString *_Nullable(NSString *text, NSError **failure) {
       return [text stringByAppendingString:@"?"];
@@ -1169,6 +1178,9 @@ interface Taster {
 🅾️ **Objective-C · Pass a Tray and Call the Callbacks a Value Holds**
 
 ```objc
+TasksTransform shout = ^NSString *_Nullable(NSString *text, NSError **failure) {
+  return [text stringByAppendingString:@"!"];
+};
 NSString *loaded = [bakery load:[[TasksTray alloc] initWithName:@"objc" transform:shout spare:nil] error:&error];
 TasksTray *tray = [bakery tray:@"#" error:&error];
 NSString *named = tray.transform(@"x", &error);

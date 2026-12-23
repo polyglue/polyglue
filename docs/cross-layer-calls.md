@@ -511,11 +511,18 @@ A new .NET project already imports `System.Net.Http`, which has an `HttpClient` 
 
 ### 🟦 C++ calls whichever logger is set
 
-`report` belongs to the same `NetworkCore` class that starts the core.
+The header `polyglue/service-registry.hpp` has the C++ `ServiceRegistry`, so include it wherever you use a slot.
 
 🟦 **C++ · Call the Logger**
 
 ```cpp
+#include <polyglue/service-registry.hpp>
+#include <string>
+
+#include "network.hpp"
+
+using app::network::Logger;
+
 class NetworkCore {
    public:
     // C++ calls whichever Logger is in the slot, in whatever language it is written.

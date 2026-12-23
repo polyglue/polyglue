@@ -413,6 +413,7 @@ interface Walker +kotlin {
 🤖 **Kotlin · Regroup a Pack in C++ and Gather One in Kotlin**
 
 ```kotlin
+val dogs = listOf<Dog>(KotlinPup(), KotlinPup())
 val regrouped = shelter.regroup(Pack(dogs, null, PolyGlueResult.Failure(Refusal.CLOSED)))
 
 override fun gather(pack: Pack): Pack = Pack(listOf<Dog>(KotlinPup()) + pack.dogs, pack.dogs, PolyGlueResult.Success(pack.dogs.reversed()))
@@ -558,6 +559,8 @@ interface Groomer +kotlin {
 🤖 **Kotlin · Leash Two Dogs in a Coroutine**
 
 ```kotlin
+val rex = KotlinDog("rex")
+val ace = KotlinDog("ace")
 val last = clinic.leash(listOf(Collar(rex, "red"), Collar(ace, "blue")))
 ```
 
@@ -697,6 +700,8 @@ When your Kotlin implementation receives a callback, it gets a function that cal
 🤖 **Kotlin · Keep a Progress Function for Later**
 
 ```kotlin
+private var held: Progress? = null
+
 override fun hold(progress: Progress) {
     held = progress
 }
@@ -851,6 +856,8 @@ interface Groomer {
 🤖 **Kotlin · Return and Keep Lap Functions Inside Values**
 
 ```kotlin
+private var followed: Walk? = null
+
 override fun route(limit: Int): Walk = Walk("kotlin", { lap -> lap < limit }, { lap -> lap == 1 })
 
 override fun follow(walk: Walk): Boolean {
@@ -959,7 +966,7 @@ interface Clinic +cpp {
 
 ```kotlin
 val pacing = clinic.pacing(2)
-check(pacing(1) && !pacing(2))
+println(pacing(1))
 ```
 
 🤖 **Kotlin · Complete With a Lap Function**
@@ -1255,6 +1262,8 @@ val name = shelter.recall().lock()?.name()
 🤖 **Kotlin · Receive and Return a Weak Resident in an Implementation**
 
 ```kotlin
+private var noticed: PolyGlueWeakRef<Resident>? = null
+
 override fun notice(resident: PolyGlueWeakRef<Resident>): PolyGlueWeakRef<Resident> {
     noticed = resident
     return resident
@@ -1287,6 +1296,8 @@ interface Retoucher +kotlin {
 🤖 **Kotlin · Pass a Weak Resident Inside a Record**
 
 ```kotlin
+val spare = shelter.admit("bo", false)
+val backup = spare.toWeakRef()
 val sighted = shelter.resight(Sighting("door", weak, backup))
 val name = sighted.target.lock()?.name()
 ```

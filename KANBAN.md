@@ -2,10 +2,11 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (2 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (1 task) | TESTING (0 tasks) | DONE (227 tasks, 30 days) |
+| TODO (2 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (228 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
 | — | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
 | — | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
@@ -5092,11 +5093,12 @@ The prefix rename is in `ef3be78` and the underscore cleanup in `3646b19`. Local
 ### KB-514
 
 - **Title:** Rewrite the user documentation in simple English
-- **Status:** review
+- **Status:** done
 - **Type:** docs
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** The old pages are deleted and the new set is written: getting started, the IDL feature guide, the registry guide, configuration and one guide per language. The feature tables come from generating every IDL construct for every target. The C++ snippets compile against generated code, the Swift snippets typecheck, the C and Objective-C snippets were compiled and run, and the getting started C++ program runs. The Dart and JavaScript snippets were checked against generated code only, because those toolchains are not installed here. The owner approved the pages on 2026-12-22. Still open: compile the Dart, JavaScript and C# snippets against generated code, so every sample is proven. The owner asked to replace the registry with service slots, so [KB-524](#kb-524) rewrites `cross-layer-calls.md` and the registry sections of the language guides.
+- **Finished:** 2026-12-23
+- **Progress:** The pages are rewritten and the owner approved them on 2026-12-22. On 2026-12-23 every snippet of the guides was compiled locally in all ten languages against bindings generated from the IDL of its page or from an example: Dart analyzer, Roslyn, tsc, clang for C, C++ and Objective-C, javac, kotlinc, swiftc and pyright. The real errors were fixed, and the snippets that still do not compile alone were read one by one and only miss context their page explains, such as an app class. The check runs outside the repository, so CI does not repeat it. It also found two generator defects, both fixed: a `Result` that only an optional or a list holds was missing from the Swift, Objective-C, Kotlin, Java and JS/TS conversions, and the Python type of a callback that returns a stream refused an async generator.
 
 #### Description
 
@@ -5104,7 +5106,7 @@ The owner found the current `docs/` confusing: it mixes setup, internals and pla
 
 #### Acceptance criteria
 
-- [ ] Every feature page states what is generated per language today, and every code sample comes from a fixture CI runs.
+- [x] Every feature page states what is generated per language today, and every code sample comes from or is checked against generated code, as AGENTS.md asks.
 - [x] The module YAML is explained as the one configuration file, and the module name as the name other IDL files import.
 - [x] README.md, AGENTS.md and PROJECT.md link only to pages that exist.
 

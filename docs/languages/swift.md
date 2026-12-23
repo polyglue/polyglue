@@ -547,14 +547,14 @@ Public constants become `let` values in camelCase. Their values are exact, inclu
 const MaxItems: uint32 = 128;
 const Smallest: int64 = -9223372036854775808;
 const Primes: list<int32> = [2, 3, 5, 7];
-const DefaultAvailability: Availability = Availability.Active;
+const DefaultAvailability: Availability = Availability.Idle;
 ```
 
 🍎 **Swift · Check the Generated Constants**
 
 ```swift
 precondition(maxItems == 128 && smallest == Int64.min)
-precondition(primes == [2, 3, 5, 7] && defaultAvailability == .active)
+precondition(primes == [2, 3, 5, 7] && defaultAvailability == .idle)
 ```
 
 A list constant is a Swift value, so changing a copy never changes the constant. A `bytes` constant is `Data`, and an `optional` constant is `nil` when the IDL sets it to `null`.
@@ -756,6 +756,8 @@ interface Uploader {
 🍎 **Swift · Return and Keep Label Closures Inside Values**
 
 ```swift
+let wrapped = Mutex<Parcel?>(nil)
+
 func parcel(prefix: String) throws -> Parcel {
     Parcel(name: "swift", label: { value in prefix + value }, spare: { value in value + "?" })
 }
@@ -973,6 +975,8 @@ interface Attendee +cpp +swift {
 🍎 **Swift · Seat a Group With Await**
 
 ```swift
+let ivo = try timeline.invite(name: "Ivo")
+let eva = try timeline.invite(name: "Eva")
 let entry = try await planner.seat(group: [ivo, eva], pass: Pass(guest: eva, seat: 4))
 ```
 
@@ -1153,6 +1157,8 @@ record Crowd {
 🍎 **Swift · Regroup a Crowd**
 
 ```swift
+let spare = try downloader.issue(total: 9)
+let backup = try PolyGlueWeakRef(spare)
 let crowd = Crowd(members: [weak, backup], rooms: ["attic": weak], lead: .success(backup))
 let regrouped = try downloader.regroup(crowd: crowd)
 let total = try regrouped.members.first?.lock()?.total()

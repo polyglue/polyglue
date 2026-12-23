@@ -501,7 +501,7 @@ interface Store {
 const polyglue_bytes_view key = {(const uint8_t *)"apple", 5};
 demo_optional_int32_owned found = {0};
 
-if (demo_store_find(store, demo_optional_string_some(key), &found) == POLYGLUE_OK && found.present) {
+if (demo_store_find(store, demo_optional_string_some(key), &found, NULL) == POLYGLUE_OK && found.present) {
     printf("found %d\n", found.value);
 }
 
@@ -1645,7 +1645,7 @@ const MaxItems: int32 = 4;
 ```c
 names_account_owned account = {0};
 
-if (names_store_fetch(store, 9, &account) == POLYGLUE_OK) {
+if (names_store_fetch(store, 9, &account, NULL) == POLYGLUE_OK) {
     printf("%llu\n", (unsigned long long)account.accountId);
 }
 

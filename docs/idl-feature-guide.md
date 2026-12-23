@@ -2882,7 +2882,7 @@ class CppBatteryMonitor final : public shop::BatteryMonitor {
 };
 ```
 
-The monitor copies its listeners under the lock and calls them after it lets the lock go, so a listener can call the monitor back. `CppBatterySubscription` keeps its listener behind its own mutex, and its `cancel()` drops it, so a second cancel does nothing.
+The monitor copies its listeners under the lock and calls them after it lets the lock go, so a listener can call the monitor back. [`CppBatterySubscription`](../examples/subscriptions/cpp/cpp-battery-subscription.hpp) keeps its listener behind its own mutex, and its `cancel()` drops it, so a second cancel does nothing.
 
 ⚙️ **C · Listen and Subscribe**
 
@@ -3735,6 +3735,7 @@ let sum = try PhotoEditor.create().checksum(photo: Data([1, 2, 3]))
 🅾️ **Objective-C · Check a Photo**
 
 ```objc
+NSData *photoData = [NSData dataWithBytes:(const uint8_t[]){1, 2, 3} length:3];
 uint32_t sum = 0;
 [[ShopPhotoEditor createWithError:&error] checksum:photoData result:&sum error:&error];
 ```
