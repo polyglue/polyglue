@@ -250,7 +250,7 @@ def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_pat
     assert "get() = PolyGlueSnapshot.copy(`storedFile`)" in record
     optional = (directory / "polyglue-optionals.kt").read_text(encoding="utf-8")
     assert "0L -> null" in optional
-    assert "1L -> polyglue.support.kotlin.decodeBytes(bytes?.get(offset + 1))" in optional
+    assert "1L -> polyglue.support.kotlin.decodeBytes(polyglue.support.Values.slot(bytes, offset + 1))" in optional
     assert "else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)" in optional
     results = (directory / "polyglue-results.kt").read_text(encoding="utf-8")
     assert "polyglueWrite_demo_optional_int32(value.value, words, offset + 1)" in results

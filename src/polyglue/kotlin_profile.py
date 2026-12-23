@@ -564,18 +564,18 @@ class KotlinProfile:
             return f"kotlin.Float.fromBits({word}.toInt())" if native_type.float_width == 32 else f"kotlin.Double.fromBits({word})"
 
         if native_type.record_element is not None or native_type.set_key is not None:
-            return f"polyglueRead_{native_type.c_name}({references}?.get({offset}){handles})"
+            return f"polyglueRead_{native_type.c_name}(polyglue.support.Values.slot({references}, {offset}){handles})"
 
         if native_type.array_element is not None:
-            return f"polyglueRead_{native_type.c_name}({references}?.get({offset}))"
+            return f"polyglueRead_{native_type.c_name}(polyglue.support.Values.slot({references}, {offset}))"
 
         if native_type.list_element is not None:
             reader = "decodeTextList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "decodeByteList"
-            return f"polyglue.support.kotlin.{reader}({references}?.get({offset}))"
+            return f"polyglue.support.kotlin.{reader}(polyglue.support.Values.slot({references}, {offset}))"
 
         if native_type.value_kind:
             decoder = "decodeText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "decodeBytes"
-            return f"polyglue.support.kotlin.{decoder}({references}?.get({offset}))"
+            return f"polyglue.support.kotlin.{decoder}(polyglue.support.Values.slot({references}, {offset}))"
 
         if native_type.record:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
