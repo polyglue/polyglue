@@ -94,6 +94,8 @@ class DartCrossingTest {
         void runJobs() {
             while (auto* job = attachment.takeJob()) {
                 const auto status = attachment.invoke(job->key(), job->operation(), job->inputView(), job->inputValuesView(), job->output(), job->outputValues(), job->details());
+                // The waiting caller owns the job and destroys it once it is signalled.
+                attachment.retire(job);
                 attachment.discardPending();
                 job->waiter()->signal(status);
             }
