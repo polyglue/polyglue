@@ -179,7 +179,7 @@ Every template can also use these helpers:
 | `java/package.java.jinja` | `java` | Partial | The including template's variables |
 | `java/record.java.jinja` | `java` | One file per record | `members`, `profile`, `record` |
 | `java/streams.java.jinja` | `java` | One file per module with operations that return streams | `plan`, `profile` |
-| `java/variant.java.jinja` | `java` | One file per variant | `members`, `profile`, `record` |
+| `java/variant.java.jinja` | `java` | One file per variant | `members`, `nested`, `profile`, `record` |
 | `kotlin/alias.kt.jinja` | `kotlin` | One file per `specialize` name | `alias`, `profile` |
 | `kotlin/arrays.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/async-consumer.cpp.jinja` | `kotlin` | Partial | The including template's variables |
@@ -198,11 +198,12 @@ Every template can also use these helpers:
 | `kotlin/optionals.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/package.kt.jinja` | `kotlin` | Partial | The including template's variables |
 | `kotlin/record-lists.kt.jinja` | `kotlin` | One file per module with lists of records, references, optionals or inner lists | `plan`, `profile` |
-| `kotlin/record.kt.jinja` | `kotlin` | One file per record | `members`, `profile`, `record` |
+| `kotlin/record.kt.jinja` | `kotlin` | One file per record | `members`, `nested`, `profile`, `record` |
 | `kotlin/registry.kt.jinja` | `kotlin` | One file per interface | `interface`, `profile` |
 | `kotlin/results.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
+| `kotlin/snapshots.kt.jinja` | `kotlin` | Partial | The arguments of its macro |
 | `kotlin/streams.kt.jinja` | `kotlin` | One file per module that returns streams | `plan`, `profile` |
-| `kotlin/variant.kt.jinja` | `kotlin` | One file per variant | `members`, `profile`, `record` |
+| `kotlin/variant.kt.jinja` | `kotlin` | One file per variant | `members`, `nested`, `profile`, `record` |
 | `kotlin/weak.kt.jinja` | `kotlin` | One file per interface that a `WeakRef` names | `interface`, `profile` |
 | `native-async-provider.cpp.jinja` | `python`, `csharp` | Partial | The including template's variables |
 | `native-word-operations.cpp.jinja` | `dart`, `wasm`, `python`, `csharp` | Partial | The including template's variables |

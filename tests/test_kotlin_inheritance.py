@@ -25,14 +25,14 @@ def test_kotlin_interfaces_inherit_natively_and_reach_every_inherited_operation(
     assert "public interface Dog : Animal, polyglue.support.PolyGlueInherited {" in dog and "fun `legs`" not in dog
     assert "override fun polyglueProvide(binding: polyglue.support.PolyGlueBinding): kotlin.Unit = DogBinding.provide(this, binding)" in dog
     assert "public fun cast(value: Named): Dog? = DogBinding.cast(value)" in dog
-    assert "internal class Proxy(private val storedOwner: polyglue.support.PolyGlueProvider) : Dog, polyglue.support.PolyGlueReference {" in binding
+    assert "internal class PolyGlueProxy(private val storedOwner: polyglue.support.PolyGlueProvider) : Dog, polyglue.support.PolyGlueReference {" in binding
     assert "override fun `legs`(): kotlin.Int {" in binding and "override fun `name`(): kotlin.String {" in binding
     assert "nativeInvoke(storedOwner.borrow(), 2, polyglueInput" in binding
     assert "if (status == polyglue.support.PolyGlueStatus.IncompatibleContract.code) {" in binding
 
     # A base binding hands a Kotlin object to the most derived interface it implements, so its provider advertises every view.
     assert "if (value !is polyglue.support.PolyGlueInherited) {\n            return bind(value, context)\n        }" in named and "val provider = provide(value, polyglue.support.kotlin.ServiceRegistry.host)" in named
-    assert "if (value is polyglue.support.PolyGlueReference) {\n            return polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0).transfer()" in named
+    assert "if (value is polyglue.support.PolyGlueReference) {\n            return polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0)" in named
 
     # The provider table embeds each base table, and the inherited operations use their own indices after the declared ones.
     assert "{ {::polyglue::abi::abiVersion, sizeof(zoo_animal_table)}, { {::polyglue::abi::abiVersion, sizeof(zoo_named_table)}, provideZooDogZooNamedName, }, provideZooDogZooAnimalLegs, }," in glue

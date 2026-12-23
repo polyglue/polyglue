@@ -1,23 +1,26 @@
+{% import "kotlin/snapshots.kt.jinja" as snapshots %}
 {% include "kotlin/package.kt.jinja" %}
 
 {% set variant = record %}
+{% set snapshotted = namespace(present=false) %}
+{% for case in variant.fields if profile.captured(profile.case_fields(case)) %}
+{% set snapshotted.present = true %}
+{% endfor %}
+{% if snapshotted.present %}
+import polyglue.support.kotlin.ValueSnapshot as PolyGlueSnapshot
+
+{% endif %}
 {{ notes.doc(variant.type.c_name) }}{{ notes.deprecated(variant.type.c_name) }}public sealed class {{ variant.type.cpp_name }} {
 {% for case in variant.fields %}
-{% set payload = case.type.optional_payload or case.type %}
+{% set fields = profile.case_fields(case) %}
+{% set captured = profile.captured(fields) %}
 {% if case.type.c_name == "void" %}
     public data object `{{ case.cpp_name }}` : {{ variant.type.cpp_name }}()
-{% elif payload.external not in profile.adapters and (payload.value_kind == "POLYGLUE_VALUE_BYTES" or (payload.array_element and payload.identity[0] != "list")) %}
-    public class `{{ case.cpp_name }}`(value: {{ profile.type(case.type) }}) : {{ variant.type.cpp_name }}() {
-        private val polyglueBytes = value{{ "?" if case.type.optional_payload }}.copyOf()
-        public val value: {{ profile.type(case.type) }}
-            get() = polyglueBytes{{ "?" if case.type.optional_payload }}.copyOf()
-
-        override fun equals(other: kotlin.Any?): kotlin.Boolean = other is `{{ case.cpp_name }}` && polyglueBytes.contentEquals(other.polyglueBytes)
-
-        override fun hashCode(): kotlin.Int = polyglueBytes.contentHashCode()
-    }
+{% elif captured %}
+    public class `{{ case.cpp_name }}`(value: {{ nested.type(case.type) }}) : {{ variant.type.cpp_name }}() {
+{{ snapshots.members(case.cpp_name, fields, captured, profile, nested, "        ", case.cpp_name) }}    }
 {% else %}
-    public data class `{{ case.cpp_name }}`(val value: {{ profile.type(case.type) }}) : {{ variant.type.cpp_name }}()
+    public data class `{{ case.cpp_name }}`(val value: {{ nested.type(case.type) }}) : {{ variant.type.cpp_name }}()
 {% endif %}
 {% if not loop.last %}
 
@@ -25,20 +28,20 @@
 {% endfor %}
 }
 
-internal fun polyglueRead{{ variant.type.cpp_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if profile.layout.byte_slots(variant.type) %}, references: kotlin.Array<kotlin.ByteArray?>?{% endif %}{% if variant.type.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}): {{ variant.type.cpp_name }} {
+internal fun polyglueRead{{ variant.type.cpp_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if profile.layout.byte_slots(variant.type) %}, references: kotlin.Array<kotlin.ByteArray?>?{% endif %}{% if profile.exchanges(variant.type) %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}): {{ variant.type.cpp_name }} {
     return when (words[offset]) {
 {% for case in variant.fields %}
 {% if case.type.c_name == "void" %}
         {{ loop.index0 }}L -> {{ variant.type.cpp_name }}.`{{ case.cpp_name }}`
 {% else %}
-        {{ loop.index0 }}L -> {{ variant.type.cpp_name }}.`{{ case.cpp_name }}`({{ profile.decode(case.type, "words", "offset + 1", "references") }})
+        {{ loop.index0 }}L -> {{ variant.type.cpp_name }}.`{{ case.cpp_name }}`({{ profile.decode_field(case.type, "words", "offset + 1", "references") }})
 {% endif %}
 {% endfor %}
         else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)
     }
 }
 
-internal fun polyglueWrite{{ variant.type.cpp_name }}(value: {{ variant.type.cpp_name }}, words: kotlin.LongArray, offset: kotlin.Int{% if profile.layout.byte_slots(variant.type) %}, references: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.needs_failure_status(variant.type) %}, failure: kotlin.Int{% endif %}{% if variant.type.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}) {
+internal fun polyglueWrite{{ variant.type.cpp_name }}(value: {{ variant.type.cpp_name }}, words: kotlin.LongArray, offset: kotlin.Int{% if profile.layout.byte_slots(variant.type) %}, references: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.needs_failure_status(variant.type) %}, failure: kotlin.Int{% endif %}{% if profile.exchanges(variant.type) %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}) {
     when (value) {
 {% for case in variant.fields %}
 {% if case.type.c_name == "void" %}
@@ -46,9 +49,18 @@ internal fun polyglueWrite{{ variant.type.cpp_name }}(value: {{ variant.type.cpp
 {% else %}
         is {{ variant.type.cpp_name }}.`{{ case.cpp_name }}` -> {
             words[offset] = {{ loop.index0 }}L
-            {{ profile.encode(case.type, "value.value", "words", "offset + 1", "references", "failure") }}
+            {{ profile.encode_field(case.type, "value.value", "words", "offset + 1", "references", "failure") }}
         }
 {% endif %}
 {% endfor %}
     }
 }
+{% if profile.exchanges(variant.type) %}
+
+// The exchange takes every owner token of the value before any of it is decoded.
+internal fun polyglueExpect{{ variant.type.cpp_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if profile.layout.byte_slots(variant.type) %}, references: kotlin.Array<kotlin.ByteArray?>?{% endif %}, polyglueExchange: polyglue.support.PolyGlueExchange) {
+{% for case in variant.fields if profile.exchanges(case.type) %}
+    {{ profile.expect_case(variant.fields.index(case), case.type, "words", "offset", "references") }}
+{% endfor %}
+}
+{% endif %}

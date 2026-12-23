@@ -9,7 +9,7 @@
 public val {{ constant.cpp_name }}: {{ profile.type(constant.type) }}
     get() = {{ value }}
 {% elif constant.type.identity[0] == "list" %}
-public val {{ constant.cpp_name }}: {{ profile.type(constant.type) }} = java.util.Collections.unmodifiableList({{ value }})
+public val {{ constant.cpp_name }}: {{ profile.type(constant.type) }} = polyglue.support.kotlin.ValueSnapshot.copy({{ value }})
 {% else %}
 public val {{ constant.cpp_name }}: {{ profile.type(constant.type) }} = {{ value }}
 {% endif %}

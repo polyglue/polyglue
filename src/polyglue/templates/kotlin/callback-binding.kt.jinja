@@ -42,7 +42,7 @@ internal object {{ profile.binding(interface) }} {
 
     // Lends a closure for one native call. A proxy lends its own reference, which the exchange holds until the call returns, and a Kotlin closure gets a provider that the exchange releases after the call, which native code may retain.
     internal fun lend(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray {
-        if (value is Proxy) {
+        if (value is PolyGlueProxy) {
             exchange.held().add(value.polyglueOwner())
             return value.polyglueOwner().borrow()
         }
@@ -53,30 +53,26 @@ internal object {{ profile.binding(interface) }} {
     }
 
     // Gives native code an owner token for a returned closure. A proxy retains a new reference, and a Kotlin closure becomes a new provider.
-    internal fun transfer(value: {{ interface.cpp_name }}): kotlin.LongArray {
-        if (value is Proxy) {
-            return polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0).transfer()
-        }
+    internal fun transfer(value: {{ interface.cpp_name }}): kotlin.LongArray = provide(value).transfer()
 
-        return bind(value, polyglue.support.kotlin.ServiceRegistry.host).transfer()
-    }
+    private fun provide(value: {{ interface.cpp_name }}): polyglue.support.PolyGlueProvider = if (value is PolyGlueProxy) polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0) else bind(value, polyglue.support.kotlin.ServiceRegistry.host)
 
     // A returned callback is an owner token that the caller adopts.
-    internal fun adopt(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.adopt(words, offset))
+    internal fun adopt(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = PolyGlueProxy(polyglue.support.PolyGlueProvider.adopt(words, offset))
 
     // A scoped or one-shot callback is a lease that ends with the native call, so the closure borrows it and a later call fails.
-    internal fun lease(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.lease(words, offset))
+    internal fun lease(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = PolyGlueProxy(polyglue.support.PolyGlueProvider.lease(words, offset))
 
     // A retained callback keeps its reference until the collector frees the closure.
-    internal fun retain(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.retain(words, offset))
+    internal fun retain(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = PolyGlueProxy(polyglue.support.PolyGlueProvider.retain(words, offset))
 
     // A callback inside a value follows the exchange: a caller adopts the owner token of a result, and an implementation retains one lent for the call.
-    internal fun read(words: kotlin.LongArray, offset: kotlin.Int, exchange: polyglue.support.PolyGlueExchange): {{ interface.cpp_name }} = if (exchange.isImplementation) retain(words, offset) else adopt(words, offset)
+    internal fun read(words: kotlin.LongArray, offset: kotlin.Int, exchange: polyglue.support.PolyGlueExchange): {{ interface.cpp_name }} = if (exchange.isImplementation) retain(words, offset) else PolyGlueProxy(polyglue.support.PolyGlueProvider.adopt(words, offset, exchange))
 
     // A callback inside a value follows the exchange: a caller lends it for the call, and an implementation transfers an owner token for its result.
-    internal fun write(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray = if (exchange.isImplementation) transfer(value) else lend(value, exchange)
+    internal fun write(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray = if (exchange.isImplementation) provide(value).transfer(exchange) else lend(value, exchange)
 
-    internal class Proxy(private val storedOwner: polyglue.support.PolyGlueProvider) : {{ interface.cpp_name }}, polyglue.support.PolyGlueReference {
+    internal class PolyGlueProxy(private val storedOwner: polyglue.support.PolyGlueProvider) : {{ interface.cpp_name }}, polyglue.support.PolyGlueReference {
         override fun polyglueOwner(): polyglue.support.PolyGlueProvider = storedOwner
 
         override fun invoke({% for arg in invoke.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if not returns else profile.type(invoke.result) }} {

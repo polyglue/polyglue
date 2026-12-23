@@ -41,7 +41,7 @@ public interface {{ interface.cpp_name }}{% if base %} extends {{ profile.interf
 
 
     /** Binds this implementation as {{ interface.cpp_name }} when it crosses as a base interface. Generated code calls it, and a more derived interface replaces it. */
-    @Override
+    @java.lang.Override
     default void polyglueProvide(polyglue.support.PolyGlueBinding binding) {
         {{ profile.binding(interface) }}.provide(this, binding);
     }

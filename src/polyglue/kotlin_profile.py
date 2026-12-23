@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from copy import copy
 from dataclasses import replace
 
 from jinja2 import Environment
@@ -19,8 +20,8 @@ from polyglue.source_span import SourceSpan
 
 SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
 SIGNED_TYPES = {"int8_t", "int16_t", "int32_t", "int64_t"}
-# Generated files refer to support types by their qualified names, so a user type may reuse a support name. The list file still imports the error type.
-RESERVED_TYPES = {"PolyGlueRuntimeError"}
+# Generated files refer to support types by their qualified names, so a user type may reuse a support name. The list file still imports the error type, a record imports its snapshot helper under a name no property can hide, and each binding nests its proxy.
+RESERVED_TYPES = {"PolyGlueProxy", "PolyGlueRuntimeError", "PolyGlueSnapshot"}
 RESERVED_MEMBERS = {"clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "release", "toString", "wait"}
 MAX_JVM_PARAMETER_SLOTS = 240
 # How a Kotlin binding reads a callback by its lifetime, while scoped and one-shot callbacks are leases.
@@ -32,6 +33,10 @@ TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.t
 class KotlinProfile:
     # The JVM language whose implementations the shared JNI glue binds.
     language = "kotlin"
+    # The packages every generated file names.
+    language_roots = frozenset({"java", "kotlin", "kotlinx", "polyglue"})
+    # Whether type names carry the package of this module as well.
+    nesting = False
 
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: "Mapping[tuple[str, ...], KotlinProfile] | None" = None, header: str | None = None, models: "KotlinProfile | None" = None) -> None:
         plan = InstanceNaming.plan(plan, self.instance_names())
@@ -81,6 +86,11 @@ class KotlinProfile:
                     raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin operation conflicts with a JVM object member or release: {operation.cpp_name}", span)
 
                 self.validate_parameters(operation.arguments, span)
+
+            # A static operation has no instance to release, so only the members of every JVM object can clash with it.
+            for operation in interface.statics:
+                if operation.cpp_name in RESERVED_MEMBERS - {"release"}:
+                    raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin operation conflicts with a JVM object member: {operation.cpp_name}", span)
 
         for interface in plan.interfaces:
             self.check_erasure(interface.cpp_name, (*interface.operations, *(operation for ancestor in interface.ancestors for operation in ancestor.operations)), span)
@@ -136,7 +146,7 @@ class KotlinProfile:
 
         for record in plan.records if owned else ():
             template = environment.get_template("kotlin/variant.kt.jinja") if record.type.variant else record_template
-            files[f"{directory}/{record.type.cpp_name}.kt"] = template.render(record=record, profile=self, members=members).encode("utf-8")
+            files[f"{directory}/{record.type.cpp_name}.kt"] = template.render(record=record, profile=self, nested=self.nested(), members=members).encode("utf-8")
 
         if composites.optionals:
             template = environment.get_template("kotlin/optionals.kt.jinja")
@@ -165,11 +175,11 @@ class KotlinProfile:
         for interface in plan.interfaces:
             if interface.callback:
                 files[f"{directory}/{interface.cpp_name}.kt"] = environment.get_template("kotlin/callback.kt.jinja").render(interface=interface, profile=self).encode("utf-8")
-                files[f"{directory}/{self.binding(interface)}.kt"] = environment.get_template("kotlin/callback-binding.kt.jinja").render(interface=interface, profile=self).encode("utf-8")
+                files[f"{directory}/{self.binding(interface)}.kt"] = environment.get_template("kotlin/callback-binding.kt.jinja").render(interface=self.shielded(interface), profile=self).encode("utf-8")
                 continue
 
             files[f"{directory}/{interface.cpp_name}.kt"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
-            files[f"{directory}/{self.binding(interface)}.kt"] = binding_template.render(interface=interface, profile=self).encode("utf-8")
+            files[f"{directory}/{self.binding(interface)}.kt"] = binding_template.render(interface=self.shielded(interface), profile=self).encode("utf-8")
 
             # A pure static interface has no service slot, so it gets no registry functions.
             if not interface.pure_static:
@@ -191,6 +201,35 @@ class KotlinProfile:
         module = native_type.identity[:-1]
         return None if module == self.module else self.imports.get(module)
 
+    # The first part of every package that generated expressions name. A parameter with the same name would hide the package.
+    def package_roots(self) -> set[str]:
+        packages = [profile.package for profile in self.imports.values()] + [name for adapter in self.adapters.values() for name in (adapter.type, adapter.adapter.type)]
+
+        # Kotlin names the Java models of its own module with their package.
+        if self.models is not None:
+            packages.append(self.models.package)
+
+        return self.language_roots | {package.split(".")[0] for package in packages}
+
+    # The parameters as the generated code around them names them, where one that would hide a package gets a private name.
+    def shielded_fields(self, fields: tuple[NativeField, ...]) -> tuple[NativeField, ...]:
+        roots = self.package_roots()
+        return tuple(replace(field, cpp_name=f"polyglue{field.cpp_name[:1].upper()}{field.cpp_name[1:]}") if field.cpp_name in roots else field for field in fields)
+
+    # An interface as its binding implements it. The public declaration keeps the names of its parameters.
+    def shielded(self, interface: NativeInterface) -> NativeInterface:
+        def operations(items: tuple[NativeOperation, ...]) -> tuple[NativeOperation, ...]:
+            return tuple(replace(operation, arguments=self.shielded_fields(operation.arguments)) for operation in items)
+
+        ancestors = tuple(replace(ancestor, operations=operations(ancestor.operations)) for ancestor in interface.ancestors)
+        return replace(interface, operations=operations(interface.operations), statics=operations(interface.statics), ancestors=ancestors)
+
+    # The default of a record field. A property named kotlin hides the package in the defaults of the class, which then use the names every file imports.
+    @staticmethod
+    def default(field: NativeField, fields: tuple[NativeField, ...], members: dict[tuple[str, int], str]) -> str:
+        value = kotlin_default(field, members)
+        return value.replace("kotlin.collections.", "").replace("kotlin.", "") if any(item.cpp_name == "kotlin" for item in fields) else value
+
     # The bases another module declares, whose inherited operations a derived proxy of this module calls through this module's glue.
     def foreign_ancestors(self, plan: NativePlan) -> list[NativeInterface]:
         found = {ancestor.c_name: ancestor for interface in plan.interfaces for ancestor in interface.ancestors if tuple(ancestor.identity.split("."))[:-1] != self.module}
@@ -202,13 +241,14 @@ class KotlinProfile:
         return interface.cpp_name if owner is None or owner.module == self.module else f"{owner.package_declaration}.{interface.cpp_name}"
 
     def qualified(self, native_type: NativeType, name: str) -> str:
-        owner = self.owner(native_type)
+        owner = self.owner(native_type) or (self if self.nesting else None)
         return name if owner is None else f"{owner.package_declaration}.{name}"
 
+    # Whether any declaration of the module names a java.time type, at any depth of its value.
     @staticmethod
     def uses_time(plan: NativePlan) -> bool:
         def temporal(native_type: NativeType) -> bool:
-            inner = [native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, *native_type.result_arguments]
+            inner = [native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.map_value, native_type.stream_element, *native_type.result_arguments]
             return bool(native_type.temporal) or any(item is not None and temporal(item) for item in inner)
 
         fields = [field.type for record in plan.records for field in record.fields]
@@ -277,6 +317,57 @@ class KotlinProfile:
     @staticmethod
     def uses_words(parts: tuple[NativeType, ...]) -> bool:
         return any(not (part.value_kind or part.array_element is not None or part.list_element is not None or part.set_key is not None or part.record_element is not None) for part in parts)
+
+    # The app's own type of an adapted external type copies and compares itself, whatever its representation holds.
+    def cloned(self, payload: NativeType) -> bool:
+        return payload.external not in self.adapters and (payload.value_kind == "POLYGLUE_VALUE_BYTES" or (payload.array_element is not None and payload.identity[0] == "array"))
+
+    def listed(self, payload: NativeType) -> bool:
+        return payload.external not in self.adapters and (payload.list_element is not None or payload.record_element is not None or payload.set_key is not None or (payload.array_element is not None and payload.identity[0] == "list"))
+
+    # Whether a value holds an array that a caller could change, so an accessor returns a copy of it.
+    def mutable(self, native_type: NativeType) -> bool:
+        payload = native_type.optional_payload or native_type
+
+        if payload.external in self.adapters:
+            return False
+
+        if self.cloned(payload) or payload.value_kind == "POLYGLUE_LIST_BYTES":
+            return True
+
+        return any(self.mutable(part) for part in (payload.record_element, payload.map_value) if part is not None)
+
+    # The fields of a record or variant case that hold a container or an array, which a generated class snapshots. A class without one is a data class.
+    def captured(self, fields: tuple[NativeField, ...]) -> list[NativeField]:
+        return [field for field in fields if self.cloned(field.type.optional_payload or field.type) or self.listed(field.type.optional_payload or field.type)]
+
+    # The payload of a variant case as the one field of its class.
+    @staticmethod
+    def case_fields(case: NativeField) -> tuple[NativeField, ...]:
+        return (replace(case, cpp_name="value"),)
+
+    # What a snapshot class compares, hashes and prints: its own copy of a value a caller could change, and the public property of any other field.
+    def held_value(self, field: NativeField) -> str:
+        return f"`{self.stored(field.cpp_name)}`" if self.mutable(field.type) else f"`{field.cpp_name}`"
+
+    @staticmethod
+    def stored(name: str) -> str:
+        return "stored" + name[:1].upper() + name[1:]
+
+    # A floating point field compares its bits, so NaN equals itself and +0 differs from -0.
+    def bits(self, native_type: NativeType) -> str:
+        payload = native_type.optional_payload or native_type
+
+        if payload.external in self.adapters or not payload.float_width:
+            return ""
+
+        return "?.toBits()" if native_type.optional_payload is not None else ".toBits()"
+
+    # The profile that names types inside a variant, whose cases are nested classes that hide the types of the package with the same names.
+    def nested(self) -> "KotlinProfile":
+        nested = copy(self)
+        nested.nesting = True
+        return nested
 
     # The internal binding object of an interface is a private helper, so it takes the first free name instead of reserving one the module might use.
     @staticmethod
@@ -588,14 +679,89 @@ class KotlinProfile:
     # Locking a weak reference adopts the new owner token as the interface it names.
     def weak_opener(self, native_type: NativeType) -> str:
         assert native_type.weak_target is not None
-        return f"{{ owner -> {self.binding(native_type.weak_target)}.adopt(owner, 0) }}"
+        return f"{{ polyglueOwner -> {self.binding(native_type.weak_target)}.adopt(polyglueOwner, 0) }}"
 
     # A DataRef a JVM implementation returns hands its native caller a new reference, which the glue releases after the caller retains what it keeps.
     def hand_back(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
         if native_type.data_ref or native_type.weak_target is not None:
             return self.transfer_data(value, words, offset)
 
-        return self.encode(native_type, value, words, offset, references, failure, exchange)
+        encoded = self.encode(native_type, value, words, offset, references, failure, exchange)
+        return self.encode_scope(encoded, exchange) if self.expects(native_type) else encoded
+
+    # A result that holds references among other parts can fail after some of them were transferred, so its exchange releases those when the rest fails to encode.
+    @staticmethod
+    def encode_scope(encoded: str, exchange: str) -> str:
+        return f"{exchange}.encode {{ {encoded} }}"
+
+    # Whether a value holds owner tokens among other parts that can fail. A value that is one token itself has nothing left to fail once it crossed.
+    def expects(self, native_type: NativeType) -> bool:
+        return self.exchanges(native_type) and not native_type.owner_token
+
+    # Decodes a result a native call returned. Its exchange takes every owner token of a composite result before an adapter or a check can fail.
+    def take(self, native_type: NativeType, words: str, references: str) -> str:
+        decoded = self.decode(native_type, words, 0, references)
+        return self.adopt_scope(self.expect(native_type, words, "0", references), decoded) if self.expects(native_type) else decoded
+
+    @staticmethod
+    def adopt_scope(expected: str, decoded: str) -> str:
+        return f"polyglueExchange.adopt({{ {expected} }}, {{ {decoded} }})"
+
+    # The statements that make the exchange expect every owner token of a value, in the order its decoder reads them.
+    def expect(self, native_type: NativeType, words: str, offset: str, references: str, depth: int = 0) -> str:
+        native_type = replace(native_type, external=())
+
+        if native_type.data_ref:
+            return self.statement(f"polyglueExchange.expectData({words}, {offset})")
+
+        if native_type.weak_target is not None:
+            return self.statement(f"polyglueExchange.expectWeak({words}, {offset})")
+
+        if native_type.interface:
+            return self.statement(f"polyglueExchange.expectProvider({words}, {offset})")
+
+        branches = ((1, native_type.optional_payload),) if native_type.optional_payload is not None else tuple(enumerate(native_type.result_arguments))
+
+        if branches:
+            return self.separator.join(self.expect_case(tag, payload, words, offset, references, depth) for tag, payload in branches if payload is not None and self.exchanges(payload))
+
+        if native_type.record:
+            payload = f", {references}" if self.layout.byte_slots(native_type) else ""
+            return self.statement(f"{self.record_expectation(native_type)}({words}, {offset}{payload}, polyglueExchange)")
+
+        # A list holds one element per entry, and a map holds a key, which never owns anything, followed by its value.
+        element = native_type.record_element or native_type.map_value
+        assert element is not None
+        width = self.layout.width(element) if native_type.record_element is not None else self.layout.entry_width(native_type)
+        slots = [slot[0] for slot in self.layout.byte_slots(element)] if native_type.record_element is not None else self.layout.entry_slots(native_type)
+        start = 0 if native_type.map_value is None else self.layout.width(native_type.set_key)
+        element_words, element_bytes = f"polyglueWords{depth}", f"polyglueBytes{depth}"
+        expected = self.expect(element, element_words, str(start), element_bytes, depth + 1)
+        return self.statement(f"polyglueExchange.expectElements({references}, {offset}, {width}, {self.slot_array(slots)}, {self.element_scope(element_words, element_bytes, expected)})")
+
+    # The payload of an optional, a result or a variant case, whose tag word says whether it crossed.
+    def expect_case(self, tag: int, payload: NativeType, words: str, offset: str, references: str, depth: int = 0) -> str:
+        return f"if ({words}[{offset}] == {tag}L) {{ {self.expect(payload, words, f'{offset} + 1', references, depth)} }}"
+
+    # Kotlin separates the statements of one line, and Java ends each one.
+    separator = "; "
+
+    @staticmethod
+    def statement(call: str) -> str:
+        return call
+
+    @staticmethod
+    def slot_array(slots: list[int]) -> str:
+        return f"kotlin.intArrayOf({', '.join(str(slot) for slot in slots)})"
+
+    @staticmethod
+    def element_scope(words: str, references: str, expected: str) -> str:
+        used = [name if name in expected else "_" for name in (words, references)]
+        return f"{{ {', '.join(used)} -> {expected} }}"
+
+    # The function that expects the owner tokens of a record or variant, next to its reader and writer.
+    def record_expectation(self, native_type: NativeType) -> str:
+        return self.java_codec("expect", native_type) if self.java_model(native_type) else self.qualified(native_type, f"polyglueExpect{native_type.cpp_name}")
 
     @staticmethod
     def transfer_data(value: str, words: str, offset: str | int) -> str:

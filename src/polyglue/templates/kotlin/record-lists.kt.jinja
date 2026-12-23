@@ -26,7 +26,7 @@ internal fun polyglueWrite_{{ list.c_name }}(value: {{ profile.type(list) }}, fa
 }
 
 {% if handles %}
-// An element that fails to decode drops the references already adopted, and the collector releases them.
+// An element that fails to decode drops the references already adopted, which the collector releases, and the exchange releases the others.
 {% endif %}
 internal fun polyglueRead_{{ list.c_name }}(value: kotlin.ByteArray?{% if handles %}, exchange: polyglue.support.PolyGlueExchange{% endif %}): {{ profile.type(list) }} {
     val reader = RecordListReader(value, {{ width }}, {{ slot_array }})

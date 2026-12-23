@@ -12,17 +12,17 @@
 
         private {{ case.cpp_name }}() {}
 
-        @Override
-        public String toString() {
+        @java.lang.Override
+        public java.lang.String toString() {
             return "{{ variant.type.cpp_name }}.{{ case.cpp_name }}";
         }
     }
 {% else %}
 {% set stored = profile.stored("value") %}
 {{ notes.doc(variant.type.c_name ~ "." ~ case.c_name, "    ") }}    public static final class {{ case.cpp_name }} extends {{ variant.type.cpp_name }} {
-        private final {{ profile.type(case.type) }} {{ stored }};
+        private final {{ nested.type(case.type) }} {{ stored }};
 
-        public {{ case.cpp_name }}({{ profile.type(case.type) }} value) {
+        public {{ case.cpp_name }}({{ nested.type(case.type) }} value) {
 {% if profile.requires_value(case.type) %}
             {{ stored }} = {{ profile.copy(case.type, 'java.util.Objects.requireNonNull(value, "value")') }};
 {% else %}
@@ -30,22 +30,22 @@
 {% endif %}
         }
 
-        public {{ profile.type(case.type) }} value() {
+        public {{ nested.type(case.type) }} value() {
             return {{ profile.copy(case.type, stored) if profile.mutable(case.type) else stored }};
         }
 
-        @Override
-        public boolean equals(Object other) {
+        @java.lang.Override
+        public boolean equals(java.lang.Object other) {
             return other instanceof {{ case.cpp_name }} that && {{ profile.equality(case.type, stored, "that." ~ stored) }};
         }
 
-        @Override
+        @java.lang.Override
         public int hashCode() {
             return {{ loop.index }} + 31 * {{ profile.hash(case.type, stored) }};
         }
 
-        @Override
-        public String toString() {
+        @java.lang.Override
+        public java.lang.String toString() {
             return "{{ variant.type.cpp_name }}.{{ case.cpp_name }}(" + {{ profile.text(case.type, stored) }} + ")";
         }
     }

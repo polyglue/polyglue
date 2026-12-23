@@ -1,8 +1,25 @@
+#include <cstdint>
 #include <memory>
+#include <polyglue/async-completion.hpp>
+#include <vector>
 
 #include "geo.hpp"
 #include "memory-location-service.hpp"
+#include "planned-odometer.hpp"
 
 std::shared_ptr<geo::LocationService> geo::LocationService::create() {
     return LocationService::wrap(std::make_shared<app::maps::MemoryLocationService>());
+}
+
+std::vector<geo::Trip> geo::TripPlanner::plan(double meters) {
+    const app::maps::Distance length(meters);
+    return {Trip{length, std::make_shared<app::maps::PlannedOdometer>()}, Trip{length, std::make_shared<app::maps::PlannedOdometer>()}};
+}
+
+void geo::TripPlanner::start(double meters, polyglue::Completion<Trip> completion) {
+    (void)completion.complete(Trip{app::maps::Distance(meters), std::make_shared<app::maps::PlannedOdometer>()});
+}
+
+std::int32_t geo::TripPlanner::odometers() {
+    return app::maps::PlannedOdometer::alive();
 }

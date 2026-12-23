@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <polyglue/data-ref.hpp>
 #include <polyglue/service-registry.hpp>
@@ -7,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../jvm/live-objects.hpp"
 #include "cpp-shelter.hpp"
 
 std::shared_ptr<app::shelter::Shelter> app::shelter::Shelter::create() {
@@ -15,6 +17,10 @@ std::shared_ptr<app::shelter::Shelter> app::shelter::Shelter::create() {
 
 std::int32_t app::shelter::Shelter::alive() {
     return CppShelter::alive();
+}
+
+std::map<std::string, std::int64_t> app::shelter::Shelter::objects() {
+    return polyglue::example::LiveObjects::count();
 }
 
 std::int32_t app::shelter::Shelter::walking() {

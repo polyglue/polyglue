@@ -83,7 +83,7 @@ def test_kotlin_weak_references_borrow_retain_adopt_and_transfer_weak_tickets(tm
     glue = (tmp_path / "out/hub-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "polyglueExchange.held().add(`listener`)" in binding and "`listener`.borrow().copyInto(polyglueInput, 0)" in binding
-    assert "polyglue.support.PolyGlueWeakRef.adopt(polyglueResult, 0, { owner -> ListenerBinding.adopt(owner, 0) })" in binding
+    assert "polyglue.support.PolyGlueWeakRef.adopt(polyglueResult, 0, { polyglueOwner -> ListenerBinding.adopt(polyglueOwner, 0) })" in binding
     assert "polyglue.support.PolyGlueWeakRef.retained(" in binding and ".transfer().copyInto(" in binding
     assert "public fun Listener.toWeakRef(): polyglue.support.PolyGlueWeakRef<Listener>" in weak
     assert "polyglue_weak_release(nativeResult, nullptr);" in glue and "polyglue_weak_release(value, nullptr)" in glue
@@ -96,7 +96,7 @@ def test_java_weak_references_open_through_the_binding_and_weaken_statically(tmp
     binding = (tmp_path / "out/java/app/hub/HubBinding.java").read_text(encoding="utf-8")
     listener = (tmp_path / "out/java/app/hub/Listener.java").read_text(encoding="utf-8")
 
-    assert "polyglue.support.PolyGlueWeakRef.adopt(polyglueResult, 0, owner -> ListenerBinding.read(owner, 0, polyglue.support.PolyGlueExchange.caller()))" in binding
+    assert "polyglue.support.PolyGlueWeakRef.adopt(polyglueResult, 0, polyglueOwner -> ListenerBinding.read(polyglueOwner, 0, polyglue.support.PolyGlueExchange.caller()))" in binding
     assert "polyglue.support.Values.writeReference(polyglue.support.Values.require(listener).borrow(), polyglueInput, 0);" in binding
     assert "public static polyglue.support.PolyGlueWeakRef<Listener> weaken(Listener value) {" in listener
 

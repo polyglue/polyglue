@@ -10,11 +10,11 @@ val polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.argumen
 {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
 {% set declared = operation.arguments | selectattr("type.cancellation") | list %}
-return polyglue.support.kotlin.SuspendConsumer.await({{ context }}, {% if declared %}`{{ declared[0].cpp_name }}`{% else %}null{% endif %}, { {{ "polyglueResult" if operation.result.c_name != "void" else "_" }}, {{ "polyglueResultBytes" if profile.layout.byte_slots(operation.result) or operation.result.result_arguments else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }} }) { token, consumer ->
+return polyglue.support.kotlin.SuspendConsumer.await({{ context }}, {% if declared %}`{{ declared[0].cpp_name }}`{% else %}null{% endif %}, { {{ "polyglueResult" if operation.result.c_name != "void" else "_" }}, {{ "polyglueResultBytes" if profile.layout.byte_slots(operation.result) or operation.result.result_arguments else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.take(operation.result, "polyglueResult", "polyglueResultBytes") }} }) { token, consumer ->
     {{ start }}
 }
 {% endset %}
-{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list or profile.held(operation) %}
+{% if profile.exchanges(operation.result) or operation.arguments | selectattr("type.captures_providers") | list or profile.held(operation) %}
 // The runtime retains lent references and tokens when the operation starts, and the exchange holds the arguments and releases the providers lent for it once the result arrives.
 val polyglueExchange = polyglue.support.PolyGlueExchange.caller()
 
@@ -40,7 +40,7 @@ try {
 {% endfor %}
 polyglue.support.PolyGlueRuntimeError.check({{ invoke }})
 {% if operation.result.c_name != "void" %}
-return {{ profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}
+return {{ profile.take(operation.result, "polyglueResult", "polyglueResultBytes") }}
 {% endif %}
 {% endset %}
 val polyglueInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
@@ -84,31 +84,20 @@ internal object {{ profile.binding(interface) }} {
 {% for operation in sync_results if profile.layout.byte_slots(operation.result) %}
 {% set sync_bytes.present = true %}
 {% endfor %}
-{% set provided = namespace(present=false) %}
-{% for operation in profile.operations(interface) if profile.provides_values(operation) %}
-{% set provided.present = true %}
-{% endfor %}
-{% if provided.present %}
-        val polyglueProvided = polyglue.support.PolyGlueExchange.implementation()
-{% endif %}
         val callback = polyglue.support.PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes.present else "_" }}, {{ "output" if sync_results else "_" }}, {{ "outputBytes" if sync_bytes.present else "_" }}, {{ "completion, execution" if interface.has_async else "_, _" }}, failure ->
             try {
                 when (operation) {
 {% for operation in profile.operations(interface) %}
                     {{ loop.index0 }} -> {
+{% if profile.provides_values(operation) %}
+                        val polyglueProvided = polyglue.support.PolyGlueExchange.implementation()
+{% endif %}
 {% if operation.async_contract %}
                         val complete = completion ?: return@PolyGlueCallback 1
                         val execute = execution ?: return@PolyGlueCallback 1
                         val words = kotlin.LongArray({{ profile.layout.width(operation.result) }})
                         val bytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
-                        polyglue.support.kotlin.CoroutineProvider.dispatch(scope, execute, words, bytes, {
-{% if operation.result.c_name != "void" %}
-                            val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
-                            {{ profile.hand_back(operation.result, "value", "words", 0, "bytes", "2", "polyglueProvided") }}
-{% else %}
-                            provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
-{% endif %}
-                        }, { status, result, resultBytes -> nativeFinish({{ loop.index0 }}, complete, execute, status, result, resultBytes) })
+                        polyglue.support.kotlin.CoroutineProvider.dispatch(scope, execute, { provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %}) }, {% if operation.result.c_name == "void" %}{ }{% else %}{ value -> {{ profile.hand_back(operation.result, "value", "words", 0, "bytes", "2", "polyglueProvided") }} }{% endif %}) { status, details -> nativeFinish({{ loop.index0 }}, complete, execute, status, details, words, bytes) }
 {% else %}
 {% if operation.result.c_name != "void" %}
                         val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
@@ -173,25 +162,27 @@ internal object {{ profile.binding(interface) }} {
 {% if not interface.pure_static %}
 
     // Reads a reference as the exchange says: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
-    internal fun read(words: kotlin.LongArray, offset: kotlin.Int, exchange: polyglue.support.PolyGlueExchange): {{ interface.cpp_name }} = if (exchange.isImplementation) retain(words, offset) else adopt(words, offset)
+    internal fun read(words: kotlin.LongArray, offset: kotlin.Int, exchange: polyglue.support.PolyGlueExchange): {{ interface.cpp_name }} = if (exchange.isImplementation) retain(words, offset) else proxy(polyglue.support.PolyGlueProvider.adopt(words, offset, exchange))
 
     // Writes a reference as the exchange says: a caller lends it until the call returns, and an implementation transfers an owner token for its result.
-    internal fun write(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray = if (exchange.isImplementation) transfer(value) else lend(value, exchange)
+    internal fun write(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray = if (exchange.isImplementation) provide(value).transfer(exchange) else lend(value, exchange)
 
     // Takes over a reference that a native call returned.
-    internal fun adopt(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.adopt(words, offset){% if interface.has_async %}, polyglue.support.kotlin.ServiceRegistry.context{% endif %})
+    internal fun adopt(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = proxy(polyglue.support.PolyGlueProvider.adopt(words, offset))
 
     // Retains a reference that native code lends to a Kotlin implementation for one call, so the implementation may keep it as long as it needs.
-    internal fun retain(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.retain(words, offset){% if interface.has_async %}, polyglue.support.kotlin.ServiceRegistry.context{% endif %})
+    internal fun retain(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = proxy(polyglue.support.PolyGlueProvider.retain(words, offset))
 
-    // Gives native code an owner token for the result of a Kotlin implementation. A returned proxy retains a new reference and stays usable, and a Kotlin object becomes a new provider.
-    internal fun transfer(value: {{ interface.cpp_name }}): kotlin.LongArray {
+    private fun proxy(owner: polyglue.support.PolyGlueProvider): {{ interface.cpp_name }} = PolyGlueProxy(owner{% if interface.has_async %}, polyglue.support.kotlin.ServiceRegistry.context{% endif %})
+
+    // Binds what a Kotlin implementation returns to an owner token of its own. A returned proxy retains a new reference and stays usable, and a Kotlin object becomes a new provider.
+    private fun provide(value: {{ interface.cpp_name }}): polyglue.support.PolyGlueProvider {
         if (value is polyglue.support.PolyGlueReference) {
-            return polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0).transfer()
+            return polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0)
         }
 
 {% if implementable %}
-        return provide(value, polyglue.support.kotlin.ServiceRegistry.host{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %}).transfer()
+        return provide(value, polyglue.support.kotlin.ServiceRegistry.host{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %})
 {% else %}
         throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)
 {% endif %}
@@ -245,11 +236,11 @@ internal object {{ profile.binding(interface) }} {
         }
 
         polyglue.support.PolyGlueRuntimeError.check(status)
-        return Proxy(polyglue.support.PolyGlueProvider.retain(borrowed, 0){% if interface.has_async %}, polyglue.support.kotlin.ServiceRegistry.context{% endif %})
+        return PolyGlueProxy(polyglue.support.PolyGlueProvider.retain(borrowed, 0){% if interface.has_async %}, polyglue.support.kotlin.ServiceRegistry.context{% endif %})
     }
 
 {% endif %}
-    internal fun get(): {{ interface.cpp_name }} = Proxy(polyglue.support.kotlin.ServiceRegistry.lookUp { owner -> nativeGet(owner) }{% if interface.has_async %}, polyglue.support.kotlin.ServiceRegistry.context{% endif %})
+    internal fun get(): {{ interface.cpp_name }} = PolyGlueProxy(polyglue.support.kotlin.ServiceRegistry.lookUp { owner -> nativeGet(owner) }{% if interface.has_async %}, polyglue.support.kotlin.ServiceRegistry.context{% endif %})
 
     internal fun clear() {
         polyglue.support.PolyGlueBinary.load()
@@ -266,7 +257,7 @@ internal object {{ profile.binding(interface) }} {
     internal fun observe(): kotlinx.coroutines.flow.Flow<kotlin.Unit> = polyglue.support.kotlin.ServiceFlow.flow { observer, observation -> nativeObserve(observer, observation) }
 
     // A proxy forwards calls to a provider in another language. The collector releases its reference, or release() releases it at once.
-    internal class Proxy(private val storedOwner: polyglue.support.PolyGlueProvider{% if interface.has_async %}, private val context: polyglue.support.PolyGlueContext{% endif %}) : {{ interface.cpp_name }}, polyglue.support.PolyGlueReference {
+    internal class PolyGlueProxy(private val storedOwner: polyglue.support.PolyGlueProvider{% if interface.has_async %}, private val context: polyglue.support.PolyGlueContext{% endif %}) : {{ interface.cpp_name }}, polyglue.support.PolyGlueReference {
 {% for operation in profile.operations(interface) %}
         override {% if operation.async_contract %}suspend {% endif %}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
 {% if operation.async_contract %}
@@ -300,7 +291,7 @@ internal object {{ profile.binding(interface) }} {
     private external fun nativeSupports(owner: kotlin.LongArray): kotlin.Int
 {% endif %}
 {% if interface.has_async and implementable %}
-    private external fun nativeFinish(operation: kotlin.Int, completion: kotlin.LongArray, execution: kotlin.LongArray, status: kotlin.Int, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?)
+    private external fun nativeFinish(operation: kotlin.Int, completion: kotlin.LongArray, execution: kotlin.LongArray, status: kotlin.Int, failure: kotlin.Array<kotlin.ByteArray?>?, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?)
 {% endif %}
 {% if interface.has_async %}
     private external fun nativeStart(context: kotlin.LongArray, owner: kotlin.LongArray, cancellation: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, inputBytes: kotlin.Array<kotlin.ByteArray?>?, consumer: polyglue.support.AsyncConsumer<*>): kotlin.Int

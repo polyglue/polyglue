@@ -251,7 +251,7 @@ Throw `PolyGlueRuntimeError(PolyGlueStatus.InvalidState)` from your implementati
 | `list<T>` | `List<T>` |
 | `set<T>` | `Set<T>` |
 | `map<K, V>` | `Map<K, V>` |
-| record | `data class` |
+| record | `data class`, or a class with the same functions that keeps its own copy of the lists, sets, maps and arrays it holds |
 | enum | `enum class` with a `rawValue` |
 | flags | a value class with `or`, `and`, `xor`, `inv()` and `fromBits` |
 | interface | `interface` |
@@ -489,7 +489,7 @@ interface PhotoLoader {
 val photo = photos.load(7)
 ```
 
-Async operations are `suspend` functions. Cancelling the coroutine asks the other side to stop. An implementation writes a `suspend` function and runs in the scope given to `set`.
+Async operations are `suspend` functions. Cancelling the coroutine asks the other side to stop. An implementation writes a `suspend` function and runs in the scope given to `set`. When its caller cancels, PolyGlue cancels the coroutine of the implementation, so a suspended call inside it ends with a `CancellationException`. An implementation that throws fails the call with its message, and one that runs out of its own `withTimeout` fails it with `PolyGlueStatus.DeadlineExceeded`.
 
 🤖 **Kotlin · Implement the Photo Loader With Suspend**
 
@@ -1163,7 +1163,7 @@ val walks = shelter.walks(5).toList()
 val firstTwo = shelter.walks(1_000).take(2).toList()
 ```
 
-A Kotlin implementation returns any `Flow<T>`. PolyGlue collects it on the default dispatcher and offers each item only when the reader asks for one. When the reader cancels, the flow stops with a cancellation, and a flow that throws ends the stream with its status and passes its message to the reader. This code comes from [examples/shelter](../../examples/shelter).
+A Kotlin implementation returns any `Flow<T>`. PolyGlue collects it on the default dispatcher and offers each item only when the reader asks for one. When the reader cancels, the flow stops with a cancellation at once, also while it waits for its next item, and a flow that throws ends the stream with its status and passes its message to the reader. This code comes from [examples/shelter](../../examples/shelter).
 
 🤖 **Kotlin · Send Visits as a Stream**
 

@@ -2,7 +2,7 @@
 
 {% set invoke = interface.operations[0] %}
 /** A closure that crosses languages, written as a lambda. A native caller decides how long it may be kept: during the call, once, or until the collector frees it. */
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}@FunctionalInterface
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}@java.lang.FunctionalInterface
 public interface {{ interface.cpp_name }} {
     {{ profile.type(invoke.result) }} invoke({{ profile.parameters(invoke.arguments) }});
 }

@@ -106,6 +106,18 @@ class CppShelter final : public Shelter {
         return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
     }
 
+    Album file(Album album) override {
+        return album;
+    }
+
+    Search search(Album album) override {
+        if (album.pictures.empty()) {
+            return Search{Search::Nothing{}};
+        }
+
+        return Search{Search::Pictures{std::move(album.pictures)}};
+    }
+
     std::string title(std::shared_ptr<Dog> dog) override {
         return dog->name(true);
     }

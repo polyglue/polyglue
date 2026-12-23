@@ -171,6 +171,19 @@ interface Retoucher +kotlin {
     crowds(crowd: Crowd): Stream<Crowd>;
 }
 
+/// The pictures of a day, with arrays inside a map, a nested list and an optional.
+record Album {
+    pictures: map<string, bytes>;
+    sheets: list<list<bytes>>;
+    cover: optional<bytes>;
+}
+
+/// What a search through the pictures found.
+variant Search {
+    Nothing;
+    Pictures: map<string, bytes>;
+}
+
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
 interface Walker +kotlin {
     visits(count: int32): Stream<Visit>;
@@ -205,8 +218,14 @@ interface Aviary : Resident +cpp +kotlin {
 interface Shelter +cpp {
     static create(): Shelter;
     static alive(): int32;
+    /// Counts the native objects of each kind the app keeps alive, so a check can prove that a failed call leaves none behind.
+    static objects(): map<string, int64>;
     static walking(): int32;
     describe(animal: Animal): string;
+    /// Answers with the same album.
+    file(album: Album): Album;
+    /// Finds every picture of an album, or nothing in an empty one.
+    search(album: Album): Search;
     /// Reads the formal name of a dog of either language.
     title(dog: Dog): string;
     admit(name: string, dog: bool): Resident;

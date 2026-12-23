@@ -44,6 +44,13 @@ public final class PolyGlueProvider {
         return previous;
     }
 
+    /** Hands the owner token to native code inside a result, which the exchange releases when the rest of the result fails to encode. */
+    public long[] transfer(PolyGlueExchange exchange) {
+        long[] owner = transfer();
+        exchange.track(owner, PolyGlueProvider::releaseToken);
+        return owner;
+    }
+
     private synchronized long[] take() {
         long[] previous = storedOwner;
         storedOwner = null;
@@ -67,6 +74,13 @@ public final class PolyGlueProvider {
         return new PolyGlueProvider(Arrays.copyOfRange(words, offset, offset + 4), true);
     }
 
+    /** Takes over an owner token inside a result, which the exchange held until now. */
+    public static PolyGlueProvider adopt(long[] words, int offset, PolyGlueExchange exchange) {
+        PolyGlueProvider adopted = adopt(words, offset);
+        exchange.claim(words, offset);
+        return adopted;
+    }
+
     /** Borrows a lease that native code grants for one call. The runtime ends the lease, so releasing it releases nothing. */
     public static PolyGlueProvider lease(long[] words, int offset) {
         return new PolyGlueProvider(Arrays.copyOfRange(words, offset, offset + 4), false);
@@ -76,6 +90,10 @@ public final class PolyGlueProvider {
     public static PolyGlueProvider retain(long[] words, int offset) {
         long[] borrowed = Arrays.copyOfRange(words, offset, offset + 4);
         return acquire(owner -> nativeRetain(borrowed, owner));
+    }
+
+    static int releaseToken(long[] owner) {
+        return nativeRelease(owner);
     }
 
     // The action releases a copy of the words, so the registration never keeps them reachable. Nothing can receive a failure once the collector releases a reference, so its status is not reported.

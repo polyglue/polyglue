@@ -86,6 +86,9 @@ internal object ShelterChecks {
         verifyGroomer()
         verifyKennel()
         FeederChecks.verify()
+        StreamLifecycleChecks.verify()
+        ValueLifecycleChecks.verify()
+        AsyncLifecycleChecks.verify()
     }
 
     // Nothing sets the groomer. The first C++ call through its slot creates the Kotlin class the IDL names, once, and a cleared slot stays empty.
@@ -146,7 +149,7 @@ internal object ShelterChecks {
         val kennel = ServiceRegistry.get(Kennel::class)
         val failed = error { kennel.open() }
         check(failed.status == PolyGlueStatus.ProviderFailed && failed.details?.operation == "shelter.Kennel" && failed.details?.phase == "create")
-        check(failed.details?.message?.contains("Creating polyglue.example.KotlinKennel for shelter.Kennel failed: java.lang.IllegalStateException: The kennel has no door") == true)
+        check(failed.details?.message?.contains("Creating polyglue.example.KotlinKennel for shelter.Kennel failed: java.lang.IllegalStateException: The kennel has no door 🐕") == true)
         val later = error { kennel.open() }
         check(later.status == PolyGlueStatus.MissingService && later.details?.message?.contains("A failed creation is not retried") == true)
     }

@@ -81,8 +81,8 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     assert "storedPicture = picture == null ? null : picture.clone();" in member
     assert 'storedName = java.util.Objects.requireNonNull(name, "name");' in member
     assert "storedCount = count;" in member
-    assert "Float.floatToIntBits(storedRating) == Float.floatToIntBits(that.storedRating)" in member
-    assert "Double.doubleToLongBits(storedScore) == Double.doubleToLongBits(that.storedScore)" in member
+    assert "java.lang.Float.floatToIntBits(storedRating) == java.lang.Float.floatToIntBits(that.storedRating)" in member
+    assert "java.lang.Double.doubleToLongBits(storedScore) == java.lang.Double.doubleToLongBits(that.storedScore)" in member
     assert "java.util.Arrays.equals(storedAvatar, that.storedAvatar)" in member
     assert "storedActive == that.storedActive" in member
 
@@ -114,7 +114,7 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     assert "public final class Checks {\n    private Checks() {}" in (package / "Checks.java").read_text(encoding="utf-8")
 
     binding = (package / "LedgerBinding.java").read_text(encoding="utf-8")
-    assert "static final class Proxy extends Ledger implements polyglue.support.PolyGlueReference {" in binding
+    assert "static final class PolyGlueProxy extends Ledger implements polyglue.support.PolyGlueReference {" in binding
     assert "throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.UnsupportedCapability);" in binding
     assert "polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();" in binding
     assert "private static native int nativeStatic(int operation" in binding
@@ -196,6 +196,8 @@ def test_java_generates_imports(tmp_path):
         ('record Point { x: int32; } interface Store +cpp { move(@java.name("default") to: int32): void; }', "Java identifier is a keyword: default"),
         ('enum Mode { @java.name("new") Ready = 0, }', "Java identifier is a keyword: new"),
         ('@java.name("PolyGlueCodecs") record Point { x: int32; }', "Java type name is already used: PolyGlueCodecs"),
+        ("record Point { hash_code: int32; }", "Java accessor conflicts with a java.lang.Object member: Point.hashCode"),
+        ("variant Shape { Shape: int32; Empty; }", "Java variant case has the name of its variant: Shape"),
         ('@java.name("class") record Point { x: int32; }', "Java type name is already used: class"),
     ],
 )
@@ -259,11 +261,11 @@ def test_java_generates_constants_and_field_defaults(tmp_path):
     constants = (output / "java/app/ledger/LedgerConstants.java").read_text(encoding="utf-8")
     basket = (output / "java/app/ledger/Basket.java").read_text(encoding="utf-8")
 
-    assert "public static final int LOWEST = Integer.MIN_VALUE;" in constants and "public static final java.lang.Short SMALL = (Short) (short) 7;" in constants
+    assert "public static final int LOWEST = java.lang.Integer.MIN_VALUE;" in constants and "public static final java.lang.Short SMALL = (java.lang.Short) (short) 7;" in constants
     assert 'public static final java.math.BigInteger BIG = new java.math.BigInteger("5");' in constants and "java.util.List.of(true)" in constants and "java.util.List.of(1L)" in constants
-    assert "public static float[] rates() {" in constants and "return new float[] {Float.intBitsToFloat(0x3f000000)};" in constants and "return new byte[] {(byte) 255};" in constants
+    assert "public static float[] rates() {" in constants and "return new float[] {java.lang.Float.intBitsToFloat(0x3f000000)};" in constants and "return new byte[] {(byte) 255};" in constants
     assert 'public static final java.lang.String NAME = "\\u00e9";' in constants and "public static final java.lang.String MISSING = null;" in constants and "Double.longBitsToDouble(0x3ff8000000000000L)" in constants
-    assert "public static final int COUNT = 3;" in constants and "java.util.List.of((Byte) (byte) -1)" in constants
+    assert "public static final int COUNT = 3;" in constants and "java.util.List.of((java.lang.Byte) (byte) -1)" in constants
     assert "public Basket(java.lang.String owner) {" in basket and "this(owner, (short) 2, Tier.GOLD);" in basket
 
 
@@ -276,7 +278,7 @@ def test_java_generates_variants_and_results(tmp_path):
     sink = (output / "java/app/ledger/Sink.java").read_text(encoding="utf-8")
 
     assert "public abstract sealed class Shape {" in shape and "public static final Dot INSTANCE = new Dot();" in shape
-    assert "return other instanceof Size that && Float.floatToIntBits(storedValue) == Float.floatToIntBits(that.storedValue);" in shape
+    assert "return other instanceof Size that && java.lang.Float.floatToIntBits(storedValue) == java.lang.Float.floatToIntBits(that.storedValue);" in shape
     assert "storedValue = value;" in shape and "return storedValue.clone();" in shape
     assert "return Shape.Dot.INSTANCE;" in codecs and "if (value instanceof Shape.Blob item) {" in codecs
     assert "return polyglue.support.PolyGlueResult.success(null);" in codecs and "if (value instanceof polyglue.support.PolyGlueResult.Success) {" in codecs
@@ -292,7 +294,7 @@ def test_java_generates_callbacks(tmp_path):
     sorter = (output / "java/app/ledger/SorterBinding.java").read_text(encoding="utf-8")
     packer = (output / "java/app/ledger/PackerBinding.java").read_text(encoding="utf-8")
 
-    assert "@FunctionalInterface\npublic interface Label {\n    java.lang.String invoke(java.lang.String value);" in label
+    assert "@java.lang.FunctionalInterface\npublic interface Label {\n    java.lang.String invoke(java.lang.String value);" in label
     assert "final java.lang.String polyglueValue = polyglueProvider.invoke(value);" in callback and "static Label retain(long[] words, int offset) {" in callback
     assert "LabelBinding.lease(polyglueInput, 0)" in sorter and "polyglueProvider.name(label, input, provider)" in sorter
     assert "polyglue.support.Values.writeReference(LabelBinding.lend(label, polyglueExchange), polyglueInput, 0);" in packer
@@ -328,7 +330,7 @@ def test_java_names_generic_instances_after_their_specialize_names(tmp_path):
 
 # A caller lends its token, which the exchange holds for the call, and an async call links the declared token to the source its future cancels. An implementation receives a lease.
 def test_java_generates_cancellation_tokens(tmp_path):
-    source = "interface Clinic +cpp { checkup(cancellation: CancellationToken): string; async treat(cancellation: CancellationToken): string; } interface Triage +java { assess(cancellation: CancellationToken): string; }"
+    source = "interface Clinic +cpp { checkup(cancellation: CancellationToken): string; async treat(cancellation: CancellationToken): string; } interface Triage +java { assess(cancellation: CancellationToken): string; async watch(cancellation: CancellationToken): bool; }"
     output, _ = generate(tmp_path, source)
     clinic = (output / "java/app/ledger/ClinicBinding.java").read_text(encoding="utf-8")
     triage = (output / "java/app/ledger/TriageBinding.java").read_text(encoding="utf-8")
@@ -336,6 +338,7 @@ def test_java_generates_cancellation_tokens(tmp_path):
     assert "polyglueExchange.held().add(cancellation);" in clinic and "polyglue.support.Values.writeReference(polyglue.support.Values.require(cancellation).borrow(), polyglueInput, 0);" in clinic
     assert "return polyglue.support.FutureConsumer.start(storedContext, cancellation, (polyglueResult" in clinic
     assert "final polyglue.support.CancellationToken cancellation = polyglue.support.CancellationToken.lease(polyglueInput, 0);" in triage
+    assert "final polyglue.support.CancellationToken cancellation = polyglue.support.CancellationToken.lease(polyglueInput, 0).retain();" in triage
 
 
 # A stream result is a Flow.Publisher whose take function decodes each item, and the shared JNI glue copies text items from the event's view. A Java implementation returns a Flow.Publisher, which feeds a new native stream, and an async operation completes with a publisher.

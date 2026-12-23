@@ -1,0 +1,31 @@
+{# The members of a class that holds containers or arrays. The class keeps its own copy of each, compares them by content and otherwise offers what a data class does. #}
+{% macro members(name, fields, captured, profile, types, pad, title) %}
+{% for field in captured %}
+{% set mutable = profile.mutable(field.type) %}
+{% if mutable %}
+{{ pad }}private val {{ profile.held_value(field) }} = PolyGlueSnapshot.copy(`{{ field.cpp_name }}`)
+{{ pad }}public val `{{ field.cpp_name }}`: {{ types.type(field.type) }}
+{{ pad }}    get() = PolyGlueSnapshot.copy({{ profile.held_value(field) }})
+{% else %}
+{{ pad }}public val `{{ field.cpp_name }}`: {{ types.type(field.type) }} = PolyGlueSnapshot.copy(`{{ field.cpp_name }}`)
+{% endif %}
+
+{% endfor %}
+{% for field in fields %}
+{{ pad }}public operator fun component{{ loop.index }}(): {{ types.type(field.type) }} = `{{ field.cpp_name }}`
+
+{% endfor %}
+{{ pad }}public fun copy({% for field in fields %}`{{ field.cpp_name }}`: {{ types.type(field.type) }} = this.`{{ field.cpp_name }}`{{ ", " if not loop.last }}{% endfor %}): `{{ name }}` = `{{ name }}`({% for field in fields %}`{{ field.cpp_name }}`{{ ", " if not loop.last }}{% endfor %})
+
+{{ pad }}override fun equals(other: kotlin.Any?): kotlin.Boolean = other is `{{ name }}`{% for field in fields %} && {% if field in captured %}PolyGlueSnapshot.same({{ profile.held_value(field) }}, other.{{ profile.held_value(field) }}){% else %}`{{ field.cpp_name }}`{{ profile.bits(field.type) }} == other.`{{ field.cpp_name }}`{{ profile.bits(field.type) }}{% endif %}{% endfor +%}
+
+{{ pad }}override fun hashCode(): kotlin.Int {
+{{ pad }}    var result = 1
+{% for field in fields %}
+{{ pad }}    result = 31 * result + {% if field in captured %}PolyGlueSnapshot.hash({{ profile.held_value(field) }}){% else %}`{{ field.cpp_name }}`.hashCode(){% endif +%}
+{% endfor %}
+{{ pad }}    return result
+{{ pad }}}
+
+{{ pad }}override fun toString(): kotlin.String = "{{ title }}({% for field in fields %}{{ field.cpp_name }}=${% raw %}{{% endraw %}{{ profile.held_value(field) }}{% if profile.cloned(field.type.optional_payload or field.type) %}{{ "?" if field.type.optional_payload }}.contentToString(){% endif %}{% raw %}}{% endraw %}{{ ", " if not loop.last }}{% endfor %})"
+{% endmacro %}

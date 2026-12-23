@@ -5,8 +5,6 @@
 {{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    public static final {{ definition.type.cpp_name }} {{ member.cpp_name }} = new {{ definition.type.cpp_name }}((int) {{ member.value }}L);
 {% endfor %}
 
-    private static final int KNOWN_BITS = (int) {{ definition.known_mask }}L;
-
     private final int storedRawValue;
 
     private {{ definition.type.cpp_name }}(int rawValue) {
@@ -31,7 +29,7 @@
     }
 
     public {{ definition.type.cpp_name }} inverted() {
-        return new {{ definition.type.cpp_name }}(storedRawValue ^ KNOWN_BITS);
+        return new {{ definition.type.cpp_name }}(storedRawValue ^ (int) {{ definition.known_mask }}L);
     }
 
     public boolean contains({{ definition.type.cpp_name }} other) {
@@ -39,25 +37,25 @@
     }
 
     public static {{ definition.type.cpp_name }} fromBits(int value) {
-        if ((value & ~KNOWN_BITS) != 0) {
+        if ((value & ~(int) {{ definition.known_mask }}L) != 0) {
             throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument);
         }
 
         return new {{ definition.type.cpp_name }}(value);
     }
 
-    @Override
-    public boolean equals(Object other) {
+    @java.lang.Override
+    public boolean equals(java.lang.Object other) {
         return other instanceof {{ definition.type.cpp_name }} && (({{ definition.type.cpp_name }}) other).storedRawValue == storedRawValue;
     }
 
-    @Override
+    @java.lang.Override
     public int hashCode() {
         return storedRawValue;
     }
 
-    @Override
-    public String toString() {
-        return "{{ definition.type.cpp_name }}(" + Integer.toUnsignedString(storedRawValue) + ")";
+    @java.lang.Override
+    public java.lang.String toString() {
+        return "{{ definition.type.cpp_name }}(" + java.lang.Integer.toUnsignedString(storedRawValue) + ")";
     }
 }

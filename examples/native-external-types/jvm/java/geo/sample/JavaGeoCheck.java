@@ -6,7 +6,11 @@ import geo.Found;
 import geo.Leg;
 import geo.LocationService;
 import geo.Stop;
+import geo.Trip;
+import geo.TripPlanner;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
 
@@ -38,6 +42,25 @@ public final class JavaGeoCheck {
         check(service.walked().equals(new Distance(150.0)), "the distance walked");
         checkConversionFailure(() -> service.remaining(leg, new Distance(-1.0)), "a negative argument");
         checkConversionFailure(() -> service.measure(walked -> new Distance(-1.0), new Distance(50.0)), "a negative odometer result");
+
+        // The adapter refuses the length of a trip after C++ handed over its odometers, which the failed call releases at once.
+        Trip planned = TripPlanner.plan(1000.0).get(0);
+        check(planned.odometer().add(planned.length()).equals(new Distance(1000.0)), "a planned trip");
+        int odometers = TripPlanner.odometers();
+        checkConversionFailure(() -> TripPlanner.plan(50_000_000.0), "a planned trip longer than the equator");
+        ExecutionException refused = failure(TripPlanner.start(50_000_000.0));
+        check(refused.getCause() instanceof PolyGlueRuntimeError error && error.getStatus() == PolyGlueStatus.ConversionFailed, "a started trip longer than the equator");
+        check(TripPlanner.odometers() <= odometers, "a refused trip leaves no odometer behind");
+    }
+
+    private static ExecutionException failure(Future<?> pending) throws InterruptedException {
+        try {
+            pending.get();
+        } catch (ExecutionException error) {
+            return error;
+        }
+
+        throw new IllegalStateException("The check failed: the pending call did not fail");
     }
 
     private static void checkConversionFailure(Runnable call, String what) {

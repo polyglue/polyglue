@@ -385,7 +385,9 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
 {% set operation_index = loop.index0 %}
 {% if operation.async_contract %}
 {% if implementable %}
+{% with operation_label=interface.identity ~ "." ~ operation.logical_name %}
 {% include "kotlin/async-provider.cpp.jinja" %}
+{% endwith %}
 {% endif %}
 {% include "kotlin/async-consumer.cpp.jinja" %}
 
@@ -425,7 +427,7 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set input_refs = input_width if input_slots else 0 %}
 {% set output_refs = output_width if output_slots else 0 %}
-{% with operation_index=offset + loop.index0, inherited_by=interface.c_name %}
+{% with operation_index=offset + loop.index0, inherited_by=interface.c_name, operation_label=ancestor.identity ~ "." ~ operation.logical_name %}
 {% include "kotlin/async-provider.cpp.jinja" %}
 {% endwith %}
 {% else %}
@@ -510,7 +512,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
 
 {% endif %}
 {% if interface.has_async and interface.implementable_in(profile.language) %}
-extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeFinish(JNIEnv* env, jobject, jint operation, jlongArray completionWords, jlongArray executionWords, jint status, jlongArray result, jobjectArray resultBytes) {
+extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeFinish(JNIEnv* env, jobject, jint operation, jlongArray completionWords, jlongArray executionWords, jint status, jobjectArray failure, jlongArray result, jobjectArray resultBytes) {
     ::polyglue::abi::Token completion{};
     ::polyglue::abi::Token execution{};
 
@@ -522,7 +524,7 @@ extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
 {% for operation in profile.operations(interface) %}
 {% if operation.async_contract %}
         case {{ loop.index0 }}:
-            JniBridge::finish_{{ "" if operation in interface.operations else interface.c_name ~ "_" }}{{ operation.function }}(env, completion, static_cast<::polyglue::Status>(status), result, resultBytes);
+            JniBridge::finish_{{ "" if operation in interface.operations else interface.c_name ~ "_" }}{{ operation.function }}(env, completion, static_cast<::polyglue::Status>(status), failure, result, resultBytes);
             break;
 {% endif %}
 {% endfor %}

@@ -2,7 +2,7 @@
 
 // Reads and writes the records and optionals of this package as the words and byte slots that cross JNI. The Kotlin bindings of the module call them when Java owns its models.
 {% set access = "public " if profile.shared else "" %}
-@SuppressWarnings({"unused", "deprecation"})
+@java.lang.SuppressWarnings({"unused", "deprecation"})
 {{ access }}final class PolyGlueCodecs {
     private PolyGlueCodecs() {}
 {% for record in plan.records %}
@@ -18,7 +18,7 @@
 {% if case.type.c_name == "void" %}
                 return {{ profile.type(record.type) }}.{{ case.cpp_name }}.INSTANCE;
 {% else %}
-                return new {{ profile.type(record.type) }}.{{ case.cpp_name }}({{ profile.decode(case.type, "words", "offset + 1", "references") }});
+                return new {{ profile.type(record.type) }}.{{ case.cpp_name }}({{ profile.decode_field(case.type, "words", "offset + 1", "references") }});
 {% endif %}
 {% endfor %}
             default:
@@ -36,7 +36,7 @@
 {% else %}
         if (value instanceof {{ profile.type(record.type) }}.{{ case.cpp_name }} item) {
             words[offset] = {{ loop.index0 }}L;
-            {{ profile.encode(case.type, "item.value()", "words", "offset + 1", "references", "failure") }}
+            {{ profile.encode_field(case.type, "item.value()", "words", "offset + 1", "references", "failure") }}
             return;
         }
 {% endif %}
@@ -55,6 +55,21 @@
 {% for field, offset in profile.layout.fields(record.fields) %}
         {{ profile.encode_field(field.type, "value." ~ field.cpp_name ~ "()", "words", "offset + " ~ offset, "references", "failure") }}
 {% endfor %}
+    }
+{% endif %}
+{% if profile.exchanges(record.type) %}
+
+    // The exchange takes every owner token of the value before any of it is decoded.
+    {{ access }}static void {{ profile.codec("expect", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
+{% if record.type.variant %}
+{% for case in record.fields if profile.exchanges(case.type) %}
+        {{ profile.expect_case(record.fields.index(case), case.type, "words", "offset", "references") }}
+{% endfor %}
+{% else %}
+{% for field, offset in profile.layout.fields(record.fields) if profile.exchanges(field.type) %}
+        {{ profile.expect(field.type, "words", "offset + " ~ offset, "references") }}
+{% endfor %}
+{% endif %}
     }
 {% endif %}
 {% endfor %}
@@ -169,7 +184,7 @@
         return writer.toByteArray();
     }
 
-    // An element that fails to decode drops the references already adopted, and the collector releases them.
+    // An element that fails to decode drops the references already adopted, which the collector releases, and the exchange releases the others.
     {{ access }}static {{ profile.type(list) }} {{ profile.codec("read", list) }}(byte[] value{{ exchange }}) {
         polyglue.support.RecordListReader reader = new polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }});
         java.util.List<{{ profile.boxed(element) }}> items = new java.util.ArrayList<>(reader.count());

@@ -186,10 +186,10 @@ def java_default(field: NativeField, members: dict[tuple[str, int], str], spelli
         return f'"{escaped}"'
 
     if native_type.float_width == 32:
-        return f"Float.intBitsToFloat(0x{payload:08x})"
+        return f"java.lang.Float.intBitsToFloat(0x{payload:08x})"
 
     if native_type.float_width == 64:
-        return f"Double.longBitsToDouble(0x{payload:016x}L)"
+        return f"java.lang.Double.longBitsToDouble(0x{payload:016x}L)"
 
     if native_type.nominal:
         return f"{spelling(native_type)}.{members[native_type.c_name, payload]}"
@@ -204,7 +204,7 @@ def java_default(field: NativeField, members: dict[tuple[str, int], str], spelli
     minimums = {"int32_t": ("Integer", -(1 << 31)), "int64_t": ("Long", -(1 << 63))}
 
     if native_type.c_name in minimums and payload == minimums[native_type.c_name][1]:
-        return f"{minimums[native_type.c_name][0]}.MIN_VALUE"
+        return f"java.lang.{minimums[native_type.c_name][0]}.MIN_VALUE"
 
     if native_type.c_name in {"int64_t", "uint32_t"}:
         return f"{payload}L"
@@ -212,7 +212,7 @@ def java_default(field: NativeField, members: dict[tuple[str, int], str], spelli
     # A narrow literal needs a cast, and a boxed one also needs its box, because Java does not box an int literal into a Byte or a Short.
     if native_type.c_name in {"int8_t", "int16_t", "uint8_t"}:
         primitive = "byte" if native_type.c_name == "int8_t" else "short"
-        return f"({'Byte' if primitive == 'byte' else 'Short'}) ({primitive}) {payload}" if boxed else f"({primitive}) {payload}"
+        return f"(java.lang.{'Byte' if primitive == 'byte' else 'Short'}) ({primitive}) {payload}" if boxed else f"({primitive}) {payload}"
 
     return str(payload)
 

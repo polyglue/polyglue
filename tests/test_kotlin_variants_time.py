@@ -23,8 +23,8 @@ def test_kotlin_variants_are_sealed_classes_tagged_in_both_directions(tmp_path):
 
     assert "public sealed class Slot {" in variant
     assert "public data object `Free` : Slot()" in variant
-    assert "public data class `Booked`(val value: Meeting) : Slot()" in variant
-    assert "override fun equals(other: kotlin.Any?): kotlin.Boolean = other is `Raw` && polyglueBytes.contentEquals(other.polyglueBytes)" in variant
+    assert "public data class `Booked`(val value: `demo`.Meeting) : Slot()" in variant
+    assert "override fun equals(other: kotlin.Any?): kotlin.Boolean = other is `Raw` && PolyGlueSnapshot.same(`storedValue`, other.`storedValue`)" in variant
     assert "3L -> Slot.`Bell`(ReminderBinding.read(words, offset + 1, polyglueExchange))" in variant
     assert "else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)" in variant
     assert "is Slot.`Free` -> words[offset] = 0L" in variant
@@ -67,13 +67,18 @@ def test_kotlin_maps_dates_instants_and_durations_to_java_time(tmp_path):
     assert (output / "support/kotlin/PolyGlueTime.kt").is_file()
 
 
-def test_kotlin_time_types_need_an_android_floor_with_java_time(tmp_path):
-    source = "interface Calendar { next(day: list<optional<date>>): int32; }"
+@pytest.mark.parametrize("day", ["list<optional<date>>", "map<string, date>"])
+def test_kotlin_time_types_need_an_android_floor_with_java_time(tmp_path, day):
+    source = f"interface Calendar {{ next(day: {day}): int32; }}"
 
     with pytest.raises(SemanticError, match="java.time, which needs Android API 26, but targets.kotlin.min_sdk is 24") as error:
         module(tmp_path / "time", source, "min_sdk: 24").generate("kotlin", tmp_path / "time/bundle")
 
     assert error.value.code == "KOTLIN_SDK_FLOOR"
+
+    with pytest.raises(SemanticError, match="java.time"):
+        module(tmp_path / "ticks", "interface Clock +cpp { ticks(): Stream<timestamp>; }", "min_sdk: 24").generate("kotlin", tmp_path / "ticks/bundle")
+
     assert module(tmp_path / "plain", "interface Counter { next(value: int32): int32; }", "min_sdk: 21").generate("kotlin", tmp_path / "plain/bundle")
 
 

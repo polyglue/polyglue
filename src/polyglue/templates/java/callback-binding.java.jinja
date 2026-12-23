@@ -4,7 +4,7 @@
 {% set invoke = interface.operations[0] %}
 {% set returns = invoke.result.c_name != "void" %}
 // A Java lambda becomes a provider that native code calls, and a native callback becomes a lambda that calls it. It is public only so the bindings of a module that imports this one can pass callbacks, and it is not part of the API.
-@SuppressWarnings({"unused", "deprecation"})
+@java.lang.SuppressWarnings({"unused", "deprecation"})
 public final class {{ profile.binding(interface) }} {
     private {{ profile.binding(interface) }}() {}
 
@@ -48,7 +48,7 @@ public final class {{ profile.binding(interface) }} {
     public static long[] lend({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
         polyglue.support.Values.require(value);
 
-        if (value instanceof Proxy proxy) {
+        if (value instanceof PolyGlueProxy proxy) {
             exchange.held().add(proxy.polyglueOwner());
             return proxy.polyglueOwner().borrow();
         }
@@ -60,53 +60,52 @@ public final class {{ profile.binding(interface) }} {
 
     // Gives native code an owner token for a returned lambda. A proxy retains a new reference, and a Java lambda becomes a new provider.
     public static long[] transfer({{ interface.cpp_name }} value) {
+        return provide(value).transfer();
+    }
+
+    private static polyglue.support.PolyGlueProvider provide({{ interface.cpp_name }} value) {
         polyglue.support.Values.require(value);
-
-        if (value instanceof Proxy proxy) {
-            return polyglue.support.PolyGlueProvider.retain(proxy.polyglueOwner().borrow(), 0).transfer();
-        }
-
-        return bind(value, polyglue.support.ServiceRegistry.host()).transfer();
+        return value instanceof PolyGlueProxy proxy ? polyglue.support.PolyGlueProvider.retain(proxy.polyglueOwner().borrow(), 0) : bind(value, polyglue.support.ServiceRegistry.host());
     }
 
     // A returned callback is an owner token that the caller adopts.
     public static {{ interface.cpp_name }} adopt(long[] words, int offset) {
-        return new Proxy(polyglue.support.PolyGlueProvider.adopt(words, offset));
+        return new PolyGlueProxy(polyglue.support.PolyGlueProvider.adopt(words, offset));
     }
 
     // A scoped or one-shot callback is a lease that ends with the native call, so the lambda borrows it and a later call fails.
     public static {{ interface.cpp_name }} lease(long[] words, int offset) {
-        return new Proxy(polyglue.support.PolyGlueProvider.lease(words, offset));
+        return new PolyGlueProxy(polyglue.support.PolyGlueProvider.lease(words, offset));
     }
 
     // A retained callback keeps its reference until the collector frees the lambda.
     public static {{ interface.cpp_name }} retain(long[] words, int offset) {
-        return new Proxy(polyglue.support.PolyGlueProvider.retain(words, offset));
+        return new PolyGlueProxy(polyglue.support.PolyGlueProvider.retain(words, offset));
     }
 
     // A callback inside a value follows the exchange: a caller adopts the owner token of a result, and an implementation retains one lent for the call.
     public static {{ interface.cpp_name }} read(long[] words, int offset, polyglue.support.PolyGlueExchange exchange) {
-        return exchange.isImplementation() ? retain(words, offset) : adopt(words, offset);
+        return exchange.isImplementation() ? retain(words, offset) : new PolyGlueProxy(polyglue.support.PolyGlueProvider.adopt(words, offset, exchange));
     }
 
     // A callback inside a value follows the exchange: a caller lends it for the call, and an implementation transfers an owner token for its result.
     public static long[] write({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
-        return exchange.isImplementation() ? transfer(value) : lend(value, exchange);
+        return exchange.isImplementation() ? provide(value).transfer(exchange) : lend(value, exchange);
     }
 
-    private static final class Proxy implements {{ interface.cpp_name }}, polyglue.support.PolyGlueReference {
+    private static final class PolyGlueProxy implements {{ interface.cpp_name }}, polyglue.support.PolyGlueReference {
         private final polyglue.support.PolyGlueProvider storedOwner;
 
-        Proxy(polyglue.support.PolyGlueProvider owner) {
+        PolyGlueProxy(polyglue.support.PolyGlueProvider owner) {
             storedOwner = owner;
         }
 
-        @Override
+        @java.lang.Override
         public polyglue.support.PolyGlueProvider polyglueOwner() {
             return storedOwner;
         }
 
-        @Override
+        @java.lang.Override
         public {{ profile.type(invoke.result) }} invoke({{ profile.parameters(invoke.arguments) }}) {
 {{ call_body(invoke, "nativeInvoke(storedOwner.borrow(), 0, polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | trim | indent(12, first=true) }}
         }

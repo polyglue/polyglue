@@ -80,27 +80,3 @@ private inline fun <T> decodeList(value: ByteArray?, decode: (ByteArray, Int, In
     if (start != size) throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
     return Collections.unmodifiableList(items)
 }
-
-internal fun <T> copyListValues(values: List<T>): List<T> {
-    @Suppress("UNCHECKED_CAST")
-    return Collections.unmodifiableList(values.map { if (it is ByteArray) it.copyOf() as T else it })
-}
-
-internal fun sameListValues(first: List<*>?, second: List<*>?): Boolean {
-    if (first == null || second == null) return first == second
-    if (first.size != second.size) return false
-
-    val right = second.iterator()
-
-    for (item in first) {
-        val other = right.next()
-        val equal = if (item is ByteArray && other is ByteArray) item.contentEquals(other) else item == other
-        if (!equal) return false
-    }
-
-    return true
-}
-
-internal fun listValuesHash(values: List<*>?): Int {
-    return values?.fold(1) { hash, item -> 31 * hash + if (item is ByteArray) item.contentHashCode() else item.hashCode() } ?: 0
-}

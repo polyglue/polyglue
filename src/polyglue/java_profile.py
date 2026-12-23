@@ -47,18 +47,21 @@ ARRAY_GETS = {
     "uint64_t": "polyglue.support.Values.decodeUnsigned64(buffer.getLong())",
 }
 TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.time.Instant", "Timestamp"), "duration": ("java.time.Duration", "Duration")}
-# The generated codecs of a package live in one helper class, so its name is reserved.
-RESERVED_TYPES = {"PolyGlueCodecs"}
+# The generated codecs of a package live in one helper class, and each binding nests its proxy, so their names are reserved.
+RESERVED_TYPES = {"PolyGlueCodecs", "PolyGlueProxy"}
 # Java has no keyword escape, so these names cannot be emitted as identifiers.
 DECLARATION_KEYWORDS = "abstract assert boolean break byte case catch char class const continue default do double else enum extends false final finally float for goto if implements import instanceof int interface long"
 STATEMENT_KEYWORDS = "native new null package private protected public return short static strictfp super switch synchronized this throw throws transient true try void volatile while var yield record sealed permits _"
 JAVA_KEYWORDS = frozenset(DECLARATION_KEYWORDS.split()) | frozenset(STATEMENT_KEYWORDS.split())
 RESERVED_MEMBERS = {"clone", "equals", "finalize", "getClass", "hashCode", "notify", "notifyAll", "release", "toString", "wait"}
+# A record accessor takes no arguments, so it can only clash with the members of java.lang.Object that take none.
+RESERVED_ACCESSORS = RESERVED_MEMBERS - {"equals", "release"}
 
 
 # Java shares the JNI glue, the word layout and the binding names of the Kotlin backend, so both reach the same C ABI the same way. Java renders its own public types, codecs and bindings.
 class JavaProfile(KotlinProfile):
     language = "java"
+    language_roots = frozenset({"java", "polyglue"})
 
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: "Mapping[tuple[str, ...], JavaProfile] | None" = None, header: str | None = None, shared: bool = False) -> None:
         # The Kotlin bindings of the same module use these models when Java owns them, so its codecs are public.
@@ -86,6 +89,14 @@ class JavaProfile(KotlinProfile):
         for record in plan.records:
             JavaProfile.reserve_type(record.type.cpp_name, names, span)
             identifiers.extend(field.cpp_name for field in record.fields)
+
+            for field in record.fields:
+                if not record.type.variant and field.cpp_name in RESERVED_ACCESSORS:
+                    raise SemanticError("JAVA_NAME_COLLISION", f"Java accessor conflicts with a java.lang.Object member: {record.type.cpp_name}.{field.cpp_name}. Rename it with @java.name", span)
+
+                # A nested class cannot have the name of the class around it.
+                if record.type.variant and field.cpp_name == record.type.cpp_name:
+                    raise SemanticError("JAVA_NAME_COLLISION", f"Java variant case has the name of its variant: {field.cpp_name}. Rename it with @java.name", span)
 
         for interface in plan.interfaces:
             if interface.statics_of:
@@ -134,7 +145,7 @@ class JavaProfile(KotlinProfile):
 
         for record in plan.records:
             template = environment.get_template("java/variant.java.jinja" if record.type.variant else "java/record.java.jinja")
-            files[f"{directory}/{record.type.cpp_name}.java"] = template.render(record=record, profile=self, members=members).encode("utf-8")
+            files[f"{directory}/{record.type.cpp_name}.java"] = template.render(record=record, profile=self, nested=self.nested(), members=members).encode("utf-8")
 
         if plan.constants:
             files[f"{directory}/{self.constants}.java"] = environment.get_template("java/constants.java.jinja").render(plan=plan, profile=self, members=members).encode("utf-8")
@@ -150,7 +161,7 @@ class JavaProfile(KotlinProfile):
             kind = "callback" if interface.callback else "interface"
             binding = "callback-binding" if interface.callback else "binding"
             files[f"{directory}/{interface.cpp_name}.java"] = environment.get_template(f"java/{kind}.java.jinja").render(interface=interface, profile=self, weak=interface.c_name in weak_targets).encode("utf-8")
-            files[f"{directory}/{self.binding(interface)}.java"] = environment.get_template(f"java/{binding}.java.jinja").render(interface=interface, profile=self).encode("utf-8")
+            files[f"{directory}/{self.binding(interface)}.java"] = environment.get_template(f"java/{binding}.java.jinja").render(interface=self.shielded(interface), profile=self).encode("utf-8")
 
         return files
 
@@ -267,7 +278,7 @@ class JavaProfile(KotlinProfile):
 
     # The arguments a record's shorter constructor passes to the full one: each field without a default, or the default it declares.
     def defaulted(self, record: NativeRecord, members: dict[tuple[str, int], str]) -> str:
-        return ", ".join(field.cpp_name if field.default is None else java_default(field, members, self.spelling) for field in record.fields)
+        return ", ".join(field.cpp_name if field.default is None else java_default(field, members, self.spelling) for field in self.shielded_fields(record.fields))
 
     # Java checks every packed value it writes, including the range of an unsigned array element, so any byte slot gives its codec the status of invalid input.
     def needs_failure_status(self, native_type: NativeType) -> bool:
@@ -303,10 +314,10 @@ class JavaProfile(KotlinProfile):
             return f"java.util.Objects.equals({first}, {second})"
 
         if native_type.float_width == 32:
-            return f"Float.floatToIntBits({first}) == Float.floatToIntBits({second})"
+            return f"java.lang.Float.floatToIntBits({first}) == java.lang.Float.floatToIntBits({second})"
 
         if native_type.float_width == 64:
-            return f"Double.doubleToLongBits({first}) == Double.doubleToLongBits({second})"
+            return f"java.lang.Double.doubleToLongBits({first}) == java.lang.Double.doubleToLongBits({second})"
 
         if self.type(native_type) in ("boolean", "byte", "short", "int", "long"):
             return f"{first} == {second}"
@@ -327,30 +338,7 @@ class JavaProfile(KotlinProfile):
     def text(self, native_type: NativeType, value: str) -> str:
         return f"java.util.Arrays.toString({value})" if self.cloned(native_type.optional_payload or native_type) else value
 
-    # The app's own type of an adapted external type copies and compares itself, whatever its representation holds.
-    def cloned(self, payload: NativeType) -> bool:
-        return payload.external not in self.adapters and (payload.value_kind == "POLYGLUE_VALUE_BYTES" or (payload.array_element is not None and payload.identity[0] == "array"))
-
-    def listed(self, payload: NativeType) -> bool:
-        return payload.external not in self.adapters and (payload.list_element is not None or payload.record_element is not None or payload.set_key is not None or (payload.array_element is not None and payload.identity[0] == "list"))
-
-    # Whether a value holds an array that a caller could change, so a record accessor returns a copy of it.
-    def mutable(self, native_type: NativeType) -> bool:
-        payload = native_type.optional_payload or native_type
-
-        if payload.external in self.adapters:
-            return False
-
-        if self.cloned(payload) or payload.value_kind == "POLYGLUE_LIST_BYTES":
-            return True
-
-        return any(self.mutable(part) for part in (payload.record_element, payload.map_value) if part is not None)
-
-    # A field holds bytes or a value that is never null, so a record checks it once and keeps its own copy of bytes.
-    @staticmethod
-    def stored(name: str) -> str:
-        return "stored" + name[:1].upper() + name[1:]
-
+    # A field that is never null is checked once, when the record is built.
     def requires_value(self, native_type: NativeType) -> bool:
         if native_type.external in self.adapters:
             return True
@@ -537,7 +525,32 @@ class JavaProfile(KotlinProfile):
     # Locking a weak reference adopts the new owner token as the interface it names.
     def weak_opener(self, native_type: NativeType) -> str:
         assert native_type.weak_target is not None
-        return f"owner -> {self.binding(native_type.weak_target)}.read(owner, 0, polyglue.support.PolyGlueExchange.caller())"
+        return f"polyglueOwner -> {self.binding(native_type.weak_target)}.read(polyglueOwner, 0, polyglue.support.PolyGlueExchange.caller())"
+
+    @staticmethod
+    def encode_scope(encoded: str, exchange: str) -> str:
+        return f"{exchange}.encode(() -> {encoded.removesuffix(';')});"
+
+    @staticmethod
+    def adopt_scope(expected: str, decoded: str) -> str:
+        return f"polyglueExchange.adopt(() -> {{ {expected} }}, () -> {decoded})"
+
+    separator = " "
+
+    @staticmethod
+    def statement(call: str) -> str:
+        return f"{call};"
+
+    @staticmethod
+    def slot_array(slots: list[int]) -> str:
+        return f"new int[] {{{', '.join(str(slot) for slot in slots)}}}"
+
+    @staticmethod
+    def element_scope(words: str, references: str, expected: str) -> str:
+        return f"({words}, {references}) -> {{ {expected} }}"
+
+    def record_expectation(self, native_type: NativeType) -> str:
+        return f"PolyGlueCodecs.{self.codec('expect', native_type)}"
 
     @staticmethod
     def transfer_data(value: str, words: str, offset: str | int) -> str:

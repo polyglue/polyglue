@@ -21,7 +21,7 @@ def test_kotlin_callbacks_are_function_types_that_cross_with_their_lifetime(tmp_
 
     assert "public typealias Progress = (`done`: kotlin.Long, `total`: kotlin.Long) -> kotlin.Boolean" in progress
     assert "val value = provider(input[0].toLong(), input[1].toLong())" in callback
-    assert "internal class Proxy(private val storedOwner: polyglue.support.PolyGlueProvider) : Progress, polyglue.support.PolyGlueReference {" in callback
+    assert "internal class PolyGlueProxy(private val storedOwner: polyglue.support.PolyGlueProvider) : Progress, polyglue.support.PolyGlueReference {" in callback
     assert "provider.`observe`(input[0].toLong(), ProgressBinding.lease(input, 1))" in watcher
     assert "provider.`hold`(ProgressBinding.retain(input, 0))" in watcher
     assert "ProgressBinding.lend(`progress`, polyglueExchange).copyInto(polyglueInput, 1)" in meter

@@ -32,6 +32,19 @@ interface Odometer {
     add(walked: Distance): Distance;
 }
 
+// A planned trip, which holds the app's Distance next to the odometer that counts it.
+record Trip {
+    length: Distance;
+    odometer: Odometer;
+}
+
+// Plans trips of a length in meters. The Kotlin and Java checks count its odometers to prove that a trip their adapter refuses leaves none behind.
+interface TripPlanner +cpp {
+    static plan(meters: float64): list<Trip>;
+    static async start(meters: float64): Trip;
+    static odometers(): int32;
+}
+
 // Tracks where the user is. GeoPoint is an external type, described in types/geo-point.yaml.
 interface LocationService +cpp {
     static create(): LocationService;

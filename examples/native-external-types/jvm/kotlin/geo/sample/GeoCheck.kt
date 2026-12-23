@@ -5,6 +5,7 @@ import app.maps.GeoPoint
 import geo.Found
 import geo.Leg
 import geo.kotlin.LocationService
+import geo.kotlin.TripPlanner
 import geo.Stop
 import kotlinx.coroutines.runBlocking
 import polyglue.support.PolyGlueRuntimeError
@@ -58,6 +59,14 @@ fun main() = runBlocking {
     expectConversionFailure("a negative argument") { service.remaining(leg, Distance(-1.0)) }
     expectConversionFailure("a negative result") { service.remaining(leg, Distance(2000.0)) }
     expectConversionFailure("a negative odometer result") { service.measure(TripOdometer(-100.0), Distance(50.0)) }
+
+    // The Kotlin adapter refuses the length of a trip after C++ handed over its odometers, which the failed call releases at once.
+    expect(TripPlanner.plan(1000.0).map { trip -> trip.odometer().add(trip.length()) } == listOf(Distance(1000.0), Distance(1000.0)), "two planned trips")
+    expect(TripPlanner.start(1000.0).length() == Distance(1000.0), "a started trip")
+    val odometers = TripPlanner.odometers()
+    expectConversionFailure("a planned trip longer than the equator") { TripPlanner.plan(50_000_000.0) }
+    expectConversionFailure("a started trip longer than the equator") { runBlocking { TripPlanner.start(50_000_000.0) } }
+    expect(TripPlanner.odometers() <= odometers, "a refused trip leaves no odometer behind")
     println("Kotlin external types passed")
 
     JavaGeoCheck.run()

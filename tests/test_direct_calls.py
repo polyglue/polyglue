@@ -268,7 +268,11 @@ interface Echo +kotlin +objc +swift {
     ("target", "path", "expected"),
     [
         ("kotlin", "kotlin/app/greetings/Subscription.kt", ("ListenerBinding.read(words, offset + 0, polyglueExchange)", "ListenerBinding.write(value.`listener`, polyglueExchange).copyInto(words, offset + 0)")),
-        ("kotlin", "kotlin/app/greetings/HubBinding.kt", ("val polyglueExchange = polyglue.support.PolyGlueExchange.caller()", "return polyglueReadSubscription(polyglueResult, 0, polyglueResultBytes, polyglueExchange)")),
+        (
+            "kotlin",
+            "kotlin/app/greetings/HubBinding.kt",
+            ("val polyglueExchange = polyglue.support.PolyGlueExchange.caller()", "return polyglueExchange.adopt({ polyglueExpectSubscription(polyglueResult, 0, polyglueResultBytes, polyglueExchange) }, { polyglueReadSubscription(polyglueResult, 0, polyglueResultBytes, polyglueExchange) })"),
+        ),
         ("kotlin", "kotlin/app/greetings/EchoBinding.kt", ("val polyglueProvided = polyglue.support.PolyGlueExchange.implementation()", "provider.`echo`(polyglueReadSubscription(input, 0, inputBytes, polyglueProvided))")),
         ("kotlin", "greetings-kotlin.cpp", ("const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.listener, &retained, nullptr));", "JniBridge::releaseGreetingsSubscription(output.data(), 0);", "JniBridge::releaseGreetingsOptionalListener(output.data(), 0);")),
         ("swift", "greetings.swift", ("try polyglueWithLent(value.listener) { polyglueView1 in", "listener: try polyglue_swift_greetings_listener_Proxy(provider: PolyGlueSupport.Provider(retaining: value.listener))")),

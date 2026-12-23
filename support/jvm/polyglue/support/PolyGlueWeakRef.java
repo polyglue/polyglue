@@ -82,7 +82,13 @@ public final class PolyGlueWeakRef<T> {
      * @return the weak reference that owns its ticket
      */
     public static <T> PolyGlueWeakRef<T> fromWords(long[] words, int offset, PolyGlueExchange exchange, Open<T> open) {
-        return exchange.isImplementation() ? retained(words, offset, open) : adopt(words, offset, open);
+        if (exchange.isImplementation()) {
+            return retained(words, offset, open);
+        }
+
+        PolyGlueWeakRef<T> adopted = adopt(words, offset, open);
+        exchange.claim(words, offset);
+        return adopted;
     }
 
     /**
@@ -93,7 +99,21 @@ public final class PolyGlueWeakRef<T> {
      * @return the words of the ticket
      */
     public static long[] toWords(PolyGlueWeakRef<?> value, PolyGlueExchange exchange) {
-        return exchange.isImplementation() ? value.transfer() : value.borrow();
+        if (!exchange.isImplementation()) {
+            return value.borrow();
+        }
+
+        long[] weak = value.transfer();
+
+        if (!empty(weak)) {
+            exchange.track(weak, PolyGlueWeakRef::releaseToken);
+        }
+
+        return weak;
+    }
+
+    static int releaseToken(long[] weak) {
+        return nativeRelease(weak);
     }
 
     /**
@@ -157,7 +177,7 @@ public final class PolyGlueWeakRef<T> {
         return output;
     }
 
-    private static boolean empty(long[] weak) {
+    static boolean empty(long[] weak) {
         for (long word : weak) {
             if (word != 0L) {
                 return false;

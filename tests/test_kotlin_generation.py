@@ -55,6 +55,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
     [
         ("record DemoConstants { value: int64; }\nconst Limit: int32 = 1;", "KOTLIN_NAME_COLLISION"),
         ("interface Store { release(): void; }", "KOTLIN_NAME_COLLISION"),
+        ("interface Store +cpp { static wait(): void; }", "KOTLIN_NAME_COLLISION"),
         ("record StoreRegistry { value: int64; } interface Store { reset(): void; }", "KOTLIN_NAME_COLLISION"),
         ("record Large { " + " ".join(f"f{index}: int64;" for index in range(121)) + " }", "KOTLIN_PARAMETER_LIMIT"),
         ("record Atom { " + " ".join(f"f{index}: int32;" for index in range(86)) + " } interface Store { consume(a: Atom, b: Atom, c: Atom): void; }", "KOTLIN_BRIDGE_LIMIT"),
@@ -165,8 +166,8 @@ def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path)
     binding = (package / "StoreBinding.kt").read_text(encoding="utf-8")
     shim = (kotlin / "data-store-kotlin.cpp").read_text(encoding="utf-8")
     assert "val `payload`: kotlin.ByteArray" in model
-    assert "private val polyglueBytes1 = `payload`.copyOf()" in model
-    assert "get() = polyglueBytes1.copyOf()" in model
+    assert "private val `storedPayload` = PolyGlueSnapshot.copy(`payload`)" in model
+    assert "get() = PolyGlueSnapshot.copy(`storedPayload`)" in model
     assert "polyglue.support.kotlin.encodeText(`label`, 1)" in binding
     assert "references.write(offset + 0, ::polyglue::abi::valueBytes, value.payload)" in shim
     assert "references.write(offset + 1, ::polyglue::abi::valueUtf8, value.label)" in shim
@@ -246,7 +247,7 @@ def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_pat
     assert "suspend fun `load`(`id`: kotlin.Int?): Asset?" in (directory / "Store.kt").read_text(encoding="utf-8")
     record = (directory / "Asset.kt").read_text(encoding="utf-8")
     assert "`file`: kotlin.ByteArray? = null" in record
-    assert "get() = polyglueBytes1?.copyOf()" in record
+    assert "get() = PolyGlueSnapshot.copy(`storedFile`)" in record
     optional = (directory / "polyglue-optionals.kt").read_text(encoding="utf-8")
     assert "0L -> null" in optional
     assert "1L -> polyglue.support.kotlin.decodeBytes(bytes?.get(offset + 1))" in optional

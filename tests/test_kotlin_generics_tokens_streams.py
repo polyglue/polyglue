@@ -13,7 +13,7 @@ def test_kotlin_names_each_generic_instance_and_aliases_its_specialization(tmp_p
     module(tmp_path, source).generate("kotlin", output)
     directory = output / "kotlin/app/zoo"
 
-    assert "public data class PageVisit(" in (directory / "PageVisit.kt").read_text(encoding="utf-8")
+    assert "public class PageVisit(" in (directory / "PageVisit.kt").read_text(encoding="utf-8")
     assert "public class PageString(" in (directory / "PageString.kt").read_text(encoding="utf-8")
     assert "public typealias VisitPage = PageVisit" in (directory / "VisitPage.kt").read_text(encoding="utf-8")
     assert "fun `tally`(`names`: PageString): kotlin.Int" in (directory / "Shelter.kt").read_text(encoding="utf-8")
@@ -73,7 +73,7 @@ def test_kotlin_streams_carry_interface_references(tmp_path):
     streams = (output / "kotlin/app/zoo/polyglue-streams.kt").read_text(encoding="utf-8")
     glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "ProbeBinding.read(words, 0, polyglue.support.PolyGlueExchange.caller())" in streams
+    assert "val polyglueExchange = polyglue.support.PolyGlueExchange.caller()" in streams and "ProbeBinding.read(words, 0, polyglueExchange)" in streams
     assert "ProbeBinding.write(item, polyglueExchange).copyInto(words, 0)" in streams and "polyglueExchange.release()" in streams
     assert "polyglue_provider_retain(taken.value, &retained, nullptr)" in glue
 

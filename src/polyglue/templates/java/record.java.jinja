@@ -5,12 +5,13 @@
     private final {{ profile.type(field.type) }} {{ profile.stored(field.cpp_name) }};
 {% endfor %}
 
-    public {{ record.type.cpp_name }}({{ profile.parameters(record.fields) }}) {
+    public {{ record.type.cpp_name }}({{ profile.parameters(profile.shielded_fields(record.fields)) }}) {
 {% for field in record.fields %}
+{% set parameter = profile.shielded_fields((field,))[0].cpp_name %}
 {% if profile.requires_value(field.type) %}
-        {{ profile.stored(field.cpp_name) }} = {{ profile.copy(field.type, "java.util.Objects.requireNonNull(" ~ field.cpp_name ~ ", \"" ~ field.cpp_name ~ "\")") }};
+        {{ profile.stored(field.cpp_name) }} = {{ profile.copy(field.type, "java.util.Objects.requireNonNull(" ~ parameter ~ ", \"" ~ field.cpp_name ~ "\")") }};
 {% else %}
-        {{ profile.stored(field.cpp_name) }} = {{ profile.copy(field.type, field.cpp_name) }};
+        {{ profile.stored(field.cpp_name) }} = {{ profile.copy(field.type, parameter) }};
 {% endif %}
 {% endfor %}
     }
@@ -18,7 +19,7 @@
 {% if required | length < record.fields | length %}
 
     /** Creates a {{ record.type.cpp_name }} with the defaults the IDL declares for {% for field in record.fields if field.default is not none %}{{ field.cpp_name }}{{ ", " if not loop.last }}{% endfor %}. */
-    public {{ record.type.cpp_name }}({{ profile.parameters(required) }}) {
+    public {{ record.type.cpp_name }}({{ profile.parameters(profile.shielded_fields(required)) }}) {
         this({{ profile.defaulted(record, members) }});
     }
 {% endif %}
@@ -33,8 +34,8 @@
     }
 {% endfor %}
 
-    @Override
-    public boolean equals(Object other) {
+    @java.lang.Override
+    public boolean equals(java.lang.Object other) {
         if (!(other instanceof {{ record.type.cpp_name }})) {
             return false;
         }
@@ -43,7 +44,7 @@
         return {% for field in record.fields %}{% set name = profile.stored(field.cpp_name) %}{{ profile.equality(field.type, name, "that." ~ name) }}{% if not loop.last %} && {% endif %}{% else %}true{% endfor %};
     }
 
-    @Override
+    @java.lang.Override
     public int hashCode() {
         int result = 1;
 {% for field in record.fields %}
@@ -52,8 +53,8 @@
         return result;
     }
 
-    @Override
-    public String toString() {
+    @java.lang.Override
+    public java.lang.String toString() {
         return "{{ record.type.cpp_name }}(" + {% for field in record.fields %}"{{ field.cpp_name }}=" + {{ profile.text(field.type, profile.stored(field.cpp_name)) }} + {% if not loop.last %}", " + {% endif %}{% endfor %}")";
     }
 }
