@@ -37,11 +37,12 @@ def test_explicit_paths_globs_exclusions_and_deduplication(tmp_path):
     paths = discover_sources(manifest, ["idl/**/*.idl", "idl/a.idl", "../shared/*.idl", (third.parent / "*.idl").as_posix(), third.as_posix()], excludes=["idl/deep/*.idl", "absent.idl"])
     assert paths == (first, third)
     assert discover_sources(manifest, []) == ()
-    assert discover_sources(manifest, ["no-match/*.idl"]) == ()
+    assert discover_sources(manifest, ["idl/*.idl"], excludes=["idl/*.idl"]) == ()
+    assert discover_sources(third.parent / "c.idl") == ()
     assert discover_sources(manifest, ["idl/a.idl"], excludes=["idl/a.idl"]) == ()
 
 
-@pytest.mark.parametrize("pattern", ["", None, "bad\x00path"])
+@pytest.mark.parametrize("pattern", ["", None, "bad\x00path", "idl/**x.idl", "no-match/*.idl"])
 def test_invalid_source_patterns(tmp_path, pattern):
     manifest = make_file(tmp_path / "module.yaml")
     with pytest.raises(SemanticError) as raised:

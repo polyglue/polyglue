@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from polyglue.cli import main
 from polyglue.compiler import Compiler
 from polyglue.config_yaml import read_config_yaml
 from polyglue.semantic_error import SemanticError
@@ -158,7 +159,6 @@ def test_limits_number_of_distinct_manifests(tmp_path):
 @pytest.mark.parametrize(
     ("content", "message"),
     [
-        (b"", "Configuration is empty"),
         (b"\xff", "valid UTF-8"),
         (b"\x00", "invalid YAML character"),
         (b"module: [", "expected the node content"),
@@ -166,8 +166,12 @@ def test_limits_number_of_distinct_manifests(tmp_path):
         (b"module: !!python/object:object {}", "Unsupported YAML value type"),
         (b"module: 1.5", "Unsupported YAML value type"),
         (b"module: yes", "Use true, false or null instead of 'yes'"),
-        (b"module: 0x10", "Integers use plain decimal digits: 0x10"),
-        (b"module: 1_000", "Integers use plain decimal digits: 1_000"),
+        (b"module: 0x10", "Integers use at most 18 plain decimal digits: 0x10"),
+        (b"module: 1_000", "Integers use at most 18 plain decimal digits: 1_000"),
+        (b"module: " + b"9" * 5000, "Integers use at most 18 plain decimal digits: 9{40}$"),
+        (b'module: "\\UFFFFFFFF"', "number out of range"),
+        (b'module: "\\uD800"', "half of a surrogate pair"),
+        (b"%YAML 1." + b"9" * 5000 + b"\n---\nmodule: {}\n", "number out of range"),
         (b"? [module]\n: value", "keys must be strings"),
         (b"module: first\nmodule: second", "Duplicate configuration key: module"),
         (b"module: &loop [*loop]", "aliases form a cycle"),
@@ -326,3 +330,87 @@ def test_only_the_generated_module_yaml_names_the_app_binary(tmp_path, config, m
     assert raised.value.code == "CONFIG_VALUE"
     assert raised.value.span.source_name.endswith("module.yaml")
     assert binary_of(tmp_path / "domain/module.yaml") == {"domain_core"}
+
+
+@pytest.mark.parametrize("outputs", [("shared", "shared"), ("shared", "shared/cpp"), ("shared/c", "shared"), ("Shared", "shared"), ("generated/cpp/c", None)])
+def test_bundles_that_would_share_a_folder_fail_before_anything_is_written(tmp_path, capsys, outputs):
+    first, second = outputs
+    module = write_config(tmp_path / "module.yaml", f"module: {{name: app}}\nsources: [app.idl]\ntargets:\n  c: {{output: {first}}}\n  cpp: {'{output: ' + second + '}' if second else '{}'}\n")
+    write_config(tmp_path / "app.idl", "record User { id: int32; }")
+    before = sorted(tmp_path.rglob("*"))
+
+    for command in ("validate", "generate"):
+        assert main([command, "--config", str(module)]) == 1
+        assert "module.yaml:5:" in (error := capsys.readouterr().err) and "OUTPUT_PATH: The cpp output of module app shares its folder with the c output of module app" in error
+
+    assert sorted(tmp_path.rglob("*")) == before
+
+
+def test_bundles_of_two_modules_never_share_a_folder(tmp_path):
+    write_config(tmp_path / "module.yaml", "module: {name: outer}\ntargets: {c: {output: inner/generated}}\n")
+    write_config(tmp_path / "inner/module.yaml", "module: {name: inner}\ntargets: {c: {}}\n")
+    project = write_config(tmp_path / "polyglue.yaml", "modules: [module.yaml, inner/module.yaml]\n")
+
+    with pytest.raises(SemanticError, match="The c output of module outer shares its folder with the c output of module inner"):
+        analyze_source_config(project)
+
+
+def test_an_empty_module_file_uses_every_default(tmp_path):
+    config = write_config(tmp_path / "user-service/module.yaml", "# Every setting has a default.\n")
+    write_config(config.parent / "idl/user.idl", "record User { id: int64; }")
+
+    assert list(analyze_source_config(config).symbols) == [("user_service", "User")]
+
+
+def test_symlink_loops_are_configuration_errors(tmp_path):
+    (tmp_path / "loop").symlink_to(tmp_path / "loop")
+    config = write_config(tmp_path / "module.yaml", "module: {name: app}\ndependencies: {shared: {path: loop/module.yaml}}\n")
+
+    with pytest.raises(SemanticError, match="Cannot resolve the configuration file"):
+        analyze_source_config(config)
+
+    write_config(config, "module: {name: app}\nsources: [app.idl]\ntargets: {c: {templates: {directory: loop}}}\n")
+    write_config(tmp_path / "app.idl", "record App { id: int32; }")
+
+    with pytest.raises(SemanticError, match="targets.c.templates.directory does not exist"):
+        analyze_source_config(config)
+
+    write_config(config, "module: {name: app}\nsources: [app.idl]\n")
+
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(config).generate("c", tmp_path / "loop/out")
+
+    assert raised.value.code.startswith("OUTPUT_")
+
+
+def test_an_output_folder_that_cannot_be_created_is_an_output_error(tmp_path):
+    config = write_config(tmp_path / "module.yaml", f"module: {{name: app}}\ntargets: {{c: {{output: {'a' * 300}/c}}}}\n")
+
+    with pytest.raises(SemanticError, match="Could not create the output folder") as raised:
+        Compiler.from_file(config).prepare_output("c")
+
+    assert raised.value.code == "OUTPUT_WRITE"
+
+
+@pytest.mark.parametrize(("target", "setting", "name", "accepted"), [("java", "package", "app.native", "app.record"), ("dart", "package", "class", "async"), ("swift", "module", "Swift", "actor"), ("swift", "module", "protocol", "Protocols")])
+def test_names_a_language_reserves_are_rejected_in_its_setting(tmp_path, target, setting, name, accepted):
+    config = write_config(tmp_path / "module.yaml", f"module: {{name: app}}\ntargets: {{{target}: {{{setting}: {name}}}}}\n")
+
+    with pytest.raises(SemanticError, match=f"Invalid targets.{target}.{setting}: {name}"):
+        analyze_source_config(config)
+
+    write_config(config, f"module: {{name: app}}\ntargets: {{{target}: {{{setting}: {accepted}}}}}\n")
+    analyze_source_config(config)
+
+
+@pytest.mark.parametrize(("target", "module", "name", "setting"), [("java", "app.native", "app.native", "package"), ("kotlin", "java.app", "java.app", "package"), ("dart", "final", "final", "package"), ("swift", "any", "Any", "module")])
+def test_a_module_name_a_language_reserves_needs_a_setting(tmp_path, target, module, name, setting):
+    config = write_config(tmp_path / "module.yaml", f"module: {{name: {module}}}\nsources: [app.idl]\n")
+    write_config(tmp_path / "app.idl", "record User { id: int32; }")
+
+    with pytest.raises(SemanticError, match=f"{name}, which the language reserves. Set targets.{target}.{setting}") as raised:
+        Compiler.from_file(config).validate(target)
+
+    assert raised.value.code == "NATIVE_NAME"
+    write_config(config, f"module: {{name: {module}}}\nsources: [app.idl]\ntargets: {{{target}: {{{setting}: store}}}}\n")
+    Compiler.from_file(config).validate(target)

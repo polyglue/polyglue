@@ -23,6 +23,15 @@ if mode == "fail":
     sys.exit(3)
 if mode == "slow":
     time.sleep(5)
+if mode == "bytes":
+    sys.stderr.buffer.write(b"bad byte \\xff here")
+    sys.exit(4)
+if mode == "remove":
+    Path(sys.argv[2]).unlink()
+    sys.exit(0)
+if mode == "style":
+    folder = Path(sys.argv[2]).resolve().parent
+    mode = next((parent / ".style").read_text(encoding="utf-8") for parent in (folder, *folder.parents) if (parent / ".style").is_file())
 for name in sys.argv[2:]:
     path = Path(name)
     path.write_text(path.read_text(encoding="utf-8") + f"// formatted {mode}\\n", encoding="utf-8")
@@ -66,7 +75,9 @@ def test_the_formatter_identity_is_part_of_the_fingerprint(tmp_path):
     assert (tmp_path / "out/demo.hpp").read_text(encoding="utf-8").endswith("// formatted neat\n")
 
 
-@pytest.mark.parametrize(("mode", "timeout", "code", "message"), [("fail", 60, "FORMATTER_FAILED", "exited with 3: style violation in bindings"), ("slow", 1, "FORMATTER_FAILED", "did not finish within 1 seconds")])
+@pytest.mark.parametrize(
+    ("mode", "timeout", "code", "message"), [("fail", 60, "FORMATTER_FAILED", "exited with 3: style violation in bindings"), ("slow", 1, "FORMATTER_FAILED", "did not finish within 1 seconds"), ("bytes", 60, "FORMATTER_FAILED", "exited with 4: bad byte"), ("remove", 60, "FORMATTER_FAILED", "removed demo")]
+)
 def test_a_failing_or_slow_formatter_publishes_nothing(tmp_path, mode, timeout, code, message):
     config = module(tmp_path / "project", mode, timeout)
 
@@ -110,7 +121,7 @@ def test_a_formatter_that_cannot_start_or_has_no_sources_is_handled(tmp_path):
     broken.write_bytes(b"\x00\x01 not a program")
     broken.chmod(0o755)
     span = SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0)
-    formatter = ExternalFormatter((str(broken),), 5)
+    formatter = ExternalFormatter((str(broken),), 5, tmp_path)
 
     assert formatter.format("cpp", {"polyglue-abi.json": b"{}"}, span) == {"polyglue-abi.json": b"{}"}
 
@@ -119,3 +130,27 @@ def test_a_formatter_that_cannot_start_or_has_no_sources_is_handled(tmp_path):
 
     assert raised.value.code == "FORMATTER_MISSING"
     assert "could not start" in str(raised.value)
+
+    missing = ExternalFormatter((sys.executable,), 5, tmp_path / "missing")
+
+    with pytest.raises(SemanticError) as raised:
+        missing.format("cpp", {"demo.hpp": b"int x;\n"}, span)
+
+    assert raised.value.code == "OUTPUT_WRITE"
+
+
+def test_a_formatter_of_the_module_reads_the_style_beside_the_module(tmp_path, monkeypatch):
+    config = module(tmp_path / "project", "style")
+    script = tmp_path / "project/tools/format"
+    script.parent.mkdir()
+    script.write_text(f'#!/bin/sh\nexec {sys.executable} "{tmp_path / "project/format.py"}" "$@"\n', encoding="utf-8")
+    script.chmod(0o755)
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\ntargets:\n  cpp:\n    formatter: {command: [tools/format, style]}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    for style in ("first", "second"):
+        (tmp_path / "project/.style").write_text(style, encoding="utf-8")
+        Compiler.from_file(config).generate("cpp", tmp_path / "out")
+        assert (tmp_path / "out/demo.hpp").read_text(encoding="utf-8").endswith(f"// formatted {style}\n")
+
+    assert not list((tmp_path / "project").glob("polyglue-format-*"))

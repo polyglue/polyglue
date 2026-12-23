@@ -17,12 +17,14 @@ from polyglue.file_header import FileHeader
 from polyglue.formatting import INDENT_STYLES, LINE_ENDINGS, Formatting
 from polyglue.formatting import KEYS as FORMATTING_KEYS
 from polyglue.invocation import Invocation
+from polyglue.language_names import valid_dart_package, valid_java_package, valid_kotlin_package, valid_swift_module
 from polyglue.name_words import NameWords
 from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, JVM_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import module_file_stem, reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.objc_swift_names import ObjcSwiftNames
 from polyglue.parser import valid_identifier
+from polyglue.real_path import real_path
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_frontend import analyze_sources
 from polyglue.source_manifest import SourceManifest
@@ -30,10 +32,8 @@ from polyglue.source_module import SourceModule
 from polyglue.template_catalog import builtin_template_ids
 from polyglue.template_settings import TemplateSettings
 
-PACKAGE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 C_PREFIX = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
-DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
 PYTHON_PACKAGE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 TARGET_DEFAULTS = {"swift": SWIFT_DEFAULTS, "python": PYTHON_DEFAULTS, "csharp": CSHARP_DEFAULTS, "kotlin": JVM_DEFAULTS, "java": JVM_DEFAULTS}
 CSHARP_NAMESPACE = re.compile(r"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)*")
@@ -77,7 +77,7 @@ HOST_REFERENCE = re.compile(r"[A-Za-z0-9_@.:+-]+(?:/[A-Za-z0-9_@.:+-]+)*")
 MAX_MANIFESTS = 256
 AFFIX = re.compile(r"[A-Za-z0-9_]*")
 NPM_PACKAGE = re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*")
-DART_PUBSPEC_NAME = re.compile(r"^name:[ \t]*([a-z][a-z0-9_]*)[ \t]*$", re.MULTILINE)
+DART_PUBSPEC_NAME = re.compile(r"^name:[ \t]+(?P<quote>['\"]?)(?P<name>[a-z][a-z0-9_]*)(?P=quote)(?:[ \t]+#.*|[ \t]*)$", re.MULTILINE)
 INCLUDE_PREFIX = re.compile(r"[a-z0-9][a-z0-9_-]*(?:/[a-z0-9][a-z0-9_-]*){0,7}")
 
 
@@ -162,9 +162,27 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
         limits = limits.tighten(manifests[path].limits)
 
     externals = {(*name, external.name): external for name, path in owners.items() for external in manifests[path].external_types}
+    check_outputs(tuple(owners_binary[name] for name in sorted(owners_binary)))
     analysis = analyze_sources(modules, roots, limits, externals)
     selected = tuple(sorted(owners)) if is_project else roots
     return analysis, owners_binary, selected
+
+
+# Every bundle owns its whole folder, so two of them never share one or nest, also where the file system ignores case.
+def check_outputs(manifests: tuple[SourceManifest, ...]) -> None:
+    owners: dict[tuple[str, ...], str] = {}
+
+    for manifest in manifests:
+        for target in manifest.generated_targets:
+            label = f"targets.{target}.output"
+            folder = manifest.folder(target)
+            parts = tuple(part.casefold() for part in folder.parts)
+            conflict = next((owner for other, owner in owners.items() if other[: len(parts)] == parts or parts[: len(other)] == other), None)
+
+            if conflict is not None:
+                raise manifest.document.error("OUTPUT_PATH", f"The {target} output of module {'.'.join(manifest.name)} shares its folder with the {conflict}: {folder}", label)
+
+            owners[parts] = f"{target} output of module {'.'.join(manifest.name)}"
 
 
 def load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceManifest:
@@ -201,10 +219,10 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     c_prefix = setting(document, blocks, "c", "prefix", valid_c_prefix)
     cpp_namespace = setting(document, blocks, "cpp", "namespace", valid_cpp_namespace)
     objc_module = setting(document, blocks, "objc", "module", valid_clang_module)
-    swift_module = setting(document, blocks, "swift", "module", valid_clang_module)
+    swift_module = setting(document, blocks, "swift", "module", valid_swift_module)
     objc_prefix = parse_objc_prefix(document, blocks.get("objc", {}))
     objc_swift_names = parse_swift_names(document, blocks.get("objc", {}))
-    java_package = setting(document, blocks, "java", "package", valid_kotlin_package)
+    java_package = setting(document, blocks, "java", "package", valid_java_package)
     kotlin_package = setting(document, blocks, "kotlin", "package", valid_kotlin_package)
     kotlin_min_sdk = parse_min_sdk(document, blocks.get("kotlin", {}))
     kotlin_model_source = parse_model_source(document, blocks)
@@ -406,7 +424,7 @@ def parse_dart_implementations(document: ConfigDocument, block: dict[str, Config
         return None
 
     value = text(document, block["implementations"], label)
-    library = (document.path.parent / value).resolve()
+    library = real_path(document.path.parent / value)
     parts = library.parts
     folder = len(parts) - 1 - parts[::-1].index("lib") if "lib" in parts[:-1] else -1
 
@@ -415,12 +433,16 @@ def parse_dart_implementations(document: ConfigDocument, block: dict[str, Config
 
     root = Path(*parts[:folder])
     pubspec = root / "pubspec.yaml"
-    name = DART_PUBSPEC_NAME.search(pubspec.read_text(encoding="utf-8")) if pubspec.is_file() else None
 
-    if name is None or not valid_dart_package(name.group(1)):
+    try:
+        name = DART_PUBSPEC_NAME.search(pubspec.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as error:
+        raise document.error("CONFIG_VALUE", f"{label} must name a library of a package whose pubspec.yaml is readable UTF-8: {value}", label) from error
+
+    if name is None or not valid_dart_package(name.group("name")):
         raise document.error("CONFIG_VALUE", f"{label} must name a library of a package whose pubspec.yaml has a name: {value}", label)
 
-    return DartImplementations(name.group(1), f"package:{name.group(1)}/{Path(*parts[folder + 1 :]).as_posix()}", root)
+    return DartImplementations(name.group("name"), f"package:{name.group('name')}/{Path(*parts[folder + 1 :]).as_posix()}", root)
 
 
 # The packages hold the JavaScript of the WebAssembly bundle, so the module declares both. JavaScript and TypeScript share the JavaScript package unless TypeScript has an implementation of its own, and a shared package has no other settings to read.
@@ -513,7 +535,7 @@ def parse_formatter(document: ConfigDocument, value: ConfigValue, label: str) ->
     if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 600:
         raise document.error("CONFIG_VALUE", f"{label}.timeout must be an integer number of seconds from 1 to 600", f"{label}.timeout")
 
-    return ExternalFormatter(tuple(command), timeout)
+    return ExternalFormatter(tuple(command), timeout, document.path.parent)
 
 
 def formatting_settings(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> dict[str, int | str | bool]:
@@ -718,7 +740,7 @@ def template_path(document: ConfigDocument, value: ConfigValue, label: str) -> P
 
     try:
         resolved = (folder / relative).resolve(strict=True)
-    except OSError as error:
+    except (OSError, RuntimeError) as error:
         raise document.error("CONFIG_PATH", f"{label} does not exist", label) from error
 
     if not resolved.is_relative_to(folder.resolve()):
@@ -735,10 +757,6 @@ def valid_include_prefix(prefix: str) -> bool:
     return INCLUDE_PREFIX.fullmatch(prefix) is not None
 
 
-def valid_kotlin_package(package: str) -> bool:
-    return PACKAGE_NAME.fullmatch(package) is not None and package.split(".", 1)[0] not in {"java", "kotlin"}
-
-
 # An ESM specifier is a package name or a relative path that importing modules write in their import statements, never an absolute machine path.
 def valid_esm_specifier(specifier: str) -> bool:
     return re.fullmatch(r"(?:@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*", specifier) is not None or re.fullmatch(r"\.{1,2}(?:/[A-Za-z0-9._-]+)+", specifier) is not None
@@ -746,10 +764,6 @@ def valid_esm_specifier(specifier: str) -> bool:
 
 def valid_npm_package(package: str) -> bool:
     return len(package) <= 214 and NPM_PACKAGE.fullmatch(package) is not None
-
-
-def valid_dart_package(package: str) -> bool:
-    return DART_PACKAGE.fullmatch(package) is not None
 
 
 def valid_csharp_namespace(namespace: str) -> bool:
@@ -811,7 +825,7 @@ def valid_module_name(name: str) -> bool:
 def manifest_path(path: Path) -> Path:
     try:
         resolved = path.resolve(strict=True)
-    except OSError as error:
+    except (OSError, RuntimeError) as error:
         raise config_error(path, "CONFIG_READ", "Cannot resolve the configuration file") from error
 
     if not resolved.is_file():

@@ -4,7 +4,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 
 | Code | Severity | Meaning | What to do |
 | --- | --- | --- | --- |
-| `AMBIGUOUS_IMPORT` | error | Two imports bring the same name into scope. | Import one of the declarations with an alias. |
+| `AMBIGUOUS_IMPORT` | error | An import with an alias names both a module and a declaration. | Rename the module or the declaration, or import the declaration without an alias. |
 | `AMBIGUOUS_REFERENCE` | error | A type name matches declarations from several modules. | Qualify the name with its module or alias. |
 | `AMBIGUOUS_VALUE_REFERENCE` | error | A value reference matches several declarations. | Qualify the constant or enum member with its type or module. |
 | `ANNOTATION_ARGUMENTS` | error | An annotation has missing, extra or invalid arguments. | Pass the arguments the annotation catalog documents. |
@@ -13,8 +13,8 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `ANNOTATION_UNKNOWN` | error | An annotation is not in the catalog. | Check the spelling against the IDL feature guide. |
 | `CONFIG_DEPENDENCY_VERSION` | error | A dependency module has a different version than the one required. | Update the dependency version or the module it points to. |
 | `CONFIG_DUPLICATE_KEY` | error | A YAML mapping repeats a key. | Keep one entry for the key. |
-| `CONFIG_ENCODING` | error | The configuration is not valid UTF-8 text. | Save the YAML file as UTF-8 without control characters. |
-| `CONFIG_LIMIT` | error | The configuration exceeds a size, nesting or module limit. | Reduce the configuration or raise the documented limit. |
+| `CONFIG_ENCODING` | error | The configuration is not valid UTF-8 text. | Save the YAML file as UTF-8 without control characters or half surrogate pairs. |
+| `CONFIG_LIMIT` | error | The configuration exceeds a fixed size, nesting or module limit. | Reduce the configuration file or split the project. |
 | `CONFIG_MODULE_CONFLICT` | error | Two configuration files declare the same module. | Give each module YAML a unique module name. |
 | `CONFIG_PATH` | error | A configured path is missing, outside the module directory or of the wrong kind. | Use an existing relative path inside the module directory. |
 | `CONFIG_READ` | error | The configuration file cannot be read. | Check that the path names a readable regular file. |
@@ -45,9 +45,9 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `FLUTTER_SUPPORT` | error | The Flutter plugins of an app cannot share one support plugin. | Generate the modules from one project file, which gives them one support plugin. |
 | `FORMATTER_FAILED` | error | The configured formatter failed or timed out on the staged output. | Fix the formatter options or raise targets.<target>.formatter.timeout. Nothing was published. |
 | `FORMATTER_MISSING` | error | The configured formatter cannot be found or started. | Install the formatter or fix targets.<target>.formatter.command. |
-| `GENERIC_OWNER` | error | A generic parameter is used outside the declaration that owns it. | Use the parameter only inside its generic record. |
+| `GENERIC_OWNER` | error | No single module owns a concrete generic record. | Write one `specialize` in a module that every use depends on. |
 | `GENERIC_PARAMETER_CONFLICT` | error | A generic parameter name conflicts with another name. | Rename the generic parameter. |
-| `IDL_LITERAL_OR_LIMIT` | error | An IDL literal is malformed or the source exceeds a parser limit. | Fix the literal or reduce the nesting at the reported location. |
+| `IDL_LITERAL_OR_LIMIT` | error | An IDL string is not valid Unicode or the source nests too deeply. | Fix the string or reduce the nesting at the reported location. |
 | `IDL_SYNTAX` | error | The IDL source does not follow the grammar. | Fix the syntax at the reported location. |
 | `IMPLEMENTATION_CONFLICT` | error | An interface names implementations in two languages that share one host. | Keep one of the two `@<language>.implementation` annotations. |
 | `IMPLEMENTATION_LANGUAGE` | error | An interface names an implementation in a language its markers exclude. | Add the language's marker to the interface or remove the annotation. |
@@ -59,7 +59,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `INVALID_ARRAY_ELEMENT` | error | An array uses an element type arrays do not support. | Use a scalar element type or a list. |
 | `INVALID_BASE_TYPE` | error | A base declaration is not an interface. | Inherit only from interfaces. |
 | `INVALID_KEY_TYPE` | error | A set or map uses a key type that is not allowed. | Use a scalar, string, enum or uuid key. |
-| `INVALID_LITERAL_TYPE` | error | A literal does not match the declared type. | Write a literal of the declared type. |
+| `INVALID_LITERAL_TYPE` | error | A literal does not match the declared type, or the type has no literal form. | Write a literal of the declared type. Types such as date, uuid and records accept only `null` in an optional value. |
 | `INVALID_STATIC_BASE` | error | An interface with only static operations is used as a base. | Inherit from an interface with instance operations. |
 | `INVALID_STATIC_VALUE` | error | An interface with only static operations is used as a value. | Pass an interface with instance operations. |
 | `INVALID_TYPE_REFERENCE` | error | A type reference names something that is not a type. | Reference a record, enum, flags, variant, interface or callback. |
@@ -83,9 +83,9 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `OBJC_NAME_COLLISION` | error | Two generated Objective-C names collide. | Rename one declaration or set a different Objective-C prefix. |
 | `OBJC_SELECTOR` | error | An Objective-C selector does not match its method. | Give @objc.selector one keyword for every parameter, including the result, error and completion parameters. |
 | `OUTPUT_BUSY` | error | Another generation holds the output lock. | Wait for the other run to finish, then generate again. |
-| `OUTPUT_INVENTORY` | error | The planned or recorded output inventory is invalid. | Rename declarations whose file names clash by case or use a reserved name, or remove a damaged output directory and generate again. |
+| `OUTPUT_INVENTORY` | error | The planned or recorded output inventory is invalid. | Rename declarations whose file names clash by case, are too long or use a reserved name, or remove a damaged output directory and generate again. |
 | `OUTPUT_MODIFIED` | error | A generated file was edited after generation. | Revert the edit or pass --overwrite-owned. |
-| `OUTPUT_PATH` | error | The output path is unsafe or invalid. | Use a directory under an existing parent without symlinks or traversal. |
+| `OUTPUT_PATH` | error | The output path is unsafe, or two bundles share a folder. | Give every target of every module its own folder, without symlinks or traversal. |
 | `OUTPUT_UNOWNED` | error | The output directory holds files PolyGlue did not generate. | Choose an empty or PolyGlue-owned output directory. |
 | `OUTPUT_WRITE` | error | Writing the generated output failed. | Check permissions and free space, then generate again. |
 | `PLATFORM_AVAILABILITY` | error | A declaration claims wider Apple availability than the declarations it uses. | Raise the declaration's minimum version or omit the platform to take the needed one. |
@@ -112,15 +112,16 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `TARGET_UNSUPPORTED` | error | The target is not a built-in target. | Use one of the targets the configuration reference lists. |
 | `TEMPLATE_CONTRACT` | error | A custom template does not declare the render-model version of its family. | Start the template with {# polyglue render-model N #} using the version in docs/templates.md, and update it for that model. |
 | `TEMPLATE_MISSING` | error | A required template was not found. | Provide the template or keep inherit_builtin enabled. |
-| `TEMPLATE_PATH` | error | A template file resolves outside its directory. | Keep template files inside the configured directory. |
+| `TEMPLATE_PATH` | error | A template file resolves outside its directory or cannot be read. | Keep readable template files inside the configured directory. |
 | `TEMPLATE_RECURSION` | error | A template reaches itself through includes, imports or extends. | Break the cycle the message names. |
-| `TEMPLATE_RENDER` | error | A template failed while rendering. | Fix the template, usually an undefined variable. |
+| `TEMPLATE_RENDER` | error | A template failed while rendering. | Fix the template, usually an undefined variable or an operation on the wrong type. |
 | `TEMPLATE_SYNTAX` | error | A template is not valid Jinja2 or UTF-8. | Fix the template at the reported line. |
 | `TYPE_ARITY` | error | A type has the wrong number of type arguments. | Pass the number of type arguments the type declares. |
+| `TYPE_LIMIT` | error | A type nests too many levels or names too many types. | Move a part of the type into a record of its own. |
 | `UNDECLARED_DEPENDENCY` | error | An import names a module that is not a declared dependency. | Add the module to `dependencies`. |
 | `UNKNOWN_ENUM_MEMBER` | error | An enum member reference names no member. | Check the member name. |
 | `UNKNOWN_FLAG_BITS` | error | A flags value sets bits no member declares. | Use only declared flags members. |
-| `UNKNOWN_IMPLEMENTATION` | error | An interface names an unknown implementation language. | Use +c, +cpp, +swift, +objc, +kotlin, +dart or +js. |
+| `UNKNOWN_IMPLEMENTATION` | error | An interface names an unknown implementation language. | Use +c, +cpp, +swift, +objc, +kotlin, +java, +dart, +js, +python or +csharp. |
 | `UNKNOWN_MODULE` | error | A module name is not known. | Check the module name and the dependencies. |
 | `UNKNOWN_SYMBOL` | error | A name refers to no declaration. | Check the spelling and the imports. |
 | `WASM_BRIDGE_LIMIT` | error | A value crossing the WASM bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |

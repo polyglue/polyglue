@@ -63,7 +63,7 @@ def test_schema_command_prints_every_setting_as_json(capsys):
     document = json.loads(capsys.readouterr().out)
     assert document == schema_document()
     assert document["format"] == 1
-    assert {"path": "sources", "scope": "module", "type": "list<string>", "allowed": "paths or glob patterns relative to the module YAML", "default": ["idl/**/*.idl"], "rule": "`[idl/**/*.idl]`", "nullable": False, "merge": "replace"} in document["settings"]
+    assert {"path": "sources", "scope": "module", "type": "list<string>", "allowed": "paths or glob patterns relative to the module YAML", "default": ["idl/**/*.idl"], "rule": "`[idl/**/*.idl]`", "merge": "replace"} in document["settings"]
 
 
 def test_config_command_reports_each_setting_with_its_origin(tmp_path, capsys):
@@ -146,3 +146,19 @@ def test_config_command_on_a_module_reports_only_that_module(tmp_path, capsys):
     settings = json.loads(capsys.readouterr().out)
     assert list(settings) == ["single"]
     assert {"key": "targets.c.prefix", "value": "single_core", "origin": "module.yaml:2:15"} in settings["single"]
+
+
+@pytest.mark.parametrize("setting", SETTINGS, ids=lambda setting: setting.path)
+def test_no_setting_accepts_null(tmp_path, setting):
+    names = {"<target>": "c", "<named>": "cpp", "<alias>": "shared", "<category>": "types", "<template>": "native/bindings.h.jinja", "<header>": "license"}
+    parts = [names.get(part, part) for part in re.sub(r"<template>$", "<template>", setting.path).split(".")]
+    lines = [f"{'  ' * depth}{part}:" for depth, part in enumerate(parts)]
+    config = write_config(tmp_path / "module.yaml", "\n".join(lines) + " null\n")
+
+    if setting.path.startswith("project.") or setting.path == "modules":
+        config.write_text(("" if setting.path == "modules" else "modules: [app/module.yaml]\n") + config.read_text(encoding="utf-8"), encoding="utf-8")
+
+    with pytest.raises(SemanticError) as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code in ("CONFIG_TYPE", "CONFIG_VALUE"), raised.value

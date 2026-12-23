@@ -2,6 +2,7 @@ import pytest
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
+from polyglue.source_config import load_source_config
 
 SOURCE = """
 @kotlin.implementation("app.KotlinClock")
@@ -157,6 +158,8 @@ def test_javascript_and_dart_implementations_need_their_library(tmp_path):
         ("app/services.dart", "name: shop_app\n", "must name an existing Dart library inside the lib folder of a package"),
         ("app/lib/absent.dart", "name: shop_app\n", "must name an existing Dart library inside the lib folder of a package"),
         ("app/lib/services.dart", "description: no name\n", "must name a library of a package whose pubspec.yaml has a name"),
+        ("app/lib/services.dart", "name: class\n", "whose pubspec.yaml has a name"),
+        ("app/lib/services.dart", b"name: shop_app\ndescription: \xff\n", "whose pubspec.yaml is readable UTF-8"),
     ],
 )
 def test_the_dart_implementations_library_must_belong_to_a_package(tmp_path, library, pubspec, message):
@@ -164,7 +167,7 @@ def test_the_dart_implementations_library_must_belong_to_a_package(tmp_path, lib
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path).write_text("", encoding="utf-8")
 
-    (tmp_path / "app/pubspec.yaml").write_text(pubspec, encoding="utf-8")
+    (tmp_path / "app/pubspec.yaml").write_bytes(pubspec if isinstance(pubspec, bytes) else pubspec.encode())
     (tmp_path / "module.yaml").write_text(f"module: {{name: shop}}\nsources: [shop.idl]\ntargets:\n  dart: {{implementations: {library}}}\n", encoding="utf-8")
     (tmp_path / "shop.idl").write_text("interface Clock { now(): int64; }\n", encoding="utf-8")
 
@@ -192,3 +195,23 @@ def test_named_implementations_are_validated_against_their_language_and_interfac
         generate(tmp_path, source, "cpp")
 
     assert raised.value.code == code
+
+
+def test_an_interface_that_adds_only_static_operations_to_its_base_can_name_an_implementation(tmp_path):
+    source = 'interface Clock { now(): int64; }\n@kotlin.implementation("app.WallClock")\ninterface WallClock : Clock +kotlin +cpp { static zones(): int32; }\n'
+
+    assert "val implementation = app.WallClock()" in text(generate(tmp_path, source, "kotlin"), "WallClockBinding.kt")
+
+
+@pytest.mark.parametrize("name", ["'shop_app'", '"shop_app"  # The app.', "shop_app # The app."])
+def test_the_package_name_of_the_dart_implementations_may_be_quoted_or_commented(tmp_path, name):
+    (tmp_path / "app/lib").mkdir(parents=True)
+    (tmp_path / "app/lib/services.dart").write_text("", encoding="utf-8")
+    (tmp_path / "app/pubspec.yaml").write_text(f"name: {name}\n", encoding="utf-8")
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: shop}\nsources: [shop.idl]\ntargets: {dart: {implementations: app/lib/services.dart}}\n", encoding="utf-8")
+    (tmp_path / "shop.idl").write_text("interface Clock { now(): int64; }\n", encoding="utf-8")
+
+    _, manifests, _ = load_source_config(config)
+
+    assert manifests[("shop",)].dart_implementations.library == "package:shop_app/services.dart"

@@ -20,8 +20,10 @@ from polyglue.generated_output import publish_native, reusable_manifest
 from polyglue.generation_inputs import GenerationInputs
 from polyglue.header_unit import HeaderUnit
 from polyglue.header_units import HeaderUnits
+from polyglue.implementation_validation import LANGUAGE_NAMES
 from polyglue.java_profile import JavaProfile
 from polyglue.kotlin_profile import KotlinProfile
+from polyglue.language_names import valid_dart_package, valid_java_package, valid_kotlin_package, valid_swift_module
 from polyglue.native_constants import c_scalar, c_string, cpp_scalar
 from polyglue.native_defaults import cpp_default, swift_default
 from polyglue.native_dependency import NativeDependency
@@ -34,6 +36,7 @@ from polyglue.output_inventory import MANIFEST, OutputInventory
 from polyglue.planning_environment import PlanningEnvironment
 from polyglue.public_api import PublicApi
 from polyglue.python_profile import PythonProfile
+from polyglue.real_path import real_path
 from polyglue.semantic_error import SemanticError
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_config import load_source_config
@@ -59,6 +62,7 @@ from polyglue.swift_profile import (
     swift_weak_targets,
     validate_swift,
 )
+from polyglue.template_catalog import BUILTIN_NAMESPACE
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
@@ -86,6 +90,9 @@ BINARY_FILES = {
     "python": {"python/polyglue_support/binary.py": "python-binary.py.jinja", "support/python/polyglue-binary.cpp": "python-binary.cpp.jinja"},
     "wasm": {"support/wasm/polyglue-binary.mjs": "wasm-binary.mjs.jinja"},
 }
+
+# What an operation of a template expression can raise besides the errors of the template engine.
+TEMPLATE_EXPRESSION_ERRORS = (ArithmeticError, AttributeError, LookupError, RecursionError, TypeError, ValueError)
 
 
 class Compiler:
@@ -128,7 +135,10 @@ class Compiler:
             if current.is_symlink() or (current.exists() and not current.is_dir()):
                 raise SemanticError("OUTPUT_PATH", f"Configured output path component is not a plain directory: {current}", self.config_span())
 
-            current.mkdir(exist_ok=True)
+            try:
+                current.mkdir(exist_ok=True)
+            except OSError as error:
+                raise SemanticError("OUTPUT_WRITE", f"Could not create the output folder {current}: {error.strerror}", self.config_span()) from error
 
         return output
 
@@ -279,6 +289,8 @@ class Compiler:
         naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming, dart_web=manifest.dart_web)
 
+        check_default_name(manifest, plan, target, span)
+
         # The folder of the declaration headers would otherwise mix with the headers of the support library or the system.
         if target != "swift" and header in {"polyglue", "sys"}:
             raise SemanticError("NATIVE_NAME", f"Module {header} writes its declaration headers to the folder {header}, which holds other headers on the include path. Rename the module or set targets.{target}.include_prefix.", span)
@@ -343,7 +355,7 @@ class Compiler:
             for name, item in cache.items():
                 packages[name] = DartProfile(item.plan, span, package=manifests[name].dart_package, imports=dict(packages), header=self.c_include(manifests[name], target), integer_profile=manifests[name].dart_integer_profile)
 
-            folder = (output if output is not None else manifest.folder(target)).resolve()
+            folder = real_path(output if output is not None else manifest.folder(target))
             located = {packages[item.module].package: Path(relpath(folders[item.module] / "dart", folder / "dart")).as_posix() for item in plan.imports}
 
             # An invocation that generates every module it reaches, such as a project, gives all of them the support package of one owner, a module without dependencies first by name. A module whose dependencies are generated on their own uses the support package of their root.
@@ -433,7 +445,7 @@ class Compiler:
 
         plan, span, dart, _, dependencies, analysis = self.prepare("dart", manifest.name)
         assert isinstance(dart, DartProfile)
-        folder = (output if output is not None else manifest.folder("flutter")).resolve()
+        folder = real_path(output if output is not None else manifest.folder("flutter"))
         profile = FlutterPlugins(manifests, selected, span).profile(manifest, dart, folder)
         return plan, span, profile, manifest, dependencies, analysis
 
@@ -470,8 +482,8 @@ class Compiler:
         identity = {"format": 1, "module": list(plan.module), "target": target}
         current = reusable_manifest(output, identity)
 
-        # Output whose manifest records the same input fingerprint and whose files are intact is reused without rendering. Template lookup is resolved again, so a changed or newly added override invalidates it.
-        if current is not None and not cleanup_retired and self.reusable(target, manifest, span, inputs, current):
+        # Output whose manifest records the same input fingerprint and whose files are intact is reused without rendering. Template lookup is resolved again, so a changed or newly added override invalidates it. A formatter reads configuration files of its own, so its output is always made again, and publication leaves identical files alone.
+        if current is not None and formatter is None and not cleanup_retired and self.reusable(target, manifest, span, inputs, current):
             return tuple(name for name in current["files"] if name not in support)
 
         loader = TemplateLoader(manifest.templates.get(target), span)
@@ -487,6 +499,16 @@ class Compiler:
             raise SemanticError("TEMPLATE_SYNTAX", f"Template {error.name} line {error.lineno}: {error.message}", span) from error
         except TemplateError as error:
             raise SemanticError("TEMPLATE_RENDER", f"Template rendering failed: {error.message}", span) from error
+        except SemanticError:
+            raise
+        except TEMPLATE_EXPRESSION_ERRORS as error:
+            # An expression of a custom template fails with the error of its operation. Without a custom template the generator itself is wrong, and its error stays as it is.
+            custom = sorted(template["source"] for template in loader.selected.values() if not template["source"].startswith(BUILTIN_NAMESPACE))
+
+            if not custom:
+                raise
+
+            raise SemanticError("TEMPLATE_RENDER", f"Template rendering failed with the custom templates {', '.join(custom)}: {type(error).__name__}: {error}", span) from error
 
         header = manifest.file_headers.get(target, FileHeader())
         header_lines = header.lines(".".join(plan.module), inputs.generator_version, manifest.sources)
@@ -528,7 +550,7 @@ class Compiler:
         try:
             for template in recorded:
                 loader.get_source(environment, template)
-        except TemplateNotFound:
+        except (TemplateNotFound, TemplateSyntaxError):
             return False
 
         return inputs.fingerprint(dict(sorted(loader.selected.items()))) == current["input_fingerprint"]
@@ -760,6 +782,24 @@ class Compiler:
 # Java owns the records, enums, flags and variants of a module that declares both JVM targets, unless its YAML gives them to Kotlin (section 9.5).
 def shares_models(manifest: SourceManifest) -> bool:
     return "kotlin" in manifest.targets and manifest.kotlin_model_source == "java"
+
+
+# A module name can be a word the target language refuses as the name of a package or a module, which only a setting of that target can replace.
+def check_default_name(manifest: SourceManifest, plan: NativePlan, target: str, span: SourceSpan) -> None:
+    names = {
+        "java": ("package", valid_java_package, manifest.java_package or plan.namespace.replace("::", ".")),
+        "kotlin": ("package", valid_kotlin_package, kotlin_package(manifest, plan) or plan.namespace.replace("::", ".")),
+        "dart": ("package", valid_dart_package, manifest.dart_package or plan.namespace.replace("::", "_")),
+        "swift": ("module", valid_swift_module, swift_module_name(manifest)),
+    }
+
+    if target not in names:
+        return
+
+    setting, valid, name = names[target]
+
+    if not valid(name):
+        raise SemanticError("NATIVE_NAME", f"Module {'.'.join(manifest.name)} would generate the {LANGUAGE_NAMES[target]} {setting} {name}, which the language reserves. Set targets.{target}.{setting}", span)
 
 
 # Java and Kotlin declare different classes for the same interface, a CompletableFuture one and a suspend one, so a module with both needs two packages. The check reads the declared targets, so it does not depend on the target an invocation selects.

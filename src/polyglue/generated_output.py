@@ -8,6 +8,7 @@ from filelock import FileLock, Timeout
 
 from polyglue.compiler_limits import DEFAULT_LIMITS
 from polyglue.output_inventory import MANIFEST, OutputInventory
+from polyglue.real_path import real_path
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
@@ -33,7 +34,7 @@ def publish_native(output: Path, module: tuple[str, ...], target: str, files: di
     lock_path = root.with_name(f".{root.name.casefold()}.polyglue.lock")
 
     try:
-        resolved = root.resolve()
+        resolved = real_path(root)
         if resolved != root or not root.parent.is_dir():
             raise output_error("OUTPUT_PATH", root, "Use an output directory under an existing parent without symlink or traversal components")
 

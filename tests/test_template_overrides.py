@@ -146,7 +146,15 @@ def test_a_directory_template_cannot_escape_through_a_symlink(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("contents", "code", "message"), [("{% if %}", "TEMPLATE_SYNTAX", "native/bindings.h.jinja line 2"), ("{{ missing_value }}", "TEMPLATE_RENDER", "'missing_value' is undefined"), ("{% include 'native/bindings.h.jinja' %}", "TEMPLATE_RECURSION", "recursive"), (b"\xff", "TEMPLATE_SYNTAX", "not valid UTF-8")]
+    ("contents", "code", "message"),
+    [
+        ("{% if %}", "TEMPLATE_SYNTAX", "native/bindings.h.jinja line 2"),
+        ("{{ missing_value }}", "TEMPLATE_RENDER", "'missing_value' is undefined"),
+        ("{% include 'native/bindings.h.jinja' %}", "TEMPLATE_RECURSION", "recursive"),
+        (b"\xff", "TEMPLATE_SYNTAX", "not valid UTF-8"),
+        ("{{ 1 / 0 }}", "TEMPLATE_RENDER", "broken.jinja: ZeroDivisionError"),
+        ("{{ 'a' + 1 }}", "TEMPLATE_RENDER", "broken.jinja: TypeError"),
+    ],
 )
 def test_a_broken_custom_template_is_an_error_without_fallback(tmp_path, contents, code, message):
     custom = tmp_path / "broken.jinja"
@@ -231,3 +239,41 @@ def test_an_override_includes_or_extends_a_built_in_partial(tmp_path):
     templates = json.loads((tmp_path / "custom/polyglue-manifest.json").read_text(encoding="utf-8"))["templates"]
     assert templates["native/deprecations-pop.jinja"]["source"] == "pop.jinja"
     assert templates["builtin/native/deprecations-pop.jinja"]["source"] == "builtin/native/deprecations-pop.jinja"
+
+
+def test_an_override_broken_after_a_generation_reports_its_syntax(tmp_path):
+    custom = tmp_path / "header.jinja"
+    custom.write_text(MODEL + "// Custom header.\n", encoding="utf-8")
+    compiler = module(tmp_path, "{overrides: {native/bindings.h.jinja: header.jinja}}")
+    compiler.generate("c", tmp_path / "out")
+    custom.write_text(MODEL + "{% if %}", encoding="utf-8")
+
+    assert failure(compiler, "c", tmp_path / "out").code == "TEMPLATE_SYNTAX"
+
+
+def test_an_unreadable_directory_template_is_a_template_error(tmp_path, monkeypatch):
+    directory = tmp_path / "custom/native"
+    directory.mkdir(parents=True)
+    (directory / "bindings.h.jinja").write_text(MODEL, encoding="utf-8")
+    compiler = module(tmp_path, "{directory: custom}")
+    read = Path.read_bytes
+
+    def refuse(path: Path) -> bytes:
+        if path.name == "bindings.h.jinja" and "custom" in path.parts:
+            raise PermissionError(13, "Permission denied")
+
+        return read(path)
+
+    monkeypatch.setattr(Path, "read_bytes", refuse)
+
+    assert failure(compiler, "c", tmp_path / "out").code == "TEMPLATE_PATH"
+
+
+def test_an_error_of_the_generator_itself_is_not_blamed_on_a_template(tmp_path, monkeypatch):
+    def broken(self, *arguments: object, **named: object) -> str:
+        raise TypeError("generator defect")
+
+    monkeypatch.setattr("jinja2.Template.render", broken)
+
+    with pytest.raises(TypeError, match="generator defect"):
+        module(tmp_path, "{}").generate("c", tmp_path / "out")

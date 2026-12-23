@@ -52,18 +52,7 @@ class GenerationInputs:
         return GenerationInputs.support_identity({item.name: item.read_bytes() for item in files("polyglue").iterdir() if item.name.endswith((".py", ".lark"))})
 
     def fingerprint(self, templates: dict[str, dict[str, str]]) -> str:
-        document = {
-            "format": FORMAT,
-            "generator_version": self.generator_version,
-            "generator": self.generator_identity(),
-            "target": self.target,
-            "targets": list(self.targets),
-            "module": self.module,
-            "modules": self.modules,
-            "selected": self.selected,
-            "support": self.support,
-            "templates": templates,
-        }
+        document = {"format": FORMAT, "generator_version": self.generator_version, "generator": self.generator_identity(), "target": self.target, "targets": list(self.targets), "module": self.module, "modules": self.modules, "selected": self.selected, "support": self.support, "templates": templates}
 
         if self.formatter is not None:
             document["formatter"] = self.formatter

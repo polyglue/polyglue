@@ -11,6 +11,7 @@ from polyglue.invocation import Invocation
 from polyglue.naming_policy import NamingPolicy
 from polyglue.native_names import module_file_stem
 from polyglue.objc_swift_names import ObjcSwiftNames
+from polyglue.real_path import real_path
 from polyglue.template_settings import TemplateSettings
 
 
@@ -90,4 +91,4 @@ class SourceManifest:
 
     # The absolute folder a target is written to, which another bundle names by a relative path.
     def folder(self, target: str) -> Path:
-        return self.path.parent.joinpath(*self.output(target).split("/")).resolve()
+        return real_path(self.path.parent.joinpath(*self.output(target).split("/")))

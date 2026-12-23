@@ -5,8 +5,10 @@ from pathlib import Path
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
+DEFAULT_SOURCES = ("idl/**/*.idl",)
 
-def discover_sources(manifest: Path, sources: Iterable[str] = ("idl/**/*.idl",), *, excludes: Iterable[str] = ()) -> tuple[Path, ...]:
+
+def discover_sources(manifest: Path, sources: Iterable[str] = DEFAULT_SOURCES, *, excludes: Iterable[str] = ()) -> tuple[Path, ...]:
     span = SourceSpan(manifest.as_posix(), 1, 1, 1, 1, 0, 0)
     try:
         canonical_manifest = manifest.resolve(strict=True)
@@ -29,6 +31,10 @@ def expand_paths(root: Path, patterns: Iterable[str], span: SourceSpan, *, requi
         if not isinstance(pattern, str) or not pattern or "\x00" in pattern:
             raise SemanticError("SOURCE_PATTERN", "Source patterns must be nonempty path strings", span)
 
+        # Python versions read a ** beside other characters differently, so it stands alone in its folder level.
+        if any("**" in part and part != "**" for part in Path(pattern).parts):
+            raise SemanticError("SOURCE_PATTERN", f"Write ** as a whole folder level, such as idl/**/*.idl: {pattern}", span)
+
         path = root / pattern
         try:
             if has_magic(pattern):
@@ -36,9 +42,13 @@ def expand_paths(root: Path, patterns: Iterable[str], span: SourceSpan, *, requi
                 base = Path(glob_path.anchor) if glob_path.is_absolute() else root
                 relative = glob_path.relative_to(base) if glob_path.is_absolute() else glob_path
                 # A ** pattern never descends into a symlinked folder, which is the behavior of every supported Python version without extra arguments.
-                for candidate in base.glob(relative.as_posix(), case_sensitive=True):
-                    if candidate.suffix == ".idl" and candidate.is_file():
-                        result.add(candidate.resolve(strict=True))
+                found = {candidate.resolve(strict=True) for candidate in base.glob(relative.as_posix(), case_sensitive=True) if candidate.suffix == ".idl" and candidate.is_file()}
+
+                # A module without declarations only groups its dependencies, so the default pattern may match nothing. A pattern someone wrote names files they expect.
+                if required and not found and pattern not in DEFAULT_SOURCES:
+                    raise SemanticError("SOURCE_PATTERN", f"No .idl file matches the source pattern: {pattern}", span)
+
+                result |= found
                 continue
 
             if not required and not path.exists():

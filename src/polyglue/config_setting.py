@@ -12,8 +12,7 @@ class ConfigSetting:
     allowed: str
     default: ConfigValue
     rule: str
-    nullable: bool
     merge: str
 
     def document(self) -> dict[str, ConfigValue]:
-        return {"path": self.path, "scope": self.scope, "type": self.type, "allowed": self.allowed, "default": self.default, "rule": self.rule, "nullable": self.nullable, "merge": self.merge}
+        return {"path": self.path, "scope": self.scope, "type": self.type, "allowed": self.allowed, "default": self.default, "rule": self.rule, "merge": self.merge}

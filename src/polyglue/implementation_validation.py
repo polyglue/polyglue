@@ -46,7 +46,8 @@ def check_named_implementations(name: str, body: InterfaceBody, metadata: Syntax
         language = LANGUAGE_NAMES[namespace]
         marker = IMPLEMENTATION_NAMESPACES[namespace]
 
-        if body.methods and all(method.static for method in body.methods):
+        # A base always declares instance operations, which the derived interface inherits.
+        if body.base is None and body.methods and all(method.static for method in body.methods):
             raise SemanticError("ANNOTATION_PLACEMENT", f"{label} is not allowed on {name}, which has only static operations and so no implementation", annotation.span)
 
         if not CLASS_NAMES[namespace].fullmatch(value) or (namespace in ("kotlin", "java") and JAVA_KEYWORDS & set(value.split("."))):

@@ -6,6 +6,7 @@ from pathlib import Path
 from jinja2 import BaseLoader, Environment, PackageLoader, TemplateNotFound, meta
 from jinja2.loaders import split_template_path
 
+from polyglue.real_path import real_path
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 from polyglue.template_catalog import BUILTIN_NAMESPACE, RENDER_MODEL_VERSIONS, template_family
@@ -63,7 +64,7 @@ class TemplateLoader(BaseLoader):
             candidate = self.settings.directory.joinpath(*split_template_path(template))
 
             if candidate.exists() or candidate.is_symlink():
-                resolved = candidate.resolve()
+                resolved = real_path(candidate)
 
                 if not resolved.is_relative_to(self.settings.directory) or not resolved.is_file():
                     raise SemanticError("TEMPLATE_PATH", f"Template {template} in the template directory must be a regular file inside that directory", self.span)
@@ -81,8 +82,12 @@ class TemplateLoader(BaseLoader):
         return text, filename, uptodate
 
     def custom_source(self, template: str, path: Path) -> tuple[str, str, Callable[[], bool]]:
-        contents = path.read_bytes()
         source = path.relative_to(self.settings.root).as_posix()
+
+        try:
+            contents = path.read_bytes()
+        except OSError as error:
+            raise SemanticError("TEMPLATE_PATH", f"Template {source} cannot be read", self.span) from error
 
         try:
             text = contents.decode("utf-8")

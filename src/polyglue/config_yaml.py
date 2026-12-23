@@ -16,7 +16,8 @@ MAX_DEPTH = 32
 MAX_EXPANDED_NODES = 16_384
 STRING_TAG = "tag:yaml.org,2002:str"
 SCALARS = {"tag:yaml.org,2002:bool": {"true": True, "false": False}, "tag:yaml.org,2002:null": {"null": None, "~": None, "": None}}
-INTEGER = re.compile(r"-?(?:0|[1-9][0-9]*)")
+INTEGER = re.compile(r"-?(?:0|[1-9][0-9]{0,17})")
+SURROGATE = re.compile("[\ud800-\udfff]")
 
 
 def read_config_yaml(path: Path) -> ConfigDocument:
@@ -48,9 +49,15 @@ def read_config_yaml(path: Path) -> ConfigDocument:
         raise config_error(path, "CONFIG_ENCODING", "Configuration contains an invalid YAML character") from error
     except yaml.MarkedYAMLError as error:
         raise config_error(path, "CONFIG_SYNTAX", error.problem, error.problem_mark) from error
+    except SemanticError:
+        raise
+    except (OverflowError, ValueError) as error:
+        # The YAML reader converts escapes and the version of a directive without a check of its own.
+        raise config_error(path, "CONFIG_SYNTAX", "Configuration contains an escape or a directive with a number out of range") from error
 
+    # Every setting is optional, so a file without any is an empty mapping.
     if document is None:
-        raise config_error(path, "CONFIG_SYNTAX", "Configuration is empty")
+        return ConfigDocument(path, {}, {}, sha256(raw).hexdigest())
 
     active: set[Node] = set()
     locations: dict[str, SourceSpan] = {}
@@ -67,6 +74,9 @@ def read_config_yaml(path: Path) -> ConfigDocument:
             raise config_error(path, "CONFIG_SYNTAX", "Configuration aliases form a cycle", node.start_mark)
 
         if isinstance(node, ScalarNode) and node.tag == STRING_TAG:
+            if SURROGATE.search(node.value):
+                raise config_error(path, "CONFIG_ENCODING", "A string contains half of a surrogate pair. Write the character itself or its \\U escape", node.start_mark)
+
             return node.value
 
         # Only YAML 1.2 core spellings are typed, so yes, on, 0x10 and 1_000 never become booleans or integers by accident.
@@ -78,7 +88,7 @@ def read_config_yaml(path: Path) -> ConfigDocument:
 
         if isinstance(node, ScalarNode) and node.tag == "tag:yaml.org,2002:int":
             if not INTEGER.fullmatch(node.value):
-                raise config_error(path, "CONFIG_SYNTAX", f"Integers use plain decimal digits: {node.value}", node.start_mark)
+                raise config_error(path, "CONFIG_SYNTAX", f"Integers use at most 18 plain decimal digits: {node.value[:40]}", node.start_mark)
 
             return int(node.value)
 
