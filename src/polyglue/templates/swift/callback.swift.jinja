@@ -35,8 +35,8 @@ package func polyglue_swift_{{ invoke.function }}(_ cookie: Swift.UnsafeMutableR
         // The closure's provider stays alive until the caller has retained the returned callback during submit.
         let lent = try polyglue_swift_lend_{{ invoke.result.interface }}(polyglue_swift_{{ invoke.result.interface }}_Closure(value))
         return submit(resultCookie, lent.borrow())
-{% elif invoke.result.data_ref %}
-        // The caller retains the shared bytes it keeps during submit, so the Swift reference is lent.
+{% elif invoke.result.data_ref or invoke.result.weak_target %}
+        // The caller retains the shared bytes or weak ticket it keeps during submit, so the Swift reference is lent.
         return submit(resultCookie, value.borrow())
 {% elif invoke.result.owned_name %}
         return {% if invoke.result.captures_list or invoke.result.captures_providers %}try {% endif %}{{ with_view(invoke.result, "value") }} { native in
@@ -81,7 +81,7 @@ package func polyglue_swift_retained_{{ interface.c_name }}(_ owner: polyglue_to
 }
 
 // Lends a closure that a value holds until the body returns, and native code retains it when it keeps the value.
-package func polyglue_swift_withLent_{{ interface.c_name }}<Output>(_ value: @escaping {{ closure }}, _ body: (polyglue_token) throws -> Output) throws -> Output {
+package func polyglue_swift_withLent_{{ interface.c_name }}<PolyGlueOutput>(_ value: @escaping {{ closure }}, _ body: (polyglue_token) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
     let lent = try polyglue_swift_lend_{{ interface.c_name }}(polyglue_swift_{{ interface.c_name }}_Closure(value))
     return try withExtendedLifetime(lent) { try body(lent.borrow()) }
 }

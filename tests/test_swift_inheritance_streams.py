@@ -87,7 +87,7 @@ def test_cancellation_tokens_cross_as_wrappers_that_cannot_cancel(tmp_path):
 def test_an_async_swift_implementation_reports_a_token_it_cannot_retain(tmp_path):
     source = generate(tmp_path, "interface Feed +swift { async load(cancellation: CancellationToken): int32; }")
 
-    assert "    do {\n        let input1 = try PolyGlueCancellationToken(retaining: arg1)\n        Swift.Task {" in source
+    assert "    do {\n        let input1: PolyGlueCancellationToken = try PolyGlueCancellationToken(retaining: arg1)\n        PolyGlueSupport.AsyncExecution.start(" in source
 
 
 # Swift rejects an optional after an existential composition without parentheses.
@@ -113,4 +113,4 @@ def test_streams_read_and_feed_native_streams(tmp_path):
 def test_swift_async_implementations_return_streams(tmp_path):
     source = generate(tmp_path, "interface Feed +swift { async items(): Stream<int64>; }")
 
-    assert "let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_demo_stream_int64)\n            _ = demo_feed_items_complete(completion, source)" in source
+    assert "let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_demo_stream_int64)\n        _ = demo_feed_items_complete(completion, source)" in source

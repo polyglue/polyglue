@@ -1,7 +1,7 @@
 {% for list in plan.lists %}
 {% set swift = list | swift_type %}
 {% set decode = "PolyGlueSupport.Values.text" if list.value_kind == "POLYGLUE_LIST_UTF8" else "PolyGlueSupport.Values.bytes" %}
-package func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ list.c_name }}) throws -> Output) throws -> Output {
+package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift }}, _ body: ({{ list.c_name }}) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
     try PolyGlueSupport.Lists.withView(value) { view in
         try body(polyglue_private_list_{{ list.c_name }}(view))
     }

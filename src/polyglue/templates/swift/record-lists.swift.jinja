@@ -14,7 +14,7 @@ package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: 
     case .{{ variant_cases[value.type.c_name, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}(let payload){% endif %}:
         native.tag = {{ loop.index0 }}
 {% if case.type.c_name != "void" %}
-        native.payload.{{ case.c_member }} = {{ to_arena(case.type, "payload") }}
+        native.payload.{{ case.c_member | swift_id }} = {{ to_arena(case.type, "payload") }}
 {% endif %}
 {% endfor %}
     }
@@ -24,7 +24,7 @@ package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: 
 
 {% elif value.fields is defined %}
 package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
-    {{ value.type.c_name }}({% for field in value.fields %}{{ field.c_name }}: {{ to_arena(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
+    {{ value.type.c_name }}({% for field in value.fields %}{{ field.c_name | swift_call_label }}: {{ to_arena(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
 {% elif value.result_arguments %}
@@ -75,7 +75,7 @@ package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyG
 {% for list in plan.record_lists %}
 {% set swift = list | swift_type %}
 {% set element = list.record_element %}
-package func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ list.c_name }}) throws -> Output) throws -> Output {
+package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift }}, _ body: ({{ list.c_name }}) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
     let arena = PolyGlueSupport.Arena()
 
     return try withExtendedLifetime(arena) {
@@ -98,7 +98,7 @@ package func polyglueFromNative_{{ list.c_name }}(_ value: {{ native }}) throws 
 {% for keyed in plan.keyed %}
 {% set swift = keyed | swift_type %}
 {% set key = keyed.set_key %}
-package func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ keyed.c_name }}) throws -> Output) throws -> Output {
+package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift }}, _ body: ({{ keyed.c_name }}) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
     let arena = PolyGlueSupport.Arena()
 
     return try withExtendedLifetime(arena) {

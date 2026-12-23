@@ -17,48 +17,25 @@ package func polyglue_swift_{{ thunk_owner ~ "_" if thunk_owner is defined else 
 {% endif %}
 {% set indent = 8 if inputs.throwing else 4 %}
 {% filter indent(indent, first=true) %}
-{% for value in inputs.values %}
-let input{{ loop.index }} = {{ value }}
+{% for arg in op.arguments %}
+let input{{ loop.index }}: {{ arg.type | swift_type(true) | replace("@escaping ", "", 1) if arg.type.callback else arg.type | swift_type(true) }} = {{ inputs.values[loop.index0] }}
 {% endfor %}
-Swift.Task {
-    defer {
-        _ = polyglue_async_execution_end(execution, nil)
-        _ = polyglue_async_execution_release(execution, nil)
-        _ = polyglue_async_completion_release(completion, nil)
-    }
-
-    var cancelled: Swift.UInt8 = 0
-    let status = polyglue_async_execution_cancelled(execution, &cancelled, nil)
-
-    guard status == POLYGLUE_OK && cancelled == 0 else {
-        _ = {{ op.async_prefix }}_fail(completion, status == POLYGLUE_OK ? POLYGLUE_CANCELLED : status)
-        return
-    }
-
-    do {
-        {%+ if op.result.c_name != "void" %}let value = {% endif %}try await provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}input{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %})
+PolyGlueSupport.AsyncExecution.start(completion, execution, operation: "{{ interface.identity }}.{{ op.logical_name }}", fail: {{ op.async_prefix }}_fail, failDetails: {{ op.async_prefix }}_fail_details) {
+    {%+ if op.result.c_name != "void" %}let value = {% endif %}try await provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}input{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% if op.result.stream %}
-        // The completion adopts the source on every path, so it is released when the caller never takes it.
-        let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_{{ op.result.stream }})
-        _ = {{ op.async_prefix }}_complete(completion, source)
-{% elif op.result.data_ref %}
-        // The completion retains the shared bytes it keeps, so the Swift reference is lent.
-        _ = {{ op.async_prefix }}_complete(completion, value.borrow())
+    // The completion adopts the source on every path, so it is released when the caller never takes it.
+    let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_{{ op.result.stream }})
+    _ = {{ op.async_prefix }}_complete(completion, source)
+{% elif op.result.data_ref or op.result.weak_target %}
+    // The completion retains the shared bytes or weak ticket it keeps, so the Swift reference is lent.
+    _ = {{ op.async_prefix }}_complete(completion, value.borrow())
 {% elif op.result.owned_name %}
-        {%+ if op.result.captures_list or op.result.captures_providers or op.result.c_name in adapted_types or op.result.external in plan.adapters %}try {% endif %}{{ with_view(op.result, "value") }} { native in
-            _ = {{ op.async_prefix }}_complete(completion, native)
-        }
-{% else %}
-        _ = {{ op.async_prefix }}_complete(completion{% if op.result.c_name != "void" %}, {{ to_c(op.result, "value") }}{% endif %})
-{% endif %}
-    } catch let error as PolyGlueRuntimeError {
-        let valid = error.status != .ok && error.status != .drainPending && error.status != .notReady
-        _ = {{ op.async_prefix }}_fail(completion, valid ? error.code : POLYGLUE_PROVIDER_FAILED)
-    } catch is Swift.CancellationError {
-        _ = {{ op.async_prefix }}_fail(completion, POLYGLUE_CANCELLED)
-    } catch {
-        _ = {{ op.async_prefix }}_fail(completion, POLYGLUE_PROVIDER_FAILED)
+    {%+ if op.result.captures_list or op.result.captures_providers or op.result.c_name in adapted_types or op.result.external in plan.adapters %}try {% endif %}{{ with_view(op.result, "value") }} { native in
+        _ = {{ op.async_prefix }}_complete(completion, native)
     }
+{% else %}
+    _ = {{ op.async_prefix }}_complete(completion{% if op.result.c_name != "void" %}, {{ to_c(op.result, "value") }}{% endif %})
+{% endif %}
 }
 return POLYGLUE_OK
 {% endfilter %}

@@ -2,7 +2,7 @@
 {# A parameter and a value share one optional of a callback, so it takes any closure and gives a Sendable one that a value can hold. #}
 {% set closure = swift_closure(callbacks[payload.interface]) if payload.callback else none %}
 {% set swift_optional = "(" ~ closure ~ ")?" if payload.callback else optional | swift_type %}
-package func polyglueWithNative<Output>(_ value: {{ swift_optional }}, _ body: ({{ optional.c_name }}) throws -> Output) {{ "throws" if optional.captures_list or optional.captures_providers or optional.c_name in adapted_types else "rethrows" }} -> Output {
+package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift_optional }}, _ body: ({{ optional.c_name }}) throws -> PolyGlueOutput) {{ "throws" if optional.captures_list or optional.captures_providers or optional.c_name in adapted_types else "rethrows" }} -> PolyGlueOutput {
     guard let payload = value else {
         return try body({{ optional.c_name }}_none())
     }

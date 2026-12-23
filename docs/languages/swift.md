@@ -22,7 +22,7 @@ The Swift folder contains:
 - `support/c/include/`: the C headers. They hold their own Clang module, `polyglue`, so every generated module shares the same C types.
 - `support/core/`: the PolyGlue runtime, which the package compiles.
 
-The Swift module name is `targets.swift.module`, by default the module name in PascalCase. Set it in `module.yaml`, because the package, the header and every `import` use it.
+The Swift module name is `targets.swift.module`, by default the module name in PascalCase. Set it in `module.yaml`, because the package, the header and every `import` use it. When another module imports this one, the name must differ from the names of its types, because Swift would read `Shop.Order` as a member of a type `Shop`. PolyGlue reports that as `SWIFT_NAME_COLLISION`.
 
 📄 **YAML · Name the Swift Module**
 
@@ -914,7 +914,7 @@ final class DiskPhotoLoader: PhotoLoader {
 }
 ```
 
-Cancelling the Swift task asks the other side to stop and throws `CancellationError` when cancellation wins.
+Cancelling the Swift task asks the other side to stop and throws `CancellationError` when cancellation wins. It works in the other direction too: PolyGlue runs your implementation in a task and cancels that task when the caller cancels, so `Task.isCancelled` and `Task.sleep` see it. An error you throw reaches the caller with its message.
 
 A `static async` operation of a C++ interface is an `async throws` static method, so you call it without an instance.
 
@@ -1338,7 +1338,7 @@ let size = try downloads.probe(size: 5, cancellation: source.token)
 source.cancel()
 ```
 
-An async method is cancelled with its task, so it needs no token for that. `PolyGlueCancellationSource.withTaskCancellation { token in ... }` gives a token that the current task's cancellation cancels, for methods that declare one.
+An async method is cancelled with its task, whether you call it or implement it, so it needs no token for that. `PolyGlueCancellationSource.withTaskCancellation { token in ... }` gives a token that the current task's cancellation cancels, for methods that declare one.
 
 ### 🌊 Streams
 
@@ -1352,7 +1352,7 @@ for try await reading in try sensor.readings(count: 5) {
 }
 ```
 
-A Swift implementation returns any `AsyncSequence` wrapped in `PolyGlueStream`. PolyGlue reads it in a task and waits for the reader's demand, and a sequence that throws ends the stream with its status and passes its message to the reader. An `async` operation that returns a stream is an `async` method that returns the `PolyGlueStream`.
+A Swift implementation returns any `AsyncSequence` wrapped in `PolyGlueStream`. PolyGlue reads it in a task and waits for the reader's demand. When the reader leaves, PolyGlue cancels that task, so a sequence that waits for its next item stops. A sequence that throws ends the stream with its status and passes its message to the reader. An `async` operation that returns a stream is an `async` method that returns the `PolyGlueStream`.
 
 🍎 **Swift · Send Numbers as a Stream**
 

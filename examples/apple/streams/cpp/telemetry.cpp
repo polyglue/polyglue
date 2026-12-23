@@ -16,13 +16,14 @@ namespace app::telemetry::example {
 
 using Readings = decltype(std::declval<app::telemetry::Sensor&>().readings(0));
 using Ticks = decltype(std::declval<app::telemetry::Sensor&>().ticks());
+using TickProducer = decltype(Ticks::create().first);
 using Units = decltype(std::declval<app::telemetry::Sensor&>().broken());
 using Probes = decltype(std::declval<app::telemetry::Sensor&>().probes(0));
 using Frames = decltype(std::declval<app::telemetry::Sensor&>().frames(0));
 using Shots = decltype(std::declval<app::telemetry::Sensor&>().shots(0));
 
 // Produces from worker threads that wait for demand, and reads Swift streams one item at a time.
-class CppSensor final : public app::telemetry::Sensor {
+class CppSensor final : public app::telemetry::Sensor::Provider {
    public:
     ~CppSensor() override {
         for (auto& worker : workers) {
@@ -63,6 +64,13 @@ class CppSensor final : public app::telemetry::Sensor {
             }
         });
 
+        return std::move(source);
+    }
+
+    // The sensor keeps the producer of a stream that never sends, so the stream stays open until its reader cancels.
+    Ticks silent() override {
+        auto [producer, source] = Ticks::create(1);
+        quiet.emplace_back(std::move(producer));
         return std::move(source);
     }
 
@@ -209,6 +217,38 @@ class CppSensor final : public app::telemetry::Sensor {
         return pager;
     }
 
+    void lend(std::shared_ptr<app::telemetry::Pager> pager, polyglue::Completion<std::shared_ptr<app::telemetry::Pager>> completion) override {
+        (void)completion.complete(std::move(pager));
+    }
+
+    // Leaving the scope releases the subscription, which cancels the stream while the Swift sequence waits.
+    std::int64_t abandon(std::shared_ptr<app::telemetry::Feed> feed) override {
+        auto subscription = feed->waiting().subscribe();
+        subscription.request(2);
+        return subscription.next().value_or(-1);
+    }
+
+    // The failure of an async Swift operation carries its operation, phase and message to C++.
+    std::string refusal(std::shared_ptr<app::telemetry::Pager> pager) override {
+        try {
+            (void)pager->pages(-1).get();
+            return "";
+        } catch (const polyglue::RuntimeError& error) {
+            const auto details = error.details();
+            return std::to_string(static_cast<int32_t>(error.status())) + "|" + std::string(details.operation()) + "|" + std::string(details.phase()) + "|" + error.what();
+        }
+    }
+
+    app::telemetry::Sighting locate(app::telemetry::Locate finder, std::string name) override {
+        auto probe = finder(name);
+
+        if (!probe.lock()) {
+            return {app::telemetry::Sighting::Nowhere{}};
+        }
+
+        return {app::telemetry::Sighting::Seen{std::move(probe)}};
+    }
+
     // Reads the probes a Swift feed relays and joins their names.
     std::string relayed(std::shared_ptr<app::telemetry::Feed> feed) override {
         auto subscription = feed->relay(3).subscribe();
@@ -268,6 +308,7 @@ class CppSensor final : public app::telemetry::Sensor {
 
    private:
     std::vector<std::thread> workers;
+    std::vector<TickProducer> quiet;
     std::atomic<bool> cancelled{false};
 };
 
@@ -276,7 +317,7 @@ class CppSensor final : public app::telemetry::Sensor {
 namespace app::telemetry {
 
 std::shared_ptr<Sensor> Sensor::create() {
-    return std::make_shared<example::CppSensor>();
+    return Sensor::wrap(std::make_shared<example::CppSensor>());
 }
 
 }  // namespace app::telemetry

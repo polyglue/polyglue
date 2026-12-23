@@ -1,23 +1,23 @@
 import polyglue
 
 /// Names an implementation without keeping it alive. `lock()` returns it while it lives, or nil after its last owner has gone.
-public struct PolyGlueWeakRef<Target>: @unchecked Swift.Sendable {
+public struct PolyGlueWeakRef<PolyGlueTarget>: @unchecked Swift.Sendable {
     private let handle: PolyGlueSupport.WeakHandle?
-    private let open: @Sendable (PolyGlueSupport.Provider) throws -> Target
+    private let open: @Sendable (PolyGlueSupport.Provider) throws -> PolyGlueTarget
 
-    package init(handle: PolyGlueSupport.WeakHandle?, open: @escaping @Sendable (PolyGlueSupport.Provider) throws -> Target) {
+    package init(handle: PolyGlueSupport.WeakHandle?, open: @escaping @Sendable (PolyGlueSupport.Provider) throws -> PolyGlueTarget) {
         self.handle = handle
         self.open = open
     }
 
     // Only a reference that crosses as a provider can be weakened, such as one received from another language.
-    package init(weakening strong: Target, open: @escaping @Sendable (PolyGlueSupport.Provider) throws -> Target) throws {
+    package init(weakening strong: PolyGlueTarget, open: @escaping @Sendable (PolyGlueSupport.Provider) throws -> PolyGlueTarget) throws {
         guard let backed = strong as? any PolyGlueSupport.ProviderBacked else {
             throw PolyGlueRuntimeError(code: POLYGLUE_INVALID_ARGUMENT)
         }
 
         var weak = polyglue_token()
-        try PolyGlueSupport.Provider.check(polyglue_provider_weaken(backed.provider.borrow(), &weak, nil))
+        try PolyGlueSupport.Provider.check(polyglue_provider_weaken(backed.polyglueProvider.borrow(), &weak, nil))
         self.init(handle: PolyGlueSupport.WeakHandle(taking: weak), open: open)
     }
 
@@ -27,7 +27,7 @@ public struct PolyGlueWeakRef<Target>: @unchecked Swift.Sendable {
     }
 
     /// The implementation while it lives, or nil after its last owner has gone.
-    public func lock() throws -> Target? {
+    public func lock() throws -> PolyGlueTarget? {
         guard let handle else {
             return nil
         }

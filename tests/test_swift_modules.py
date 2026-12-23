@@ -85,3 +85,21 @@ def test_a_closure_of_an_imported_callback_names_every_module_its_signature_reac
     swift = (tmp_path / "out/shop.swift").read_text(encoding="utf-8")
 
     assert "import Sizes\n" in swift and "import Ticks\n" in swift and "Sizes.Size" in swift
+
+
+# The importer writes an imported type as Module.Type, which Swift reads as a member of a type with the module's name.
+def test_an_imported_swift_module_cannot_have_the_name_of_a_type(tmp_path):
+    with pytest.raises(SemanticError, match=r"The Swift module User has the name of the type domain\.User, so no other module can name its types\. Rename the module with targets\.swift\.module") as raised:
+        Compiler.from_file(modules(tmp_path, "{module: User}")).generate("swift", tmp_path / "swift")
+
+    assert raised.value.code == "SWIFT_NAME_COLLISION"
+
+
+# A Swift error type conforms to Error in the module that declares it, because only that module can add the conformance for every importer.
+def test_every_swift_enum_can_be_an_error_of_another_module(tmp_path):
+    config = modules(tmp_path)
+    Compiler.from_file(config).generate("swift", tmp_path / "swift")
+    Compiler.from_file(tmp_path / "domain/module.yaml").generate("swift", tmp_path / "domain-swift")
+    source = (tmp_path / "domain-swift/domain.swift").read_text(encoding="utf-8")
+
+    assert "public enum Role: Swift.Int32, Swift.Sendable, PolyGlue.PolyGlueStructural, Swift.Error {" in source

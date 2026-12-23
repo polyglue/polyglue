@@ -239,6 +239,9 @@ jobs:
             swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" "examples/apple/$folder/swift/$check.swift" "$work/modules/lib$module.a" "$work/modules/libPolyGlue.a" "$work/$name-native/lib$name-core.a" "$work/$name-native/support/libpolyglue-runtime.a" -lc++ -o "$work/$name"
             "$work/$name" | grep -Fq "Swift $label passed"
           done
+          # Only generated code wraps a native stream, so this check compiles into the package of the generated modules.
+          swiftc -swift-version 6 -warnings-as-errors -package-name PolyGlue -parse-as-library -module-cache-path "$work/cache" -I "$work/modules" -Xcc "-I$work/telemetry-swift/support/c/include" examples/apple/streams/swift/SubscriptionCheck.swift "$work/modules/libPolyGlue.a" "$work/telemetry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/subscription"
+          "$work/subscription" | grep -Fq "Swift subscription passed"
 
       - name: Collections
         run: |

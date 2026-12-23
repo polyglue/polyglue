@@ -8,6 +8,8 @@ final class SwiftFeed: Feed, Sendable {
     private let sensor: Sensor
     // The photos the last shots stream sent, which the checks write once C++ dropped every item.
     let streamed = Mutex<[PolyGlueData]>([])
+    // Whether the sequence of waiting() saw its reader leave.
+    let abandoned = Atomic(false)
 
     init(sensor: Sensor) {
         self.sensor = sensor
@@ -60,6 +62,13 @@ final class SwiftFeed: Feed, Sendable {
             }
 
             continuation.finish()
+        })
+    }
+
+    func waiting() throws -> PolyGlueStream<Int64> {
+        PolyGlueStream(AsyncStream { continuation in
+            continuation.onTermination = { [weak self] _ in self?.abandoned.store(true, ordering: .releasing) }
+            continuation.yield(7)
         })
     }
 
@@ -143,6 +152,71 @@ enum StreamsCheck {
         verify(try sensor.tickerCancelled(), "The C++ producer sees the cancellation")
     }
 
+    // A reader that is cancelled while it waits for an item that never comes stops waiting.
+    static func cancellingWhileWaiting() async throws {
+        let sensor = try Sensor.create()
+        let outcome = Mutex<(any Error)?>(nil)
+        let reader = Task {
+            do {
+                for try await _ in try sensor.silent() {}
+            } catch {
+                outcome.withLock { $0 = error }
+            }
+        }
+
+        try await Task.sleep(for: .milliseconds(50))
+        reader.cancel()
+        try await waitUntil("A cancelled reader stops waiting") { outcome.withLock { $0 } is CancellationError }
+    }
+
+    // A C++ reader that leaves cancels the task of the Swift sequence it was reading.
+    static func leaving() async throws {
+        let sensor = try Sensor.create()
+        let feed = SwiftFeed(sensor: sensor)
+        verify(try sensor.abandon(feed: feed) == 7, "C++ reads one number of a sequence that waits")
+        try await waitUntil("A Swift sequence stops when its C++ reader leaves") { feed.abandoned.load(ordering: .acquiring) }
+    }
+
+    static func waitUntil(_ message: String, _ condition: () -> Bool) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(10)
+
+        while !condition() {
+            verify(clock.now < deadline, message)
+            try await clock.sleep(for: .milliseconds(5))
+        }
+    }
+
+    // An async Swift implementation tells C++ why it failed, sees a cancellation of its caller and passes references, enums and weak references.
+    static func paging() async throws {
+        let sensor = try Sensor.create()
+        let pager = SwiftPager()
+        let refusal = "\(PolyGlueStatus.providerFailed.rawValue)|telemetry.Pager.pages|provider|The page -1 does not exist"
+        verify(try sensor.refusal(pager: pager) == refusal, "C++ receives the operation, phase and message of an async Swift failure")
+        let lent = try await sensor.lend(pager: pager)
+        let endless = Task { try await lent.pages(count: 0) }
+        try await waitUntil("The pager starts a page that never finishes") { pager.waiting.load(ordering: .acquiring) }
+        endless.cancel()
+        try await waitUntil("Cancelling a call cancels the task of its Swift implementation") { pager.interrupted.load(ordering: .acquiring) }
+        verify(try await lent.tune(unit: .fahrenheit, scale: .linear, alerts: [.sound, .light]) == .logarithmic, "An async operation returns a Swift implementation, which reads two enums and flags")
+        let probe = try await firstProbe(sensor)
+        verify(try await lent.nearest(probe: PolyGlueWeakRef(probe)).lock()?.name() == "probe 0", "An async Swift operation returns a WeakRef")
+
+        guard case .seen(let found) = try sensor.locate(finder: { _ in try PolyGlueWeakRef(probe) }, name: "probe 0") else {
+            fatalError("A callback returns a WeakRef that C++ returns inside a variant")
+        }
+
+        verify(try found.lock()?.name() == "probe 0", "A WeakRef inside a variant locks while Swift holds the probe")
+    }
+
+    static func firstProbe(_ sensor: Sensor) async throws -> Probe {
+        for try await probe in try sensor.probes(count: 1) {
+            return probe
+        }
+
+        fatalError("The sensor streams one probe")
+    }
+
     // A stream nobody reads owns its source, so dropping it stops the C++ producer.
     static func dropping() async throws {
         let sensor = try Sensor.create()
@@ -213,9 +287,42 @@ enum StreamsCheck {
     }
 }
 
+struct MissingPage: Error, CustomStringConvertible {
+    let number: Int32
+
+    var description: String {
+        "The page \(number) does not exist"
+    }
+}
+
 // A Swift pager whose async operation returns its stream only after a suspension, so C++ awaits it and then reads 1 to count.
 final class SwiftPager: Pager, Sendable {
+    // Whether a page that never finishes started, and whether it saw the cancellation of its task.
+    let waiting = Atomic(false)
+    let interrupted = Atomic(false)
+
+    func tune(unit: Telemetry.Unit, scale: Scale, alerts: Alerts) async throws -> Scale {
+        unit == .fahrenheit && scale == .linear && alerts == [.sound, .light] ? .logarithmic : .linear
+    }
+
+    func nearest(probe: PolyGlueWeakRef<Probe>) async throws -> PolyGlueWeakRef<Probe> {
+        probe
+    }
+
     func pages(count: Int32) async throws -> PolyGlueStream<Int64> {
+        if count < 0 {
+            throw MissingPage(number: count)
+        }
+
+        if count == 0 {
+            try await withTaskCancellationHandler {
+                waiting.store(true, ordering: .releasing)
+                try await Task.sleep(for: .seconds(60))
+            } onCancel: {
+                interrupted.store(true, ordering: .releasing)
+            }
+        }
+
         await Task.yield()
         return PolyGlueStream(AsyncStream { continuation in
             for value in 1...Int64(count) {
@@ -232,7 +339,10 @@ struct Main {
     static func main() async throws {
         try await StreamsCheck.reading()
         try await StreamsCheck.cancelling()
+        try await StreamsCheck.cancellingWhileWaiting()
+        try await StreamsCheck.leaving()
         try await StreamsCheck.dropping()
+        try await StreamsCheck.paging()
         try StreamsCheck.feeding()
         try await StreamsCheck.references()
         print("Swift streams passed")

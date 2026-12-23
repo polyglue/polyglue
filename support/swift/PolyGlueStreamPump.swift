@@ -13,7 +13,7 @@ extension PolyGlueSupport {
                 try PolyGlueSupport.Provider.check(polyglue_stream_create(try ServiceRegistry.context(), Swift.UInt32(POLYGLUE_STREAM_DEFAULT_CAPACITY), &producer, &source, nil))
                 let ticket = producer
 
-                Swift.Task {
+                let task = Swift.Task {
                     var iterator = makeIterator()
                     let (status, message) = await pump(&iterator, into: ticket, offer: offer)
 
@@ -21,6 +21,9 @@ extension PolyGlueSupport {
                     end(ticket, status, message)
                     precondition(polyglue_stream_release(ticket, nil) == POLYGLUE_OK)
                 }
+
+                // A reader that leaves cancels the task, so a sequence that waits for its next item stops as well.
+                PolyGlueSupport.StopSignal.arm(ticket, stop: { task.cancel() }) { polyglue_stream_producer_cancel_watch($0, $1, nil) }
 
                 return source
             case nil:

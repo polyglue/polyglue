@@ -17,6 +17,14 @@ app::domain::Role CppUsers::save(app::repository::Account account) {
     return account.owner.name.empty() ? app::domain::Role::Member : account.role;
 }
 
+polyglue::Result<uint64_t, app::domain::Role> CppUsers::check(app::repository::Account account) {
+    if (account.owner.name.empty()) {
+        return polyglue::Result<uint64_t, app::domain::Role>::failure(account.role);
+    }
+
+    return polyglue::Result<uint64_t, app::domain::Role>::success(account.owner.id);
+}
+
 std::vector<app::domain::User> CppUsers::rename(std::vector<app::domain::User> users, std::string suffix) {
     for (auto &user : users) {
         user.name += suffix;

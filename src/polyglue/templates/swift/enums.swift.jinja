@@ -22,7 +22,7 @@ package func polyglueFromNative(_ value: {{ native }}) throws -> {{ name }} {
     return {{ name }}(rawValue: value)
 }
 {% else %}
-public enum {{ name }}: Swift.Int32, Swift.Sendable, PolyGlue.PolyGlueStructural{% if native in error_enums %}, Swift.Error{% endif %} {
+public enum {{ name }}: Swift.Int32, Swift.Sendable, PolyGlue.PolyGlueStructural, Swift.Error {
 {% for member in definition.members %}
 {{ notes.doc(native ~ "." ~ member.c_name, "    ") }}    case {{ members[native, member.value] | swift_id }} = {{ member.value }}
 {% endfor %}

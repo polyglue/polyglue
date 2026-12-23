@@ -44,25 +44,25 @@ extension {{ name }}: Swift.Hashable, PolyGlue.PolyGlueStructural {
 {% endif %}
 
 {% if record.type.owned_name %}
-package func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native }}) throws -> Result) {{ "throws" if record.type.captures_list or record.type.captures_providers or record.type.c_name in adapted_types else "rethrows" }} -> Result {
+package func polyglueWithNative<PolyGlueOutput>(_ value: {{ name }}, _ body: ({{ native }}) throws -> PolyGlueOutput) {{ "throws" if record.type.captures_list or record.type.captures_providers or record.type.c_name in adapted_types else "rethrows" }} -> PolyGlueOutput {
     var native = {{ native }}()
 
     switch value {
 {% for case in record.fields %}
     case .{{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}(let payload){% endif %}:
         native.tag = {{ loop.index0 }}
-{% if case.type.owned_name and not case.type.data_ref %}
+{% if case.type.owned_name and not case.type.data_ref and not case.type.weak_target %}
 
         return try {{ with_view(case.type, "payload") }} { polyglueView1 in
-            native.payload.{{ case.c_member }} = {{ to_c(case.type, "payload", 1, nested=true) }}
+            native.payload.{{ case.c_member | swift_id }} = {{ to_c(case.type, "payload", 1, nested=true) }}
             return try body(native)
         }
 {% elif case.type.c_name != "void" %}
-        native.payload.{{ case.c_member }} = {{ to_c(case.type, "payload") }}
+        native.payload.{{ case.c_member | swift_id }} = {{ to_c(case.type, "payload") }}
 {% endif %}
 {% endfor %}
     }
-{% if record.fields | selectattr("type.owned_name") | rejectattr("type.data_ref") | list | length < record.fields | length %}
+{% if record.fields | selectattr("type.owned_name") | rejectattr("type.data_ref") | rejectattr("type.weak_target") | list | length < record.fields | length %}
 
     return try body(native)
 {% endif %}
@@ -76,7 +76,7 @@ package func polyglueToNative(_ value: {{ name }}){% if record.type.c_name in ad
     case .{{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}(let payload){% endif %}:
         native.tag = {{ loop.index0 }}
 {% if case.type.c_name != "void" %}
-        native.payload.{{ case.c_member }} = {{ to_c(case.type, "payload") }}
+        native.payload.{{ case.c_member | swift_id }} = {{ to_c(case.type, "payload") }}
 {% endif %}
 {% endfor %}
     }
@@ -96,7 +96,7 @@ package func polyglueFromNative(_ value: {{ source }}) throws -> {{ name }} {
     switch value.tag {
 {% for case in record.fields %}
     case {{ loop.index0 }}:
-        return .{{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}({{ from_c(case.type, "value.payload." ~ case.c_member, retained=true) }}){% endif +%}
+        return .{{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}({{ from_c(case.type, "value.payload." ~ (case.c_member | swift_id), retained=true) }}){% endif +%}
 {% endfor %}
     default:
         throw PolyGlueRuntimeError(.invalidDescriptor)

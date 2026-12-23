@@ -46,6 +46,8 @@ struct ModulesCheck {
         expect(user.id == 7 && user.name == "user7", "A domain record crosses from C++ through the repository module")
         expect(try users.save(account: Account(owner: user, role: .admin)) == Role.admin, "A repository record carries a domain record and enum to C++")
         expect(try users.save(account: Account(owner: User(id: 1, name: ""), role: .admin)) == .member, "C++ reads the nested domain record")
+        expect(try users.check(account: Account(owner: user, role: .admin)) == .success(7), "A Result with an enum error of the domain module carries its value")
+        expect(try users.check(account: Account(owner: User(id: 1, name: ""), role: .member)) == .failure(.member), "A Result carries an enum error of the domain module")
         let renamed = try users.rename(users: [user, User(id: 2, name: "ana")], suffix: "!")
         expect(renamed.map(\.name) == ["user7!", "ana!"] && renamed.map(\.id) == [7, 2], "A list of domain records crosses the repository module in both directions")
         expect(try users.clock().now() == 41, "A domain interface implemented in Swift comes back through the repository module")

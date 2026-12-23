@@ -3,6 +3,17 @@ enum Unit {
     Fahrenheit = 2,
 }
 
+/// The scale of a gauge. A probe setting pairs it with a Unit, whose values have the same C type.
+enum Scale {
+    Linear = 1,
+    Logarithmic = 2,
+}
+
+flags Alerts {
+    Sound = 1,
+    Light = 2,
+}
+
 record Reading {
     sensor: uint32;
     value: float64;
@@ -21,11 +32,22 @@ interface Probe +cpp {
     name(): string;
 }
 
+/// Where a probe was last seen, without keeping the probe alive.
+variant Sighting {
+    Seen: WeakRef<Probe>;
+    Nowhere;
+}
+
+/// Finds a probe by its name without keeping it alive.
+callback Locate(name: string): WeakRef<Probe>;
+
 /// Implemented in C++, so Swift reads its streams with for try await.
 interface Sensor +cpp {
     static create(): Sensor;
     readings(count: int32): Stream<Reading>;
     ticks(): Stream<int64>;
+    /// Streams nothing, so its reader waits until it cancels.
+    silent(): Stream<int64>;
     broken(): Stream<Unit>;
     tickerCancelled(): bool;
     total(feed: Feed): int64;
@@ -41,6 +63,13 @@ interface Sensor +cpp {
     awaited(): int64;
     paged(pager: Pager, count: int32): int64;
     forward(pager: Pager): Pager;
+    /// Returns the same pager from an async operation.
+    async lend(pager: Pager): Pager;
+    /// Reads one number of a feed that waits forever after it, then stops reading.
+    abandon(feed: Feed): int64;
+    /// Asks a pager for a page it refuses and returns the failure C++ received, as status, operation, phase and message.
+    refusal(pager: Pager): string;
+    locate(finder: Locate, name: string): Sighting;
 }
 
 /// Implemented in Swift, so C++ reads Swift sequences as streams.
@@ -51,9 +80,13 @@ interface Feed +swift {
     relay(count: int32): Stream<Probe>;
     frames(): Stream<DataRef>;
     shots(): Stream<Shot>;
+    /// Streams one number and then waits for a second one that never comes.
+    waiting(): Stream<int64>;
 }
 
 /// Implemented in Swift and reached through its service slot, so C++ awaits the stream it returns.
 interface Pager +swift {
     async pages(count: int32): Stream<int64>;
+    async tune(unit: Unit, scale: Scale, alerts: Alerts): Scale;
+    async nearest(probe: WeakRef<Probe>): WeakRef<Probe>;
 }

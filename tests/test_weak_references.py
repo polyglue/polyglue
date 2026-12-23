@@ -35,7 +35,7 @@ def test_swift_weak_references_borrow_retain_and_adopt_weak_tickets(tmp_path):
     assert "hub_hub_keep(owner, polyglueArg1.borrow(), &polyglueDetails)" in swift
     assert "return polyglueWeak_hub_listener(taking: result)" in swift
     assert "try provider.keep(listener: try polyglueWeak_hub_listener(retaining: arg1))" in swift
-    assert "extension PolyGlueWeakRef where Target == Listener {" in swift
+    assert "extension PolyGlueWeakRef where PolyGlueTarget == Listener {" in swift
 
 
 # A Swift result lends the weak ticket of its success directly, since a ticket is a token and has no view to open.
@@ -232,8 +232,8 @@ def test_async_operations_retain_the_weak_tickets_they_lend(tmp_path):
     retained = {target: text.count("polyglue_weak_retain(value, &retained, nullptr)") for target, text in glue.items()}
     assert retained == {"kotlin": 2, "dart": 2, "wasm": 2, "python": 2, "csharp": 0}
     assert all("PolyGlueWeakRef<global::App.Desk.Listener>.Retain(polyglueWords, 0, " in (tmp_path / f"csharp/csharp/{name}Binding.cs").read_text(encoding="utf-8") for name in ("Hub", "Ear"))
-    assert "let input1 = try polyglueWeak_hub_listener(retaining: arg1)" in swift
-    assert swift.count("materialize(cookie) { try polyglueWeak_hub_listener(retaining: value) }") == 2
+    assert "let input1: PolyGlueWeakRef<Listener> = try polyglueWeak_hub_listener(retaining: arg1)" in swift
+    assert swift.count("materialize(cookie) { () throws -> PolyGlueWeakRef<Listener> in try polyglueWeak_hub_listener(retaining: value) }") == 2
     assert "value = polyglue::ObjcWeak::adopt(*result, polyglue::ObjcWeak::opener<hub_listener_table>());" in objc
 
 
@@ -260,7 +260,7 @@ def test_streams_retain_the_weak_tickets_their_events_hold(tmp_path):
 @pytest.mark.parametrize(
     ("target", "file", "declaration"),
     [
-        ("swift", "hub.swift", "extension PolyGlueWeakRef where Target == any {type} & Swift.Sendable {{"),
+        ("swift", "hub.swift", "extension PolyGlueWeakRef where PolyGlueTarget == any {type} & Swift.Sendable {{"),
         ("java: {package: app.hub}", "java/app/hub/{type}.java", "PolyGlueWeakRef<{type}> weaken({type} value) {{"),
         ("kotlin: {package: app.hub}", "kotlin/app/hub/{type}WeakRef.kt", "public fun {type}.toWeakRef()"),
         ("dart", "dart/lib/src/hub_{name}.dart", "static PolyGlueWeakRef<{type}> weaken({type} value) => polyglueWeaken{type}(value);"),

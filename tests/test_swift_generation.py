@@ -60,7 +60,7 @@ def test_a_swift_parameter_may_hide_the_provider_but_not_the_receiver(tmp_path):
     Compiler.from_file(config).generate("swift", tmp_path / "swift")
     source = (tmp_path / "swift/widgets.swift").read_text(encoding="utf-8")
 
-    assert source.count("        let owner = self.provider.borrow()\n") == 2
+    assert source.count("        let owner = self.polyglueProvider.borrow()\n") == 2
     assert "let owner = provider.borrow()" not in source
 
     idl.write_text("interface Dial +cpp { turn(self: int32): int32; }", encoding="utf-8")
@@ -143,10 +143,10 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
     assert "func play(url: Swift.String) async throws" in output
     assert "func echo(input: Track) async throws -> Track" in output
     assert "func count() throws -> Swift.Int32" in output
-    assert "let input1 = try PolyGlueSupport.Values.text(arg1)" in output
+    assert "let input1: Swift.String = try PolyGlueSupport.Values.text(arg1)" in output
     assert "try await provider.play(url: input1)" in output
     assert "demo_player_echo_complete(completion, native)" in output
-    assert "polyglue_async_execution_end(execution, nil)" in output
+    assert 'PolyGlueSupport.AsyncExecution.start(completion, execution, operation: "demo.Player.play"' in output
     assert "public protocol Player: Swift.AnyObject, Swift.Sendable" in output
     assert "public func connect" not in output and "public func bind" not in output
     assert "demo_player_echo_observing(context, owner, cancellation.token, polyglueView1, &operation)" in output
@@ -175,3 +175,50 @@ def test_swift_results_share_the_c_abi_and_preserve_business_tags(tmp_path):
     assert "func validate() throws -> PolyGlueResult<Swift.Int32, Swift.Int32>" in output
     assert "return .success(())" in output
     assert "return .failure(try PolyGlueSupport.Values.text(value.payload.failure))" in output
+
+
+# Every name here is also a generic parameter, a local, a member or a keyword of the generated Swift, so the generated code reaches its own name another way.
+def test_swift_names_that_match_generated_names_keep_their_own_meaning(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")
+    source = "record Output { value: string; } record Setting { self: int32; inout: string; hasher: int32; } interface Target { provider(): int32; } variant Choice { Self: int32; Label: string; Nothing; } interface Store { load(input: Output, setting: Setting): Choice; }"
+    (tmp_path / "widget.idl").write_text(source, encoding="utf-8")
+    Compiler.from_file(config).generate("swift", tmp_path / "swift")
+    output = (tmp_path / "swift/widgets.swift").read_text(encoding="utf-8")
+
+    assert "package func polyglueWithNative<PolyGlueOutput>(_ value: Output, _ body: (widgets_output) throws -> PolyGlueOutput) rethrows -> PolyGlueOutput {" in output
+    assert "    public init(`self` selfValue: Swift.Int32, `inout`: Swift.String, hasher: Swift.Int32) {\n        self.`self` = selfValue\n        self.`inout` = `inout`\n" in output
+    assert "        self.hasher.polyglueHash(into: &hasher)\n" in output
+    assert "    Setting(self: value.`self`, `inout`: " in output
+    assert "extension PolyGlueWeakRef where PolyGlueTarget == any Target & Swift.Sendable {" in output
+    assert "    package let polyglueProvider: PolyGlueSupport.Provider\n" in output and "package func provider() throws -> Swift.Int32" in output
+    assert "        native.payload.`self` = payload\n" in output and "return .`self`(value.payload.`self`)" in output
+
+
+# Two enums share one C type, so an async call names the type each value converts to. The closure that reads an interface names its public type, not the proxy the conversion creates.
+def test_swift_async_calls_name_the_type_of_every_value(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")
+    source = 'enum Size { Small = 1, } enum Tone { Low = 1, } callback Pick(x: int32): Size; interface Node { name(): string; } interface Store { async load(size: Size, tone: Tone, @ownership("retained") pick: Pick): Tone; async owner(node: Node): Node; }'
+    (tmp_path / "widget.idl").write_text(source, encoding="utf-8")
+    Compiler.from_file(config).generate("swift", tmp_path / "swift")
+    output = (tmp_path / "swift/widgets.swift").read_text(encoding="utf-8")
+
+    assert "let input1: Size = try polyglueFromNative(arg1)" in output and "let input2: Tone = try polyglueFromNative(arg2)" in output
+    assert "let input3: @Sendable (Swift.Int32) throws -> Size = try polyglue_swift_retained_widgets_pick(arg3)" in output
+    assert "materialize(cookie) { () throws -> Tone in try polyglueFromNative(value) }" in output
+    assert "materialize(cookie) { () throws -> any Node & Swift.Sendable in try polyglue_swift_widgets_node_Proxy(" in output
+
+
+# A WeakRef lends its ticket, as a DataRef lends its bytes, wherever a value crosses alone.
+def test_swift_lends_the_ticket_of_a_weak_reference(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")
+    source = "interface Room +cpp { id(): int32; } variant Place { Known: WeakRef<Room>; Unknown; } callback Find(x: int32): WeakRef<Room>; interface Store { async last(): WeakRef<Room>; find(finder: Find): Place; }"
+    (tmp_path / "widget.idl").write_text(source, encoding="utf-8")
+    Compiler.from_file(config).generate("swift", tmp_path / "swift")
+    output = (tmp_path / "swift/widgets.swift").read_text(encoding="utf-8")
+
+    assert "_ = widgets_store_last_complete(completion, value.borrow())" in output
+    assert "return submit(resultCookie, value.borrow())" in output
+    assert "        native.payload.known = payload.borrow()\n" in output

@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from polyglue.external_target import ExternalTarget
 from polyglue.name_words import NAME_WORDS
@@ -80,7 +80,7 @@ KEYWORDS = frozenset(
     ]
 )
 
-# Only the public support API and the modules the generated code names collide with a user type. The helpers only generated code uses live in the PolyGlueSupport namespace, and standard library types are written as Swift.X.
+# Only the public support API and the modules the generated code names collide with a user type. The helpers only generated code uses live in the PolyGlueSupport namespace, and standard library types are written as Swift.X. PolyGlueOutput and PolyGlueTarget name the generic parameters of generated functions and of PolyGlueWeakRef.
 SUPPORT_TYPES = {
     "PolyGlueCancellationSource",
     "PolyGlueCancellationToken",
@@ -88,11 +88,13 @@ SUPPORT_TYPES = {
     "PolyGlueDate",
     "PolyGlueDuration",
     "PolyGlueErrorDetails",
+    "PolyGlueOutput",
     "PolyGlueResult",
     "PolyGlueRuntimeError",
     "PolyGlueStatus",
     "PolyGlueStream",
     "PolyGlueSupport",
+    "PolyGlueTarget",
     "PolyGlueTextKey",
     "PolyGlueTimestamp",
     "PolyGlueVoidResult",
@@ -134,6 +136,16 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
             raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implements {interface.cpp_name} but only calls its base {interface.ancestors[0].cpp_name}, so it cannot inherit it", span)
 
 
+# An imported type is written as Module.Type, and Swift reads that module name as a type when a visible type has the same name.
+def validate_swift_modules(plans: Iterable[NativePlan], modules: set[str], span: SourceSpan) -> None:
+    for plan in plans:
+        names = {swift_instance_name(record.type) if record.type.generic else record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
+
+        if names & modules:
+            name = min(names & modules)
+            raise SemanticError("SWIFT_NAME_COLLISION", f"The Swift module {name} has the name of the type {'.'.join(plan.module)}.{name}, so no other module can name its types. Rename the module with targets.swift.module", span)
+
+
 def swift_identifier(name: str) -> str:
     return f"`{name}`" if name in KEYWORDS else name
 
@@ -145,6 +157,11 @@ def swift_label(name: str) -> str:
 
 def swift_argument(name: str) -> str:
     return "" if name == "_" else f"{swift_identifier(name)}: "
+
+
+# Every keyword except inout is an argument label of a call as it is.
+def swift_call_label(name: str) -> str:
+    return f"`{name}`" if name == "inout" else name
 
 
 # A date and a variant validate what they read, so every value that holds one can fail to convert.

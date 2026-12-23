@@ -18,7 +18,7 @@ def test_swift_variants_are_enums_with_associated_values_that_reject_unknown_tag
 
     assert "public enum Reply: Swift.Sendable {\n    case found(User)\n    case notFound\n    case count(Swift.Int32)\n}" in source
     assert "public enum Toggle: Swift.Sendable {\n    case on\n    case off\n}" in source
-    assert "package func polyglueWithNative<Result>(_ value: Reply, _ body: (demo_reply) throws -> Result) rethrows -> Result {" in source
+    assert "package func polyglueWithNative<PolyGlueOutput>(_ value: Reply, _ body: (demo_reply) throws -> PolyGlueOutput) rethrows -> PolyGlueOutput {" in source
     assert "        return try polyglueWithNative(payload) { polyglueView1 in\n            native.payload.found = polyglueView1\n            return try body(native)\n        }" in source
     assert "package func polyglueToNative(_ value: Toggle) -> demo_toggle {" in source
     assert "package func polyglueFromNative(_ value: demo_reply_owned) throws -> Reply {\n    guard value.initialized == 1 else {" in source

@@ -24,6 +24,20 @@ extension PolyGlueSupport {
                 return nil
             }
 
+            do {
+                return try await read()
+            } catch {
+                // A read that fails without the end of the stream, such as an item that cannot be converted, stops the producer and ends the stream.
+                if !finished {
+                    finished = true
+                    _ = polyglue_stream_cancel(subscription, nil)
+                }
+
+                throw error
+            }
+        }
+
+        private func read() async throws -> Element? {
             if !requested {
                 try PolyGlueSupport.Provider.check(polyglue_stream_request(subscription, 1, nil))
                 requested = true

@@ -44,7 +44,25 @@ from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
 from polyglue.swift_parameters import swift_parameter, swift_parameters
-from polyglue.swift_profile import swift_arena_values, swift_argument, swift_callbacks, swift_closure, swift_closure_modules, swift_constant_names, swift_descendants, swift_identifier, swift_inherited, swift_label, swift_module_name, swift_throwing_types, swift_type, swift_variant_cases, validate_swift
+from polyglue.swift_profile import (
+    swift_arena_values,
+    swift_argument,
+    swift_call_label,
+    swift_callbacks,
+    swift_closure,
+    swift_closure_modules,
+    swift_constant_names,
+    swift_descendants,
+    swift_identifier,
+    swift_inherited,
+    swift_label,
+    swift_module_name,
+    swift_throwing_types,
+    swift_type,
+    swift_variant_cases,
+    validate_swift,
+    validate_swift_modules,
+)
 from polyglue.template_catalog import BUILTIN_NAMESPACE
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
@@ -715,6 +733,7 @@ class Compiler:
             callbacks = swift_callbacks(plan, *(dependency.plan for dependency in reached))
             external = {identity: dependency.namespace for dependency in reached for identity in dependency.plan.declared_identities}
             swift_imports = {dependency.namespace for dependency in dependencies} | swift_closure_modules(plan, callbacks, external)
+            validate_swift_modules((plan, *(dependency.plan for dependency in reached)), swift_imports, self.config_span())
             environment.globals.update(callbacks=callbacks, swift_closure=lambda invoke: swift_closure(invoke, call_only, external, callbacks))
             environment.filters["swift_parameter"] = swift_parameter
             environment.filters.update(
@@ -722,6 +741,7 @@ class Compiler:
                 swift_id=swift_identifier,
                 swift_label=swift_label,
                 swift_argument=swift_argument,
+                swift_call_label=swift_call_label,
                 swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable, adapters=plan.adapters),
             )
             adapted_types = plan.adapted_types("swift")
@@ -733,7 +753,6 @@ class Compiler:
             adapter_imports = sorted({reference for mapping in plan.adapters.values() for reference in mapping.references}.union(adapter_references))
             environment.globals.update(adapted_types=adapted_types, converted_adapters=converted_adapters, external_representations=plan.external_representations, adapter_imports=adapter_imports)
             throwing_types = swift_throwing_types(plan).union(adapted_types, *(swift_throwing_types(dependency.plan) for dependency in dependencies))
-            error_enums = {result.result_arguments[1].c_name for result in plan.results}
             arena_values = swift_arena_values(plan)
             constant_names = swift_constant_names(plan, self.config_span())
             swift_file = f"{module_file_stem(manifest.name)}.swift"
@@ -742,7 +761,7 @@ class Compiler:
             foreign_bases = [(owners[c_name], ancestor) for c_name, ancestor in sorted({ancestor.c_name: ancestor for interface in plan.interfaces for ancestor in interface.ancestors if ancestor.c_name in owners}.items())]
             files[swift_file] = (
                 environment.get_template("swift/bindings.swift.jinja")
-                .render(plan=plan, throwing_types=throwing_types, error_enums=error_enums, members=plan.enum_member_names, variant_cases=swift_variant_cases(plan), arena_values=arena_values, constant_names=constant_names, swift_module=swift_module, swift_imports=sorted(swift_imports), foreign_bases=foreign_bases)
+                .render(plan=plan, throwing_types=throwing_types, members=plan.enum_member_names, variant_cases=swift_variant_cases(plan), arena_values=arena_values, constant_names=constant_names, swift_module=swift_module, swift_imports=sorted(swift_imports), foreign_bases=foreign_bases)
                 .encode("utf-8")
             )
             files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render(swift_module=swift_module).encode("utf-8")

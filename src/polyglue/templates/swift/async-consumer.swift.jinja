@@ -9,7 +9,7 @@
 
 {% endif %}
 {% if receiver %}
-        let owner = self.provider.borrow()
+        let owner = self.polyglueProvider.borrow()
 {% endif %}
         let context = try ServiceRegistry.context()
 {% for arg in op.arguments %}
@@ -45,7 +45,7 @@
                 var details: Swift.OpaquePointer?
                 let status = Swift.withUnsafeMutablePointer(to: &output) { output in
                     polyglue_private_{{ op.async_prefix }}_deliver(operation, { cookie, _, value in
-                        PolyGlueSupport.AsyncNotification.materialize(cookie) { {% if op.result.callback %}try polyglue_swift_retained_{{ op.result.interface }}(value){% else %}{{ from_c(op.result, "value", retained=op.result.interface or op.result.data_ref or op.result.weak_target) }}{% endif %} }
+                        PolyGlueSupport.AsyncNotification.materialize(cookie) { () throws -> {{ output_type }} in {% if op.result.callback %}try polyglue_swift_retained_{{ op.result.interface }}(value){% else %}{{ from_c(op.result, "value", retained=op.result.interface or op.result.data_ref or op.result.weak_target) }}{% endif %} }
                     }, output, &details)
                 }
                 try PolyGlueSupport.AsyncNotification.check(status, details: details)
