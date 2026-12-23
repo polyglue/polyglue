@@ -8,7 +8,7 @@ import 'dart_recorder.dart';
 
 /// Calls every operation of a model partner from Dart and records each passed case. The Dart partner computes the expected answers.
 final class DartModelConsumer {
-  DartModelConsumer(this.partner, String provider) : recorder = DartRecorder(provider);
+  DartModelConsumer(this.partner, this.recorder);
 
   static const _largeCount = 5000;
   static const _listCases = ['collections.array.empty', 'collections.array.large', 'collections.list.empty', 'collections.list.large', 'collections.list.duplicates', 'collections.list.nested'];

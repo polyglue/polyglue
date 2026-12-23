@@ -18,6 +18,7 @@ targets:
   csharp:
     namespace: Conformance.Pairs
   dart:
+    web: true
     package: conformance_pairs
     implementations: dart/lib/mark_adapter.dart
   swift: {}

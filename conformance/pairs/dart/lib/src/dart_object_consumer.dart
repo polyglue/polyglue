@@ -6,7 +6,7 @@ import 'dart_recorder.dart';
 
 /// Exchanges objects and callbacks with a partner from Dart and records each passed case.
 final class DartObjectConsumer {
-  DartObjectConsumer(this.partner, String provider) : recorder = DartRecorder(provider);
+  DartObjectConsumer(this.partner, this.recorder);
 
   final ObjectPartner partner;
   final DartRecorder recorder;

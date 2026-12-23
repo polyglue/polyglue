@@ -1,0 +1,8 @@
+module:
+  name: rails
+sources: [../../modules/rails/rails.idl]
+dependencies:
+  units: {path: units.yaml}
+targets:
+  wasm:
+    include_prefix: conformance/rails

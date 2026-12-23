@@ -1,9 +1,8 @@
-import 'dart:isolate';
-
 import 'package:conformance_pairs/conformance_pairs.dart';
 
 import 'dart_buffer_consumer.dart';
 import 'dart_buffer_partner.dart';
+import 'dart_clerk.dart';
 import 'dart_consumer.dart';
 import 'dart_flow_consumer.dart';
 import 'dart_flow_partner.dart';
@@ -12,6 +11,7 @@ import 'dart_model_partner.dart';
 import 'dart_object_consumer.dart';
 import 'dart_object_partner.dart';
 import 'dart_partner.dart';
+import 'dart_recorder.dart';
 import 'dart_slot_consumer.dart';
 import 'dart_slot_partner.dart';
 import 'dart_stamp_consumer.dart';
@@ -19,31 +19,39 @@ import 'dart_stamp_partner.dart';
 import 'dart_travel_consumer.dart';
 import 'dart_travel_partner.dart';
 
-/// Dart as one host of the process.
-abstract final class DartHost {
-  static void join() {
-    Roster.join('dart', DartPartner());
-    Roster.joinStamps('dart', DartStampPartner());
-    Roster.joinModels('dart', DartModelPartner());
-    Roster.joinObjects('dart', DartObjectPartner());
-    Roster.joinFlows('dart', DartFlowPartner());
-    Roster.joinBuffers('dart', DartBufferPartner());
-    Roster.joinSlots('dart', DartSlotPartner());
-    Roster.joinTravels('dart', DartTravelPartner());
+/// One Dart host of the process or page, which joins the roster under its name.
+final class DartHost {
+  const DartHost(this.name);
+
+  final String name;
+
+  void join() {
+    Roster.join(name, DartPartner());
+    Roster.joinStamps(name, DartStampPartner());
+    Roster.joinModels(name, DartModelPartner());
+    Roster.joinObjects(name, DartObjectPartner());
+    Roster.joinFlows(name, DartFlowPartner());
+    Roster.joinBuffers(name, DartBufferPartner());
+    Roster.joinSlots(name, DartSlotPartner(name));
+    Roster.joinTravels(name, DartTravelPartner());
   }
 
-  /// Runs the consumers in an isolate of their own, which releases every object of the provider when it ends.
-  static Future<void> verify(String provider) => Isolate.run(() => _verify(provider));
-
-  static Future<void> _verify(String provider) async {
-    DartConsumer(Roster.find(provider), provider).verify();
-    DartStampConsumer(Roster.findStamps(provider), provider).verify();
-    DartModelConsumer(Roster.findModels(provider), provider).verify();
-    DartObjectConsumer(Roster.findObjects(provider), provider).verify();
-    await DartFlowConsumer(Roster.findFlows(provider), provider).verify();
-    await DartBufferConsumer(Roster.findBuffers(provider), provider).verify();
-    await DartSlotConsumer(Roster.findSlots(provider), provider).verify();
-    await DartTravelConsumer(Roster.findTravels(provider), provider).verify();
-    await PolyGlue.close();
+  /// Calls every operation of the partner of another host.
+  Future<void> verify(String provider) async {
+    final recorder = DartRecorder(name, provider);
+    DartConsumer(Roster.find(provider), recorder).verify();
+    DartStampConsumer(Roster.findStamps(provider), recorder).verify();
+    DartModelConsumer(Roster.findModels(provider), recorder).verify();
+    DartObjectConsumer(Roster.findObjects(provider), recorder).verify();
+    await DartFlowConsumer(Roster.findFlows(provider), recorder).verify();
+    await DartBufferConsumer(Roster.findBuffers(provider), recorder).verify();
+    await DartSlotConsumer(Roster.findSlots(provider), recorder).verify();
+    await DartTravelConsumer(Roster.findTravels(provider), recorder).verify();
   }
+
+  /// Puts a clerk in its slot, which leaves it when the host closes.
+  void attach() => ServiceRegistry.set<Clerk>(DartClerk(name, 9));
+
+  /// Calls the clerk of another host before it detaches, and returns the check that finds the slot empty after that.
+  void Function() meet(String provider) => DartSlotConsumer.meet(DartRecorder(name, provider));
 }

@@ -1,0 +1,4 @@
+# The modules as JavaScript and TypeScript import them, with the classes of the page. The modules of conformance/pairs carry the representations, which Dart converts itself.
+project:
+  name: pairs
+modules: [units.yaml, roads.yaml, rails.yaml, pairs.yaml]

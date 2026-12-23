@@ -1,0 +1,7 @@
+module:
+  name: units
+sources: [../../modules/units/units.idl]
+external_types: [types/distance.yaml]
+targets:
+  wasm:
+    include_prefix: conformance/units

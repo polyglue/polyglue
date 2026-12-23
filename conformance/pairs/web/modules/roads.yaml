@@ -1,0 +1,8 @@
+module:
+  name: roads
+sources: [../../modules/roads/roads.idl]
+dependencies:
+  units: {path: units.yaml}
+targets:
+  wasm:
+    include_prefix: conformance/roads

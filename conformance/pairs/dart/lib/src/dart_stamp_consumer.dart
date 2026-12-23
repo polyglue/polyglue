@@ -6,7 +6,7 @@ import 'dart_stamp_cases.dart';
 
 /// Calls every operation of a stamp partner from Dart and records each passed case.
 final class DartStampConsumer {
-  DartStampConsumer(this.partner, String provider) : recorder = DartRecorder(provider);
+  DartStampConsumer(this.partner, this.recorder);
 
   final StampPartner partner;
   final DartRecorder recorder;

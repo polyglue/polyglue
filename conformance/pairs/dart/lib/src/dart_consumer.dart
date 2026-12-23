@@ -5,7 +5,7 @@ import 'dart_recorder.dart';
 
 /// Calls every operation of a partner from Dart and records each passed case.
 final class DartConsumer {
-  DartConsumer(this.partner, String provider) : recorder = DartRecorder(provider);
+  DartConsumer(this.partner, this.recorder);
 
   final Partner partner;
   final DartRecorder recorder;

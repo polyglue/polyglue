@@ -5,7 +5,7 @@ import 'dart_recorder.dart';
 
 /// Lends and shares bytes with a partner from Dart and records each passed case.
 final class DartBufferConsumer {
-  DartBufferConsumer(this.partner, String provider) : recorder = DartRecorder(provider);
+  DartBufferConsumer(this.partner, this.recorder);
 
   final BufferPartner partner;
   final DartRecorder recorder;

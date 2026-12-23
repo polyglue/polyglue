@@ -18,6 +18,7 @@ targets:
   csharp:
     namespace: Conformance.Units
   dart:
+    web: true
     package: conformance_units
     include_prefix: conformance/units
     implementations: ../../dart/lib/distance_adapter.dart
@@ -26,3 +27,4 @@ targets:
     include_prefix: conformance/units
   wasm:
     include_prefix: conformance/units
+    module: ./units.mjs

@@ -68,10 +68,4 @@ targets:
       to_representation: toRepresentation
       from_representation: fromRepresentation
   wasm:
-    type: Mark
-    imports: [hosts/mark.mjs]
-    adapter:
-      type: MarkAdapter
-      imports: [hosts/mark-adapter.mjs]
-      to_representation: toRepresentation
-      from_representation: fromRepresentation
+    expose_representation: true

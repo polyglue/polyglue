@@ -4,15 +4,15 @@ import 'dart_recorder.dart';
 
 /// Reaches the clerk of a partner through its slot from Dart and records each passed case.
 final class DartSlotConsumer {
-  DartSlotConsumer(this.partner, this.provider) : recorder = DartRecorder(provider);
+  DartSlotConsumer(this.partner, this.recorder);
 
   final SlotPartner partner;
-  final String provider;
   final DartRecorder recorder;
   int _signals = 0;
 
   Future<void> verify() async {
     ServiceRegistry.clear<Clerk>();
+    final provider = recorder.provider;
     final clerk = ServiceRegistry.get<Clerk>();
     _require(_isEmpty(clerk), 'missing-service');
     final watching = ServiceRegistry.observe<Clerk>().listen((_) => ++_signals);
@@ -32,14 +32,14 @@ final class DartSlotConsumer {
   }
 
   /// Calls the clerk of a host before it detaches, and returns the check that finds the slot empty after that.
-  static void Function() meet(String provider) {
+  static void Function() meet(DartRecorder recorder) {
     final clerk = ServiceRegistry.get<Clerk>();
 
-    if (!_holds(clerk, provider, 9)) {
-      throw StateError('The clerk of $provider is not in the slot');
+    if (!_holds(clerk, recorder.provider, 9)) {
+      throw StateError('The clerk of ${recorder.provider} is not in the slot');
     }
 
-    return () => DartRecorder(provider).require(_isEmpty(clerk), 'services.slot.host-detach', 'input-output');
+    return () => recorder.require(_isEmpty(clerk), 'services.slot.host-detach', 'input-output');
   }
 
   static bool _isEmpty(Clerk clerk) => !ServiceRegistry.contains<Clerk>() && DartRecorder.failure(clerk.name) == PolyGlueStatus.missingService;

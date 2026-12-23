@@ -2,10 +2,11 @@ import 'package:conformance_pairs/conformance_pairs.dart';
 
 import 'dart_cases.dart';
 
-/// Compares the answers of one partner and records each passed case.
+/// Compares the answers of one partner of a Dart host and records each passed case.
 final class DartRecorder {
-  const DartRecorder(this.provider);
+  const DartRecorder(this.host, this.provider);
 
+  final String host;
   final String provider;
 
   void run<T>(List<(String, T)> table, T Function(T) next, T Function(T) echo) {
@@ -51,12 +52,12 @@ final class DartRecorder {
 
   void require(bool condition, String id, String usage) {
     if (!condition) {
-      throw StateError('$id $usage dart->$provider returned another value');
+      throw StateError('$id $usage $host->$provider returned another value');
     }
 
     // A value without a name is only checked, because its case has one more value after it.
     if (id.isNotEmpty) {
-      Roster.passed(id, usage, 'dart', provider);
+      Roster.passed(id, usage, host, provider);
     }
   }
 }

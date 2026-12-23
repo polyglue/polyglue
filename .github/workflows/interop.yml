@@ -129,7 +129,7 @@ jobs:
   web:
     name: Pairs (web, node)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,8 +149,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26.10.0"
+      - name: Flutter SDK
+        run: |
+          archive="$RUNNER_TEMP/flutter.tar.xz"
+          curl --fail --silent --show-error --location https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.1-stable.tar.xz -o "$archive"
+          printf '%s  %s\n' 4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678 "$archive" | sha256sum --check
+          tar -xf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: uv sync --locked
-      - name: Execute every ordered pair of C, C++, JavaScript and TypeScript in Node and Chromium
+      - name: Execute every ordered pair of C, C++, JavaScript and TypeScript in Node, and with Dart and Flutter in Chromium
         run: |
           work="$PWD/build/web-pairs"
           web=conformance/pairs/web
@@ -159,12 +166,18 @@ jobs:
             for target in cpp wasm; do
               uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "$work/$target-$module"
             done
+            # JavaScript and TypeScript convert the external types through adapters, and Dart needs the module that carries their representation.
+            uv run --locked polyglue generate --config conformance/pairs/web/modules/polyglue.yaml --module "$module" --target wasm --output "$work/js-$module"
           done
+          uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --target dart
           emcmake cmake -S "$web" -B "$work/native" -DPOLYGLUE_BUNDLES="$work" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           npm ci --prefix "$web" --ignore-scripts --no-audit --no-fund
           node "$web/build-site.mjs" "$work" "$work/native" "$work/site"
           "$web/node_modules/.bin/tsc" --project "$work/site"
+          flutter --version
+          (cd conformance/pairs/dart && dart pub get --enforce-lockfile && dart analyze --fatal-infos && dart compile js -O2 -o "$work/site/dart/main.dart.js" web/main.dart)
+          sh conformance/pairs/flutter/build-web.sh "$work/site"
           "$web/node_modules/.bin/playwright" install --with-deps --only-shell chromium
           node "$web/node-check.mjs" "$work/site" "$work/node.txt"
           node "$web/browser-check.mjs" "$work/site" "$work/web.txt"
@@ -178,7 +191,7 @@ jobs:
           if-no-files-found: error
       - name: Record evidence
         if: ${{ !cancelled() }}
-        run: uv run --locked python tools/ci-evidence.py --kind host --kind browser --tool "emcc=emcc --version" --tool "node=node --version"
+        run: uv run --locked python tools/ci-evidence.py --kind host --kind browser --tool "emcc=emcc --version" --tool "flutter=flutter --version" --tool "node=node --version"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -216,7 +229,8 @@ jobs:
           uv run --locked python tools/conformance.py inventory --check
           # The scope grows with every host and category that runs. The first line of the report compares it with the whole inventory.
           uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --platform macos --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --host objc --host swift --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/linux.json build/results/windows.json build/results/macos.json
-          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform node --platform web --host c --host cpp --host javascript --host typescript --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/node.json build/results/web.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform node --host c --host cpp --host javascript --host typescript --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/node.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform web --host c --host cpp --host javascript --host typescript --host dart --host flutter --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/web.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked python --version"

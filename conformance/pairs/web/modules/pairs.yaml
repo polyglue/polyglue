@@ -1,0 +1,10 @@
+module:
+  name: pairs
+sources: [../../pairs.idl]
+external_types: [types/mark.yaml]
+dependencies:
+  units: {path: units.yaml}
+  roads: {path: roads.yaml}
+  rails: {path: rails.yaml}
+targets:
+  wasm: {}

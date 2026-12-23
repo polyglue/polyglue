@@ -6,14 +6,21 @@ import 'dart_recorder.dart';
 
 /// Awaits the operations and reads the streams of a partner from Dart and records each passed case.
 final class DartFlowConsumer {
-  DartFlowConsumer(this.partner, String provider) : recorder = DartRecorder(provider);
+  DartFlowConsumer(this.partner, this.recorder);
+
+  static const _isWeb = bool.fromEnvironment('dart.library.js_interop');
 
   final FlowPartner partner;
   final DartRecorder recorder;
 
   Future<void> verify() async {
     await _verifyCategories();
-    await _verifyThread();
+
+    // A page has one thread, so no other thread can call the callback.
+    if (!_isWeb) {
+      await _verifyThread();
+    }
+
     await _verifyCompletion();
     await _verifyCancellation();
     await _verifyEnds();
@@ -73,7 +80,7 @@ final class DartFlowConsumer {
     _requireStream(DartModelEquality.same(items, [0, 1].take(items.length).toList()) && status == PolyGlueStatus.providerFailed, 'terminal-state');
   }
 
-  // The loop asks for one number at a time, so the partner can be at most two numbers ahead of a slow reader.
+  // The loop asks for one number at a time, so the partner can be at most two numbers ahead of a slow reader. In a page JavaScript asks for the first 16 numbers at once.
   Future<void> _verifyDemand() async {
     final items = <int>[];
     var close = true;
@@ -82,7 +89,7 @@ final class DartFlowConsumer {
     await for (final item in partner.streamEndlessly()) {
       items.add(item);
       await Future<void>.delayed(const Duration(milliseconds: 30));
-      close = close && partner.producedCount() <= items.length + 2;
+      close = close && partner.producedCount() <= (_isWeb ? 16 : items.length) + 2;
       streamed = partner.isStreaming();
 
       if (items.length == 6) {

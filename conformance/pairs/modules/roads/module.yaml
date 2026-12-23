@@ -19,6 +19,7 @@ targets:
   csharp:
     namespace: Conformance.Roads
   dart:
+    web: true
     package: conformance_roads
     include_prefix: conformance/roads
   swift: {}
@@ -26,3 +27,4 @@ targets:
     include_prefix: conformance/roads
   wasm:
     include_prefix: conformance/roads
+    module: ./roads.mjs

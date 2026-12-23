@@ -1,0 +1,16 @@
+# The class that the page already has, which JavaScript and TypeScript pass through an adapter of their own.
+schema_version: 1
+name: Mark
+version: "1.0.0"
+representation: pairs.MarkValue
+semantics: value
+ownership: value
+targets:
+  wasm:
+    type: Mark
+    imports: [hosts/mark.mjs]
+    adapter:
+      type: MarkAdapter
+      imports: [hosts/mark-adapter.mjs]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

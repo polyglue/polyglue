@@ -19,6 +19,7 @@ targets:
   csharp:
     namespace: Conformance.Rails
   dart:
+    web: true
     package: conformance_rails
     include_prefix: conformance/rails
     implementations: ../../dart/lib/distance_adapter.dart
@@ -27,3 +28,4 @@ targets:
     include_prefix: conformance/rails
   wasm:
     include_prefix: conformance/rails
+    module: ./rails.mjs

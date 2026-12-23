@@ -10,7 +10,7 @@ import 'dart_recorder.dart';
 
 /// Passes the classes of the app and the types of other modules to a partner from Dart and records each passed case.
 final class DartTravelConsumer {
-  DartTravelConsumer(this.partner, String provider) : recorder = DartRecorder(provider);
+  DartTravelConsumer(this.partner, this.recorder);
 
   final TravelPartner partner;
   final DartRecorder recorder;

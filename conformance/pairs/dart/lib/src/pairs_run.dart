@@ -1,13 +1,14 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:conformance_pairs/conformance_pairs.dart';
 
 import 'dart_clerk_isolate.dart';
 import 'dart_host.dart';
-import 'dart_slot_consumer.dart';
 
 /// Runs every ordered pair of the hosts in this process. Dart starts the other hosts, because its VM only runs as the main program.
 abstract final class PairsRun {
+  static const _dart = DartHost('dart');
   static const _native = ['c', 'cpp'];
   static const _apple = ['objc', 'swift'];
   static final _others = [..._native, 'java', 'kotlin', 'python', 'csharp', if (Platform.isMacOS) ..._apple];
@@ -19,17 +20,23 @@ abstract final class PairsRun {
       await _expect(host, 'join', host);
     }
 
-    DartHost.join();
+    _dart.join();
 
     for (final provider in hosts) {
       await _expectAll('verify', provider);
 
       if (provider != 'dart') {
-        await _whileCollecting(DartHost.verify(provider));
+        await _whileCollecting(Isolate.run(() => _verify(provider)));
       }
     }
 
     await _verifyDetach();
+  }
+
+  // The isolate of its own releases every object of the provider when it ends.
+  static Future<void> _verify(String provider) async {
+    await _dart.verify(provider);
+    await PolyGlue.close();
   }
 
   // Detaches every host in turn while its clerk is in the slot. It runs last, because Java and Kotlin leave the process runtime together.
@@ -38,13 +45,13 @@ abstract final class PairsRun {
 
     for (final provider in hosts) {
       if (provider == 'dart') {
-        final clerk = await DartClerkIsolate.start();
+        final clerk = await DartClerkIsolate.start(_dart);
         await _expectAll('meet', provider);
         await _whileCollecting(clerk.stop());
       } else {
         await _expect(provider, 'attach', provider);
         await _expectAll('meet', provider);
-        final miss = DartSlotConsumer.meet(provider);
+        final miss = _dart.meet(provider);
         await _detach(provider);
         miss();
       }

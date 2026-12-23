@@ -1,0 +1,16 @@
+# The class that the page already has, which JavaScript and TypeScript pass through an adapter of their own.
+schema_version: 1
+name: Distance
+version: "1.0.0"
+representation: float64
+semantics: value
+ownership: value
+targets:
+  wasm:
+    type: Distance
+    imports: [hosts/distance.mjs]
+    adapter:
+      type: DistanceAdapter
+      imports: [hosts/distance-adapter.mjs]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
