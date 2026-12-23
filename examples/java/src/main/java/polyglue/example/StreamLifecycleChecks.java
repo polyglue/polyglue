@@ -48,7 +48,7 @@ final class StreamLifecycleChecks {
         Collector<String> broken = new Collector<>(Integer.MAX_VALUE);
         names(new CountingPublisher<>(1, index -> "\ud800", null)).subscribe(broken);
         check(broken.await().failure() instanceof PolyGlueRuntimeError failure && failure.getStatus() == PolyGlueStatus.InvalidArgument && failure.getDetails() != null && failure.getDetails().getMessage().contains("InvalidArgument"), "An item Java cannot send fails the stream with the reason");
-        check(Checks.alive().get("streams") <= streams, "Every stream that ended, failed or never started leaves no native stream behind");
+        awaitStreams(streams, "Every stream that ended, failed or never started leaves no native stream behind");
     }
 
     private static Flow.Publisher<String> names(Flow.Publisher<String> names) {
@@ -56,6 +56,16 @@ final class StreamLifecycleChecks {
         Flow.Publisher<String> read = ServiceRegistry.get(Breeder.class).names();
         ServiceRegistry.clear(Breeder.class);
         return read;
+    }
+
+    // A reader learns the end of a stream a moment before the thread that ended it releases the producer.
+    private static void awaitStreams(long expected, String message) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+
+        while (Checks.alive().get("streams") > expected) {
+            check(System.nanoTime() < deadline, message);
+            Thread.sleep(5);
+        }
     }
 
     private static PolyGlueRuntimeError refusal(Runnable call) {
