@@ -104,6 +104,8 @@ A record whose IDL fields declare defaults also has a shorter constructor that t
 
 A record keeps its own copy of every array and collection you pass it, so changing your list later does not change the record. The collections C# receives are read-only.
 
+Records and variants compare by content with `==`, `Equals()` and `GetHashCode()`. Bytes, arrays and lists compare their items in order, and sets and maps compare regardless of order. All NaN values are equal, and `+0` differs from `-0`. A record that holds an interface, a callback, a `DataRef` or a weak reference compares that object by identity, and its collections by reference.
+
 Every value is checked when it crosses. An enum value the IDL does not declare, a flags bit it does not declare and text with an unpaired surrogate fail with `PolyGlueStatus.InvalidArgument` before they reach native code.
 
 ### 🔁 Overloads

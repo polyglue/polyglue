@@ -34,6 +34,7 @@ public static class Program
         VerifyImports();
         VerifyCallbacks();
         VerifyBuffers();
+        VerifyEquality();
         VerifyNames();
         VerifyDisposedService();
         VerifyCombinedCallbacks();
@@ -623,6 +624,26 @@ public static class Program
         var album = scanner.AlbumOf(PolyGlueData.Copy([4]));
         Expect.True(album.Count == 1 && album["receipt"].ToArray().SequenceEqual((byte[])[4]), "A C# caller receives a DataRef inside a map");
         Expect.True(scanner.Pick(bundled, 1).Value.ToArray().SequenceEqual((byte[])[3]) && scanner.Pick(bundled, 5) == PolyGlueResult<PolyGlueData, Refusal>.Failure(Refusal.Overdrawn), "Shared bytes cross C++ in a list and return in a Result");
+    }
+
+    // Records and variants compare by content, also when they hold bytes, lists, sets, maps and floats.
+    private static void VerifyEquality()
+    {
+        Entry Lunch(double rate, byte last) => new("lunch", new Amount(1, "BRL"), Kind.Expense, Marks.Starred, null, new byte[] { 1, last }, rate, 2);
+        Expect.True(Lunch(0.5, 7) == Lunch(0.5, 7) && Lunch(0.5, 7).GetHashCode() == Lunch(0.5, 7).GetHashCode() && Lunch(0.5, 7) != Lunch(0.5, 8), "Records compare their bytes by content");
+        Expect.True(Lunch(double.NaN, 7) == Lunch(-double.NaN, 7) && Lunch(double.NaN, 7).GetHashCode() == Lunch(-double.NaN, 7).GetHashCode() && Lunch(0.0, 7) != Lunch(-0.0, 7), "All NaN values are equal and +0 differs from -0");
+
+        Budget Month(string[] tags, string[] names, float rate) => new([1, 2], [true], [rate], [Kind.Income], ["ana"], [new byte[] { 3 }], [new Amount(1, "BRL")], new short[] { 4 }, new HashSet<string>(tags), names.ToDictionary(name => name, name => name.Length), [["a"], ["b", "c"]]);
+        var month = Month(["x", "y"], ["rent", "tax"], float.NaN);
+        var same = Month(["y", "x"], ["tax", "rent"], float.NaN);
+        Expect.True(month == same && month.GetHashCode() == same.GetHashCode(), "Sets and maps compare regardless of order, and lists of floats follow the float rule");
+        Expect.True(month != Month(["x", "z"], ["rent", "tax"], float.NaN) && month != Month(["x", "y"], ["rent", "fee"], float.NaN) && month != Month(["x", "y"], ["rent", "tax"], 1), "A different set, map or list makes the records differ");
+
+        Transfer Sent(int first) => new(PolyGlueResult<string, Refusal>.Success("ok"), [PolyGlueResult<int, string>.Success(first), PolyGlueResult<int, string>.Failure("late")], null);
+        Expect.True(Sent(1) == Sent(1) && Sent(1).GetHashCode() == Sent(1).GetHashCode() && Sent(1) != Sent(2), "Lists of results compare by content");
+
+        var kept = PolyGlueData.Copy([1]);
+        Expect.True(new Seal.Plain("a") == new Seal.Plain("a") && new Attachment("a", kept) == new Attachment("a", kept) && new Attachment("a", kept) != new Attachment("a", PolyGlueData.Copy([1])), "A variant compares its payload, and a record keeps the identity of the buffer it holds");
     }
 
     // Names that C# would confuse with a parameter, a property or a nested type reach C++ and back.

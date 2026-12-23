@@ -1,3 +1,25 @@
+{% macro equality(name, members) %}
+{% for member in members if member.field %}
+    private static readonly global::System.Collections.Generic.IEqualityComparer<{{ member.type }}> {{ member.field }} = {{ member.comparer }};
+{% if loop.last %}
+
+{% endif %}
+{% endfor %}
+    // Values compare by content: bytes and collections by their items, all NaN values equal and +0 distinct from -0.
+    public bool Equals({{ name }}? other)
+    {
+        return (object)this == (object?)other || (other is not null{% for member in members %} && {{ member.field or member.comparer }}.Equals(this.{{ member.name }}, other.{{ member.name }}){% endfor %});
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new global::System.HashCode();
+{% for member in members %}
+        hash.Add(this.{{ member.name }}{% if member.field %}, {{ member.field }}{% endif %});
+{% endfor %}
+        return hash.ToHashCode();
+    }
+{% endmacro %}
 {% set type_name = profile.type_name(record.type.cpp_name) %}
 #nullable enable
 
@@ -25,6 +47,11 @@ namespace {{ profile.namespace }};
         }
 
         public {{ profile.type(case.type) }} Value { get; }
+{% set members = profile.case_members(record, case) %}
+{% if members %}
+
+{{ equality(name, members) | trim("\n") | indent(4) }}
+{% endif %}
     }
 {% endif %}
 {% endfor %}
@@ -55,5 +82,10 @@ namespace {{ profile.namespace }};
 
 {{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}{{ notes.deprecated(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public {{ profile.type(field.type) }} {{ profile.escape(field.cpp_name) }} { get; }
 {% endfor %}
+{% set members = profile.members_of(record) %}
+{% if members %}
+
+{{ equality(type_name, members) | trim("\n") }}
+{% endif %}
 }
 {% endif %}

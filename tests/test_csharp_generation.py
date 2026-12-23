@@ -308,3 +308,24 @@ def test_csharp_weakens_a_derived_interface(tmp_path):
 
     for name in ("Base", "Derived"):
         assert f"PolyGlueWeakRef<global::Demo.{name}> Weaken(global::Demo.{name} value)" in (tmp_path / f"out/csharp/{name}.cs").read_text(encoding="utf-8")
+
+
+# Only a member whose own equality breaks the PolyGlue rule gets a comparer, and a record that holds a capability keeps the equality of its compiler.
+def test_csharp_records_compare_by_content(tmp_path):
+    source = """
+enum Fault { Lost = 0 }
+record Plain { name: string; size: optional<int32>; outcome: Result<int32, Fault>; }
+record Sample { name: string; ratio: optional<float32>; data: bytes; tags: set<string>; rooms: map<string, list<float64>>; outcome: Result<void, bytes>; }
+variant Reading { Level: float64; Name: string; Off; }
+interface Probe +cpp { read(): Sample; }
+record Held { data: bytes; probe: Probe; }
+"""
+    Compiler.from_file(project(tmp_path / "equal", source)).generate("csharp", tmp_path / "out")
+    plain, sample, reading, held = ((tmp_path / f"out/csharp/{name}.cs").read_text(encoding="utf-8") for name in ("Plain", "Sample", "Reading", "Held"))
+
+    assert "Equals(" not in plain and "Equals(" not in held
+    assert "public bool Equals(Sample? other)" in sample and "public override int GetHashCode()" in sample
+    assert "new global::PolyGlue.PolyGlueOptionalComparer<float>(global::PolyGlue.PolyGlueFloatComparer<float>.Instance)" in sample
+    assert "new global::PolyGlue.PolyGlueSetComparer<string>()" in sample and "new global::PolyGlue.PolyGlueMapComparer<string, double[]>(new global::PolyGlue.PolyGlueListComparer<double>(" in sample
+    assert "new global::PolyGlue.PolyGlueResultComparer<global::PolyGlue.PolyGlueUnit, byte[]>(" in sample
+    assert "public bool Equals(Level? other)" in reading and "Equals(Name? other)" not in reading

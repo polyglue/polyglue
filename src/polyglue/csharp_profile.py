@@ -6,6 +6,7 @@ from itertools import count
 from jinja2 import Environment
 
 from polyglue.collection_value import CollectionValue, SourceValue
+from polyglue.csharp_member import CsharpMember
 from polyglue.csharp_packed_codec import CsharpPackedCodec
 from polyglue.imported_layouts import ImportedLayouts
 from polyglue.instance_naming import InstanceNaming
@@ -17,6 +18,7 @@ from polyglue.native_interface import NativeInterface
 from polyglue.native_names import camel_from_snake, module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
+from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
@@ -719,6 +721,55 @@ class CsharpProfile:
     # The arguments a record's shorter constructor passes on: each required parameter, and the declared default of every other field. A null names its type, because the copy constructor of a record with one field would accept it too.
     def defaulted(self, fields: tuple[NativeField, ...]) -> str:
         return ", ".join(CsharpProfile.parameter(field) if field.default is None else f"({self.type(field.type)})null" if field.default.payload is None else self.value(field.type, field.default) for field in fields)
+
+    # The comparer that follows the PolyGlue rule for a type, or nothing when the default comparer of the type already does.
+    def comparer(self, native_type: NativeType) -> str:
+        if native_type.optional_payload is not None:
+            payload = native_type.optional_payload
+            inner = self.comparer(payload)
+            return f"new global::PolyGlue.PolyGlueOptionalComparer<{self.type(payload)}>({inner})" if inner and payload.float_width else inner
+
+        if native_type.float_width:
+            return f"global::PolyGlue.PolyGlueFloatComparer<{self.type(native_type)}>.Instance"
+
+        if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+            return "new global::PolyGlue.PolyGlueListComparer<byte>(global::System.Collections.Generic.EqualityComparer<byte>.Default)"
+
+        element = native_type.array_element or native_type.list_element or native_type.record_element
+
+        if element is not None:
+            return f"new global::PolyGlue.PolyGlueListComparer<{self.type(element)}>({self.compared(element)})"
+
+        if native_type.map_value is not None:
+            assert native_type.set_key is not None
+            return f"new global::PolyGlue.PolyGlueMapComparer<{self.type(native_type.set_key)}, {self.type(native_type.map_value)}>({self.compared(native_type.map_value)})"
+
+        if native_type.set_key is not None:
+            return f"new global::PolyGlue.PolyGlueSetComparer<{self.type(native_type.set_key)}>()"
+
+        if native_type.result_arguments and any(self.comparer(branch) for branch in native_type.result_arguments):
+            success, failure = native_type.result_arguments
+            types = ", ".join("global::PolyGlue.PolyGlueUnit" if branch.c_name == "void" else self.type(branch) for branch in (success, failure))
+            return f"new global::PolyGlue.PolyGlueResultComparer<{types}>({self.compared(success)}, {self.compared(failure)})"
+
+        return ""
+
+    def compared(self, native_type: NativeType) -> str:
+        name = "global::PolyGlue.PolyGlueUnit" if native_type.c_name == "void" else self.type(native_type)
+        return self.comparer(native_type) or f"global::System.Collections.Generic.EqualityComparer<{name}>.Default"
+
+    # The members of a record whose content the equality the compiler generates would not compare. A record that holds a capability keeps the identity of that capability, and one whose members all compare by value needs nothing.
+    def members_of(self, record: NativeRecord) -> list[CsharpMember]:
+        return self.structural(record, [(CsharpProfile.escape(field.cpp_name), field.type) for field in record.fields])
+
+    def case_members(self, record: NativeRecord, case: NativeField) -> list[CsharpMember]:
+        return self.structural(record, [("Value", case.type)])
+
+    def structural(self, record: NativeRecord, fields: list[tuple[str, NativeType]]) -> list[CsharpMember]:
+        if record.type.holds_capability or not any(self.comparer(native_type) for _, native_type in fields):
+            return []
+
+        return [CsharpMember(name, self.type(native_type), self.compared(native_type), f"polyglueComparer{index}" if self.comparer(native_type) else "") for index, (name, native_type) in enumerate(fields)]
 
     # The pattern that matches every declared member of a closed enum.
     def declared(self, definition: NativeEnum) -> str:
