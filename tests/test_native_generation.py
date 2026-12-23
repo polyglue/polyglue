@@ -380,7 +380,7 @@ interface Store {
     assert "Float32List.fromList([-0.0, 1.5])" in model
     assert "List<bool>.of([true, false])" in model
     assert "List<BigInt>.of([BigInt.parse('18446744073709551615')])" in model
-    assert "sameResultValue(samples, other.samples)" in model
+    assert "sameResultValue(samples, polyglueOther.samples)" in model
     assert "polyglueArray.uint64Array.snapshot(polyglueValue)" in model
     interface = (dart / "demo_store.dart").read_text(encoding="utf-8")
     assert "Result<List<BigInt>, Float64List?> read(Value value);" in interface
