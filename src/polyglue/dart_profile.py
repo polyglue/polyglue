@@ -524,9 +524,9 @@ class DartProfile:
         statics = tuple(operation for member in members for operation in member.statics)
         return replace(interface, operations=tuple(operations.values()), statics=statics)
 
-    # The call-only interfaces derived from an interface, deepest first, so a received reference becomes the most derived interface its provider advertises.
+    # The interfaces derived from an interface, deepest first, so a received reference becomes the most derived interface its provider advertises.
     def adopted(self, interface: NativeInterface) -> list[NativeInterface]:
-        derived = [other for other in self.local if self.call_only(other) and any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
+        derived = [other for other in self.local if any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
         return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))
 
     # The adapter libraries that declare the reference helpers of referenced interfaces, once each, because one library declares a whole call-only hierarchy.

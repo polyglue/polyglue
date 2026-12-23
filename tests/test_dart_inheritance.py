@@ -34,7 +34,7 @@ def test_dart_declares_a_call_only_hierarchy_in_one_library(tmp_path):
     assert "refuge_dog_adapter.dart" not in registry
 
 
-# A Dart implementation passed as a base binds through the most derived interface it implements, and its table embeds the base tables with an entry per inherited operation.
+# A Dart implementation passed as a base binds through the most derived interface it implements, a base another language passes becomes the most derived proxy, and its table embeds the base tables with an entry per inherited operation.
 def test_dart_binds_implementations_through_their_most_derived_interface(tmp_path):
     bundle = tmp_path / "dart"
     Compiler.from_file(EXAMPLE).generate("dart", bundle)
@@ -46,7 +46,9 @@ def test_dart_binds_implementations_through_their_most_derived_interface(tmp_pat
     assert "if (value is Volunteer) {\n        return bridge.bindProvider('polyglue_dart_bind_refuge_volunteer', value, dispatchVolunteer(value));" in visitor
     assert "{ {::polyglue::abi::abiVersion, sizeof(refuge_visitor_table)}, provideRefugeVolunteerRefugeVisitorNickname }," in glue
     assert '"refuge.Visitor.nickname"' in glue
-    assert "polyglue_dart_supports_refuge_dog(const polyglue_token* owner)" in glue and "polyglue_dart_supports_refuge_volunteer" not in glue
+    assert "polyglue_dart_supports_refuge_dog(const polyglue_token* owner)" in glue and "polyglue_dart_supports_refuge_volunteer(const polyglue_token* owner)" in glue
+    assert "if (bridge.supports(owner, 'polyglue_dart_supports_refuge_volunteer')) {\n        return makeVolunteerProxy(bridge, owner);" in visitor
+    assert visitor.count("import 'refuge_volunteer_adapter.dart';") == 1
 
 
 # A call-only interface may derive from one Dart implements, and its class implements the base in its own library.

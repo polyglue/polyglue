@@ -72,7 +72,6 @@ import '{{ source }}';
 {% if not call_only %}
 {% for derived in profile.bound(interface) if derived.c_name not in referenced | map(attribute="c_name") | list %}
 import '{{ derived.c_name }}.dart';
-import '{{ derived.c_name }}_adapter.dart';
 {% endfor %}
 {% for source in profile.adapter_sources(profile.adopted(interface)) if source not in profile.adapter_sources(referenced) %}
 import '{{ source }}';

@@ -129,7 +129,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_own_
 
 {% endif %}
 {% endif %}
-{% if interface.ancestors and (not interface.implementable_in("dart") or profile.inherits_foreign(interface)) %}
+{% if interface.ancestors %}
 // Reports whether a received reference of a base interface also advertises {{ interface.cpp_name }}, so Dart makes it the most derived proxy or casts it down.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_supports_{{ interface.c_name }}(const polyglue_token* owner) {
     if (owner == nullptr) {
