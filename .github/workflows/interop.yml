@@ -18,7 +18,7 @@ jobs:
   pairs:
     name: Pairs (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -59,11 +59,35 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "11.0.x"
+      - name: Linux desktop toolchain
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev xvfb
+      - name: Flutter SDK
+        run: |
+          releases=https://storage.googleapis.com/flutter_infra_release/releases/stable
+          case "$RUNNER_OS" in
+            Linux) archive=linux/flutter_linux_3.50.1-stable.tar.xz; digest=4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678 ;;
+            Windows) archive=windows/flutter_windows_3.50.1-stable.zip; digest=33c1e3d4dd08f1136ddb9c7976cfd2b0ab20296f1565b78ba176a4cbb4e140eb ;;
+            macOS) archive=macos/flutter_macos_arm64_3.50.1-stable.zip; digest=872883d49965e0cc1d8e477d2d87f2f45930d13f94b34889e53783586f04c715 ;;
+          esac
+          file="$RUNNER_TEMP/$(basename "$archive")"
+          curl --fail --silent --show-error --location "$releases/$archive" -o "$file"
+          uv run --no-project python -c "import hashlib, sys; sys.exit(hashlib.file_digest(open(sys.argv[1], 'rb'), 'sha256').hexdigest() != sys.argv[2])" "$file" "$digest"
+          # The Windows runner has no unzip, and the tar that Windows ships reads zip archives.
+          case "$RUNNER_OS" in
+            Linux) tar -xf "$file" -C "$RUNNER_TEMP" ;;
+            Windows) "$SYSTEMROOT/System32/tar.exe" -xf "$file" -C "$RUNNER_TEMP" ;;
+            macOS) unzip -q "$file" -d "$RUNNER_TEMP" ;;
+          esac
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      # Dart comes after Flutter, so its newer SDK runs the Dart program.
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: "3.14.1"
       - run: uv sync --locked
-      - name: Execute every ordered pair of C, C++, Java, Kotlin, Python, C#, Dart and, on macOS, Objective-C and Swift in one process
+      - name: Execute every ordered pair of C, C++, Java, Kotlin, Python, C#, Dart, Flutter and, on macOS, Objective-C and Swift in one process
         run: |
           # CMake, Gradle and Dart on Windows need drive paths, which pwd -W gives in Git Bash.
           root=$(pwd -W 2>/dev/null || pwd)
@@ -98,16 +122,23 @@ jobs:
           # The C# host goes beside the app binary, so C# opens the binary that Dart loaded.
           dotnet build conformance/pairs/csharp/PairsHost.csproj --configuration Release --artifacts-path "$work/dotnet" --output "$work/native/lib" -p:PolyGlueBundles="$work"
           examples/jvm/gradlew --no-daemon --project-dir conformance/pairs/jvm -PpolyglueBundles="$work" -PpolyglueJars="$work/native/java/lib" installJars
-          dart format --page-width=320 conformance/pairs/dart && git diff --exit-code -- conformance/pairs/dart
+          dart format --page-width=320 conformance/pairs/dart conformance/pairs/flutter/lib && git diff --exit-code -- conformance/pairs/dart conformance/pairs/flutter
           dart pub get --offline --enforce-lockfile --directory conformance/pairs/dart
           dart analyze --fatal-infos conformance/pairs/dart
+          program=$(sh conformance/pairs/flutter/build-desktop.sh ${{ matrix.platform }})
           # Dart opens the app binary by its name, which Windows finds through PATH, Linux through LD_LIBRARY_PATH and macOS through DYLD_FRAMEWORK_PATH.
           case "$RUNNER_OS" in
             Windows) export PATH="$(cygpath -u "$work/native/lib"):$PATH" ;;
             macOS) export DYLD_FRAMEWORK_PATH="$work/native/lib" ;;
             *) export LD_LIBRARY_PATH="$work/native/lib" ;;
           esac
-          (cd conformance/pairs/dart && PYTHONHOME="$home" PYTHONPATH="$search" PYTHONDONTWRITEBYTECODE=1 dart run bin/pairs_check.dart "$work/passed.txt")
+          export PYTHONDONTWRITEBYTECODE=1
+          (cd conformance/pairs/dart && PYTHONHOME="$home" PYTHONPATH="$search" dart run bin/pairs_check.dart "$work/passed.txt")
+          # The Flutter app runs all pairs again in a process of its own. The pairs without Flutter already have their results.
+          screen=""
+          if [ "$RUNNER_OS" = "Linux" ]; then screen="xvfb-run --auto-servernum"; fi
+          PYTHONHOME="$home" PYTHONPATH="$search" PAIRS_OUTPUT="$work/flutter.txt" $screen "$program"
+          grep -w flutter "$work/flutter.txt" >> "$work/passed.txt"
           uv run --locked python tools/conformance.py collect --platform ${{ matrix.platform }} --revision "$GITHUB_SHA" --fixture conformance/pairs/pairs.idl --abi-profile 64-bit-little-endian --output build/results/${{ matrix.platform }}.json "$work/passed.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -116,7 +147,7 @@ jobs:
           if-no-files-found: error
       - name: Record evidence
         if: ${{ !cancelled() }}
-        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version" --tool "dotnet=dotnet --version" --tool "dart=dart --version"
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version" --tool "dotnet=dotnet --version" --tool "dart=dart --version" --tool "flutter=flutter --version"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -201,9 +232,142 @@ jobs:
             build/**/junit.xml
             build/**/polyglue-manifest.json
           if-no-files-found: error
+  android:
+    name: Pairs (android)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: "17.0.21.1.2"
+      # Gradle keeps its downloaded plugins and dependencies between runs, so a run does not fetch them all from Maven Central again.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Flutter SDK
+        run: |
+          archive="$RUNNER_TEMP/flutter.tar.xz"
+          curl --fail --silent --show-error --location https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.1-stable.tar.xz -o "$archive"
+          printf '%s  %s\n' 4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678 "$archive" | sha256sum --check
+          tar -xf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.16248370'
+          uv sync --locked
+          flutter --version
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-polyglue-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Generate the bindings
+        run: |
+          mkdir -p build/results
+          for module in units roads rails pairs; do
+            for target in cpp java kotlin; do
+              uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "build/pairs/$target-$module"
+            done
+          done
+          uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --target dart
+      - name: Execute every ordered pair of C, C++, Java, Kotlin, Dart and Flutter in one app
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: sh conformance/pairs/flutter/android-check.sh build/pairs emulator-5554 build/pairs/android.txt
+      - run: uv run --locked python tools/conformance.py collect --platform android --revision "$GITHUB_SHA" --fixture conformance/pairs/pairs.idl --abi-profile 64-bit-little-endian --output build/results/android.json build/pairs/android.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-android
+          path: build/results
+          if-no-files-found: error
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind emulator --tool "cmake=cmake --version" --tool "java=java -version" --tool "flutter=flutter --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-0-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error
+  apple:
+    name: Pairs (apple)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - name: Flutter SDK
+        run: |
+          archive="$RUNNER_TEMP/flutter.zip"
+          curl --fail --silent --show-error --location https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.1-stable.zip -o "$archive"
+          printf '%s  %s\n' 872883d49965e0cc1d8e477d2d87f2f45930d13f94b34889e53783586f04c715 "$archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: uv sync --locked
+      # The platforms run one after another in one job, so a push asks for one macOS runner instead of five.
+      - name: Execute every ordered pair of C, C++, Objective-C and Swift, and with Dart and Flutter on iOS
+        run: |
+          flutter --version
+          work="$PWD/build/pairs"
+          mkdir -p build/results conformance/pairs/swift/generated
+          for module in units roads rails pairs; do
+            for target in cpp objc; do
+              uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "$work/$target-$module"
+            done
+            uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target swift --output "conformance/pairs/swift/generated/$module"
+          done
+          uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --target dart
+          sh conformance/pairs/flutter/ios-check.sh "$work" "$work/ios.txt"
+          for platform in tvos watchos visionos mac-catalyst; do
+            sh conformance/pairs/apple/platform-check.sh "$platform" "$work" "$work/$platform.txt"
+          done
+          for platform in ios tvos watchos visionos mac-catalyst; do
+            uv run --locked python tools/conformance.py collect --platform "$platform" --revision "$GITHUB_SHA" --fixture conformance/pairs/pairs.idl --abi-profile 64-bit-little-endian --output "build/results/$platform.json" "$work/$platform.txt"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-apple
+          path: build/results
+          if-no-files-found: error
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind simulator --kind host --tool "cmake=cmake --version" --tool "flutter=flutter --version" --tool "xcode=xcodebuild -version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-0-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error
   interop:
     name: Interop
-    needs: [pairs, web]
+    needs: [pairs, web, android, apple]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -228,9 +392,12 @@ jobs:
         run: |
           uv run --locked python tools/conformance.py inventory --check
           # The scope grows with every host and category that runs. The first line of the report compares it with the whole inventory.
-          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --platform macos --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --host objc --host swift --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/linux.json build/results/windows.json build/results/macos.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --platform macos --host c --host cpp --host java --host kotlin --host python --host csharp --host dart --host flutter --host objc --host swift --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/linux.json build/results/windows.json build/results/macos.json
           uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform node --host c --host cpp --host javascript --host typescript --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/node.json
           uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform web --host c --host cpp --host javascript --host typescript --host dart --host flutter --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/web.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform android --host c --host cpp --host java --host kotlin --host dart --host flutter --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/android.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform ios --host c --host cpp --host objc --host swift --host dart --host flutter --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/ios.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform tvos --platform watchos --platform visionos --platform mac-catalyst --host c --host cpp --host objc --host swift --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/tvos.json build/results/watchos.json build/results/visionos.json build/results/mac-catalyst.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked python --version"

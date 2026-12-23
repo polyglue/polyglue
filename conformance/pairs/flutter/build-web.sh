@@ -12,7 +12,7 @@ if [ ! -d "$app/web" ]; then
 fi
 
 cp "$example/pubspec.yaml" "$example/pubspec.lock" "$app/"
-cp "$example/lib/main.dart" "$app/lib/"
+cp "$example/lib/"*.dart "$app/lib/"
 cp "$example/web/flutter_bootstrap.js" "$app/web/"
 cd "$app"
 flutter pub get --enforce-lockfile

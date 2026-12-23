@@ -1,0 +1,25 @@
+// Adds Java, Kotlin and the app binary of the pairs to the Flutter app.
+def bundles = new File(System.getenv("PAIRS_BUNDLES"))
+def pairs = new File(System.getenv("PAIRS_SOURCES"))
+def modules = ["units", "roads", "rails", "pairs"]
+
+android {
+    ndkVersion = "30.0.16248370"
+
+    // The Java bindings use java.time, which Android has since API 26.
+    defaultConfig {
+        minSdk = 26
+    }
+
+    sourceSets.named("main") {
+        java.directories.addAll(modules.collect { new File(bundles, "java-$it/java").absolutePath } + [new File(bundles, "java-pairs/support/java").absolutePath, new File(pairs, "java").absolutePath])
+        kotlin.directories.addAll([new File(pairs, "kotlin").absolutePath, new File(pairs, "android").absolutePath])
+        jniLibs.directories.add(new File(bundles, "android/jniLibs").absolutePath)
+    }
+}
+
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+}
+
+apply(from: new File(bundles, "kotlin-pairs/polyglue-integration.gradle"))
