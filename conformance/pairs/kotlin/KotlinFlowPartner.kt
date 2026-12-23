@@ -62,11 +62,14 @@ internal class KotlinFlowPartner : FlowPartner {
     override suspend fun runEndlessly(token: CancellationToken): Int {
         running = true
 
-        while (!token.isCancelled) {
-            delay(1)
+        try {
+            while (!token.isCancelled) {
+                delay(1)
+            }
+        } finally {
+            running = false
         }
 
-        running = false
         throw CancellationException("The caller cancelled the token")
     }
 

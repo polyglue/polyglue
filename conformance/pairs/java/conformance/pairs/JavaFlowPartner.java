@@ -107,8 +107,10 @@ final class JavaFlowPartner implements FlowPartner {
 
     @Override
     public CompletableFuture<Integer> runEndlessly(CancellationToken token) {
-        running = true;
+        // A call cancelled before the pool starts this work never runs it, so the work itself says when it runs.
         return later(() -> {
+            running = true;
+
             while (!token.isCancelled()) {
                 Thread.onSpinWait();
             }

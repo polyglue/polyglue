@@ -70,10 +70,12 @@ class PythonFlowPartner(FlowPartner):
     async def run_endlessly(self, token: CancellationToken) -> int:
         self.running = True
 
-        while not token.is_cancelled:
-            await asyncio.sleep(0.001)
+        try:
+            while not token.is_cancelled:
+                await asyncio.sleep(0.001)
+        finally:
+            self.running = False
 
-        self.running = False
         raise asyncio.CancelledError
 
     def is_running(self) -> bool:
