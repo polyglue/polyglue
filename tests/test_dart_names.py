@@ -52,7 +52,7 @@ def generate(root: Path, source: str) -> Path:
     [
         ("interface Desk +dart { find(in: int32): int32; }", "Dart reserves the parameter name: in of Desk.find"),
         ("callback Find(is: int32): void;", "Dart reserves the parameter name: is of Find"),
-        ("interface Desk +cpp { static assert(value: int32): int32; }", "Dart bindings reserve the member name: assert of Desk"),
+        ("interface Desk +cpp { static is(value: int32): int32; }", "Dart bindings reserve the member name: is of Desk"),
         ("record Point { final: int32; }", "Dart bindings reserve the member name: final of Point"),
         ('record Point { @dart.name("int") x: int32; }', "Dart bindings reserve the member name: int of Point"),
         ('enum Kind { Idle = 0 } record Point { @dart.name("Kind") kind: Kind; }', "Dart bindings reserve the member name: Kind of Point"),
