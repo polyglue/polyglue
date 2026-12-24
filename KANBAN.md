@@ -7267,7 +7267,7 @@ Section 7.2 gives Dart enum values and constants camelCase names. The generator 
 - **Priority:** critical
 - **Complexity:** 8
 - **Parent:** [KB-567](#kb-567)
-- **Progress:** Five line-by-line reviews run over `026477e5..6d41d92b`: the core with C and C++, Dart with the web, the JVM with Apple, the generator with Python and C#, and the documentation. A first defect is fixed: a native observer that called Dart while Dart cancelled failed with `InvalidState`, and `examples/dart/cancellation` now proves the call.
+- **Progress:** Five line-by-line reviews read every change from `026477e5` to `6d41d92b`, and every confirmed defect is fixed with a check. The largest ones: closing a language now ends the streams and waits it still has, native code can call Dart inside any call that Dart makes, a main actor class is created on its own thread, no module name replaces a CMake function of the support, and an app type over bytes or an enum works in Dart and Objective-C. `tools/type-positions.py --adapted` proves the last one over 2052 declarations. The local checks pass, and the hosted run of the final revision is next.
 
 #### Description
 
@@ -7275,8 +7275,8 @@ The ten reviews of [KB-378](#kb-378) ended before the work of [KB-567](#kb-567) 
 
 #### Acceptance criteria
 
-- [ ] Every changed line since `026477e5` is read against the specification, one review per area.
-- [ ] Every confirmed defect is fixed with a check that failed before, or has its own card.
+- [x] Every changed line since `026477e5` is read against the specification, one review per area.
+- [x] Every confirmed defect is fixed with a check that failed before, or has its own card.
 - [ ] The generator suite and every affected check pass, and all workflows pass on the final revision.
 
 #### Attachments
