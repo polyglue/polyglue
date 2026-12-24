@@ -2,6 +2,8 @@ part of 'dart_bridge.dart';
 
 typedef _StreamTakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
 typedef _StreamTakeDart = int Function(Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
+typedef _StreamCancelNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _StreamCancelDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
 typedef _StreamTicketNative = Uint32 Function(Pointer<PolyGlueToken>);
 typedef _StreamTicketDart = int Function(Pointer<PolyGlueToken>);
 
@@ -104,7 +106,7 @@ final class _StreamPump<T> implements Finalizable {
 
     try {
       if (!_requested) {
-        PolyGlueError.check(_bridge._requestStream(_subscription, 1));
+        PolyGlueError.check(_bridge._requestStream(_bridge._attachment, _subscription, 1));
         _requested = true;
       }
 
@@ -207,7 +209,7 @@ final class _StreamPump<T> implements Finalizable {
       return;
     }
 
-    final cancelled = _bridge._cancelStream(_subscription);
+    final cancelled = _bridge._cancelStream(_bridge._attachment, _subscription);
 
     if (!_watching) {
       _releaseSubscription();
@@ -220,7 +222,7 @@ final class _StreamPump<T> implements Finalizable {
   Future<void> close() async {
     if (!_finished) {
       _finished = true;
-      PolyGlueError.check(_bridge._cancelStream(_subscription));
+      PolyGlueError.check(_bridge._cancelStream(_bridge._attachment, _subscription));
       controller.addError(_bridge._closedStream());
       unawaited(controller.close());
 

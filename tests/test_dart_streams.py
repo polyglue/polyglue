@@ -39,7 +39,7 @@ def test_dart_implementations_produce_streams(tmp_path):
     glue = (bundle / "kennel-dart.cpp").read_text(encoding="utf-8")
     adapter = (bundle / "dart/lib/src/kennel_walker_adapter.dart").read_text(encoding="utf-8")
 
-    assert 'extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offer_kennel_stream_walk(const polyglue::dart::StreamProducer* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {' in glue
+    assert 'extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offer_kennel_stream_walk(polyglue::dart::Attachment* attachment, const polyglue::dart::StreamProducer* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {' in glue
     assert "return kennel_stream_walk_offer(producer->token(), value);" in glue
     assert "polyglueModuleBridge.writeStream(value, output + 0, 'polyglue_dart_offer_kennel_stream_walk', 5, true, (item, itemWords, itemValues) { writeWalk(item, itemWords, 0, itemValues, PolyGlueStatus.invalidDescriptor); return null; })" in adapter
     # A reference item is lent through its own exchange, which the feed closes after native code has copied the item.

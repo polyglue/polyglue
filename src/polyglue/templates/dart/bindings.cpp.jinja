@@ -265,9 +265,9 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
 {% set slots = profile.layout.byte_slots(element) %}
 {% if stream.stream in profile.produced_streams(plan) %}
 
-// Offers one item a Dart stream produced, read from the words Dart wrote. A stream without room answers NOT_READY, and Dart waits on the producer watch.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offer_{{ stream.stream }}(const polyglue::dart::StreamProducer* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {
-    if (producer == nullptr || item == nullptr || !polyglue::detail::ByteValues::matches(inputValues, {{ width if slots else 0 }})) {
+// Offers one item a Dart stream produced, read from the words Dart wrote. The item wakes the reader on this thread, which may call Dart again. A stream without room answers NOT_READY, and Dart waits on the producer watch.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offer_{{ stream.stream }}(polyglue::dart::Attachment* attachment, const polyglue::dart::StreamProducer* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {
+    if (attachment == nullptr || producer == nullptr || item == nullptr || !polyglue::detail::ByteValues::matches(inputValues, {{ width if slots else 0 }})) {
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -276,6 +276,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offe
 {% endif %}
     {{ element.c_name | cpp_abi }} value{};
 {{ read_value(element, "value", "item", 0, "inputValues", "", "::polyglue::Status::InvalidArgument", jni=false, packed_lists=profile.packed_lists(profile.glue)) | trim | indent(4, first=true) }}
+    const polyglue::dart::Entry entry(attachment);
     return {{ stream.stream }}_offer(producer->token(), value);
 }
 {% endif %}

@@ -14,6 +14,7 @@
 #include <polyglue/byte-values.hpp>
 #include <polyglue/dart-attachment.hpp>
 #include <polyglue/dart-creators.hpp>
+#include <polyglue/dart-entry.hpp>
 #include <polyglue/dart-job.hpp>
 #include <polyglue/dart-releaser.hpp>
 #include <polyglue/dart-stream-producer.hpp>
@@ -62,7 +63,7 @@ class Finalized {
 }  // namespace polyglue::dart
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
-    return 8;
+    return 9;
 }
 
 // Each isolate attaches to the process runtime, so closing the attachment clears the services it set. The api is the function table of the Dart VM that runs the isolate.
@@ -285,16 +286,28 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
     return polyglue::Status::Ok;
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_request(const polyglue_token* subscription, std::uint64_t count) {
-    return subscription == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_request(*subscription, count, nullptr);
+// The request wakes the producer on this thread, which may call Dart for its next item.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_request(dart::Attachment* attachment, const polyglue_token* subscription, std::uint64_t count) {
+    if (attachment == nullptr || subscription == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const dart::Entry entry(attachment);
+    return polyglue_stream_request(*subscription, count, nullptr);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_watch(dart::Attachment* attachment, const polyglue_token* subscription, std::uint32_t key) {
     return dart::Watch::arm(attachment, subscription, key, polyglue_stream_watch);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_cancel(const polyglue_token* subscription) {
-    return subscription == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_cancel(*subscription, nullptr);
+// The cancellation tells the producer on this thread, which may call Dart while it stops.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_cancel(dart::Attachment* attachment, const polyglue_token* subscription) {
+    if (attachment == nullptr || subscription == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const dart::Entry entry(attachment);
+    return polyglue_stream_cancel(*subscription, nullptr);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_release(const polyglue_token* ticket) {
@@ -310,13 +323,14 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
     return producer == nullptr || key == 0 ? polyglue::Status::InvalidArgument : producer->watchDemand(key);
 }
 
-// Ends a stream and forgets its producer. A failed Dart producer passes the details it reported, which this call takes, and without details the stream ends with the status alone.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_finish(dart::StreamProducer* producer, polyglue_status status, polyglue_error_details* details) {
-    if (producer == nullptr) {
+// Ends a stream and forgets its producer. The end resumes a reader on this thread, which may call Dart again. A failed Dart producer passes the details it reported, which this call takes, and without details the stream ends with the status alone.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_finish(dart::Attachment* attachment, dart::StreamProducer* producer, polyglue_status status, polyglue_error_details* details) {
+    if (attachment == nullptr || producer == nullptr) {
         polyglue_error_details_destroy(details);
         return polyglue::Status::InvalidArgument;
     }
 
+    const dart::Entry entry(attachment);
     return dart::StreamProducer::finish(producer, static_cast<polyglue::Status>(status), details);
 }
 
@@ -561,11 +575,13 @@ class IsolateEnd {
 
 }  // namespace polyglue::dart
 
-// Takes the next queued call for this isolate. An async operation its caller already cancelled fails here, before Dart starts the work.
+// Takes the next queued call for this isolate. An async operation its caller already cancelled fails here, before Dart starts the work. A completed operation resumes its caller on this thread, which may call Dart again.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_next(dart::Attachment* attachment, dart::JobView* view) {
     if (attachment == nullptr || view == nullptr) {
         return polyglue::Status::InvalidArgument;
     }
+
+    const dart::Entry entry(attachment);
 
     while (auto* job = attachment->takeJob()) {
         const auto waiting = job->waiter() != nullptr;
@@ -584,6 +600,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_
 
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_job_finish(dart::Job* job, polyglue_status status) {
     if (job != nullptr) {
+        const dart::Entry entry(job->attachment());
         dart::Jobs::finish(job, static_cast<polyglue::Status>(status));
     }
 }

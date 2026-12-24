@@ -53,7 +53,7 @@ final class DartBridge {
   // The isolate attaches once to the app binary, and every module of the app checks its contracts through the same attachment.
   DartBridge(DynamicLibrary library) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
-    if (abi() != 8) {
+    if (abi() != 9) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 
@@ -141,9 +141,9 @@ final class DartBridge {
   late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_async_watch');
   late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_async_release');
   late final _subscribeStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_stream_subscribe');
-  late final _requestStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Uint64), int Function(Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_request');
+  late final _requestStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint64), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_request');
   late final _watchStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_watch');
-  late final _cancelStream = _library.lookupFunction<_StreamTicketNative, _StreamTicketDart>('polyglue_dart_stream_cancel');
+  late final _cancelStream = _library.lookupFunction<_StreamCancelNative, _StreamCancelDart>('polyglue_dart_stream_cancel');
   late final _releaseStream = _library.lookupFunction<_StreamTicketNative, _StreamTicketDart>('polyglue_dart_stream_release');
   late final _createStream = _library.lookupFunction<_StreamCreateNative, _StreamCreateDart>('polyglue_dart_stream_create');
   late final _watchProducer = _library.lookupFunction<Uint32 Function(Pointer<_StreamProducer>, Uint32), int Function(Pointer<_StreamProducer>, int)>('polyglue_dart_stream_producer_watch');

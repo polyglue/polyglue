@@ -5,10 +5,10 @@ final class _StreamProducer extends Opaque {}
 
 typedef _StreamCreateNative = Uint32 Function(Pointer<DartAttachment>, Uint32, Pointer<Pointer<_StreamProducer>>, Pointer<PolyGlueToken>);
 typedef _StreamCreateDart = int Function(Pointer<DartAttachment>, int, Pointer<Pointer<_StreamProducer>>, Pointer<PolyGlueToken>);
-typedef _StreamOfferNative = Uint32 Function(Pointer<_StreamProducer>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _StreamOfferDart = int Function(Pointer<_StreamProducer>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _StreamFinishNative = Uint32 Function(Pointer<_StreamProducer>, Uint32, Pointer<Void>);
-typedef _StreamFinishDart = int Function(Pointer<_StreamProducer>, int, Pointer<Void>);
+typedef _StreamOfferNative = Uint32 Function(Pointer<DartAttachment>, Pointer<_StreamProducer>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _StreamOfferDart = int Function(Pointer<DartAttachment>, Pointer<_StreamProducer>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _StreamFinishNative = Uint32 Function(Pointer<DartAttachment>, Pointer<_StreamProducer>, Uint32, Pointer<Void>);
+typedef _StreamFinishDart = int Function(Pointer<DartAttachment>, Pointer<_StreamProducer>, int, Pointer<Void>);
 
 extension DartStreamProducers on DartBridge {
   /// Writes the source of a new native stream into the result words of a Dart implementation and feeds it from the Dart stream on this isolate. Native code takes over the source. The feed listens to the Dart stream when the reader asks for the first item, pauses it after each item until native code accepts it, and cancels it when the reader leaves.
@@ -139,7 +139,7 @@ final class _StreamFeed<T> {
         }
 
         try {
-          return _finished ? PolyGlueStatus.closedContext.code : _offer(_producer, words, values._values);
+          return _finished ? PolyGlueStatus.closedContext.code : _offer(_bridge._attachment, _producer, words, values._values);
         } finally {
           settle?.call();
         }
@@ -172,7 +172,7 @@ final class _StreamFeed<T> {
     _finished = true;
     _bridge._feeds.remove(_key);
     _bridge._operations.remove(_demand);
-    _bridge._finishStream(_producer, status, error == null ? nullptr : _bridge._describeFailure(status, error));
+    _bridge._finishStream(_bridge._attachment, _producer, status, error == null ? nullptr : _bridge._describeFailure(status, error));
 
     if (!_done) {
       unawaited(_subscription?.cancel());
