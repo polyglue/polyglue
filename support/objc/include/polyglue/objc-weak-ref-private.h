@@ -23,7 +23,7 @@ namespace polyglue {
 // A WeakRef crosses as the C token of a weak ticket. A borrowed ticket is retained, and an owned result is adopted.
 class ObjcWeak {
    public:
-    static PolyGlueObjcWeakRef *_Nullable retain(abi::Token weak, ObjcWeakOpen open);
+    static PolyGlueObjcWeakRef *retain(abi::Token weak, ObjcWeakOpen open);
     static PolyGlueObjcWeakRef *adopt(abi::Token weak, ObjcWeakOpen open);
 
     // Each generated interface opens a live owner through its own adopt, so a reference received from native code locks to the interface it names.

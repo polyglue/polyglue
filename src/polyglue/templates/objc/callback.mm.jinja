@@ -49,20 +49,16 @@ PolyGlueObjcProvider *ObjcCallback<{{ interface.c_name }}_table>::lend({{ block 
     return [[PolyGlueObjcProvider alloc] initTakingOwner:token];
 }
 
-// A retained callback keeps its own owner for the block, and a scoped or one-shot callback calls through the lease native code revokes when it ends.
+// A retained callback keeps its own owner for the block, and a scoped or one-shot callback calls through the lease native code revokes when it ends. A callback that Objective-C cannot hold throws, because a block parameter is never nil.
 {{ block }} ObjcCallback<{{ interface.c_name }}_table>::wrap(::polyglue::abi::Token lease, bool retained) {
     PolyGlueObjcProvider *storedOwner = nil;
 
     if (retained) {
         ::polyglue::abi::Token kept{};
-
-        if (polyglue_provider_retain(lease, &kept, nullptr) != ::polyglue::Status::Ok) {
-            return nil;
-        }
-
+        ObjcBridge::require(polyglue_provider_retain(lease, &kept, nullptr));
         storedOwner = [[PolyGlueObjcProvider alloc] initHoldingOwner:kept];
-    } else if (ObjcHost::hold(lease) != ::polyglue::Status::Ok) {
-        return nil;
+    } else {
+        ObjcBridge::require(ObjcHost::hold(lease));
     }
 
     return block(lease, storedOwner);

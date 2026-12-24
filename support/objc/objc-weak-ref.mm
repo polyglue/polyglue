@@ -112,11 +112,7 @@ PolyGlueObjcWeakRef *ObjcWeak::retain(abi::Token weak, ObjcWeakOpen open) {
     }
 
     abi::Token retained{};
-
-    if (polyglue_weak_retain(weak, &retained, nullptr) != Status::Ok) {
-        return nil;
-    }
-
+    ObjcBridge::require(polyglue_weak_retain(weak, &retained, nullptr));
     return [[PolyGlueObjcWeakRef alloc] initTakingWeak:retained open:open];
 }
 

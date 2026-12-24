@@ -20,7 +20,7 @@ namespace polyglue {
 // Declared CancellationToken parameters cross as the C token of a token object, and a provider receives its own retained token object.
 class ObjcCancellation {
    public:
-    static PolyGlueObjcCancellationToken *_Nullable retain(abi::Token token);
+    static PolyGlueObjcCancellationToken *retain(abi::Token token);
 };
 
 }  // namespace polyglue

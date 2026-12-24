@@ -95,11 +95,7 @@ namespace polyglue {
 
 PolyGlueObjcData* ObjcData::retain(abi::Token token) {
     abi::Token retained{};
-
-    if (polyglue_data_retain(token, &retained, nullptr) != Status::Ok) {
-        return nil;
-    }
-
+    ObjcBridge::require(polyglue_data_retain(token, &retained, nullptr));
     return [[PolyGlueObjcData alloc] initTakingToken:retained];
 }
 

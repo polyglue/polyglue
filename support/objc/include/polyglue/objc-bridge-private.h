@@ -13,6 +13,8 @@ namespace polyglue {
 class ObjcBridge {
    public:
     static BOOL check(abi::Status status, NSError *_Nullable *_Nullable error);
+    // Throws a RuntimeError for a failed status, which the glue around every conversion turns into the status of the call.
+    static void require(abi::Status status);
     static Status providerFailure(NSError *_Nullable error);
     static BOOL check(abi::Status status, abi::ErrorDetails *_Nullable details, NSError *_Nullable *_Nullable error);
     static Status providerFailure(NSError *_Nullable error, abi::ErrorDetails *_Nullable *_Nullable details, const char *operation);

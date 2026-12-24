@@ -64,7 +64,7 @@ namespace polyglue {
 template <>
 struct {{ notes.attribute(callback.c_name) }}ObjcCallback<{{ callback.c_name }}_table> {
     static PolyGlueObjcProvider *_Nullable lend({{ profile.prefix }}{{ callback.cpp_name }} _Nullable value, NSError *_Nullable *_Nullable error);
-    static {{ profile.prefix }}{{ callback.cpp_name }} _Nullable wrap(::polyglue::abi::Token lease, bool retained);
+    static {{ profile.prefix }}{{ callback.cpp_name }} wrap(::polyglue::abi::Token lease, bool retained);
     static {{ profile.prefix }}{{ callback.cpp_name }} _Nullable adopt(::polyglue::abi::Token owner);
 
    private:
@@ -121,7 +121,7 @@ template <>
 struct {{ notes.attribute(interface.c_name) }}ObjcInterface<{{ interface.c_name }}_table> {
     static PolyGlueObjcProvider *_Nullable lend({{ object }}_Nullable value, NSError *_Nullable *_Nullable error);
     static {{ object }}_Nullable adopt(::polyglue::abi::Token owner);
-    static {{ object }}_Nullable retain(::polyglue::abi::Token owner);
+    static {{ object }}retain(::polyglue::abi::Token owner);
 };
 {% endfor %}
 

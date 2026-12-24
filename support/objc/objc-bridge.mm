@@ -1,6 +1,7 @@
 #import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-status.h>
 
+#include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 
 #include <memory>
@@ -52,6 +53,12 @@ BOOL ObjcBridge::check(abi::Status status, NSError **error) {
     }
 
     return status == Status::Ok ? YES : NO;
+}
+
+void ObjcBridge::require(abi::Status status) {
+    if (status != Status::Ok) {
+        throw RuntimeError(static_cast<Status>(status));
+    }
 }
 
 // A failed call reaches Objective-C with the details the other side published, and they are released here either way.

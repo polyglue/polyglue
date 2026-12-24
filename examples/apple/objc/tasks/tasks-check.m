@@ -2,6 +2,7 @@
 #import "objc-batcher.h"
 #import "objc-oven.h"
 #import "objc-taster.h"
+#import "tasks-refusals.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -457,6 +458,7 @@ static void checkClosedCallers(void) {
 int main(void) {
     @autoreleasepool {
         checkClosedCallers();
+        CHECK([TasksRefusals refusesEndedReferences]);
 
         NSError *error = nil;
         TasksBakery *bakery = [TasksBakery sharedWithError:&error];

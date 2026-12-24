@@ -1,3 +1,4 @@
+#import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-cancellation-private.h>
 
 @implementation PolyGlueObjcCancellationToken {
@@ -33,11 +34,7 @@ namespace polyglue {
 
 PolyGlueObjcCancellationToken *ObjcCancellation::retain(abi::Token token) {
     abi::Token retained{};
-
-    if (polyglue_cancel_token_retain(token, &retained, nullptr) != Status::Ok) {
-        return nil;
-    }
-
+    ObjcBridge::require(polyglue_cancel_token_retain(token, &retained, nullptr));
     return [[PolyGlueObjcCancellationToken alloc] initTakingToken:retained];
 }
 

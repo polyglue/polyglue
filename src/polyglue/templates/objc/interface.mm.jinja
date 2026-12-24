@@ -76,7 +76,13 @@
         return nil;
     }
 
-    return polyglue::ObjcInterface<{{ interface.c_name }}_table>::retain(owner);
+    ::polyglue::abi::Token retained{};
+
+    if (!polyglue::ObjcBridge::check(polyglue_provider_retain(owner, &retained, nullptr), error)) {
+        return nil;
+    }
+
+    return polyglue::ObjcInterface<{{ interface.c_name }}_table>::adopt(retained);
 }
 {% endmacro %}
 {% macro table_value(chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}{% if chain | length > 1 %}, {{ table_value(chain[1:]) }}{% endif %}{% for operation in chain[0].operations %}, {{ ("provide_" ~ operation.function) | camel }}{% endfor %} }{% endmacro %}
@@ -377,11 +383,7 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 // Native code lends an argument only for the call, so the proxy an Objective-C implementation receives retains its own reference.
 {{ object }}ObjcInterface<{{ interface.c_name }}_table>::retain(::polyglue::abi::Token owner) {
     ::polyglue::abi::Token retained{};
-
-    if (polyglue_provider_retain(owner, &retained, nullptr) != ::polyglue::Status::Ok) {
-        return nil;
-    }
-
+    ObjcBridge::require(polyglue_provider_retain(owner, &retained, nullptr));
     return adopt(retained);
 }
 

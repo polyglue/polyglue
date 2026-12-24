@@ -15,7 +15,7 @@ namespace polyglue {
 // A DataRef crosses as the C token of a data object. A borrowed token is retained, and an owned result is adopted.
 class ObjcData {
    public:
-    static PolyGlueObjcData *_Nullable retain(abi::Token token);
+    static PolyGlueObjcData *retain(abi::Token token);
     static PolyGlueObjcData *adopt(abi::Token token);
     static abi::Status POLYGLUE_CALL read(void *cookie, abi::BytesView view);
     static abi::Status POLYGLUE_CALL write(void *cookie, abi::MutableBytesView view);
