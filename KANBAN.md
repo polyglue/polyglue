@@ -2,11 +2,12 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (3 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (252 tasks, 30 days) |
+| TODO (3 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (253 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | **[KB-589 · Review every change made after the final stabilization](#kb-589)**<br>🔴 critical · `test` · 8/10 | — | — | — | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
-| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 |
+| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-589 · Review every change made after the final stabilization](#kb-589)**<br>🔴 critical · `test` · 8/10 |
+| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
+| — | — | — | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 |
 | — | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
 | — | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
@@ -7262,12 +7263,13 @@ Section 7.2 gives Dart enum values and constants camelCase names. The generator 
 ### KB-589
 
 - **Title:** Review every change made after the final stabilization
-- **Status:** doing
+- **Status:** done
 - **Type:** test
 - **Priority:** critical
 - **Complexity:** 8
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
-- **Progress:** Five line-by-line reviews read every change from `026477e5` to `6d41d92b`, and every confirmed defect is fixed with a check. The largest ones: closing a language now ends the streams and waits it still has, native code can call Dart inside any call that Dart makes, a main actor class is created on its own thread, no module name replaces a CMake function of the support, and an app type over bytes or an enum works in Dart and Objective-C. `tools/type-positions.py --adapted` proves the last one over 2052 declarations. The local checks pass, and the hosted run of the final revision is next.
+- **Progress:** Five line-by-line reviews read every change from `026477e5` to `6d41d92b`, and every confirmed defect is fixed with a check. The largest ones: closing a language now ends the streams and waits it still has, native code can call Dart inside any call that Dart makes, a main actor class is created on its own thread, no module name replaces a CMake function of the support, and an app type over bytes or an enum works in Dart and Objective-C. `tools/type-positions.py --adapted` proves the last one over 2052 declarations. The generator suite passes with 1919 tests and full coverage, and all 17 workflows pass on `22c0958b`.
 
 #### Description
 
@@ -7277,7 +7279,7 @@ The ten reviews of [KB-378](#kb-378) ended before the work of [KB-567](#kb-567) 
 
 - [x] Every changed line since `026477e5` is read against the specification, one review per area.
 - [x] Every confirmed defect is fixed with a check that failed before, or has its own card.
-- [ ] The generator suite and every affected check pass, and all workflows pass on the final revision.
+- [x] The generator suite and every affected check pass, and all workflows pass on the final revision.
 
 #### Attachments
 
