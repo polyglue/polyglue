@@ -324,7 +324,9 @@ Closing never waits for a `notify` that is running, so `notify` may close its ow
 
 C and C++ share one attachment in the process runtime. Most programs keep it until the process ends. A plugin that unloads earlier closes it, so nothing calls into code that is gone.
 
-A handle works after the close unless the attachment holds it. Hold each handle you keep, such as a provider, a service, a callback, a weak reference or a stream. A handle has one holder, so holding it from another attachment fails with `POLYGLUE_INVALID_ORIGIN`.
+A handle works after the close unless the attachment holds it. Hold each handle you keep, such as a provider, a service, a callback, a weak reference or a stream. A handle has one holder, so holding it from another attachment fails with `POLYGLUE_INVALID_ORIGIN`. A stream you have not subscribed to is the exception: it moves to the attachment that holds it last.
+
+An async operation has no holder. Release every operation you started before you close, because one that still runs calls its `notify` when it completes.
 
 ⚙️ **C · Hold the Calculator You Keep**
 

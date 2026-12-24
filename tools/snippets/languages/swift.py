@@ -1,4 +1,5 @@
 import json
+import platform
 import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -36,7 +37,7 @@ class Swift(Language):
         return next((module.output / "native-abi").glob("*.h")).name.removesuffix("NativeABI.h")
 
     def source(self, unit: Unit, modules: list[GeneratedModule]) -> str:
-        imports = "import Foundation\nimport Synchronization\n" + "".join(f"import {name}\n" for module in modules for name in [*(path.name for path in module.hosts if path.is_dir()), self.module(module)])
+        imports = "import Foundation\n" + "".join(f"import {name}\n" for module in modules for name in [*(path.name for path in module.hosts if path.is_dir()), self.module(module)])
         statements = unit.statements("do {")
 
         # A snippet that ends with a function shows members of a type, so its variables stand beside its functions.
@@ -69,7 +70,8 @@ class Swift(Language):
         # Every bundle holds the same runtime headers, and Clang accepts their module only once.
         headers = [flag for module in project.modules[:1] for flag in ("-Xcc", f"-I{module.output / 'support/c/include'}")]
         folders = [flag for module in project.modules for flag in ("-I", module.output / "native-abi")]
-        return ["swiftc", "-swift-version", "6", "-suppress-warnings", "-module-cache-path", work / "cache", "-I", project.folder / "modules", *headers, *folders]
+        # The generated package supports macOS 12, so a page never uses what only a newer system has.
+        return ["swiftc", "-target", f"{platform.machine()}-apple-macosx12.0", "-swift-version", "6", "-suppress-warnings", "-module-cache-path", work / "cache", "-I", project.folder / "modules", *headers, *folders]
 
     # A module compiles after the modules it imports, and the generator lists them in that order.
     def build(self, project: Project, work: Path) -> None:

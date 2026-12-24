@@ -14,7 +14,7 @@ asides:
   # The block names a class for Kotlin only, while its section implements the same interface in every language.
   - Name the Kotlin Implementation
 sections:
-  "🪄 Create an implementation on first use":
+  "🪄 Create an Implementation on First Use":
     module: shop
     targets:
       cpp: {namespace: shop}

@@ -38,7 +38,7 @@ Without `--module`, the command generates every shared module beside its YAML fi
 | --- | --- | --- |
 | [android](../examples/android) | One Android app that runs the Kotlin checks of many modules on an emulator. | `kotlin` |
 | [jvm](../examples/jvm) | Kotlin checks on the desktop JVM, built with Gradle. | `kotlin` |
-| [apple](../examples/apple) | Swift and Objective-C checks for macOS, iOS, iPadOS, tvOS, watchOS, visionOS and Mac Catalyst. | `apple`, `objective-c`, `swift` |
+| [apple](../examples/apple) | Swift and Objective-C checks for macOS, iOS, iPadOS, tvOS, watchOS, visionOS and Mac Catalyst, also on the oldest supported iOS. | `apple`, `objective-c`, `oldest-ios`, `swift` |
 | [flutter](../examples/flutter) | Flutter apps for Android, iOS, macOS, Linux, Windows and the web. | `flutter` |
 
 ## 🧩 One Example per Language
@@ -46,7 +46,7 @@ Without `--module`, the command generates every shared module beside its YAML fi
 | Example | What it shows | Workflows |
 | --- | --- | --- |
 | [csharp](../examples/csharp) | The C# bindings: a ledger, rates, services, async calls, callbacks, streams and imports. | `csharp` |
-| [dart](../examples/dart) | Dart Native checks for every feature, with isolates and the fault sweep. | `dart`, `wasm` |
+| [dart](../examples/dart) | Dart Native checks for every feature, with isolates, calls that C++ makes into Dart inside other calls, and the fault sweep. | `dart`, `wasm` |
 | [java](../examples/java) | The Java bindings on the desktop JVM with CheckJNI. | `java` |
 | [python](../examples/python) | The Python bindings: services, async coroutines, streams and buffers. | `python-bindings` |
 | [wasm](../examples/wasm) | JavaScript and TypeScript in Node and Chromium, and Dart Web. | `dart`, `flutter`, `wasm` |

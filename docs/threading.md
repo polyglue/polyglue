@@ -167,7 +167,7 @@ Detaching does four things, and only to the language that asks for it:
 
 - 🗂️ It clears the services that language set. Services of other languages keep working.
 - 👀 It ends the observations that language opened.
-- 🔒 It ends every reference that language still holds. A call through an old object, service, callback, weak reference or stream fails with `ClosedAttachment` and never reaches the implementation.
+- 🔒 It ends every reference that language still holds. A call through an old object, service, callback, weak reference or stream fails with `ClosedAttachment`, or `closedContext` in Dart, and never reaches the implementation.
 - ⏳ It waits until native code has released every object and callback of that language.
 
 🔧 **C · Detach C and C++**

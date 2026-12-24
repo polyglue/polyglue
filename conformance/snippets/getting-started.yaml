@@ -1,14 +1,14 @@
 module: shop
 targets:
   cpp: {namespace: shop}
-  kotlin: {package: com.example.shop}
+  kotlin: {package: com.example.shop.kotlin, model_source: kotlin}
   java: {package: com.example.shop}
 modules:
   catalog:
     blocks: [Describe the Product Catalog]
     targets:
       cpp: {namespace: catalog}
-      kotlin: {package: com.example.catalog}
+      kotlin: {package: com.example.catalog.kotlin, model_source: kotlin}
       java: {package: com.example.catalog}
 code:
   c:

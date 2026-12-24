@@ -1,4 +1,4 @@
-# 🔌 Call code across languages
+# 🔌 Call Code Across Languages
 
 An app often has a C++ core, a platform layer in Swift, Objective-C, Kotlin or Java, and maybe a Dart, JavaScript, Python or C# layer on top. PolyGlue lets every layer call code written in any other layer, as if it were written in its own language.
 
@@ -9,20 +9,20 @@ This page shows the two ways to reach an implementation, with the implementation
 
 ## 🗺️ Contents
 
-- [🧭 Which one do I use?](#-which-one-do-i-use)
-- [📄 The IDL on this page](#-the-idl-on-this-page)
-- [🏭 Direct calls: `create` and `shared`](#-direct-calls-create-and-shared)
-- [🌐 Async: an HTTP client](#-async-an-http-client)
-- [📦 Service slots](#-service-slots)
-- [📝 A service any language implements: a logger](#-a-service-any-language-implements-a-logger)
-- [👀 Observe changes](#-observe-changes)
-- [✅ Check and ❌ clear a slot](#-check-and--clear-a-slot)
-- [🪄 Create an implementation on first use](#-create-an-implementation-on-first-use)
-- [📏 Rules worth knowing](#-rules-worth-knowing)
+- [🧭 Which One Do I Use?](#-which-one-do-i-use)
+- [📄 The IDL on This Page](#-the-idl-on-this-page)
+- [🏭 Direct Calls: `create` and `shared`](#-direct-calls-create-and-shared)
+- [🌐 Async: An HTTP Client](#-async-an-http-client)
+- [📦 Service Slots](#-service-slots)
+- [📝 A Service Any Language Implements: A Logger](#-a-service-any-language-implements-a-logger)
+- [👀 Observe Changes](#-observe-changes)
+- [✅ Check and ❌ Clear a Slot](#-check-and--clear-a-slot)
+- [🪄 Create an Implementation on First Use](#-create-an-implementation-on-first-use)
+- [📏 Rules Worth Knowing](#-rules-worth-knowing)
 - [🚨 Errors](#-errors)
-- [📚 Next steps](#-next-steps)
+- [📚 Next Steps](#-next-steps)
 
-## 🧭 Which one do I use?
+## 🧭 Which One Do I Use?
 
 | You want to… | Use | Example |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ This page shows the two ways to reach an implementation, with the implementation
 | Share one object between layers and replace it at run time | 📦 Service slot | A `Logger` set by Swift, replaced by a test double |
 | Pass an object for one call only | Interface argument | A listener passed to a method |
 
-## 📄 The IDL on this page
+## 📄 The IDL on This Page
 
 One small module covers every example: a `Greeter` and an async `HttpClient` that C++ implements and every language reaches with `create()` and `shared()`, and a `Logger` that any language can implement.
 
@@ -121,9 +121,9 @@ targets:
 polyglue generate --config module.yaml
 ```
 
-## 🏭 Direct calls: `create` and `shared`
+## 🏭 Direct Calls: `create` and `shared`
 
-### 🛠️ Implement it once, in C++
+### 🛠️ Implement It Once, in C++
 
 The generated C++ class `Greeter` declares `create` and `shared`. You write the class that does the work and define both functions.
 
@@ -168,7 +168,7 @@ std::shared_ptr<Greeter> Greeter::shared() {
 
 Compile this file and the generated `network.cpp` into your C++ core. Every language below calls these two functions.
 
-### 📞 Call it from every language
+### 📞 Call It from Every Language
 
 ⚙️ **C · Greet With Create and Shared**
 
@@ -313,11 +313,11 @@ Console.WriteLine(shared.Greet("Bia"));
 
 > 💡 A static function can return any interface, including one with `async` operations such as `static shared(): HttpClient`.
 
-## 🌐 Async: an HTTP client
+## 🌐 Async: An HTTP Client
 
 Network calls are the most common async work in an app. Here C++ owns the HTTP client and every other language calls it without blocking its own thread. The network call itself is a placeholder: plug in your HTTP library where the comment says so.
 
-### 🛠️ Implement it in C++
+### 🛠️ Implement It in C++
 
 An async operation gets a `polyglue::Completion`. Complete it once, now or later, from any thread. PolyGlue never creates threads for you, so your HTTP library or your own thread does the waiting.
 
@@ -354,7 +354,7 @@ std::shared_ptr<app::network::HttpClient> app::network::HttpClient::shared() {
 
 To report a failure instead, call `done.fail(polyglue::Status::ProviderFailed)`.
 
-### 📞 Call it from every language
+### 📞 Call It from Every Language
 
 C starts the operation and gets one call when it finishes, on the thread that completed it. The result is yours to clear.
 
@@ -493,9 +493,9 @@ Console.WriteLine($"{response.Status} {response.Body}");
 
 A new .NET project already imports `System.Net.Http`, which has an `HttpClient` of its own. The `using` line says that the name means the one of your module.
 
-## 📦 Service slots
+## 📦 Service Slots
 
-### 💡 The idea in one minute
+### 💡 The Idea in One Minute
 
 - A service is an implementation of an IDL interface. There is no special keyword and no base class.
 - Every interface has one slot for the whole app. `ServiceRegistry` reaches the slots.
@@ -505,11 +505,11 @@ A new .NET project already imports `System.Net.Http`, which has an `HttpClient` 
 - `notify` tells observers that the service changed, and `observe` lets you hear about every change.
 - You never open or close anything. PolyGlue starts its runtime the first time you use it.
 
-## 📝 A service any language implements: a logger
+## 📝 A Service Any Language Implements: A Logger
 
 `Logger` has no markers, so any language can implement it and set it. C++ then calls whichever logger is in the slot. This is how a C++ core reaches platform code such as Android's `Log` or Apple's `os_log`.
 
-### 🟦 C++ calls whichever logger is set
+### 🟦 C++ Calls Whichever Logger Is Set
 
 The header `polyglue/service-registry.hpp` has the C++ `ServiceRegistry`, so include it wherever you use a slot.
 
@@ -532,7 +532,7 @@ class NetworkCore {
 };
 ```
 
-### 🛠️ Implement and set it in every language
+### 🛠️ Implement and Set It in Every Language
 
 C fills the generated function table with its own function, binds it in the app's runtime and sets it.
 
@@ -701,7 +701,7 @@ sealed class ConsoleLogger : Logger
 ServiceRegistry.Set<Logger>(new ConsoleLogger());
 ```
 
-### 📞 Get it from any language
+### 📞 Get It from Any Language
 
 Any language can also get the logger back and call it, whoever set it.
 
@@ -768,7 +768,7 @@ ServiceRegistry.get(Logger).log("Started")
 ServiceRegistry.Get<Logger>().Log("Started");
 ```
 
-## 👀 Observe changes
+## 👀 Observe Changes
 
 `observe` tells you every time a layer sets, clears or notifies a service. Read the new state through the service's own methods.
 
@@ -896,7 +896,7 @@ using var observation = ServiceRegistry.Observe<Logger>(() => Console.WriteLine(
 ServiceRegistry.Notify<Logger>();
 ```
 
-## ✅ Check and ❌ clear a slot
+## ✅ Check and ❌ Clear a Slot
 
 `contains` tells you whether the slot holds an implementation right now. `clear` empties it. A call made while the slot is empty fails with the missing service status.
 
@@ -973,7 +973,7 @@ ServiceRegistry.Clear<Logger>();
 
 The answer of `contains` can change right after you read it, because another layer can set or clear the service at any time.
 
-## 🪄 Create an implementation on first use
+## 🪄 Create an Implementation on First Use
 
 Sometimes C++ needs a Kotlin, Java, Swift, Objective-C, Dart, JavaScript, Python or C# service before any code in that language calls it. A shop's C++ order logic, for example, wants to show "Your order shipped" while the app is still starting. Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nobody has to set it. The [IDL feature guide](idl-feature-guide.md#-create-a-service-on-first-use) walks through the idea step by step.
 
@@ -1185,11 +1185,11 @@ The first call creates the named class on the calling thread, once for the whole
 - 💥 **A failed creation is not retried.** If the constructor throws, the call that started it fails with `ProviderFailed`, and later calls fail with `MissingService`. The error details of both name the class and repeat the constructor's message, so you see exactly what went wrong.
 - 🌐 **One web binary.** With `targets.dart.web`, Dart Web and JavaScript share one WebAssembly binary, so an interface can name only one of their classes.
 
-## 📏 Rules worth knowing
+## 📏 Rules Worth Knowing
 
 - 🏆 **The last set wins.** Every reference obtained earlier with `get` reaches the new implementation from its next call on, in every language. A call that already started finishes on the implementation it started on.
 - 🧹 **Clear never restores.** After `clear`, the slot stays empty until a layer sets it again.
-- 🔒 **Protect your own data.** Other languages call your implementation from their own threads. Guard its state with your language's lock: `std::mutex` in C++, a pthread mutex in C, `Mutex` in Swift, `@synchronized` in Objective-C, `synchronized` in Kotlin and Java, `lock` in C# and `threading.Lock` in Python. Dart and JavaScript need no lock, because their implementations always run on one thread.
+- 🔒 **Protect your own data.** Other languages call your implementation from their own threads. Guard its state with your language's lock: `std::mutex` in C++, a pthread mutex in C, `NSLock` in Swift, `@synchronized` in Objective-C, `synchronized` in Kotlin and Java, `lock` in C# and `threading.Lock` in Python. Dart and JavaScript need no lock, because their implementations always run on one thread.
 - 🚪 **Leaving layers clean up.** When a layer leaves before the app ends, such as a Dart isolate that calls `await PolyGlue.close()`, PolyGlue clears the slots that layer set. [Detach a Language](threading.md#-detach-a-language) shows the call of each language.
 - 🎬 **A bigger example.** [examples/player](../examples/player) builds a media player with the same pattern: C++ sets a silent player, then Swift, Objective-C, Kotlin, Dart or JavaScript replaces it with a real one, and C++ controls whichever player is set.
 
@@ -1212,7 +1212,7 @@ Each language reports a failure in its own way and with its own status names.
 
 A failure of the implementation itself reaches the caller with its status and message. PolyGlue never tries another implementation.
 
-## 📚 Next steps
+## 📚 Next Steps
 
 - 🚀 [Getting started](getting-started.md) builds a first module from scratch.
 - 📖 [IDL feature guide](idl-feature-guide.md) lists everything you can write in an IDL file.

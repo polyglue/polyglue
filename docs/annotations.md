@@ -60,7 +60,7 @@ A name that is a keyword in a language, such as `delete` in C and C++, needs a n
 
 ## 🚧 Annotations Generation Rejects
 
-The IDL checks `@thread("main")` on interfaces, operations and callbacks, but no target generates it yet. Swift generates `@swift.main_actor` only on an interface that also has `@swift.implementation`, and not on operations or other interfaces. A module that uses one fails generation with `NATIVE_UNSUPPORTED`, so the annotation is never ignored in silence.
+The IDL checks `@thread("main")` on interfaces, operations and callbacks, but no target generates it yet. Swift generates `@swift.main_actor` only on an interface that also has `@swift.implementation`, and not on operations or other interfaces. A module that uses `@thread("main")` fails generation with `NATIVE_UNSUPPORTED` on every target, and one that uses `@swift.main_actor` elsewhere fails Swift generation with it, so the annotation is never ignored in silence.
 
 ## 🚨 Mistakes PolyGlue Reports
 

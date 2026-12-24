@@ -1,4 +1,5 @@
 import json
+from hashlib import sha256
 
 import pytest
 from generated_files import body
@@ -222,3 +223,26 @@ def test_swift_lends_the_ticket_of_a_weak_reference(tmp_path):
     assert "_ = widgets_store_last_complete(completion, value.borrow())" in output
     assert "return submit(resultCookie, value.borrow())" in output
     assert "        native.payload.known = payload.borrow()\n" in output
+
+
+# The generated package compiles the support folders whole, so a support file that a newer generator dropped would still be compiled.
+def test_a_retired_swift_support_file_stops_the_generation(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    (tmp_path / "demo.idl").write_text("record Point { x: int32; }", encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    root = tmp_path / "output"
+    compiler.generate("swift", root)
+    dropped = root / "support/swift/PolyGlueDropped.swift"
+    dropped.write_text("struct Dropped {}\n", encoding="utf-8")
+    manifest = json.loads((root / "polyglue-manifest.json").read_text(encoding="utf-8"))
+    manifest["files"]["support/swift/PolyGlueDropped.swift"] = sha256(dropped.read_bytes()).hexdigest()
+    manifest["input_fingerprint"] = "0" * 64
+    (root / "polyglue-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=r"PolyGlueDropped\.swift.*--cleanup-retired") as raised:
+        compiler.generate("swift", root)
+
+    assert raised.value.code == "OUTPUT_RETIRED"
+    compiler.generate("swift", root, cleanup_retired=True)
+    assert not dropped.exists()

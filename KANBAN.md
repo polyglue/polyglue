@@ -6927,7 +6927,7 @@ Section 7.4 has a fixed list of acronyms.
 
 #### Acceptance criteria
 
-- [x] A module adds its own acronyms, and every generated name of every target follows them.
+- [x] A module adds its own acronyms, and every public name of every target follows them. C names keep the default list.
 - [x] The setting is an input of the fingerprint.
 
 #### Attachments
@@ -6943,7 +6943,7 @@ Section 7.4 has a fixed list of acronyms.
 - **Complexity:** 6
 - **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
-- **Progress:** A Dart type may share its name with 52 types of Dart and of the support package, whose uses the generated files read through a prefix. Each name was generated and analyzed alone and all together, native and web, and the festival example runs in Dart Native and the journal in Dart Web.
+- **Progress:** A Dart type may share its name with 53 types of Dart and of the support package, whose uses the generated files read through a prefix. Each name was generated and analyzed alone and all together, native and web, and the festival example runs in Dart Native and the journal in Dart Web.
 
 #### Description
 
@@ -6990,7 +6990,7 @@ Section 8.3 records that the generated Swift support needs macOS 15 and iOS 18.
 - **Complexity:** 3
 - **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
-- **Progress:** A retired source in a folder the Kotlin, Java or C# build compiles fails with OUTPUT_RETIRED before anything is written, and the message names the file.
+- **Progress:** A retired source in a folder the Kotlin, Java or C# build compiles fails with OUTPUT_RETIRED before anything of that target is written, and the message names the file. The Swift package compiles its support folders whole, so they follow the same rule.
 
 #### Description
 
@@ -7013,7 +7013,7 @@ Section 10.4 calls this check planned.
 - **Complexity:** 4
 - **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
-- **Progress:** UNUSED_IMPORT is the first warning, printed as text or JSON by every command that reads the IDL, and --warnings-as-errors stops on it. It found one unused import in the C# example.
+- **Progress:** UNUSED_IMPORT is the first warning, printed as text or JSON by `analyze-sources`, `validate` and `generate`, and --warnings-as-errors stops on it. It found one unused import in the C# example.
 
 #### Description
 

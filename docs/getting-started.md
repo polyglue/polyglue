@@ -126,7 +126,8 @@ targets:
   swift: {}
   objc: {}
   kotlin:
-    package: com.example.shop
+    package: com.example.shop.kotlin
+    model_source: kotlin
   java:
     package: com.example.shop
   dart: {}
@@ -148,7 +149,8 @@ targets:
   swift: {}
   objc: {}
   kotlin:
-    package: com.example.catalog
+    package: com.example.catalog.kotlin
+    model_source: kotlin
   java:
     package: com.example.catalog
   dart: {}
@@ -156,6 +158,8 @@ targets:
   python: {}
   csharp: {}
 ```
+
+Kotlin and Java need different packages. With `model_source: kotlin`, the Kotlin code declares its own records, so a Kotlin app does not need the Java files. [Share Models With Java](languages/kotlin.md#-share-models-with-java) shows how both share one set of records.
 
 The project file lists both modules and names the app. The app name gives the app binary its name, `shop_native`.
 
@@ -196,7 +200,7 @@ Each module gets a `generated` folder with one folder per target, such as `shop/
 | `generated/python` | The `shop` Python package |
 | `generated/csharp` | The C# sources |
 
-Every target folder also has a `polyglue-integration.cmake` file. It adds the generated glue and the PolyGlue support to your CMake target. One app binary can include the files of several languages.
+Every target folder except `generated/swift` also has a `polyglue-integration.cmake` file. It adds the generated glue and the PolyGlue support to your CMake target. The Swift folder has a `Package.swift` instead. One app binary can include the files of several languages.
 
 ## 🟦 Step 5: Implement the Shop in C++
 
@@ -461,8 +465,8 @@ NSLog(@"%d items, %lld cents", count, totalCents);
 🤖 **Kotlin · Use the Shared Cart**
 
 ```kotlin
-import com.example.shop.Cart
-import com.example.shop.Product
+import com.example.shop.kotlin.Cart
+import com.example.shop.kotlin.Product
 
 val cart = Cart.shared()
 cart.add(Product("apple", "Apple", 120), 3)
@@ -643,7 +647,7 @@ An async operation is a `suspend` function. Call it from a coroutine, such as `v
 🤖 **Kotlin · Fetch a Product**
 
 ```kotlin
-import com.example.catalog.ProductCatalog
+import com.example.catalog.kotlin.ProductCatalog
 
 suspend fun showApple() {
     val details = ProductCatalog.shared().fetch("apple")

@@ -1869,7 +1869,7 @@ interface Camera +objc {
 @end
 ```
 
-The generated protocol declares `capture:error:` with `API_AVAILABLE(ios(99.0), macos(99.0))`. A declaration is never more widely available than what it uses: a record needs the types of its fields, an interface needs its base, and an operation needs its interface and the types of its arguments and result. A platform it omits takes the needed version, and a lower version fails. When another language calls an Objective-C implementation of an operation that needs a newer system than the one running, the call fails with `UNAVAILABLE_PLATFORM` before your Objective-C code runs. [examples/apple/availability](../../examples/apple/availability) proves this with a C++ caller.
+The generated protocol declares `capture:error:` with `API_AVAILABLE(ios(99.0), macos(99.0), tvos(9.0), visionos(1.0), watchos(2.0))`. A declaration is never more widely available than what it uses: a record needs the types of its fields, an interface needs its base, and an operation needs its interface and the types of its arguments and result. A platform it omits takes the needed version, and a lower version fails. When another language calls an Objective-C implementation of an operation that needs a newer system than the one running, the call fails with `UNAVAILABLE_PLATFORM` before your Objective-C code runs. [examples/apple/availability](../../examples/apple/availability) proves this with a C++ caller.
 
 ## 🧱 Buffers
 

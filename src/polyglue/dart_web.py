@@ -15,7 +15,6 @@ from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.output_files import add_output_file
 
-
 # The libraries a web file needs only for some shapes of its types, with the names that prove it reads them.
 OPTIONAL_LIBRARIES = {"dart:js_interop": re.compile(r"\bJS[A-Z]\w*|\.to(?:JS|Dart)"), "dart:typed_data": re.compile(r"\b(?:Uint|Int|Float)\d+List\b"), "package:polyglue_support/value_lists.dart": re.compile(r"\bpolyglueList\.")}
 

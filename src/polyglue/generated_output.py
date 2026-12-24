@@ -16,7 +16,12 @@ from polyglue.source_span import SourceSpan
 MAX_MANIFEST_BYTES = DEFAULT_LIMITS.max_declarations * 32 * 128
 SHA256 = re.compile(r"[a-f0-9]{64}")
 # The source folders a build compiles as a whole, with the extension it collects, so a retired file left there would still be compiled. Every other target lists its files or loads them by name.
-COMPILED_FOLDERS = {"kotlin": (("kotlin/", ".kt"), ("support/kotlin/", ".kt"), ("support/jvm/", ".java")), "java": (("java/", ".java"), ("support/java/", ".java"), ("support/jvm/", ".java")), "csharp": (("csharp/", ".cs"), ("support/csharp/", ".cs"))}
+COMPILED_FOLDERS = {
+    "kotlin": (("kotlin/", ".kt"), ("support/kotlin/", ".kt"), ("support/jvm/", ".java")),
+    "java": (("java/", ".java"), ("support/java/", ".java"), ("support/jvm/", ".java")),
+    "csharp": (("csharp/", ".cs"), ("support/csharp/", ".cs")),
+    "swift": (("support/swift/", ".swift"), ("support/core/src/", ".cpp")),
+}
 
 
 def publish_native(output: Path, module: tuple[str, ...], target: str, files: dict[str, bytes], metadata: dict[str, object], *, overwrite_owned: bool, cleanup_retired: bool) -> None:

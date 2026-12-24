@@ -83,7 +83,7 @@ targets:
       from_representation: fromRepresentation
 ```
 
-- `representation` is a number, a `bool`, a `string`, `bytes`, or a record, enum, flags or variant of the same module, written as `geo.GeoPointValue`.
+- `representation` is a number, a `bool`, a `string`, `bytes`, a `date`, a `timestamp`, a `duration`, a `uuid`, or a record, enum, flags or variant of the same module, written as `geo.GeoPointValue`.
 - `version` is the version of your type. Change it when the meaning of the value changes.
 - `to_representation` and `from_representation` are the names of the two adapter functions.
 - `expose_representation: true`, alone under a target, skips the adapter. That language uses the plain representation.
@@ -1652,7 +1652,7 @@ A position that does not work stops the generation with `NATIVE_UNSUPPORTED` and
 - Two keys must compare the same way in every language, and PolyGlue cannot see how your class compares.
 - A `WeakRef<T>` keeps nothing alive, and an adapter needs the object. Use `WeakRef` with the interface itself.
 
-A target with `expose_representation: true` has no adapter, so the type works there in every position its representation does. A few more rules:
+These rules hold when any target you generate has an adapter. When every target has `expose_representation: true`, the type works in every position its representation does. A few more rules:
 
 - A representation can own memory, such as a record with a `string`. The generated code keeps it until the call ends.
 - When C++ exposes the representation, one module cannot use both `Page<GeoPoint>` and `Page<GeoPointValue>`, because they are the same C++ type. The generation stops with `NATIVE_NAME_COLLISION`.

@@ -247,7 +247,7 @@ Only the creation moves to the main thread. A synchronous operation still runs o
 
 ## 🗂️ Observe a Service
 
-Read a service's data through its methods. The implementation owns that data and protects it with its own lock, such as a `Mutex`. After the data changes, tell the observers.
+Read a service's data through its methods. The implementation owns that data and protects it with its own lock, such as an `NSLock`. A `Mutex` also works, but it needs iOS 18 or macOS 15. After the data changes, tell the observers.
 
 🍎 **Swift · Tell Observers the Store Changed**
 
@@ -438,9 +438,18 @@ record Event {
 🍎 **Swift · Create an Event and Read Its Times**
 
 ```swift
-let event = Event(day: try PolyGlueDate(year: 2024, month: 2, day: 29), at: try PolyGlueTimestamp(Date()), length: try PolyGlueDuration(.seconds(90)))
+let event = Event(day: try PolyGlueDate(year: 2024, month: 2, day: 29), at: try PolyGlueTimestamp(Date()), length: PolyGlueDuration(nanoseconds: 90_000_000_000))
 let when: Date = event.at.date
-let length: Duration = event.length.duration
+let seconds = event.length.nanoseconds / 1_000_000_000
+```
+
+🍎 **Swift · Convert a Length to and from `Duration` on iOS 16, macOS 13 and Newer**
+
+```swift
+if #available(iOS 16, macOS 13, *) {
+    let length = try PolyGlueDuration(.seconds(90))
+    let duration: Duration = length.duration
+}
 ```
 
 Each type is a small exact wrapper. `PolyGlueDate` is a calendar day from year 1 to 9999 without time zone, so a date never moves to another day. `PolyGlueTimestamp` keeps UTC microseconds and `PolyGlueDuration` keeps nanoseconds. A conversion that would lose precision fails with `.precisionLoss`, and an invalid or out-of-range value fails with `.conversionFailed`.
@@ -797,14 +806,15 @@ interface Uploader +swift {
 🍎 **Swift · Return and Keep Label Closures Inside Values**
 
 ```swift
-let wrapped = Mutex<Parcel?>(nil)
+let lock = NSLock()
+nonisolated(unsafe) var wrapped: Parcel?
 
 func parcel(prefix: String) throws -> Parcel {
     Parcel(name: "swift", label: { value in prefix + value }, spare: { value in value + "?" })
 }
 
 func wrap(parcel: Parcel) throws -> String {
-    wrapped.withLock { $0 = parcel }
+    lock.withLock { wrapped = parcel }
     return try parcel.label("w")
 }
 
@@ -1513,8 +1523,9 @@ interface Retoucher +swift {
 🍎 **Swift · Retouch the Photo C++ Lends**
 
 ```swift
-final class SwiftRetoucher: Retoucher, Sendable {
-    let pinned = Mutex<PolyGlueData?>(nil)
+final class SwiftRetoucher: Retoucher, @unchecked Sendable {
+    private let lock = NSLock()
+    private var pinned: PolyGlueData?
 
     func measure(photo: Foundation.Data) throws -> Swift.UInt32 {
         photo.reduce(0) { $0 + Swift.UInt32($1) }
@@ -1525,7 +1536,7 @@ final class SwiftRetoucher: Retoucher, Sendable {
     }
 
     func pin(photo: PolyGlueData) throws {
-        pinned.withLock { $0 = photo }
+        lock.withLock { pinned = photo }
     }
 
     func print(size: Swift.Int32) throws -> PolyGlueData {
@@ -1534,7 +1545,7 @@ final class SwiftRetoucher: Retoucher, Sendable {
 }
 ```
 
-This comes from [SwiftRetoucher.swift](../../examples/apple/timeline/swift/SwiftRetoucher.swift).
+The lock protects `pinned`, so the class is safe to share. [SwiftRetoucher.swift](../../examples/apple/timeline/swift/SwiftRetoucher.swift) is a larger version with a `Mutex`.
 
 An async operation takes and returns a `DataRef` too, in both directions. The operation keeps its own reference until it completes, so an `async` implementation can read it after it suspends.
 
