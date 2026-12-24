@@ -62,7 +62,7 @@ def test_dart_generates_nominal_values_and_canonical_ffi_words(tmp_path):
 
     assert header_declarations(dart / "demo.h") == header_declarations(native / "demo.h")
     paths = dart / "dart/lib/src"
-    assert "Low(-2147483648)" in (paths / "demo_mode.dart").read_text(encoding="utf-8")
+    assert "low(-2147483648)" in (paths / "demo_mode.dart").read_text(encoding="utf-8")
     assert "Access._(2147483648)" in (paths / "demo_access.dart").read_text(encoding="utf-8")
     record = (paths / "demo_sample.dart").read_text(encoding="utf-8")
     assert "import 'demo_mode.dart';" in record

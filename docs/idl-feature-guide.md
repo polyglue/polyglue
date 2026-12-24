@@ -362,7 +362,7 @@ Cart sharedCart = Cart.shared();
 import 'package:shop/shop.dart';
 
 final cart = Cart.create('Ana');
-final count = cart.add(Product('Coffee', 1299, Category.Grocery, Tags.OnSale));
+final count = cart.add(Product('Coffee', 1299, Category.grocery, Tags.onSale));
 
 final sharedCart = Cart.shared();
 ```
@@ -429,7 +429,7 @@ cart.release();
 
 ```dart
 final cart = Cart.create('Ana');
-cart.add(Product('Coffee', 1299, Category.Grocery, Tags.OnSale));
+cart.add(Product('Coffee', 1299, Category.grocery, Tags.onSale));
 cart.release();
 ```
 
@@ -651,7 +651,7 @@ A `record` is a plain value that every language copies. An `enum` is a closed se
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `record Product` | `shop_product` | `shop::Product` | `struct Product` | `ShopProduct` | `data class Product` | `final class Product` | `final class Product` | `class Product` | frozen `@dataclass Product` | `sealed record Product` |
 | `enum Category` | `shop_category` | `enum class Category` | `enum Category` (`.grocery`) | `ShopCategory` | `enum class Category` | `enum Category` | `enum Category` | `Category.Grocery` | `Category.GROCERY` | `enum Category` |
-| `flags Tags` | `shop_tags` | `Tags::OnSale \| Tags::Fragile` | `[.onSale, .fragile]` | `ShopTagsOnSale \| …` | `Tags.OnSale or Tags.Fragile` | `Tags.OnSale.or(Tags.Fragile)` | `Tags.OnSale \| Tags.Fragile` | `Tags.combine(...)` | `Tags.ON_SALE \| Tags.FRAGILE` | `Tags.OnSale \| Tags.Fragile` |
+| `flags Tags` | `shop_tags` | `Tags::OnSale \| Tags::Fragile` | `[.onSale, .fragile]` | `ShopTagsOnSale \| …` | `Tags.ON_SALE or Tags.FRAGILE` | `Tags.ON_SALE.or(Tags.FRAGILE)` | `Tags.onSale \| Tags.fragile` | `Tags.combine(...)` | `Tags.ON_SALE \| Tags.FRAGILE` | `Tags.OnSale \| Tags.Fragile` |
 | `optional<string>` | `shop_optional_string` | `std::optional<std::string>` | `String?` | `NSString * _Nullable` | `String?` | `String` or `null` | `String?` | `string \| null` | `str \| None` | `string?` |
 
 ⚙️ **C · Make a Product**
@@ -693,7 +693,7 @@ Product lamp = new Product("Lamp", 4500, Category.ELECTRONICS, Tags.ON_SALE.or(T
 🎯 **Dart · Make a Product**
 
 ```dart
-final lamp = Product('Lamp', 4500, Category.Electronics, Tags.OnSale | Tags.Fragile, note: 'glass');
+final lamp = Product('Lamp', 4500, Category.electronics, Tags.onSale | Tags.fragile, note: 'glass');
 ```
 
 🟨 **TypeScript · Make a Product**
@@ -4534,7 +4534,7 @@ import 'package:reviews/reviews.dart';
 import 'package:shop/shop.dart';
 
 final reviews = ProductReviews.create();
-final stars = reviews.rate(Product('Coffee', 1299, Category.Grocery, Tags.OnSale));
+final stars = reviews.rate(Product('Coffee', 1299, Category.grocery, Tags.onSale));
 ```
 
 🟨 **TypeScript · Rate a Product of the Shop**

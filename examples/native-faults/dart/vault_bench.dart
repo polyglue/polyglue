@@ -54,7 +54,7 @@ Future<void> main(List<String> arguments) async {
 
   install();
   final vault = ServiceRegistry.get<Vault>();
-  final entry = Entry('rent', BigInt.from(1200), Kind.Withdrawal, Uint8List.fromList([0, 255, 128]), ['home', 'monthly'], memo: 'paid');
+  final entry = Entry('rent', BigInt.from(1200), Kind.withdrawal, Uint8List.fromList([0, 255, 128]), ['home', 'monthly'], memo: 'paid');
   String audit(Entry audited) => audited.label;
   final cases = [
     measure('call with a scalar result', () => vault.withdraw(BigInt.from(40)), total),

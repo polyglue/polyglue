@@ -22,7 +22,7 @@ Future<void> main() async {
   ServiceRegistry.set<LoginService>(RestartLoginService());
   final result = await ServiceRegistry.get<LoginService>().login('ada@example.com', 'secret');
 
-  if (result.isSuccess || result.error != LoginError.Unavailable) {
+  if (result.isSuccess || result.error != LoginError.unavailable) {
     debugPrint('PolyGlue hot restart failed: the Dart login service did not answer');
     return;
   }

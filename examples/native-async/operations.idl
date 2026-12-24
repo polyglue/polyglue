@@ -26,6 +26,7 @@ interface Toggle {
 }
 
 enum Availability {
+    @dart.name("standard")
     Default = -2147483648,
     Current = 7,
 }

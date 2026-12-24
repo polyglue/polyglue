@@ -302,8 +302,8 @@ interface Store { load(input: Settings): Settings; }
     assert "FieldValue<BigInt> maximum = polyglueFields.omittedFieldValue" in dart
     assert "BigInt.parse('18446744073709551615')" in dart
     assert "double negativeZero = -0.0" in dart
-    assert "this.mode = Mode.Ready" in dart
-    assert "Rights? rights = Rights.High" in dart
+    assert "this.mode = Mode.ready" in dart
+    assert "Rights? rights = Rights.high" in dart
     assert "Uint8List? attachment = null" in dart
     assert "show FieldValue" in (tmp_path / "dart/dart/lib/demo.dart").read_text(encoding="utf-8")
 

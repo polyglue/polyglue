@@ -19,7 +19,7 @@ from polyglue.formatting import KEYS as FORMATTING_KEYS
 from polyglue.invocation import Invocation
 from polyglue.language_names import valid_dart_package, valid_java_package, valid_kotlin_package, valid_swift_module
 from polyglue.name_words import NAME_WORDS, NameWords
-from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, JVM_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
+from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, DART_DEFAULTS, JVM_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import module_file_stem, reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.objc_swift_names import ObjcSwiftNames
@@ -35,7 +35,7 @@ from polyglue.template_settings import TemplateSettings
 OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 C_PREFIX = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 PYTHON_PACKAGE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
-TARGET_DEFAULTS = {"swift": SWIFT_DEFAULTS, "python": PYTHON_DEFAULTS, "csharp": CSHARP_DEFAULTS, "kotlin": JVM_DEFAULTS, "java": JVM_DEFAULTS}
+TARGET_DEFAULTS = {"swift": SWIFT_DEFAULTS, "python": PYTHON_DEFAULTS, "csharp": CSHARP_DEFAULTS, "dart": DART_DEFAULTS, "kotlin": JVM_DEFAULTS, "java": JVM_DEFAULTS}
 # An assembly name is also the file stem of the compiled program or library.
 CSHARP_ASSEMBLY = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}(?:\.[A-Za-z][A-Za-z0-9_-]{0,63}){0,7}")
 CSHARP_NAMESPACE = re.compile(r"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)*")

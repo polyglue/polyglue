@@ -71,8 +71,8 @@ final class DartModelConsumer {
     _run<String?>('optional-result.optional.present', 'found', partner.nextNote, _rules.nextNote, partner.echoNote);
     _run<List<Buyer?>>('optional-result.optional.nested', [null, _plain.buyer], partner.nextBuyers, _rules.nextBuyers, partner.echoBuyers);
     _run('optional-result.result.success', Result<String, Level>.success('fine'), partner.nextOutcome, _rules.nextOutcome, partner.echoOutcome);
-    _run('', Result<String, Level>.failure(Level.Low), partner.nextOutcome, _rules.nextOutcome, partner.echoOutcome);
-    _run('optional-result.result.error', Result<String, Level>.failure(Level.High), partner.nextOutcome, _rules.nextOutcome, partner.echoOutcome);
+    _run('', Result<String, Level>.failure(Level.low), partner.nextOutcome, _rules.nextOutcome, partner.echoOutcome);
+    _run('optional-result.result.error', Result<String, Level>.failure(Level.high), partner.nextOutcome, _rules.nextOutcome, partner.echoOutcome);
     _run('', VoidResult<String>.failure('undone'), partner.nextDone, _rules.nextDone, partner.echoDone);
     _run('optional-result.result.void-success', const VoidResult<String>.success(), partner.nextDone, _rules.nextDone, partner.echoDone);
     _run('', Result<BuyerPage, String>.failure('closed'), partner.nextPages, _rules.nextPages, partner.echoPages);
@@ -94,14 +94,14 @@ final class DartModelConsumer {
       'first': [1, 2],
       'none': <int>[],
     };
-    return Order(Buyer('Ana', Level.Low), Int32List(0), const [], rows, const {}, const {}, groups, const PaymentCash(), BuyerPage(const [], 0));
+    return Order(Buyer('Ana', Level.low), Int32List(0), const [], rows, const {}, const {}, groups, const PaymentCash(), BuyerPage(const [], 0));
   }
 
   static Order _fullOrder() {
     final order = _plainOrder();
     final counts = Int32List.fromList([for (var index = 0; index < _largeCount; ++index) index * -3]);
     final names = [for (var index = 0; index < _largeCount; ++index) 'name $index'];
-    final page = BuyerPage([order.buyer, Buyer('', Level.High)], 41);
+    final page = BuyerPage([order.buyer, Buyer('', Level.high)], 41);
     return Order(order.buyer, counts, names, order.rows, order.tags, order.prices, order.groups, order.payment, page);
   }
 

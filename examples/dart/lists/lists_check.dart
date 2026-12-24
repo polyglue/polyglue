@@ -21,7 +21,7 @@ bool rejects(void Function() change) {
 final class DartAvailabilitySource implements AvailabilitySource {
   @override
   int count(List<Availability> availabilities) {
-    check(availabilities.length == 3 && availabilities[0] == Availability.Pending && availabilities[1] == Availability.Active && availabilities[2] == Availability.Pending, 'Dart receives the availabilities C++ passes');
+    check(availabilities.length == 3 && availabilities[0] == Availability.pending && availabilities[1] == Availability.active && availabilities[2] == Availability.pending, 'Dart receives the availabilities C++ passes');
     return availabilities.length;
   }
 }
@@ -30,15 +30,15 @@ Future<void> main() async {
   try {
     final catalog = Catalog.create();
 
-    final availabilities = catalog.availabilities([Availability.Pending, Availability.Active]);
-    check(availabilities.length == 2 && availabilities[0] == Availability.Active && availabilities[1] == Availability.Pending, 'C++ reverses an enum list');
-    check(rejects(() => availabilities.add(Availability.Active)), 'A received enum list cannot change');
+    final availabilities = catalog.availabilities([Availability.pending, Availability.active]);
+    check(availabilities.length == 2 && availabilities[0] == Availability.active && availabilities[1] == Availability.pending, 'C++ reverses an enum list');
+    check(rejects(() => availabilities.add(Availability.active)), 'A received enum list cannot change');
 
-    final grants = catalog.grants([Sharing.Read, Sharing.Write | Sharing.Remote]);
-    check(grants.length == 2 && grants[0] == (Sharing.Write | Sharing.Remote) && grants[1] == Sharing.Read, 'C++ reverses a flags list and keeps bit 31');
+    final grants = catalog.grants([Sharing.read, Sharing.write | Sharing.remote]);
+    check(grants.length == 2 && grants[0] == (Sharing.write | Sharing.remote) && grants[1] == Sharing.read, 'C++ reverses a flags list and keeps bit 31');
 
-    final selection = catalog.echo(Selection([Availability.Active, Availability.Pending], grants: [Sharing.Remote]));
-    check(selection.availabilities.length == 2 && selection.availabilities[1] == Availability.Pending && selection.grants != null && selection.grants!.single == Sharing.Remote, 'A record carries enum and flags lists');
+    final selection = catalog.echo(Selection([Availability.active, Availability.pending], grants: [Sharing.remote]));
+    check(selection.availabilities.length == 2 && selection.availabilities[1] == Availability.pending && selection.grants != null && selection.grants!.single == Sharing.remote, 'A record carries enum and flags lists');
     check(catalog.echo(Selection([])).availabilities.isEmpty && catalog.echo(Selection([])).grants == null, 'An empty list and an absent optional list round-trip');
 
     try {

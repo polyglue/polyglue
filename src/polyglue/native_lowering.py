@@ -1058,8 +1058,8 @@ def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, 
     # Each case is a class nested in the class of the variant, which these languages do not let it be named after.
     cpp_names: dict[str, SourceSpan | None] = {owner: None} if naming.target in ("cpp", "csharp", "java") else {}
 
-    # Java and Kotlin declare each case as a nested class, so its name follows the type rules rather than the enum constant rules.
-    category = "types" if naming.target in ("java", "kotlin") else "enum_values"
+    # Java, Kotlin and Dart declare each case as a class, so its name follows the type rules rather than the enum constant rules.
+    category = "types" if naming.target in ("java", "kotlin", "dart") else "enum_values"
 
     for case in body.cases:
         check_metadata(case.metadata, naming.target)

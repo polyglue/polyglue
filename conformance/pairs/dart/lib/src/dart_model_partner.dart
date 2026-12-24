@@ -33,7 +33,7 @@ final class DartModelPartner implements ModelPartner {
   };
 
   @override
-  BuyerPage nextPage(BuyerPage value) => BuyerPage([...value.items, Buyer('last', Level.High)], value.next + 1);
+  BuyerPage nextPage(BuyerPage value) => BuyerPage([...value.items, Buyer('last', Level.high)], value.next + 1);
 
   @override
   Order nextOrder(Order value) => Order(value.buyer, nextCounts(value.counts), nextNames(value.names), nextRows(value.rows), nextTags(value.tags), nextPrices(value.prices), nextGroups(value.groups), nextPayment(value.payment), nextPage(value.page));
@@ -57,10 +57,10 @@ final class DartModelPartner implements ModelPartner {
   @override
   Result<String, Level> nextOutcome(Result<String, Level> value) {
     if (value == Result<String, Level>.success('fine')) {
-      return Result.failure(Level.High);
+      return Result.failure(Level.high);
     }
 
-    return value == Result<String, Level>.failure(Level.High) ? Result.success('fine') : value;
+    return value == Result<String, Level>.failure(Level.high) ? Result.success('fine') : value;
   }
 
   @override

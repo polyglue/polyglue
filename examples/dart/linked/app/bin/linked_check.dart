@@ -51,9 +51,9 @@ Future<void> main() async {
 
     final book = shelf.Book('Dune', 412);
     final extra = shelf.Book('Odes', 90);
-    final loan = desk.lend(Loan(book, shelf.Genre.Novel, shelf.Mark.Signed, [extra]));
-    check(loan.book == shelf.Book('Dune', 824) && loan.genre == shelf.Genre.Poetry, 'C++ changes the imported record and enum');
-    check(loan.marks == (shelf.Mark.Signed | shelf.Mark.Rare), 'C++ combines the imported flags');
+    final loan = desk.lend(Loan(book, shelf.Genre.novel, shelf.Mark.signed, [extra]));
+    check(loan.book == shelf.Book('Dune', 824) && loan.genre == shelf.Genre.poetry, 'C++ changes the imported record and enum');
+    check(loan.marks == (shelf.Mark.signed | shelf.Mark.rare), 'C++ combines the imported flags');
     check(loan.extras.length == 2 && loan.extras.last == shelf.Book('Dune', 824) && loan.spare == extra, 'A list and an optional of the imported record cross both ways');
     check(desk.read(DartReader(), book) == 4160, 'C++ calls a Dart implementation of the imported interface');
 

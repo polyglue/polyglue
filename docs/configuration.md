@@ -212,7 +212,7 @@ With this, `record User` becomes `UserModel` in C++ and Kotlin, `interface Store
 | `enum_values` | PascalCase | |
 | `constants` | SCREAMING_SNAKE_CASE | |
 
-The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE_CASE`. A name annotation such as `@kotlin.name` always wins over the naming settings. Some targets start from their own defaults. Swift spells enum cases and constants in camelCase. Java and Kotlin spell enum and flags constants in SCREAMING_SNAKE_CASE, and their variant cases are classes in PascalCase. Python spells methods, fields and parameters in snake_case and enum members in SCREAMING_SNAKE_CASE. C# spells methods, properties and constants in PascalCase and adds `Async` to async operations.
+The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE_CASE`. A name annotation such as `@kotlin.name` always wins over the naming settings. Some targets start from their own defaults. Swift and Dart spell enum cases and constants in camelCase, and the variant cases of Dart are classes in PascalCase. Java and Kotlin spell enum and flags constants in SCREAMING_SNAKE_CASE, and their variant cases are classes in PascalCase. Python spells methods, fields and parameters in snake_case and enum members in SCREAMING_SNAKE_CASE. C# spells methods, properties and constants in PascalCase and adds `Async` to async operations.
 
 Acronyms stay one word when a name changes case. The default list is `HTTP`, `URL`, `UUID`, `ID`, `GPU`, `XML`, `JSON`, `API`, `RGBA` and `IPv6`. Your own `acronyms` list replaces it, so repeat the default words you still need.
 

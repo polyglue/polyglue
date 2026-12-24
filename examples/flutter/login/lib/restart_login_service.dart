@@ -4,6 +4,6 @@ import 'package:auth_flutter/auth_flutter.dart';
 final class RestartLoginService implements LoginService {
   @override
   Future<Result<Session, LoginError>> login(String email, String password) async {
-    return Result.failure(LoginError.Unavailable);
+    return Result.failure(LoginError.unavailable);
   }
 }

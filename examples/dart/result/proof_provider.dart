@@ -6,7 +6,7 @@ final class ProofProvider implements LoginProof {
   @override
   Result<Uint8List, LoginError> verify(Uint8List proof) {
     if (proof.isEmpty) {
-      return Result.failure(LoginError.InvalidCredentials);
+      return Result.failure(LoginError.invalidCredentials);
     }
 
     final captured = Result<Uint8List, LoginError>.success(proof);

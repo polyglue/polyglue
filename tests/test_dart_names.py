@@ -28,7 +28,7 @@ def generate(root: Path, source: str) -> Path:
         ('record Point { @dart.name("int") x: int32; }', "Dart bindings reserve the member name: int of Point"),
         ('enum Kind { Idle = 0 } record Point { @dart.name("Kind") kind: Kind; }', "Dart bindings reserve the member name: Kind of Point"),
         ("record Point { polyglueFields: int32; }", "Dart bindings reserve the names that start with polyglue: polyglueFields of Point"),
-        ("flags Mode { Object = 1 }", "Dart bindings reserve the member name: Object of Mode"),
+        ("flags Mode { Default = 1 }", "Dart bindings reserve the member name: default of Mode"),
         ('flags Mode { @dart.name("bits") Fast = 1 }', "Dart bindings reserve the member name: bits of Mode"),
         ('enum Kind { @dart.name("index") First = 1 }', "Dart bindings reserve the member name: index of Kind"),
         ("record PolyGlue { id: int32; }", "Dart bindings reserve the type name: PolyGlue"),

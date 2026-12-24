@@ -620,7 +620,7 @@ enum Availability {
 🎯 **Dart · Pick an Availability and Read It From a Number**
 
 ```dart
-final availability = Availability.Busy;
+final availability = Availability.busy;
 final raw = availability.rawValue;
 final parsed = Availability.fromRawValue(0);
 ```
@@ -643,8 +643,8 @@ flags Sharing {
 🎯 **Dart · Combine Sharing Rights and Check One**
 
 ```dart
-final sharing = Sharing.Read | Sharing.Write;
-final canWrite = (sharing & Sharing.Write) == Sharing.Write;
+final sharing = Sharing.read | Sharing.write;
+final canWrite = (sharing & Sharing.write) == Sharing.write;
 final empty = Sharing.fromBits(0);
 ```
 
@@ -727,8 +727,8 @@ interface Catalog +cpp {
 
 ```dart
 final catalog = Catalog.create();
-final availabilities = catalog.availabilities([Availability.Busy, Availability.Idle]);
-final grants = catalog.grants([Sharing.Read, Sharing.Read | Sharing.Write]);
+final availabilities = catalog.availabilities([Availability.busy, Availability.idle]);
+final grants = catalog.grants([Sharing.read, Sharing.read | Sharing.write]);
 ```
 
 Lists of records, variants, optionals and other lists work too. Each list crosses as one packed value, and every element goes through its own record or variant conversion. This comes from [studio_check.dart](../../examples/dart/studio/studio_check.dart).
@@ -838,7 +838,7 @@ const Magic: bytes = [80, 71, 0, 255];
 ```dart
 const int maxItems = 128;
 final BigInt largest = BigInt.parse('18446744073709551615');
-const List<Level> levels = [Level.Low, Level.High];
+const List<Level> levels = [Level.low, Level.high];
 final Float64List weights = Float64List.fromList([0.5, -0.0, 1e+308]).asUnmodifiableView();
 const int? retries = 3;
 final Uint8List magic = Uint8List.fromList([80, 71, 0, 255]).asUnmodifiableView();
@@ -888,7 +888,7 @@ import 'package:app_bookclub/app_bookclub.dart';
 import 'package:app_shelf/app_shelf.dart' as shelf;
 
 final desk = Desk.create();
-final loan = desk.lend(Loan(shelf.Book('Dune', 412), shelf.Genre.Novel, shelf.Mark.Signed, []));
+final loan = desk.lend(Loan(shelf.Book('Dune', 412), shelf.Genre.novel, shelf.Mark.signed, []));
 ```
 
 The complete example is [examples/dart/linked](../../examples/dart/linked).
@@ -1351,7 +1351,7 @@ bool hang(Peal peal) {
 List<Bell> bells(int count) => [for (var limit = 1; limit <= count; limit++) (ring) => ring < limit];
 
 @override
-Result<Bell, Tone> attempt(int limit) => limit > 0 ? Result.success((ring) => ring < limit) : Result.failure(Tone.Loud);
+Result<Bell, Tone> attempt(int limit) => limit > 0 ? Result.success((ring) => ring < limit) : Result.failure(Tone.loud);
 ```
 
 🎯 **Dart · Pass a Peal and Call the Callbacks a Value Holds**
@@ -2027,7 +2027,7 @@ final referee = Referee.create();
 final reviewed = referee.review(Verdict(Result<int, Denial>.success(41), Result<String, Failure>.failure(Failure(3, 'late'))));
 print(reviewed.points.value);
 
-final scores = referee.tally([Result<int, Denial>.success(1), Result<int, Denial>.failure(Denial.Locked)], const VoidResult<Failure>.success());
+final scores = referee.tally([Result<int, Denial>.success(1), Result<int, Denial>.failure(Denial.locked)], const VoidResult<Failure>.success());
 print(scores.length);
 ```
 

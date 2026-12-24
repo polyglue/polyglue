@@ -117,7 +117,7 @@ final class DartRinger implements Ringer {
   List<Bell> bells(int count) => [for (var limit = 1; limit <= count; limit++) (ring) => ring < limit];
 
   @override
-  Result<Bell, Tone> attempt(int limit) => limit > 0 ? Result.success((ring) => ring < limit) : Result.failure(Tone.Loud);
+  Result<Bell, Tone> attempt(int limit) => limit > 0 ? Result.success((ring) => ring < limit) : Result.failure(Tone.loud);
 
   // Returns a carillon of a Dart bell that C++ owns after this call.
   @override
@@ -325,7 +325,7 @@ Future<void> verifyJournal() async {
   check(journal.last() == null, 'An empty journal has no last entry');
 
   final data = Uint8List.fromList([1, 2, 254]);
-  final entry = Entry('first', BigInt.parse('-9223372036854775808'), BigInt.parse('18446744073709551615'), 0.5, data, Tone.Loud, Marks.Starred, note: 'kept');
+  final entry = Entry('first', BigInt.parse('-9223372036854775808'), BigInt.parse('18446744073709551615'), 0.5, data, Tone.loud, Marks.starred, note: 'kept');
   check(journal.add(entry) == 1, 'C++ stores the entry');
   check(journal.last() == entry, 'Every field round-trips exactly, including the 64-bit extremes');
   final shell = Object('shell', {'sea'}, Uint8List.fromList([1, 2]));
@@ -340,11 +340,11 @@ Future<void> verifyJournal() async {
   check(journal.tell(journal.kept(), 'kept') == 1 && reader.entries.length == 2, 'A Dart reader C++ keeps returns to Dart and still reaches the Dart object');
   final told = reader.entries.first;
   check(told.title == 'told' && told.count == BigInt.parse('-9223372036854775808') && told.total == BigInt.parse('18446744073709551615'), 'The reader receives exact 64-bit values');
-  check(told.ratio == 0 && told.ratio.isNegative && told.note == null && told.marks == (Marks.Starred | Marks.Shared), 'Negative zero, a missing optional and combined flags cross');
+  check(told.ratio == 0 && told.ratio.isNegative && told.note == null && told.marks == (Marks.starred | Marks.shared), 'Negative zero, a missing optional and combined flags cross');
 
   // Lists cross as JavaScript arrays, scalar arrays as typed arrays, and 64-bit values stay exact.
-  final first = Entry('one', BigInt.one, BigInt.one, 1, Uint8List(0), Tone.Plain, Marks.Starred);
-  final second = Entry('two', BigInt.two, BigInt.two, 2, Uint8List.fromList([2]), Tone.Loud, Marks.Shared);
+  final first = Entry('one', BigInt.one, BigInt.one, 1, Uint8List(0), Tone.plain, Marks.starred);
+  final second = Entry('two', BigInt.two, BigInt.two, 2, Uint8List.fromList([2]), Tone.loud, Marks.shared);
   final batched = journal.batch([first, second]);
   check(batched.length == 2 && batched[0].title == 'two' && batched[0].data[0] == 2 && batched[1].title == 'one', 'A list of records crosses in both directions');
   final sizes = Int32List.fromList([4, 5, 6]);
@@ -354,7 +354,7 @@ Future<void> verifyJournal() async {
   final pair = [2, 3];
   final measured = journal.measure(sizes, weights, ids, [true, false], [single, pair], ['a', null]);
   check(measured == '3:6|3|-9223372036854775808|10|12|a|-', 'Scalar arrays, nested lists and optional elements reach C++');
-  final tones = [Tone.Loud, Tone.Plain];
+  final tones = [Tone.loud, Tone.plain];
   final indexed = journal.index({'trip'}, {'trip': BigInt.from(4)}, {1: tones});
   check(indexed.length == 2 && indexed['trip']!.containsAll([BigInt.from(4), BigInt.one]) && indexed['loud']!.contains(BigInt.parse('-9223372036854775808')), 'Sets and maps cross as JavaScript Set and Map values');
   final start = PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-62135596800000000'));
@@ -382,7 +382,7 @@ Future<void> verifyJournal() async {
   final booked = journal.book(PolyGlueDate(2025, 1, 2), Result.success(BigInt.from(-5)));
   final refused = journal.book(PolyGlueDate(2025, 1, 2), Result.failure('loud'));
   check(booked.isSuccess && booked.value.single.day == PolyGlueDate(2025, 1, 2) && booked.value.single.start.microsecondsSinceEpoch == BigInt.from(-5), 'Results carry a success value both ways');
-  check(!refused.isSuccess && refused.error == Tone.Loud, 'Results carry an error both ways');
+  check(!refused.isSuccess && refused.error == Tone.loud, 'Results carry an error both ways');
   check(journal.confirm(true).isSuccess && journal.confirm(false).error == 'not ready', 'Results without a value cross');
   final scored = journal.feel(MoodScore(126));
   final noted = journal.feel(const MoodNote('calm'));
@@ -422,11 +422,11 @@ Future<void> verifyJournal() async {
   journal.follow(counts.add);
   journal.add(entry);
   check(counts.length == 1 && counts.single == BigInt.two, 'C++ keeps a Dart function and calls it after the call returned');
-  check(offeredTones.length == 2 && offeredTones.last == Tone.Loud && sections.join(',') == 'inbox,archive', 'Dart Web reads list constants');
+  check(offeredTones.length == 2 && offeredTones.last == Tone.loud && sections.join(',') == 'inbox,archive', 'Dart Web reads list constants');
   check(pageSizes.first == BigInt.parse('-9223372036854775808') && pageSizes.last == BigInt.parse('9223372036854775807') && signature.join(',') == '80,0,255', 'Dart Web reads exact int64 arrays and bytes constants');
-  final place = journal.visit(Place('lisbon', Region.South));
-  check(place.name == 'LISBON' && place.region == Region.South, 'A record of the atlas module crosses through the journal module');
-  check(journal.compass().heading(place) == 180 && Compass.create().heading(Place('oslo', Region.North)) == 0, 'An interface of the atlas module reaches Dart from both modules');
+  final place = journal.visit(Place('lisbon', Region.south));
+  check(place.name == 'LISBON' && place.region == Region.south, 'A record of the atlas module crosses through the journal module');
+  check(journal.compass().heading(place) == 180 && Compass.create().heading(Place('oslo', Region.north)) == 0, 'An interface of the atlas module reaches Dart from both modules');
   final shelf = journal.shelf();
   check(shelf is Bookcase && shelf.label() == 'oak' && shelf.books() == 3, 'A C++ shelf reaches Dart as the bookcase it is');
   check(journal.shine(DartTorch()) == 34, 'C++ calls a Dart torch through its own and its inherited operation');

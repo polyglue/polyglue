@@ -2,18 +2,20 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (10 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (244 tasks, 30 days) |
+| TODO (9 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (246 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
-| **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
-| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
-| **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 |
-| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
-| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-571 · Accept the assembly name of the C# target](#kb-571)**<br>🟢 low · `feature` · 2/10 |
-| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-569 · Generate defaults for dates, timestamps and durations](#kb-569)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
+| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
+| **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
+| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 | — | — | — | — | **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 |
+| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-571 · Accept the assembly name of the C# target](#kb-571)**<br>🟢 low · `feature` · 2/10 |
+| — | — | — | — | — | **[KB-569 · Generate defaults for dates, timestamps and durations](#kb-569)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-568 · Generate field defaults of type bytes](#kb-568)**<br>🟡 medium · `feature` · 4/10 |
 | — | — | — | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
 | — | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
@@ -7151,11 +7153,13 @@ Section 15.17 calls reading the SDK and the target properties of the consumer pl
 ### KB-585
 
 - **Title:** Compare the public signatures of every language
-- **Status:** todo
+- **Status:** done
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 7
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** The inventory holds the surface of Objective-C, Kotlin, Dart, Python and C#. Each workflow step passes on the fixture and fails after two parameters of one method are swapped.
 
 #### Description
 
@@ -7163,7 +7167,7 @@ Section 17.3 compares C, C++, Swift, JVM and JavaScript artifacts. Objective-C, 
 
 #### Acceptance criteria
 
-- [ ] The inventory holds the surface of the five languages, and a changed signature fails its workflow.
+- [x] The inventory holds the surface of the five languages, and a changed signature fails its workflow.
 
 #### Attachments
 
@@ -7213,6 +7217,30 @@ Section 18.3 calls this planned.
 
 - None
 
+### KB-588
+
+- **Title:** Name Dart enum cases in camelCase
+- **Status:** done
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 4
+- **Finished:** 2026-12-24
+- **Parent:** [KB-567](#kb-567)
+- **Progress:** Dart enum values and flags members are camelCase, and variant cases stay classes in PascalCase. Twenty Dart checks pass on native and in Chromium, and the signature inventory records no difference.
+
+#### Description
+
+Section 7.2 gives Dart enum values and constants camelCase names. The generator writes `Terrain.Land` instead of `Terrain.land`.
+
+#### Acceptance criteria
+
+- [x] Dart enum cases and flags members are camelCase, and a name Dart reserves stops generation with the way to rename it.
+- [x] The signature inventory records no difference, and every Dart example and guide uses the new names.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -7235,7 +7263,7 @@ Section 18.3 calls this planned.
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-588. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-589. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

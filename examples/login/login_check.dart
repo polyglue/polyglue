@@ -63,8 +63,8 @@ Future<void> main() async {
       final invalid = await rejected;
       final offline = await login.login(email, 'unavailable');
       check(accepted.isSuccess && accepted.value.userId == userId, 'The HTTP response changed at the boundary');
-      check(!invalid.isSuccess && invalid.error == LoginError.InvalidCredentials, 'HTTP 401 should indicate invalid credentials');
-      check(!offline.isSuccess && offline.error == LoginError.Unavailable, 'HTTP 503 should indicate API unavailability');
+      check(!invalid.isSuccess && invalid.error == LoginError.invalidCredentials, 'HTTP 401 should indicate invalid credentials');
+      check(!offline.isSuccess && offline.error == LoginError.unavailable, 'HTTP 503 should indicate API unavailability');
 
       await server.close(force: true);
       try {

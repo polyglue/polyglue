@@ -21,7 +21,7 @@ void check(bool condition, String what) {
   }
 }
 
-Entry entry() => Entry('rent', BigInt.from(1200), Kind.Withdrawal, Uint8List.fromList([0, 255, 128]), ['home', 'monthly'], memo: '\u00e9 paid');
+Entry entry() => Entry('rent', BigInt.from(1200), Kind.withdrawal, Uint8List.fromList([0, 255, 128]), ['home', 'monthly'], memo: '\u00e9 paid');
 
 final scenarios = <(String, void Function(Vault))>[
   (
@@ -38,7 +38,7 @@ final scenarios = <(String, void Function(Vault))>[
   (
     'sum a list of records',
     (vault) {
-      final sums = vault.totals([entry(), entry(), Entry('food', BigInt.from(300), Kind.Withdrawal, Uint8List(0), [])]);
+      final sums = vault.totals([entry(), entry(), Entry('food', BigInt.from(300), Kind.withdrawal, Uint8List(0), [])]);
       check(sums.length == 2 && sums['rent'] == BigInt.from(2400) && sums['food'] == BigInt.from(300), 'the totals');
     },
   ),
@@ -56,7 +56,7 @@ final scenarios = <(String, void Function(Vault))>[
       final allowed = vault.withdraw(BigInt.from(40));
       check(allowed.isSuccess && allowed.value == BigInt.from(60), 'the allowed withdrawal');
       final refused = vault.withdraw(BigInt.from(400));
-      check(!refused.isSuccess && refused.error == Refusal.Overdrawn, 'the refused withdrawal');
+      check(!refused.isSuccess && refused.error == Refusal.overdrawn, 'the refused withdrawal');
     },
   ),
   ('call back the caller', (vault) => check(vault.review((audited) => 'audited ${audited.label} ${audited.tags.length}') == 'audited coffee 2', 'the audit line')),

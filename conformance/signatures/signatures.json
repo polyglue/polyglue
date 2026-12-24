@@ -386,20 +386,5 @@
       ]
     }
   },
-  "deviations": [
-    {
-      "target": "dart",
-      "group": "Terrain",
-      "expected": "land",
-      "actual": "Land",
-      "card": "KB-588"
-    },
-    {
-      "target": "dart",
-      "group": "Terrain",
-      "expected": "water",
-      "actual": "Water",
-      "card": "KB-588"
-    }
-  ]
+  "deviations": []
 }

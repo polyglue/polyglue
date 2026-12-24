@@ -12,6 +12,8 @@ PARENTS = {"records": "types", "interfaces": "types", "enums": "types", "flags":
 CPP_DEFAULTS = {"types": NamingRule("PascalCase", "", ""), "methods": NamingRule("camelCase", "", ""), "fields": NamingRule("camelCase", "", ""), "parameters": NamingRule("camelCase", "", ""), "enum_values": NamingRule("PascalCase", "", ""), "constants": NamingRule("SCREAMING_SNAKE_CASE", "", "")}
 # Swift spells enum cases and constants in camelCase (section 7.2).
 SWIFT_DEFAULTS = CPP_DEFAULTS | {"enum_values": NamingRule("camelCase", "", ""), "constants": NamingRule("camelCase", "", "")}
+# Dart spells enum values and flags members in camelCase (section 7.2).
+DART_DEFAULTS = CPP_DEFAULTS | {"enum_values": NamingRule("camelCase", "", "")}
 # Python follows PEP 8: snake_case methods, fields and parameters, and SCREAMING_SNAKE_CASE enum members and constants (section 7.2).
 PYTHON_DEFAULTS = CPP_DEFAULTS | {"methods": NamingRule("snake_case", "", ""), "fields": NamingRule("snake_case", "", ""), "parameters": NamingRule("snake_case", "", ""), "enum_values": NamingRule("SCREAMING_SNAKE_CASE", "", "")}
 # Java and Kotlin spell enum constants in SCREAMING_SNAKE_CASE (section 7.2).

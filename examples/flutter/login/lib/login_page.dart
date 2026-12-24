@@ -39,8 +39,8 @@ final class _LoginPageState extends State<LoginPage> {
       message = result.isSuccess
           ? 'Signed in as ${result.value.userId}'
           : switch (result.error) {
-              LoginError.InvalidCredentials => 'Invalid credentials',
-              LoginError.Unavailable => 'Service unavailable',
+              LoginError.invalidCredentials => 'Invalid credentials',
+              LoginError.unavailable => 'Service unavailable',
             };
     } on PolyGlueError {
       _finish('Sign-in request failed');

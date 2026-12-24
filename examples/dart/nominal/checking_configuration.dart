@@ -5,11 +5,11 @@ final class CheckingConfiguration implements Configuration {
   Envelope configure(Envelope input) => input;
 
   @override
-  Sharing invalidFlags() => Sharing.Read;
+  Sharing invalidFlags() => Sharing.read;
 
   @override
-  Availability invalidResult() => Availability.Current;
+  Availability invalidResult() => Availability.current;
 
   @override
-  Availability select(Availability availability, Sharing sharing) => sharing == Sharing.None ? Availability.Current : availability;
+  Availability select(Availability availability, Sharing sharing) => sharing == Sharing.none ? Availability.current : availability;
 }

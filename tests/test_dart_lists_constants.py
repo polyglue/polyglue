@@ -49,9 +49,9 @@ def test_dart_constants_are_compile_time_values_or_frozen_finals(tmp_path):
     assert "const double negativeZero = -0.0;\n" in constants
     assert "const double ratio = 0.1;\n" in constants
     assert 'const String name = "Ol\\u00e1 \\"PolyGlue\\" ??=";\n' in constants
-    assert "const Level defaultLevel = Level.High;\n" in constants
-    assert "const Sharing writeSharing = Sharing.Write;\n" in constants
-    assert "const List<Level> levels = [Level.Low, Level.High];\n" in constants
+    assert "const Level defaultLevel = Level.high;\n" in constants
+    assert "const Sharing writeSharing = Sharing.write;\n" in constants
+    assert "const List<Level> levels = [Level.low, Level.high];\n" in constants
     assert "const List<int> nothing = [];\n" in constants
     assert "final Float64List weights = Float64List.fromList([0.5, -0.0, 1e+308]).asUnmodifiableView();\n" in constants
 

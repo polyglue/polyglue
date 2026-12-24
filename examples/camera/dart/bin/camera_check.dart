@@ -6,10 +6,10 @@ import 'package:camera/camera.dart';
 Future<void> main() async {
   try {
     final processor = ImageProcessor.create();
-    verifyFixture(processor, FrameLayout(4, 3, 12, PixelFormat.Rgb8));
-    verifyFixture(processor, FrameLayout(5, 3, 17, PixelFormat.Rgb8));
-    verifyFixture(processor, FrameLayout(2, 2, 12, PixelFormat.Rgba8));
-    verifyFixture(processor, FrameLayout(3, 3, 13, PixelFormat.Bgra8));
+    verifyFixture(processor, FrameLayout(4, 3, 12, PixelFormat.rgb8));
+    verifyFixture(processor, FrameLayout(5, 3, 17, PixelFormat.rgb8));
+    verifyFixture(processor, FrameLayout(2, 2, 12, PixelFormat.rgba8));
+    verifyFixture(processor, FrameLayout(3, 3, 13, PixelFormat.bgra8));
     verifyInvalid(processor);
     verifyRelease(processor);
     processor.release();
@@ -43,7 +43,7 @@ void verifyFixture(ImageProcessor processor, FrameLayout layout) {
 
 // A frame that does not fit its layout is rejected before C++ writes a single byte.
 void verifyInvalid(ImageProcessor processor) {
-  final layouts = [FrameLayout(2, 2, 5, PixelFormat.Rgb8), FrameLayout(2, 2, 8, PixelFormat.Rgba8), FrameLayout(0, 1, 3, PixelFormat.Rgb8)];
+  final layouts = [FrameLayout(2, 2, 5, PixelFormat.rgb8), FrameLayout(2, 2, 8, PixelFormat.rgba8), FrameLayout(0, 1, 3, PixelFormat.rgb8)];
 
   for (final layout in layouts) {
     final owner = PolyGlueData.allocate(12);
@@ -54,7 +54,7 @@ void verifyInvalid(ImageProcessor processor) {
 
 // Storage accepts a write only while one reference owns it, and release() ends the sharing of a slice at once.
 void verifyRelease(ImageProcessor processor) {
-  final layout = FrameLayout(4, 3, 12, PixelFormat.Rgb8);
+  final layout = FrameLayout(4, 3, 12, PixelFormat.rgb8);
   final owner = PolyGlueData.copyOf(fixture(layout));
   final slice = owner.slice(0, 4);
   check(status(() => processor.processInPlace(layout, owner)) == PolyGlueStatus.invalidState, 'a live slice shares the storage');
@@ -96,7 +96,7 @@ bool same(Uint8List actual, Uint8List expected) {
 }
 
 Uint8List fixture(FrameLayout layout) {
-  final channels = layout.format == PixelFormat.Rgb8 ? 3 : 4;
+  final channels = layout.format == PixelFormat.rgb8 ? 3 : 4;
   final size = layout.stride * (layout.height - 1) + layout.width * channels;
   return Uint8List.fromList(List<int>.generate(size, (index) => (index * 37 + 11) & 0xff));
 }
@@ -104,8 +104,8 @@ Uint8List fixture(FrameLayout layout) {
 // An independent reference of the conversion: (77 * red + 150 * green + 29 * blue + 128) >> 8, with alpha and row padding unchanged.
 Uint8List reference(FrameLayout layout, Uint8List pixels) {
   final output = Uint8List.fromList(pixels);
-  final channels = layout.format == PixelFormat.Rgb8 ? 3 : 4;
-  final bgra = layout.format == PixelFormat.Bgra8;
+  final channels = layout.format == PixelFormat.rgb8 ? 3 : 4;
+  final bgra = layout.format == PixelFormat.bgra8;
 
   for (var row = 0; row < layout.height; row += 1) {
     for (var column = 0; column < layout.width; column += 1) {

@@ -22,7 +22,7 @@ Future<void> main() async {
     final program = plans.plan([opening, closing]);
     check(program == festival.List([opening, closing], BigInt.from(15)), 'The program differs');
 
-    final site = festival.Map([festival.Type.Open, festival.Type.Covered], {'Lake': opening});
+    final site = festival.Map([festival.Type.open, festival.Type.covered], {'Lake': opening});
     check(plans.opener(site, 'Lake') == opening && plans.opener(site, 'Hill') == null, 'The opening sets differ');
 
     check(plans.next(festival.FuturePlanned(closing)).value == closing, 'The planned set differs');

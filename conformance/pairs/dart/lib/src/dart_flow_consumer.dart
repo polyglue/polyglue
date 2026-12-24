@@ -30,7 +30,7 @@ final class DartFlowConsumer {
   Future<void> _verifyCategories() async {
     final rules = DartModelPartner();
     const names = ['a', 'b'];
-    final page = BuyerPage([Buyer('a', Level.Low)], 41);
+    final page = BuyerPage([Buyer('a', Level.low)], 41);
     final outcome = Result<String, Level>.success('fine');
     final values = await partner.answerCount(5) == 6 && DartModelEquality.same(await partner.answerNames(names), rules.nextNames(names)) && await partner.answerPage(page) == rules.nextPage(page);
     final wrapped = await partner.answerNote(null) == 'found' && await partner.answerNote('found') == null && await partner.answerOutcome(outcome) == rules.nextOutcome(outcome);

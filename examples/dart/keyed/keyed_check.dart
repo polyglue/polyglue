@@ -34,8 +34,8 @@ final class DartCounter implements Counter {
 
   @override
   Set<Color> keep(Set<Color> colors) {
-    check(throws<UnsupportedError>(() => colors.add(Color.Red)), 'A received set cannot change');
-    return colors.where((color) => color != Color.Blue).toSet();
+    check(throws<UnsupportedError>(() => colors.add(Color.red)), 'A received set cannot change');
+    return colors.where((color) => color != Color.blue).toSet();
   }
 }
 
@@ -58,7 +58,7 @@ Future<void> main() async {
     final evens = {BigInt.two, BigInt.parse('-9223372036854775808')};
     final none = <BigInt>{};
     final grouped = {'even': evens, 'none': none};
-    final shelf = Shelf({'apple', 'pear', ''}, {'apple': 2, 'pear': -1}, {BigInt.zero, BigInt.parse('18446744073709551615')}, {Color.Green, Color.Red}, {7: first, -7: second}, grouped, [first, second]);
+    final shelf = Shelf({'apple', 'pear', ''}, {'apple': 2, 'pear': -1}, {BigInt.zero, BigInt.parse('18446744073709551615')}, {Color.green, Color.red}, {7: first, -7: second}, grouped, [first, second]);
     final echoed = pantry.echo(shelf);
     check(echoed == shelf, 'A record with sets, maps, nested sets and samples round-trips exactly');
     check(echoed.samples[7]!.values[2] == 2147483647 && echoed.samples[-7]!.weights[0] == 1e300, 'Arrays after an odd-length string keep their values');
@@ -74,8 +74,8 @@ Future<void> main() async {
 
     final counts = pantry.countWith(DartCounter(), ['x', 'y', 'x', 'x']);
     check(counts.length == 2 && counts['x'] == 3 && counts['y'] == 1, 'C++ calls a Dart counter that returns a map');
-    final kept = pantry.keepWith(DartCounter(), {Color.Red, Color.Blue, Color.Green});
-    check(kept.length == 2 && kept.contains(Color.Red) && kept.contains(Color.Green), 'C++ passes a set to a Dart implementation and receives its set');
+    final kept = pantry.keepWith(DartCounter(), {Color.red, Color.blue, Color.green});
+    check(kept.length == 2 && kept.contains(Color.red) && kept.contains(Color.green), 'C++ passes a set to a Dart implementation and receives its set');
 
     check(pantry.findById(42) == 'id 42' && pantry.findByName('four') == 4, 'Each overload has its own Dart name');
   } finally {

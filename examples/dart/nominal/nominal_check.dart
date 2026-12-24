@@ -29,20 +29,20 @@ Future<void> main() async {
   final nativeRejectWords = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_reject_words');
 
   try {
-    final sharing = Sharing.Read | Sharing.Remote;
-    check(sharing.bits == 2147483649 && sharing == Sharing.All && sharing.hashCode == Sharing.All.hashCode, 'Flags preserve bit 31 and structural equality');
-    check((sharing & Sharing.Remote) == Sharing.Remote && (sharing ^ Sharing.Read) == Sharing.Remote && ~Sharing.Read == Sharing.Remote, 'Flags operators keep the known bits');
-    check(Sharing.fromBits(0) == Sharing.None && Availability.fromRawValue(-2147483648) == Availability.Default, 'Raw values preserve empty flags and the signed minimum');
+    final sharing = Sharing.read | Sharing.remote;
+    check(sharing.bits == 2147483649 && sharing == Sharing.all && sharing.hashCode == Sharing.all.hashCode, 'Flags preserve bit 31 and structural equality');
+    check((sharing & Sharing.remote) == Sharing.remote && (sharing ^ Sharing.read) == Sharing.remote && ~Sharing.read == Sharing.remote, 'Flags operators keep the known bits');
+    check(Sharing.fromBits(0) == Sharing.none && Availability.fromRawValue(-2147483648) == Availability.standard, 'Raw values preserve empty flags and the signed minimum');
     rejects(PolyGlueStatus.invalidArgument, () => Sharing.fromBits(2));
     rejects(PolyGlueStatus.invalidArgument, () => Sharing.fromBits(0x100000001));
     rejects(PolyGlueStatus.invalidArgument, () => Availability.fromRawValue(42));
 
     ConfigurationFixture.setService();
     final configuration = ServiceRegistry.get<Configuration>();
-    final input = Envelope(Settings(Availability.Default, sharing));
+    final input = Envelope(Settings(Availability.standard, sharing));
     final returned = configuration.configure(input);
     check(returned == input && returned.hashCode == input.hashCode, 'Nested enums and flags survive a native round trip');
-    check(configuration.select(Availability.Default, Sharing.None) == Availability.Current, 'Empty flags survive a direct call');
+    check(configuration.select(Availability.standard, Sharing.none) == Availability.current, 'Empty flags survive a direct call');
     rejects(PolyGlueStatus.invalidDescriptor, configuration.invalidResult);
     check(nativeRejectWords(PolyGlue.attachment) == 0, 'FFI rejects oversized nominal words before narrowing');
 

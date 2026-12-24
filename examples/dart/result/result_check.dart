@@ -32,7 +32,7 @@ Future<void> main() async {
     final invalid = login.validate('');
 
     check(accepted.isSuccess && accepted.value.userId == email, 'Typed session changed');
-    check(rejected == Result<Session, LoginError>.failure(LoginError.InvalidCredentials), 'Business failure changed');
+    check(rejected == Result<Session, LoginError>.failure(LoginError.invalidCredentials), 'Business failure changed');
     check(loggedOut == const VoidResult<String>.success(), 'Payload-free success changed');
     check(valid.isSuccess && valid.value == 42 && !invalid.isSuccess && invalid.error == 42, 'Result must preserve the tag for identical payload types');
 
