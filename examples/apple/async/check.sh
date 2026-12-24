@@ -29,7 +29,7 @@ run_fixture() {
     set --
     if [ -n "$device" ]; then
         arch=$(uname -m)
-        deployment=18.0
+        deployment=15.0
         set -- -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator "-DCMAKE_OSX_ARCHITECTURES=$arch" "-DCMAKE_OSX_DEPLOYMENT_TARGET=$deployment"
     fi
     cmake -S "$example" -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release "$@"

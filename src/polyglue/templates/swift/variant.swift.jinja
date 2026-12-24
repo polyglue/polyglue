@@ -1,13 +1,13 @@
 {% set name = record.type.cpp_name %}
 {% set native = record.type.c_name %}
-{{ notes.doc(native) }}{{ notes.deprecated(native) }}public enum {{ name }}: Swift.Sendable {
+{{ notes.doc(native) }}{{ notes.available(record.type) }}{{ notes.deprecated(native) }}public enum {{ name }}: Swift.Sendable {
 {% for case in record.fields %}
 {{ notes.doc(native ~ "." ~ case.c_name, "    ") }}    case {{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}({{ case.type | swift_type }}){% endif +%}
 {% endfor %}
 }
 {% if not record.type.holds_capability %}
 
-extension {{ name }}: Swift.Hashable, PolyGlue.PolyGlueStructural {
+{{ notes.available(record.type) }}extension {{ name }}: Swift.Hashable, PolyGlue.PolyGlueStructural {
     public static func == (left: {{ name }}, right: {{ name }}) -> Swift.Bool {
         switch (left, right) {
 {% for case in record.fields %}
@@ -44,7 +44,7 @@ extension {{ name }}: Swift.Hashable, PolyGlue.PolyGlueStructural {
 {% endif %}
 
 {% if record.type.owned_name %}
-package func polyglueWithNative<PolyGlueOutput>(_ value: {{ name }}, _ body: ({{ native }}) throws -> PolyGlueOutput) {{ "throws" if record.type.captures_list or record.type.captures_providers or record.type.c_name in adapted_types else "rethrows" }} -> PolyGlueOutput {
+{{ notes.available(record.type) }}package func polyglueWithNative<PolyGlueOutput>(_ value: {{ name }}, _ body: ({{ native }}) throws -> PolyGlueOutput) {{ "throws" if record.type.captures_list or record.type.captures_providers or record.type.c_name in adapted_types else "rethrows" }} -> PolyGlueOutput {
     var native = {{ native }}()
 
     switch value {
@@ -68,7 +68,7 @@ package func polyglueWithNative<PolyGlueOutput>(_ value: {{ name }}, _ body: ({{
 {% endif %}
 }
 {% else %}
-package func polyglueToNative(_ value: {{ name }}){% if record.type.c_name in adapted_types %} throws{% endif %} -> {{ native }} {
+{{ notes.available(record.type) }}package func polyglueToNative(_ value: {{ name }}){% if record.type.c_name in adapted_types %} throws{% endif %} -> {{ native }} {
     var native = {{ native }}()
 
     switch value {
@@ -86,7 +86,7 @@ package func polyglueToNative(_ value: {{ name }}){% if record.type.c_name in ad
 {% endif %}
 
 {% for source in ([native, record.type.owned_name] if record.type.owned_name else [native]) %}
-package func polyglueFromNative(_ value: {{ source }}) throws -> {{ name }} {
+{{ notes.available(record.type) }}package func polyglueFromNative(_ value: {{ source }}) throws -> {{ name }} {
 {% if source == record.type.owned_name %}
     guard value.initialized == 1 else {
         throw PolyGlueRuntimeError(.invalidDescriptor)

@@ -40,7 +40,7 @@ def test_async_operations_take_completion_blocks_that_swift_imports_as_async(tmp
     assert "- (void)resetWithCompletion:(NS_SWIFT_SENDABLE void (^)(NSError * _Nullable error))completion NS_SWIFT_NAME(reset(completion:)) NS_SWIFT_ASYNC_NAME(reset());" in tasks
     assert "void (^)(NSString * _Nullable_result result, NSError * _Nullable error)" in tasks
     assert "void (^)(DemoHandle * _Nullable result, NSError * _Nullable error)" in tasks
-    assert "using CompletionDemoTasksCount = void (^)(int32_t result, NSError * _Nullable error);" in tasks_source
+    assert "typedef void (^CompletionDemoTasksCount)(int32_t result, NSError * _Nullable error);" in tasks_source
     assert "demo_tasks_count_start_completion_tracked(context, owner, polyglue::ObjcConversion<demo_job>::fromObjc(arg1, capture), deliverDemoTasksCount, user, operation);" in tasks_source
     assert "value = polyglue::ObjcInterface<demo_handle_table>::adopt(*result);" in tasks_source
     assert "const std::unique_ptr<demo_optional_string_owned, decltype(&demo_optional_string_owned_clear)> owned(result, demo_optional_string_owned_clear);" in tasks_source

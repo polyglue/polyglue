@@ -220,8 +220,8 @@ jobs:
           arch=$(uname -m)
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
           export SDKROOT="$sdk"
-          target="$arch-apple-ios18.0-simulator"
-          cmake -S examples/apple/objc -B "$work/ios-native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_OPTIONAL_SAMPLE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
+          target="$arch-apple-ios15.0-simulator"
+          cmake -S examples/apple/objc -B "$work/ios-native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_OPTIONAL_SAMPLE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/ios-native" --parallel
           swiftc -sdk "$sdk" -target "$target" -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$work/objc/objc" -I examples/apple/objc/optional -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/optional/ImportedOptionalCheck.swift "$work/ios-native/libobjc-bindings.a" "$work/ios-native/libcpp-fixture.a" "$work/ios-native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported-ios"
           device=$(xcrun simctl list devices available -j | jq -er 'first(.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.isAvailable and (.name | startswith("iPhone"))) | .udid)')
@@ -231,7 +231,7 @@ jobs:
           xcrun simctl spawn "$device" "$work/ios-native/objc-check.app/objc-check"
           xcrun simctl spawn "$device" "$work/imported-ios"
           tasks="$PWD/build/objc-tasks"
-          cmake -S examples/apple/objc -B "$tasks/ios-native" -DPOLYGLUE_OBJC_BUNDLE="$tasks/objc" -DPOLYGLUE_CPP_BUNDLE="$tasks/cpp" -DPOLYGLUE_TASKS_SAMPLE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
+          cmake -S examples/apple/objc -B "$tasks/ios-native" -DPOLYGLUE_OBJC_BUNDLE="$tasks/objc" -DPOLYGLUE_CPP_BUNDLE="$tasks/cpp" -DPOLYGLUE_TASKS_SAMPLE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release
           cmake --build "$tasks/ios-native" --parallel
           swiftc -sdk "$sdk" -target "$target" -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$tasks/ios-cache" -I "$tasks/objc/objc" -Xcc "-I$tasks/objc/support/objc/include" -Xcc "-I$tasks/objc/support/c/include" examples/apple/objc/tasks/ImportedTasksCheck.swift "$tasks/ios-native/libobjc-bindings.a" "$tasks/ios-native/libcpp-fixture.a" "$tasks/ios-native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$tasks/imported-ios"
           xcrun simctl spawn "$device" "$tasks/ios-native/objc-check.app/objc-check"
@@ -240,7 +240,7 @@ jobs:
       - name: Language selection
         run: |
           sh examples/native-integration/selection/check.sh build/selection -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
-          sh examples/native-integration/selection/check.sh build/selection-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0
+          sh examples/native-integration/selection/check.sh build/selection-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
       - name: Custom templates
         run: |
           work="$PWD/build/objc-templates"
@@ -251,6 +251,8 @@ jobs:
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
 
+      - name: Oldest systems
+        run: sh examples/apple/oldest-systems.sh objc "$PWD/build/oldest-objc"
       - name: Apple availability
         run: |
           work="$PWD/build/objc-availability"

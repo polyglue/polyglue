@@ -44,7 +44,7 @@ import PackageDescription
 
 let package = Package(
     name: "App",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v12)],
     dependencies: [
         .package(path: "generated/swift"),
     ],
@@ -64,7 +64,7 @@ let package = Package(
 import Demo
 ```
 
-Your app imports only the generated module. It names `ServiceRegistry`, `PolyGlueRuntimeError` and the other public support types through it. Generated packages need macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2 or Mac Catalyst 18. Build your C++ core with a matching deployment target. Do not run `swift build` inside the generated folder, because the files it writes there would stop the next generation.
+Your app imports only the generated module. It names `ServiceRegistry`, `PolyGlueRuntimeError` and the other public support types through it. Generated packages run on macOS 12, iOS 15, tvOS 15, watchOS 8, visionOS 1 and Mac Catalyst 15 or later. The conversion between `PolyGlueDuration` and `Swift.Duration` needs macOS 13, iOS 16, tvOS 16, watchOS 9 or Mac Catalyst 16. Build your C++ core with a matching deployment target. Do not run `swift build` inside the generated folder, because the files it writes there would stop the next generation.
 
 ### 🛠️ Without SwiftPM
 
@@ -1479,7 +1479,7 @@ interface Camera +swift {
 }
 ```
 
-The generated Swift carries `@available(iOS 99.0, macOS 99.0, *)`. A declaration is never more widely available than what it uses: a record needs the types of its fields, an interface needs its base, and an operation needs its interface and the types of its arguments and result. A platform it omits takes the needed version, and a lower version fails. When another language calls a Swift implementation of an operation that needs a newer system than the one running, the call fails with `.unavailablePlatform` before your Swift code runs. [examples/apple/availability](../../examples/apple/availability) proves this with a C++ caller.
+The generated Swift carries `@available(iOS 99.0, macOS 99.0, visionOS 1.0, *)`. The platforms you omit are not restricted, except that Mac Catalyst follows iOS. A declaration is never more widely available than what it uses: a record needs the types of its fields, an interface needs its base, and an operation needs its interface and the types of its arguments and result. A platform it omits takes the needed version, and a lower version fails. When another language calls a Swift implementation of an operation that needs a newer system than the one running, the call fails with `.unavailablePlatform` before your Swift code runs. [examples/apple/availability](../../examples/apple/availability) proves this with a C++ caller.
 
 ## 🧱 Buffers
 

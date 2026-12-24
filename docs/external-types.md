@@ -882,7 +882,7 @@ import PackageDescription
 let bundle = "generated"
 let package = Package(
     name: "GeoCheck",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v12)],
     targets: [
         .target(name: "PolyGlueRuntime", path: "\(bundle)/support", sources: ["core/src"], publicHeadersPath: "c/include", cxxSettings: [.headerSearchPath("cpp/include")]),
         .systemLibrary(name: "GeoNativeABI", path: "\(bundle)/native-abi"),

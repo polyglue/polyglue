@@ -1,10 +1,17 @@
 {# An operation a derived interface inherits gets its own thunk, which reaches the derived implementation through the derived storage. #}
-package func polyglue_swift_{{ thunk_owner ~ "_" if thunk_owner is defined else "" }}{{ op.function }}(_ cookie: Swift.UnsafeMutableRawPointer?, _ completion: polyglue_token, _ execution: polyglue_token{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}) -> polyglue_status {
+{{ notes.available(interface.c_name) }}package func polyglue_swift_{{ thunk_owner ~ "_" if thunk_owner is defined else "" }}{{ op.function }}(_ cookie: Swift.UnsafeMutableRawPointer?, _ completion: polyglue_token, _ execution: polyglue_token{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}) -> polyglue_status {
     guard let cookie else {
         return POLYGLUE_INVALID_ARGUMENT
     }
 
     let provider = polyglue_swift_{{ interface.c_name }}_Storage.fromCookie(cookie)
+{% set condition = notes.guard(interface.c_name, (ancestor if thunk_owner is defined else interface).c_name ~ "." ~ op.c_name) %}
+{% if condition %}
+
+    guard #available({{ condition }}) else {
+        return POLYGLUE_UNAVAILABLE_PLATFORM
+    }
+{% endif %}
 {% set inputs = namespace(values=[], throwing=false) %}
 {% for arg in op.arguments %}
 {% set value = from_c(arg.type, "arg" ~ loop.index, retained=arg.type.interface or arg.type.data_ref or arg.type.weak_target) %}

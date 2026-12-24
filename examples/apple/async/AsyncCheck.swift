@@ -85,14 +85,13 @@ enum AsyncCheck {
     }
 
     private static func waitForEcho() async throws {
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(5)
+        let deadline = Date.now.addingTimeInterval(5)
 
         while try !OperationsFixture.echoPending() {
-            guard clock.now < deadline else {
+            guard Date.now < deadline else {
                 throw PolyGlueRuntimeError(.notReady)
             }
-            try await clock.sleep(for: .milliseconds(1))
+            try await Task.sleep(nanoseconds: 1_000_000)
         }
     }
 

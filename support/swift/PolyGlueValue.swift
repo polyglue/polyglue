@@ -29,7 +29,10 @@ extension PolyGlueSupport {
         package static func text(_ view: polyglue_bytes_view) throws -> Swift.String {
             let bytes = try checkedBuffer(view)
 
-            guard let value = Swift.String(validating: bytes, as: Swift.UTF8.self) else {
+            // Decoding replaces invalid UTF-8, so text that reads back as other bytes was invalid. The initializer that validates needs macOS 15 and iOS 18.
+            let value = Swift.String(decoding: bytes, as: Swift.UTF8.self)
+
+            guard value.utf8.elementsEqual(bytes) else {
                 throw PolyGlueRuntimeError(.invalidDescriptor)
             }
 

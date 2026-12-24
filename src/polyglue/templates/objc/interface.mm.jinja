@@ -85,13 +85,13 @@ namespace polyglue {
 
 // Each inherited operation gets an entry over the same object, so the embedded base tables reach this implementation too.
 template <>
-struct ObjcTable<{{ interface.c_name }}_table> {
+struct {{ notes.attribute(interface.c_name) }}ObjcTable<{{ interface.c_name }}_table> {
 {% for operation in inherited + (interface.operations | list) %}
 {% set key = note_key(operation) | string %}
 {% if operation.async_prefix %}
-{{ async_entry(operation, profile, "id<" ~ name ~ ">", interface.identity ~ "." ~ operation.logical_name, notes.guard(key), notes.attribute(key)) }}
+{{ async_entry(operation, profile, "id<" ~ name ~ ">", interface.identity ~ "." ~ operation.logical_name, notes.guard(interface.c_name, key), notes.attribute(interface.c_name, key)) }}
 {% else %}
-{{ sync_entry(operation, profile, "id<" ~ name ~ ">", send(operation, profile), interface.identity ~ "." ~ operation.logical_name, notes.guard(key), notes.attribute(key)) }}
+{{ sync_entry(operation, profile, "id<" ~ name ~ ">", send(operation, profile), interface.identity ~ "." ~ operation.logical_name, notes.guard(interface.c_name, key), notes.attribute(interface.c_name, key)) }}
 {% endif %}
 
 {% endfor %}
@@ -114,12 +114,12 @@ namespace polyglue {
 
 // Starts each async operation and delivers its result or failure to the caller's copied completion block on a global queue.
 template <>
-struct ObjcAsync<{{ async_table }}> {
+struct {{ notes.attribute(interface.c_name) }}ObjcAsync<{{ async_table }}> {
 {% for operation in async_operations %}
 {% set result = operation.result %}
 {% set has_result = result.c_name != "void" %}
 {% set result_type = (result.owned_name or result.c_name) | cpp_abi %}
-    using {{ profile.completion_type(operation) }} = {{ profile.completion_block(operation) }};
+    typedef {{ profile.completion_block(operation, profile.completion_type(operation)) }}{{ (" " ~ notes.attribute(note_key(operation) | string)).rstrip() }};
 
     {{ notes.attribute(note_key(operation) | string) }}static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, ::polyglue::abi::Status status{% if has_result %}, {{ result_type }} *result{% endif %}, const ::polyglue::abi::ErrorDetails *details) {
         @autoreleasepool {

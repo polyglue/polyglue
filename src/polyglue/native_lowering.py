@@ -6,7 +6,7 @@ from graphlib import CycleError, TopologicalSorter
 
 from polyglue.annotation_catalog import ANNOTATIONS
 from polyglue.annotation_validation import annotation_string
-from polyglue.apple_availability import apple_availability, narrowed_availability
+from polyglue.apple_availability import narrowed_availability
 from polyglue.callable_signature import CallableSignature
 from polyglue.constant_body import ConstantBody
 from polyglue.contract_graph import ContractGraph
@@ -97,17 +97,18 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     graph = ContractGraph()
     prefixes = {name: module_prefix(name, c_prefixes[name], source_span) for name in (*dependencies, module)}
     declared = NativeSymbols()
+    availability = DeclaredAvailability()
 
     owned: dict[str, NativeAlias] = {}
     enums: dict[tuple[str, ...], NativeEnum] = {}
     templates: dict[tuple[str, ...], str] = {}
 
     for name in dependencies:
-        dependency = lower_module(analysis, source_span, target, name, prefixes, types, graph, module_policy(naming, name), declared, dart_web, templates)
+        dependency = lower_module(analysis, source_span, target, name, prefixes, types, graph, module_policy(naming, name), declared, dart_web, templates, availability)
         owned.update((alias.type.c_name, alias) for alias in dependency.aliases)
         enums.update((definition.type.identity, definition) for definition in dependency.enums)
 
-    plan = lower_module(analysis, source_span, target, module, prefixes, types, graph, module_policy(naming, module), declared, dart_web, templates)
+    plan = lower_module(analysis, source_span, target, module, prefixes, types, graph, module_policy(naming, module), declared, dart_web, templates, availability)
     imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
 
     # A base interface of another module is imported, because the derived interface extends its class and reaches its table.
@@ -135,7 +136,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         aliases = tuple(owned[native_type.c_name] for native_type in used.values() if native_type.c_name in owned)
         imports.append(NativeImport(name, prefixes[name], tuple(native_type for _, native_type in sorted(used.items())), aliases, tuple(enums[identity] for identity in sorted(used) if identity in enums)))
 
-    return replace(plan, imports=tuple(imports))
+    return replace(plan, imports=tuple(imports), availability=availability.versions)
 
 
 def module_prefix(module: tuple[str, ...], c_prefix: str | None, source_span: SourceSpan) -> str:
@@ -154,7 +155,9 @@ def module_c_parts(module: tuple[str, ...], source_span: SourceSpan) -> tuple[st
     return tuple(lower_names(part, source_span, type_name=True, c_prefixed=True)[0] for part in module)
 
 
-def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefixes: NamesByIdentity, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols, dart_web: bool, templates: dict[tuple[str, ...], str]) -> NativePlan:
+def lower_module(
+    analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefixes: NamesByIdentity, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols, dart_web: bool, templates: dict[tuple[str, ...], str], availability: DeclaredAvailability
+) -> NativePlan:
     prefix = prefixes[module]
     namespace = "::".join(module_c_parts(module, source_span))
     naming = NativeNaming(policy, target)
@@ -435,7 +438,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         tuple(sorted(declarations.items())),
         final_aliases,
         frozenset(types[identity].c_name for identity in recursive),
-        collect_notes(analysis, entries, types, records, enums, lowered_interfaces, lowered_constants),
+        collect_notes(analysis, entries, types, records, enums, lowered_interfaces, lowered_constants, availability),
         prefix,
         tuple((declaration.name, types[identity].instance, declaration.public) for identity, declaration, _ in specializations),
         external_adapters(analysis, module, "cpp"),
@@ -455,13 +458,13 @@ def collect_notes(
     enums: Iterable[NativeEnum],
     interfaces: Iterable[tuple[tuple[str, ...], Declaration, NativeInterface]],
     constants: Iterable[tuple[tuple[str, ...], NativeField]],
+    availability: DeclaredAvailability,
 ) -> dict[str, NativeNote]:
     notes: dict[str, NativeNote] = {}
-    availability = DeclaredAvailability()
 
+    # An instance of a generic record has no declaration of its own, and it needs what its fields need.
     for identity, record in records.items():
-        if identity in entries:
-            availability.declare(record.type.c_name, entries[identity][0].metadata, [field.type for field in record.fields])
+        availability.declare(record.type.c_name, entries[identity][0].metadata if identity in entries else None, [field.type for field in record.fields])
 
     for definition in enums:
         availability.declare(definition.type.c_name, entries[definition.type.identity][0].metadata, [])
@@ -471,22 +474,24 @@ def collect_notes(
     names = {identity: interface.c_name for identity, _, interface in interfaces}
 
     for _, declaration, interface in interfaces:
-        bases = [names[interface.base]] if interface.base in names else []
-        availability.declare(interface.c_name, declaration.metadata, [], bases)
+        # A callback names the types of its signature in its own type.
+        signature = [item for operation in interface.operations for item in (*(argument.type for argument in operation.arguments), operation.result)] if interface.callback else []
+        availability.declare(interface.c_name, declaration.metadata, signature, [names[interface.base]] if interface.base in names else [])
 
-    def add(key: str, metadata: SyntaxMetadata, effective: dict[str, str] | None = None, conditional: bool = False) -> None:
+    def add(key: str, metadata: SyntaxMetadata) -> None:
         deprecated = annotation_value(metadata, ("deprecated",))
-        effective = apple_availability(metadata) if effective is None else effective
 
-        if metadata.documentation or deprecated is not None or effective:
-            notes[key] = NativeNote(metadata.documentation, deprecated, tuple(sorted(effective.items())), conditional)
+        if metadata.documentation or deprecated is not None:
+            notes[key] = NativeNote(metadata.documentation, deprecated)
 
     for identity, record in records.items():
+        availability.resolve(record.type.c_name)
+
         if identity not in entries:
             continue
 
         declaration = entries[identity][0]
-        add(record.type.c_name, declaration.metadata, availability.resolve(record.type.c_name))
+        add(record.type.c_name, declaration.metadata)
         members = declaration.body.cases if isinstance(declaration.body, VariantBody) else declaration.body.fields if isinstance(declaration.body, RecordBody) else ()
 
         for field, member in zip(record.fields, members, strict=False):
@@ -495,18 +500,19 @@ def collect_notes(
     for definition in enums:
         declaration = entries[definition.type.identity][0]
         assert isinstance(declaration.body, EnumBody)
-        add(definition.type.c_name, declaration.metadata, availability.resolve(definition.type.c_name))
+        availability.resolve(definition.type.c_name)
+        add(definition.type.c_name, declaration.metadata)
 
         for native_member, member in zip(definition.members, declaration.body.members, strict=True):
             add(f"{definition.type.c_name}.{native_member.c_name}", member.metadata)
 
     for identity, declaration, interface in interfaces:
+        container = availability.resolve(interface.c_name)
+        add(interface.c_name, declaration.metadata)
+
         if interface.statics_of or not isinstance(declaration.body, InterfaceBody):
-            add(interface.c_name, declaration.metadata, availability.resolve(interface.c_name))
             continue
 
-        container = availability.resolve(interface.c_name)
-        add(interface.c_name, declaration.metadata, container)
         own = {operation.span for operation in analysis.operations[identity] if operation.declaring == identity}
         methods = [method for method in declaration.body.methods if method.metadata.span in own]
         operations = iter(interface.operations)
@@ -515,8 +521,9 @@ def collect_notes(
         for method in methods:
             operation = next(statics) if method.static else next(operations)
             signature = [argument.type for argument in operation.arguments] + [operation.result]
-            effective = narrowed_availability(availability.required(container, signature), method.metadata, "its interface and the types it uses")
-            add(f"{interface.c_name}.{operation.c_name}", method.metadata, effective, effective != container)
+            key = f"{interface.c_name}.{operation.c_name}"
+            availability.resolved[key] = narrowed_availability(availability.required(container, signature), method.metadata, "its interface and the types it uses")
+            add(key, method.metadata)
 
     for identity, constant in constants:
         add(constant.c_name, entries[identity][0].metadata)

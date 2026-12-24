@@ -1,0 +1,9 @@
+module:
+  name: scenes
+sources: [scenes.idl]
+targets:
+  swift:
+    module: Scenes
+  objc:
+    include_prefix: scenes
+  cpp: {}

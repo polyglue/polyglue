@@ -46,6 +46,8 @@ class NativePlan:
     retains_values: bool = False
     # The splitter of the target's public names, for the names a profile derives from them.
     words: NameWords = NAME_WORDS
+    # The Apple versions each declaration and operation needs, by C name, including those of the modules this one imports.
+    availability: Mapping[str, dict[str, str]] = field(default_factory=dict)
 
     # The headers of every host type the C++ signatures name, in a stable order.
     @property

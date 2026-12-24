@@ -1,5 +1,5 @@
 {% for constant in plan.constants %}
-{{ notes.doc(constant.c_name) }}{{ notes.deprecated(constant.c_name) }}public let {{ constant_names[constant.c_name] | swift_id }}: {{ constant.type | swift_type }} = {{ constant | swift_default(members) }}
+{{ notes.doc(constant.c_name) }}{{ notes.available(constant.type) }}{{ notes.deprecated(constant.c_name) }}public let {{ constant_names[constant.c_name] | swift_id }}: {{ constant.type | swift_type }} = {{ constant | swift_default(members) }}
 {% endfor %}
 {% if plan.constants %}
 

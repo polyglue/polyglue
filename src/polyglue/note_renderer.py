@@ -1,8 +1,11 @@
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
 
+from polyglue.apple_availability import widest_requirement
 from polyglue.comment_text import block_comment_lines, comment_lines
+from polyglue.declared_availability import DeclaredAvailability
 from polyglue.native_note import NativeNote
+from polyglue.native_type import NativeType
 from polyglue.string_literal import string_literal
 
 # Each target's documentation comment: `///` lines where the toolchain reads them, and a block comment for KDoc and JSDoc.
@@ -12,12 +15,18 @@ BLOCK_STYLES = frozenset({"java", "kotlin", "typescript"})
 SWIFT_PLATFORMS = {"ios": "iOS", "macos": "macOS", "tvos": "tvOS", "watchos": "watchOS", "visionos": "visionOS", "catalyst": "macCatalyst"}
 OBJC_PLATFORMS = {"ios": "ios", "macos": "macos", "tvos": "tvos", "watchos": "watchos", "visionos": "visionos", "catalyst": "macCatalyst"}
 
+# The platforms each compiler restricts like iOS when a declaration omits them, with their first versions.
+SWIFT_INFERRED = {"visionos": "1.0"}
+CLANG_INFERRED = {"tvos": "9.0", "visionos": "1.0", "watchos": "2.0"}
+
 
 # Renders the documentation and deprecation of a declaration in one target's syntax. A note is keyed by the C names of its declaration and member.
 @dataclass(frozen=True, slots=True)
 class NoteRenderer:
     notes: Mapping[str, NativeNote]
     style: str
+    # The Apple versions each declaration and operation needs, by C name.
+    versions: Mapping[str, dict[str, str]] = field(default_factory=dict)
 
     @property
     def deprecates(self) -> bool:
@@ -55,37 +64,39 @@ class NoteRenderer:
         body = "".join(f"{indent} * {line}".rstrip() + "\n" for line in lines)
         return f"{indent}/**\n{body}{indent} */\n"
 
+    # The versions a generated declaration needs for the types, interfaces and operations it names. A type stands for every declaration it reaches.
+    def needed(self, used: Iterable[NativeType | str]) -> dict[str, str]:
+        needed: dict[str, str] = {}
+
+        for name in (name for item in used for name in ([item] if isinstance(item, str) else DeclaredAvailability.referenced(item))):
+            needed = widest_requirement(needed, self.versions.get(name, {}))
+
+        return needed
+
     # Swift names the platforms in its own spelling, and Objective-C uses the API_AVAILABLE macro.
-    def available(self, key: str, indent: str = "") -> str:
-        note = self.notes.get(key)
+    def available(self, *used: NativeType | str, indent: str = "") -> str:
+        if self.style != "swift":
+            attribute = self.attribute(*used)
+            return f"{indent}{attribute.rstrip()}\n" if attribute else ""
 
-        if note is None or not note.availability:
-            return ""
-
-        if self.style == "swift":
-            platforms = ", ".join(f"{SWIFT_PLATFORMS[platform]} {version}" for platform, version in note.availability)
-            return f"{indent}@available({platforms}, *)\n"
-
-        return f"{indent}{self.attribute(key).rstrip()}\n"
+        needed = self.needed(used)
+        return f"{indent}@available({system_condition(stated_versions(needed, SWIFT_INFERRED))})\n" if needed else ""
 
     # The Objective-C availability macro with a trailing space, which goes after a method's selector and before a function's declaration.
-    def attribute(self, key: str) -> str:
-        note = self.notes.get(key)
+    def attribute(self, *used: NativeType | str) -> str:
+        needed = self.needed(used)
 
-        if note is None or not note.availability:
+        if not needed:
             return ""
 
-        platforms = ", ".join(f"{OBJC_PLATFORMS[platform]}({version})" for platform, version in note.availability)
+        stated = stated_versions(needed, CLANG_INFERRED)
+        platforms = ", ".join(f"{OBJC_PLATFORMS[platform]}({version})" for platform, version in sorted(stated.items()))
         return f"API_AVAILABLE({platforms}) "
 
-    # A member narrower than its interface checks the running system before it enters the implementation.
-    def guard(self, key: str) -> str:
-        note = self.notes.get(key)
-
-        if note is None or not note.conditional:
-            return ""
-
-        return ", ".join(f"{SWIFT_PLATFORMS[platform]} {version}" for platform, version in note.availability) + ", *"
+    # Code of a wider declaration checks the running system before it uses a narrower one.
+    def guard(self, container: str, *used: NativeType | str) -> str:
+        needed = self.needed((container, *used))
+        return "" if needed == self.needed((container,)) else system_condition(needed)
 
     def deprecated(self, key: str, indent: str = "") -> str:
         note = self.notes.get(key)
@@ -119,6 +130,16 @@ class NoteRenderer:
             return f"{indent}@polyglue_deprecation.deprecated({message})\n"
 
         return ""
+
+
+# An omitted platform is unrestricted, so a declaration that names iOS also names the platforms the compiler would restrict with it.
+def stated_versions(needed: Mapping[str, str], inferred: Mapping[str, str]) -> dict[str, str]:
+    return {**inferred, **needed} if "ios" in needed else dict(needed)
+
+
+# The platforms and versions of an availability check, which any other platform passes.
+def system_condition(needed: Mapping[str, str]) -> str:
+    return ", ".join(f"{SWIFT_PLATFORMS[platform]} {version}" for platform, version in sorted(needed.items())) + ", *"
 
 
 def xml_text(line: str) -> str:

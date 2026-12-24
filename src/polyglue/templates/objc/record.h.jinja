@@ -22,7 +22,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-{{ notes.doc(record.type.c_name) }}{{ notes.available(record.type.c_name) }}NS_SWIFT_NAME({{ profile.swift_type(record.type.cpp_name, record.type.identity[-1], "records") }})
+{{ notes.doc(record.type.c_name) }}{{ notes.available(record.type) }}NS_SWIFT_NAME({{ profile.swift_type(record.type.cpp_name, record.type.identity[-1], "records") }})
 __attribute__((objc_subclassing_restricted))
 @interface {{ profile.prefix }}{{ record.type.cpp_name }} : NSObject
 {% for field in record.fields %}

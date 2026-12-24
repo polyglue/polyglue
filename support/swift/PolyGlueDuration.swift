@@ -6,6 +6,7 @@ public struct PolyGlueDuration: Swift.Sendable, Swift.Hashable, Swift.Comparable
         self.nanoseconds = nanoseconds
     }
 
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, macCatalyst 16, *)
     public init(_ duration: Swift.Duration) throws {
         let (seconds, attoseconds) = duration.components
 
@@ -23,6 +24,7 @@ public struct PolyGlueDuration: Swift.Sendable, Swift.Hashable, Swift.Comparable
         self.nanoseconds = nanoseconds
     }
 
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, macCatalyst 16, *)
     public var duration: Swift.Duration {
         .nanoseconds(nanoseconds)
     }

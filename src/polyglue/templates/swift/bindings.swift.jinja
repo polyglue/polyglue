@@ -122,9 +122,10 @@
 {% macro adopt(interface, owner=none) %}
 
 // A received reference becomes the most derived interface its provider advertises, so a cast with as? reaches it.{% if owner %} The base comes from another module, so the derived interfaces of this module come first and then those the declaring module knows.{% endif +%}
-package func polyglueAdopt_{{ interface.c_name }}(_ provider: PolyGlueSupport.Provider) throws -> {{ interface.cpp_name if not interface.implementable_in("swift") else "any " ~ interface.cpp_name ~ " & Swift.Sendable" }} {
+{{ notes.available(interface.c_name) }}package func polyglueAdopt_{{ interface.c_name }}(_ provider: PolyGlueSupport.Provider) throws -> {{ interface.cpp_name if not interface.implementable_in("swift") else "any " ~ interface.cpp_name ~ " & Swift.Sendable" }} {
 {% for descendant in descendants.get(interface.c_name, []) %}
-    if try provider.supports({{ descendant.c_name }}_contract(), tableSize: Swift.UInt32(Swift.MemoryLayout<{{ descendant.c_name }}_table>.size)) {
+{% set condition = notes.guard(interface.c_name, descendant.c_name) %}
+    if {% if condition %}#available({{ condition }}), {% endif %}try provider.supports({{ descendant.c_name }}_contract(), tableSize: Swift.UInt32(Swift.MemoryLayout<{{ descendant.c_name }}_table>.size)) {
         return {{ construct(descendant) }}
     }
 
@@ -136,15 +137,15 @@ package func polyglueAdopt_{{ interface.c_name }}(_ provider: PolyGlueSupport.Pr
 {% set target = "any " ~ interface.cpp_name ~ " & Swift.Sendable" if interface.implementable_in("swift") else interface.cpp_name %}
 
 // Native code lends a weak ticket for the call, so a WeakRef that keeps it retains it, and adopts one it returns. An empty ticket names no implementation.
-package func polyglueWeak_{{ interface.c_name }}(retaining token: polyglue_token) throws -> PolyGlueWeakRef<{{ target }}> {
+{{ notes.available(interface.c_name) }}package func polyglueWeak_{{ interface.c_name }}(retaining token: polyglue_token) throws -> PolyGlueWeakRef<{{ target }}> {
     try PolyGlueWeakRef(handle: polyglue_provider_is_empty(token) != 0 ? nil : PolyGlueSupport.WeakHandle(retaining: token), open: polyglueAdopt_{{ interface.c_name }})
 }
 
-package func polyglueWeak_{{ interface.c_name }}(taking token: polyglue_token) -> PolyGlueWeakRef<{{ target }}> {
+{{ notes.available(interface.c_name) }}package func polyglueWeak_{{ interface.c_name }}(taking token: polyglue_token) -> PolyGlueWeakRef<{{ target }}> {
     PolyGlueWeakRef(handle: polyglue_provider_is_empty(token) != 0 ? nil : PolyGlueSupport.WeakHandle(taking: token), open: polyglueAdopt_{{ interface.c_name }})
 }
 
-extension PolyGlueWeakRef where PolyGlueTarget == {{ target }} {
+{{ notes.available(interface.c_name) }}extension PolyGlueWeakRef where PolyGlueTarget == {{ target }} {
     /// Weakens a reference that another language implements, such as one a call returned. A Swift implementation has no native owner, so weakening it throws `invalidArgument`.
     public init(_ strong: {{ target }}) throws {
         try self.init(weakening: strong, open: polyglueAdopt_{{ interface.c_name }})
@@ -155,7 +156,7 @@ extension PolyGlueWeakRef where PolyGlueTarget == {{ target }} {
 {% set root = interface.ancestors[-1] %}
 {% set view = "any " ~ interface.cpp_name ~ " & Swift.Sendable" if interface.implementable_in("swift") else interface.cpp_name %}
 
-extension ServiceRegistry {
+{{ notes.available(interface.c_name) }}extension ServiceRegistry {
     /// Views a reference as {{ interface.cpp_name }} when its provider implements it, as a C++ cast does. A reference a base module returns needs it, because that module cannot know an interface that a module importing it derives.
     public static func cast(_ value: {{ "any " ~ root.cpp_name if root.implementable_in("swift") else root.cpp_name }}, to type: {{ "(any " ~ interface.cpp_name ~ ").Type" if interface.implementable_in("swift") else interface.cpp_name ~ ".Type" }}) throws -> ({{ view }})? {
         if let derived = value as? {{ view }} {
@@ -174,16 +175,18 @@ extension ServiceRegistry {
 {% macro provided_call(op) -%}
 provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}{% if arg.type.buffer == "mutable" %}&polyglueBuffer{{ loop.index }}{% else %}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
 {%- endmacro %}
-{% macro sync_thunk(interface, op, name) %}
-package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: {{ op.function }}_submit?, _ resultCookie: Swift.UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: Swift.UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}, _ details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?) -> polyglue_status {
+{# The owner declares the operation, which a derived interface inherits. #}
+{% macro sync_thunk(interface, owner, op, name) %}
+{{ notes.available(interface.c_name) }}package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: {{ op.function }}_submit?, _ resultCookie: Swift.UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: Swift.UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}, _ details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?) -> polyglue_status {
     guard let cookie{% if op.result.owned_name %}, let submit, let resultCookie{% elif op.result.c_name != "void" %}, let result{% endif %} else {
         return POLYGLUE_INVALID_ARGUMENT
     }
 
     let provider = polyglue_swift_{{ interface.c_name }}_Storage.fromCookie(cookie)
-{% if notes.guard(interface.c_name ~ "." ~ op.c_name) %}
+{% set condition = notes.guard(interface.c_name, owner.c_name ~ "." ~ op.c_name) %}
+{% if condition %}
 
-    guard #available({{ notes.guard(interface.c_name ~ "." ~ op.c_name) }}) else {
+    guard #available({{ condition }}) else {
         return POLYGLUE_UNAVAILABLE_PLATFORM
     }
 {% endif %}
@@ -278,18 +281,18 @@ public typealias PolyGlueWeakRef<PolyGlueTarget> = PolyGlue.PolyGlueWeakRef<Poly
 {% set representation = external_representations[identity] %}
 // Converts the app's {{ mapping.type }} through {{ mapping.adapter.type }}, which the descriptor of {{ identity | join(".") }} names.
 {% if representation.owned_name %}
-package func polyglueRepresentation_{{ identity | join("_") }}(_ value: {{ mapping.type }}) throws -> {{ representation | swift_type }} {
+{{ notes.available(representation) }}package func polyglueRepresentation_{{ identity | join("_") }}(_ value: {{ mapping.type }}) throws -> {{ representation | swift_type }} {
     try PolyGlueSupport.ExternalConversion.run { try {{ mapping.adapter.type }}.{{ mapping.adapter.to_representation }}(value) }
 }
 {% else %}
-package func polyglueToNativeExternal_{{ identity | join("_") }}(_ value: {{ mapping.type }}) throws -> {{ c_type(representation) }} {
+{{ notes.available(representation) }}package func polyglueToNativeExternal_{{ identity | join("_") }}(_ value: {{ mapping.type }}) throws -> {{ c_type(representation) }} {
     let representation: {{ representation | swift_type }} = try PolyGlueSupport.ExternalConversion.run { try {{ mapping.adapter.type }}.{{ mapping.adapter.to_representation }}(value) }
     return {{ to_c(representation, "representation") }}
 }
 {% endif %}
 {% for native in [c_type(representation), representation.owned_name] if native %}
 
-package func polyglueFromNativeExternal_{{ identity | join("_") }}(_ value: {{ native }}) throws -> {{ mapping.type }} {
+{{ notes.available(representation) }}package func polyglueFromNativeExternal_{{ identity | join("_") }}(_ value: {{ native }}) throws -> {{ mapping.type }} {
     let representation: {{ representation | swift_type }} = {{ from_c(representation, "value") }}
     return try PolyGlueSupport.ExternalConversion.run { try {{ mapping.adapter.type }}.{{ mapping.adapter.from_representation }}(representation) }
 }
@@ -300,7 +303,7 @@ package func polyglueFromNativeExternal_{{ identity | join("_") }}(_ value: {{ n
 {% if record.type.variant %}
 {% include "swift/variant.swift.jinja" %}
 {% else %}
-{{ notes.doc(record.type.c_name) }}{{ notes.available(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}public struct {{ record.type | swift_type }}: Swift.Sendable {
+{{ notes.doc(record.type.c_name) }}{{ notes.available(record.type) }}{{ notes.deprecated(record.type.c_name) }}public struct {{ record.type | swift_type }}: Swift.Sendable {
 {% for field in record.fields %}
 {{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public let {{ field.cpp_name | swift_id }}: {{ field.type | swift_type }}
 {% endfor %}
@@ -314,7 +317,7 @@ package func polyglueFromNativeExternal_{{ identity | join("_") }}(_ value: {{ n
 }
 {% if not record.type.holds_capability %}
 
-extension {{ record.type | swift_type }}: Swift.Hashable, PolyGlue.PolyGlueStructural {
+{{ notes.available(record.type) }}extension {{ record.type | swift_type }}: Swift.Hashable, PolyGlue.PolyGlueStructural {
     public static func == (left: {{ record.type | swift_type }}, right: {{ record.type | swift_type }}) -> Swift.Bool {
         {% for field in record.fields %}left.{{ field.cpp_name | swift_id }}.polyglueSame(as: right.{{ field.cpp_name | swift_id }}){% if not loop.last %} && {% endif %}{% endfor %}
 
@@ -329,20 +332,20 @@ extension {{ record.type | swift_type }}: Swift.Hashable, PolyGlue.PolyGlueStruc
 {% endif %}
 
 {% if record.type.owned_name %}
-package func polyglueWithNative<PolyGlueOutput>(_ value: {{ record.type | swift_type }}, _ body: ({{ record.type.c_name }}) throws -> PolyGlueOutput) {{ "throws" if record.type.captures_list or record.type.captures_providers or record.type.c_name in adapted_types else "rethrows" }} -> PolyGlueOutput {
+{{ notes.available(record.type) }}package func polyglueWithNative<PolyGlueOutput>(_ value: {{ record.type | swift_type }}, _ body: ({{ record.type.c_name }}) throws -> PolyGlueOutput) {{ "throws" if record.type.captures_list or record.type.captures_providers or record.type.c_name in adapted_types else "rethrows" }} -> PolyGlueOutput {
 {{ "    " }}{% call with_views(record.fields, "value.", 4, members=true, throwing_body=true) %}try body({{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name | swift_call_label }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id), loop.index, nested=true) }}{% if not loop.last %}, {% endif %}{% endfor %})){% endcall +%}
 }
 
-package func polyglueFromNative(_ value: {{ record.type.owned_name }}) throws -> {{ record.type | swift_type }} {
+{{ notes.available(record.type) }}package func polyglueFromNative(_ value: {{ record.type.owned_name }}) throws -> {{ record.type | swift_type }} {
     {{ record.type | swift_type }}({% for field in record.fields %}{{ field.cpp_name | swift_call_label }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id), retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 {% else %}
-package func polyglueToNative(_ value: {{ record.type | swift_type }}){% if record.type.c_name in adapted_types %} throws{% endif %} -> {{ record.type.c_name }} {
+{{ notes.available(record.type) }}package func polyglueToNative(_ value: {{ record.type | swift_type }}){% if record.type.c_name in adapted_types %} throws{% endif %} -> {{ record.type.c_name }} {
     {{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name | swift_call_label }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 {% endif %}
 
-package func polyglueFromNative(_ value: {{ record.type.c_name }}){% if record.type.c_name in throwing_types %} throws{% endif %} -> {{ record.type | swift_type }} {
+{{ notes.available(record.type) }}package func polyglueFromNative(_ value: {{ record.type.c_name }}){% if record.type.c_name in throwing_types %} throws{% endif %} -> {{ record.type | swift_type }} {
     {{ record.type | swift_type }}({% for field in record.fields %}{{ field.cpp_name | swift_call_label }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id), retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
@@ -350,7 +353,7 @@ package func polyglueFromNative(_ value: {{ record.type.c_name }}){% if record.t
 {% endfor %}
 {% for alias in plan.aliases %}
 /// The specialized name of {{ alias.type | swift_type }}.
-public typealias {{ alias.cpp_name }} = {{ alias.type | swift_type }}
+{{ notes.available(alias.type) }}public typealias {{ alias.cpp_name }} = {{ alias.type | swift_type }}
 
 {% endfor %}
 {% for optional in plan.optionals %}
@@ -361,7 +364,7 @@ public typealias {{ alias.cpp_name }} = {{ alias.type | swift_type }}
 {% for stream in plan.streams %}
 {% set element = stream.stream_element %}
 // Reads one event of the stream, copying an item before its native event is cleared.
-package func polyglueTake_{{ stream.stream }}(_ subscription: polyglue_token) throws -> PolyGlueSupport.StreamEvent<{{ element | swift_type }}> {
+{{ notes.available(stream) }}package func polyglueTake_{{ stream.stream }}(_ subscription: polyglue_token) throws -> PolyGlueSupport.StreamEvent<{{ element | swift_type }}> {
     var event = {{ stream.stream }}_event()
     defer { {{ stream.stream }}_event_clear(&event) }
     let status = {{ stream.stream }}_take(subscription, &event)
@@ -387,7 +390,7 @@ package func polyglueTake_{{ stream.stream }}(_ subscription: polyglue_token) th
     return .end(PolyGlueRuntimeError(code: event.status).status, details)
 }
 
-package func polyglueOffer_{{ stream.stream }}(_ producer: polyglue_token, _ value: {{ element | swift_type }}) throws -> polyglue_status {
+{{ notes.available(stream) }}package func polyglueOffer_{{ stream.stream }}(_ producer: polyglue_token, _ value: {{ element | swift_type }}) throws -> polyglue_status {
 {% if element.owned_name and not element.data_ref and not element.weak_target %}
     {{ "try " if element.captures_list or element.captures_providers else "" }}{{ with_view(element, "value") }} { native in
         {{ stream.stream }}_offer(producer, native)
@@ -405,7 +408,7 @@ package func polyglueOffer_{{ stream.stream }}(_ producer: polyglue_token, _ val
 {{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}/// Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances.
 public enum {{ interface.cpp_name }} {
 {% for op in interface.statics %}
-{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, indent="    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}
 {{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
 {% endif %}
 {% if not loop.last %}
@@ -428,7 +431,7 @@ open class {{ interface.cpp_name }}: {% if subclass %}{{ parent.cpp_name }}, @un
 {% endif %}
 {% for op in interface.statics %}
 
-{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, indent="    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}
 {{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
 {% endif %}
 {% endfor %}
@@ -436,18 +439,18 @@ open class {{ interface.cpp_name }}: {% if subclass %}{{ parent.cpp_name }}, @un
 
 {% if op.async_contract %}
 {% set proxy = false %}
-{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{% include "swift/async-consumer.swift.jinja" %}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, indent="    ") }}{% include "swift/async-consumer.swift.jinja" %}
 {% else %}
-{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, indent="    ") }}{{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
 {% endif %}
 {% endfor %}
 {% for ancestor, op in swift_inherited(interface) %}
 
 {% if op.async_contract %}
 {% set proxy = false %}
-{% include "swift/async-consumer.swift.jinja" %}
+{{ notes.available(interface.c_name, ancestor.c_name ~ "." ~ op.c_name, indent="    ") }}{% include "swift/async-consumer.swift.jinja" %}
 {% else %}
-{{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
+{{ notes.available(interface.c_name, ancestor.c_name ~ "." ~ op.c_name, indent="    ") }}{{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
 {% endif %}
 {% endfor %}
 }
@@ -460,17 +463,17 @@ open class {{ interface.cpp_name }}: {% if subclass %}{{ parent.cpp_name }}, @un
 {%- endif %}
 
 // Lending has the same throwing signature for every interface, so the generated calls treat call-only and implementable interfaces alike.
-package func polyglueLend(_ value: {{ interface.cpp_name }}) throws -> PolyGlueSupport.Provider {
+{{ notes.available(interface.c_name) }}package func polyglueLend(_ value: {{ interface.cpp_name }}) throws -> PolyGlueSupport.Provider {
     value.polyglueProvider
 }
 
 // Lends a reference nested in a record or optional until the body returns.
-package func polyglueWithLent<PolyGlueOutput>(_ value: {{ interface.cpp_name }}, _ body: (polyglue_token) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
+{{ notes.available(interface.c_name) }}package func polyglueWithLent<PolyGlueOutput>(_ value: {{ interface.cpp_name }}, _ body: (polyglue_token) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
     let lent = try polyglueLend(value)
     return try withExtendedLifetime(lent) { try body(lent.borrow()) }
 }
 
-extension ServiceRegistry {
+{{ notes.available(interface.c_name) }}extension ServiceRegistry {
     /// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
     public static func get(_ type: {{ interface.cpp_name }}.Type) throws -> {{ interface.cpp_name }} {
         {{ interface.cpp_name }}(provider: PolyGlueSupport.Provider(taking: try lookUp({{ interface.c_name }}_service_key())))
@@ -498,15 +501,15 @@ extension ServiceRegistry {
 {# A derived protocol refines Sendable, so a conditional cast to it keeps the Sendable implementation a binding needs. #}
 {{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public protocol {{ interface.cpp_name }}: {{ interface.ancestors[0].cpp_name if interface.ancestors else "Swift.AnyObject" }}{% if interface.has_async or interface.ancestors %}, Swift.Sendable{% endif %}{% if interface.ancestors %}, PolyGlueInherited{% endif %} {
 {% for op in interface.operations %}
-{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }}: {{ arg.type | swift_type(op.async_contract is not none) }}{% if not loop.last %}, {% endif %}{% endfor %}) {% if op.async_contract %}async {% endif %}throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type(sendable=op.async_contract is not none) }}{% endif +%}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, indent="    ") }}    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }}: {{ arg.type | swift_type(op.async_contract is not none) }}{% if not loop.last %}, {% endif %}{% endfor %}) {% if op.async_contract %}async {% endif %}throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type(sendable=op.async_contract is not none) }}{% endif +%}
 {% endfor %}
 }
 
 {% if interface.statics %}
 /// The static operations of {{ interface.cpp_name }}, implemented in {{ interface.implementations | reject("eq", "swift") | join(", ") }}. A Swift protocol cannot host type-level calls, so they live here.
-public enum {{ interface.cpp_name }}Statics {
+{{ notes.available(interface.c_name) }}public enum {{ interface.cpp_name }}Statics {
 {% for op in interface.statics %}
-{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}{% endif %}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, indent="    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}{% endif %}
 {% if not loop.last %}
 
 {% endif %}
@@ -514,14 +517,14 @@ public enum {{ interface.cpp_name }}Statics {
 }
 
 {% endif %}
-package typealias polyglue_swift_{{ interface.c_name }}_Storage = PolyGlueSupport.ProviderStorage<any {{ interface.cpp_name }} & Swift.Sendable, {{ interface.c_name }}_table>
+{{ notes.available(interface.c_name) }}package typealias polyglue_swift_{{ interface.c_name }}_Storage = PolyGlueSupport.ProviderStorage<any {{ interface.cpp_name }} & Swift.Sendable, {{ interface.c_name }}_table>
 
 {% for op in interface.operations %}
 {% if op.async_contract %}
 {% include "swift/async-provider.swift.jinja" %}
 
 {% else %}
-{{ sync_thunk(interface, op, "polyglue_swift_" ~ op.function) }}
+{{ sync_thunk(interface, interface, op, "polyglue_swift_" ~ op.function) }}
 {% endif %}
 {% endfor %}
 {% for ancestor, op in swift_inherited(interface) %}
@@ -531,10 +534,10 @@ package typealias polyglue_swift_{{ interface.c_name }}_Storage = PolyGlueSuppor
 {% endwith %}
 
 {% else %}
-{{ sync_thunk(interface, op, "polyglue_swift_" ~ interface.c_name ~ "_" ~ op.function) }}
+{{ sync_thunk(interface, ancestor, op, "polyglue_swift_" ~ interface.c_name ~ "_" ~ op.function) }}
 {% endif %}
 {% endfor %}
-package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }}, PolyGlueSupport.ProviderBacked, Swift.Sendable {
+{{ notes.available(interface.c_name) }}package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }}, PolyGlueSupport.ProviderBacked, Swift.Sendable {
     package let polyglueProvider: PolyGlueSupport.Provider
 
     package init(provider: PolyGlueSupport.Provider) {
@@ -544,18 +547,18 @@ package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 {% for op in interface.operations %}
 {% if op.async_contract %}
 {% set proxy = true %}
-{% include "swift/async-consumer.swift.jinja" %}
+{{ notes.available(interface.c_name ~ "." ~ op.c_name, indent="    ") }}{% include "swift/async-consumer.swift.jinja" %}
 {% else %}
-{{ call_method(op, "borrow", "package func " ~ (op.cpp_name | swift_id)) }}
+{{ notes.available(interface.c_name ~ "." ~ op.c_name, indent="    ") }}{{ call_method(op, "borrow", "package func " ~ (op.cpp_name | swift_id)) }}
 {% endif %}
 
 {% endfor %}
 {% for ancestor, op in swift_inherited(interface) %}
 {% if op.async_contract %}
 {% set proxy = true %}
-{% include "swift/async-consumer.swift.jinja" %}
+{{ notes.available(interface.c_name, ancestor.c_name ~ "." ~ op.c_name, indent="    ") }}{% include "swift/async-consumer.swift.jinja" %}
 {% else %}
-{{ call_method(op, "borrow", "package func " ~ (op.cpp_name | swift_id)) }}
+{{ notes.available(interface.c_name, ancestor.c_name ~ "." ~ op.c_name, indent="    ") }}{{ call_method(op, "borrow", "package func " ~ (op.cpp_name | swift_id)) }}
 {% endif %}
 
 {% endfor %}
@@ -568,7 +571,7 @@ package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 {{ cast(interface) }}
 {%- endif %}
 
-package func polyglueBind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: polyglue_token) throws -> PolyGlueSupport.Provider {
+{{ notes.available(interface.c_name) }}package func polyglueBind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: polyglue_token) throws -> PolyGlueSupport.Provider {
     let table = {{ swift_table(interface, [interface] + interface.ancestors | list) }}
     let storage = polyglue_swift_{{ interface.c_name }}_Storage(provider: provider, table: table)
     let cookie = Swift.Unmanaged.passRetained(storage as Swift.AnyObject)
@@ -585,7 +588,7 @@ package func polyglueBind(_ provider: any {{ interface.cpp_name }} & Swift.Senda
 
 {% if interface.ancestors %}
 
-extension {{ interface.cpp_name }} {
+{{ notes.available(interface.c_name) }}extension {{ interface.cpp_name }} {
     /// Binds this implementation as {{ interface.cpp_name }} when it crosses as a base interface. Generated code calls it, and a more derived protocol replaces it.
     public func polyglueProvide(to binding: PolyGlueBinding) throws {
         binding.provider = try polyglueBind(self, in: binding.context)
@@ -594,7 +597,7 @@ extension {{ interface.cpp_name }} {
 {% endif %}
 
 // A proxy lends its own reference, and a Swift implementation gets a provider that lives until the call returns. An implementation of a derived interface, of this module or one that imports it, is bound as the most derived interface it implements, so its derived views reach the other language.
-package func polyglueLend(_ value: any {{ interface.cpp_name }} & Swift.Sendable) throws -> PolyGlueSupport.Provider {
+{{ notes.available(interface.c_name) }}package func polyglueLend(_ value: any {{ interface.cpp_name }} & Swift.Sendable) throws -> PolyGlueSupport.Provider {
     if let backed = value as? any PolyGlueSupport.ProviderBacked {
         return backed.polyglueProvider
     }
@@ -626,12 +629,12 @@ package func polyglueLend(_ value: any {{ interface.cpp_name }} & Swift.Sendable
 }
 
 // Lends a reference nested in a record or optional until the body returns.
-package func polyglueWithLent<PolyGlueOutput>(_ value: any {{ interface.cpp_name }} & Swift.Sendable, _ body: (polyglue_token) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
+{{ notes.available(interface.c_name) }}package func polyglueWithLent<PolyGlueOutput>(_ value: any {{ interface.cpp_name }} & Swift.Sendable, _ body: (polyglue_token) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
     let lent = try polyglueLend(value)
     return try withExtendedLifetime(lent) { try body(lent.borrow()) }
 }
 
-extension ServiceRegistry {
+{{ notes.available(interface.c_name) }}extension ServiceRegistry {
     /// Sets the implementation every layer reaches through this interface, replacing the previous one.
     public static func set(_ type: (any {{ interface.cpp_name }}).Type, _ implementation: any {{ interface.cpp_name }} & Swift.Sendable) throws {
         let owner = try polyglueLend(implementation)

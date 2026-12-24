@@ -1,0 +1,67 @@
+@platform.apple(ios: "18.0", macos: "15.0")
+enum Quality { Draft = 0, Final = 1 }
+
+@platform.apple(ios: "18.0", macos: "15.0")
+flags Layers { None = 0, Sky = 1, Ground = 2 }
+
+const DefaultQuality: Quality = Quality.Final;
+
+record Frame {
+    quality: Quality;
+    layers: Layers;
+    title: string;
+}
+
+record Pair<T> {
+    first: T;
+    second: T;
+}
+
+specialize Pair<Frame> as FramePair;
+
+variant Scene {
+    Still: Frame;
+    Movie: list<Frame>;
+    Empty;
+}
+
+record Album {
+    cover: optional<Frame>;
+    frames: list<Frame>;
+    scenes: map<string, Scene>;
+    qualities: set<Quality>;
+}
+
+callback Shown(frame: Frame): bool;
+
+interface Canvas +cpp {
+    static create(): Canvas;
+    size(): int32;
+    @platform.apple(ios: "16.0", macos: "13.0")
+    rotate(degrees: int32): void;
+    draw(frame: Frame): Frame;
+    each(shown: Shown): int32;
+}
+
+@platform.apple(ios: "18.0", macos: "15.0")
+interface LayeredCanvas : Canvas +cpp {
+    layers(): Layers;
+}
+
+interface Painter +cpp +swift +objc {
+    name(): string;
+    @platform.apple(ios: "16.0", macos: "13.0")
+    sign(name: string): string;
+    paint(scene: Scene): optional<Frame>;
+    collect(album: Album): Album;
+    outcome(frame: Frame): Result<Frame, Quality>;
+    weak(painter: WeakRef<Painter>): WeakRef<Painter>;
+    async render(frame: Frame): Frame;
+    async watch(quality: Quality): Stream<Frame>;
+}
+
+@platform.apple(ios: "18.0", macos: "15.0")
+interface LayeredPainter : Painter +cpp +swift +objc {
+    all(): list<Layers>;
+    async best(): Scene;
+}

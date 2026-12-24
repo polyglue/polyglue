@@ -10,19 +10,19 @@ arch=$(uname -m)
 
 case "$platform" in
 ipados)
-    system=iOS sdk=iphonesimulator triple="$arch-apple-ios18.0-simulator" deployment=18.0 runtime=iOS device=iPad
+    system=iOS sdk=iphonesimulator triple="$arch-apple-ios15.0-simulator" deployment=15.0 runtime=iOS device=iPad
     ;;
 tvos)
-    system=tvOS sdk=appletvsimulator triple="$arch-apple-tvos18.0-simulator" deployment=18.0 runtime=tvOS device="Apple TV"
+    system=tvOS sdk=appletvsimulator triple="$arch-apple-tvos15.0-simulator" deployment=15.0 runtime=tvOS device="Apple TV"
     ;;
 watchos)
-    system=watchOS sdk=watchsimulator triple="$arch-apple-watchos11.0-simulator" deployment=11.0 runtime=watchOS device="Apple Watch"
+    system=watchOS sdk=watchsimulator triple="$arch-apple-watchos8.0-simulator" deployment=8.0 runtime=watchOS device="Apple Watch"
     ;;
 visionos)
-    system=visionOS sdk=xrsimulator triple="$arch-apple-xros2.0-simulator" deployment=2.0 runtime=xrOS device="Apple Vision"
+    system=visionOS sdk=xrsimulator triple="$arch-apple-xros1.0-simulator" deployment=1.0 runtime=xrOS device="Apple Vision"
     ;;
 catalyst)
-    system="" sdk=macosx triple="$arch-apple-ios18.0-macabi" deployment="" runtime="" device=""
+    system="" sdk=macosx triple="$arch-apple-ios15.0-macabi" deployment="" runtime="" device=""
     ;;
 *)
     echo "Unknown Apple platform: $platform" >&2

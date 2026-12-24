@@ -50,6 +50,7 @@ uv run --locked python tools/evidence-report.py --revision "$(git rev-parse HEAD
 | Workflow | What it runs |
 | --- | --- |
 | `fuzz.yml` | Fuzzes each ABI converter for the number of seconds you choose. |
+| `oldest-ios.yml` | Builds the C, C++, Objective-C and Swift checks for iOS 15.0 and runs them on an iOS 15.5 simulator, which it downloads from Apple. |
 | `http-live.yml` | Sends one request to a public HTTP service. Every other HTTP check uses a local server, so CI never depends on the network. |
 
 ## 🧩 Fixtures Every Language Runs
@@ -66,5 +67,6 @@ Some fixtures run in every language, so a difference between languages shows up 
 
 - No check needs a physical device. Apple and Android checks run on simulators and emulators.
 - A platform reported as build-only compiled but did not run. Its record says so.
-- The fuzz and live HTTP workflows run only when you start them.
+- The fuzz, live HTTP and oldest iOS workflows run only when you start them.
+- The oldest macOS, tvOS, watchOS, visionOS and Mac Catalyst versions are proven by compilation only. The compiler rejects every API that is newer than the target, but no hosted machine runs those systems.
 - Android XR does not run in CI. Its emulator needs a hardware GPU with Vulkan, and the hosted Linux runners have none. The Android checks of `kotlin.yml` and the Android pairs of `interop.yml` ran by hand on the Android XR emulator of a Mac with Apple silicon, so an update of PolyGlue is not checked there automatically.

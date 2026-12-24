@@ -81,7 +81,7 @@ NS_SWIFT_NAME({{ profile.swift_type(interface.cpp_name, interface.identity.split
 {% else %}
 /// The service slot of {{ interface.cpp_name }}. Any layer can set it, the last implementation set wins and every caller reaches it.
 {% endif %}
-NS_SWIFT_NAME({{ profile.swift_type(interface.cpp_name, interface.identity.split(".")[-1], "interfaces") }}Service)
+{{ notes.available(interface.c_name) }}NS_SWIFT_NAME({{ profile.swift_type(interface.cpp_name, interface.identity.split(".")[-1], "interfaces") }}Service)
 __attribute__((objc_subclassing_restricted))
 @interface {{ profile.prefix }}{{ interface.cpp_name }}Service : NSObject
 + (instancetype)new NS_UNAVAILABLE;

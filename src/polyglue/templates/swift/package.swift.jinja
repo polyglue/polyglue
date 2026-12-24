@@ -4,7 +4,7 @@ import PackageDescription
 // The PolyGlueRuntime target compiles the PolyGlue runtime and publishes the C ABI headers, as the polyglue Clang module, to every target that depends on it, so a consumer links only its own C++ implementation.
 let package = Package(
     name: "{{ swift_module }}",
-    platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .watchOS(.v11), .visionOS(.v2), .macCatalyst(.v18)],
+    platforms: [.macOS(.v12), .iOS(.v15), .tvOS(.v15), .watchOS(.v8), .visionOS(.v1), .macCatalyst(.v15)],
     products: [
         .library(name: "{{ swift_module }}", targets: ["{{ swift_module }}"]),
     ],

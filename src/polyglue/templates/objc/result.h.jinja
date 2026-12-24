@@ -21,7 +21,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The success or business failure of an operation. A runtime failure arrives as an NSError instead.
-NS_SWIFT_NAME({{ profile.result_name(result) }})
+{{ notes.available(result) }}NS_SWIFT_NAME({{ profile.result_name(result) }})
 __attribute__((objc_subclassing_restricted))
 @interface {{ name }} : NSObject
 @property (nonatomic, readonly) BOOL isSuccess;

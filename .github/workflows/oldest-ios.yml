@@ -1,0 +1,102 @@
+name: Oldest iOS
+
+# Runs the Swift, Objective-C, C and C++ checks on iOS 15.5. The runtime is a 5 GB download, so a contributor starts this workflow by hand.
+# The current Xcode builds the checks, and an older macOS runs them, because the newest macOS no longer starts this runtime.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - run: uv sync --locked
+      - name: Build and run on the current iOS
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -er 'first(.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.isAvailable and (.name | startswith("iPhone"))) | .udid)')
+          xcrun simctl boot "$device"
+          trap 'xcrun simctl shutdown "$device"' EXIT
+          xcrun simctl bootstatus "$device" -b
+          sh examples/apple/async/check.sh "$PWD/build/async" "$device"
+          bash examples/apple/platform-check.sh ipados "$PWD/build/ipados"
+      - name: Collect the checks
+        run: |
+          mkdir -p build/checks
+
+          for check in build/async/*/check; do
+              cp "$check" "build/checks/swift-$(basename "$(dirname "$check")")"
+          done
+
+          cp build/ipados/imported build/checks/objc-imported
+          cp build/ipados/native/calculator-c.app/calculator-c build/ipados/native/calculator-cpp.app/calculator-cpp build/ipados/objc-native/objc-check.app/objc-check build/checks/
+          tar -czf build/checks.tar.gz -C build checks
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checks-${{ github.sha }}
+          path: build/checks.tar.gz
+          if-no-files-found: error
+
+  run:
+    name: Run (iOS 15.5)
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      RUNTIME_URL: https://devimages-cdn.apple.com/downloads/xcode/simulators/com.apple.pkg.iPhoneSimulatorSDK15_5-15.5.1.1653527639.dmg
+      RUNTIME_SHA256: 71fd7d0159a4439ebef1abb2b1e0b26204b74af903dcc579a7b6e131065a1150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: checks-${{ github.sha }}
+          path: build
+      - name: Install the iOS 15.5 runtime
+        run: |
+          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/runtime.dmg" "$RUNTIME_URL"
+          echo "$RUNTIME_SHA256  $RUNNER_TEMP/runtime.dmg" | shasum -a 256 --check
+          hdiutil attach "$RUNNER_TEMP/runtime.dmg" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/runtime"
+          pkgutil --expand-full "$RUNNER_TEMP/runtime/"*.pkg "$RUNNER_TEMP/expanded"
+          hdiutil detach "$RUNNER_TEMP/runtime"
+          rm "$RUNNER_TEMP/runtime.dmg"
+          profiles="/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 15.5.simruntime"
+          contents=$(find "$RUNNER_TEMP/expanded" -type d -name Contents -path "*Payload/Contents" | head -1)
+          sudo mkdir -p "$profiles"
+          sudo mv "$contents" "$profiles/Contents"
+          sudo chown -R root:wheel "$profiles"
+          sudo killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+          xcrun simctl list runtimes | grep "iOS 15.5"
+      - name: Run the checks
+        run: |
+          tar -xzf build/checks.tar.gz -C build
+          runtime=$(xcrun simctl list runtimes -j | jq -er 'first(.runtimes[] | select(.version | startswith("15.5")) | .identifier)')
+          device=$(xcrun simctl create oldest com.apple.CoreSimulator.SimDeviceType.iPhone-13 "$runtime")
+          xcrun simctl boot "$device"
+          trap 'xcrun simctl shutdown "$device"' EXIT
+          xcrun simctl bootstatus "$device" -b
+
+          for check in build/checks/*; do
+              echo "Running $(basename "$check")"
+              xcrun simctl spawn "$device" "$PWD/$check"
+          done
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci-evidence.py --kind simulator --tool "xcode=xcodebuild -version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ github.sha }}
+          path: build/evidence
+          if-no-files-found: error

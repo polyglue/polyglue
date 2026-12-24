@@ -6,7 +6,7 @@
 {%- endmacro %}
 {% for value in arena_values %}
 {% if value.fields is defined and value.type.variant %}
-package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
+{{ notes.available(value.type) }}package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
     var native = {{ value.type.c_name }}()
 
     switch value {
@@ -23,12 +23,12 @@ package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: 
 }
 
 {% elif value.fields is defined %}
-package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
+{{ notes.available(value.type) }}package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
     {{ value.type.c_name }}({% for field in value.fields %}{{ field.c_name | swift_call_label }}: {{ to_arena(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
 {% elif value.result_arguments %}
-package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.c_name }} {
+{{ notes.available(value) }}package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.c_name }} {
     switch value {
 {% for label, type in (("success", value.result_arguments[0]), ("failure", value.result_arguments[1])) %}
 {% if type.c_name == "void" %}
@@ -43,7 +43,7 @@ package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyG
 }
 
 {% elif value.optional_payload %}
-package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.c_name }} {
+{{ notes.available(value) }}package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.c_name }} {
     guard let value else {
         return {{ value.c_name }}_none()
     }
@@ -54,7 +54,7 @@ package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyG
 {% elif value.set_key %}
 {% set keyed = value %}
 {% set key = keyed.set_key %}
-package func polyglueToNative(_ value: {{ keyed | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ keyed.c_name }} {
+{{ notes.available(keyed) }}package func polyglueToNative(_ value: {{ keyed | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ keyed.c_name }} {
 {% if keyed.map_value %}
     let items = try value.map { (entry) throws -> {{ keyed.c_name }}_entry in {{ keyed.c_name }}_entry(key: {{ to_arena(key, "entry.key.text" if key.value_kind else "entry.key") }}, value: {{ to_arena(keyed.map_value, "entry.value") }}) }
 {% else %}
@@ -65,7 +65,7 @@ package func polyglueToNative(_ value: {{ keyed | swift_type }}, in arena: PolyG
 
 {% else %}
 {% set element = value.record_element %}
-package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.c_name }} {
+{{ notes.available(value) }}package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.c_name }} {
     let items = try value.map { (item: {{ "@escaping " if element.callback else "" }}{{ element | swift_type }}) throws -> {{ element_c_type(element) }} in {{ to_arena(element, "item") }} }
     return {{ value.c_name }}(items: arena.buffer(items), count: Swift.UInt64(items.count))
 }
@@ -75,7 +75,7 @@ package func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyG
 {% for list in plan.record_lists %}
 {% set swift = list | swift_type %}
 {% set element = list.record_element %}
-package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift }}, _ body: ({{ list.c_name }}) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
+{{ notes.available(list) }}package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift }}, _ body: ({{ list.c_name }}) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
     let arena = PolyGlueSupport.Arena()
 
     return try withExtendedLifetime(arena) {
@@ -84,7 +84,7 @@ package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift }}, _ body: ({
 }
 
 {% for native in (list.c_name, list.owned_name) %}
-package func polyglueFromNative_{{ list.c_name }}(_ value: {{ native }}) throws -> {{ swift }} {
+{{ notes.available(list) }}package func polyglueFromNative_{{ list.c_name }}(_ value: {{ native }}) throws -> {{ swift }} {
     guard value.count <= Swift.UInt64(Swift.Int.max), value.count == 0 || value.items != nil else {
         throw PolyGlueRuntimeError(.invalidDescriptor)
     }
@@ -98,7 +98,7 @@ package func polyglueFromNative_{{ list.c_name }}(_ value: {{ native }}) throws 
 {% for keyed in plan.keyed %}
 {% set swift = keyed | swift_type %}
 {% set key = keyed.set_key %}
-package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift }}, _ body: ({{ keyed.c_name }}) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
+{{ notes.available(keyed) }}package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift }}, _ body: ({{ keyed.c_name }}) throws -> PolyGlueOutput) throws -> PolyGlueOutput {
     let arena = PolyGlueSupport.Arena()
 
     return try withExtendedLifetime(arena) {
@@ -109,7 +109,7 @@ package func polyglueWithNative<PolyGlueOutput>(_ value: {{ swift }}, _ body: ({
 {% for native in (keyed.c_name, keyed.owned_name) %}
 {% set item_key = "item.key" if keyed.map_value else "item" %}
 // The native side rejects duplicate keys, so a duplicate here means the descriptor changed after that check.
-package func polyglueFromNative_{{ keyed.c_name }}(_ value: {{ native }}) throws -> {{ swift }} {
+{{ notes.available(keyed) }}package func polyglueFromNative_{{ keyed.c_name }}(_ value: {{ native }}) throws -> {{ swift }} {
     guard value.count <= Swift.UInt64(Swift.Int.max), value.count == 0 || value.items != nil else {
         throw PolyGlueRuntimeError(.invalidDescriptor)
     }

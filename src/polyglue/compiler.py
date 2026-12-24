@@ -704,7 +704,7 @@ class Compiler:
         containers = {name: namespaces[module] for name, module in plan.inherited_containers.items()}
         context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external, "specialized": specialized, "foreign": foreign, "containers": containers}
         note_style = {"wasm": "typescript"}.get(target, target)
-        environment.globals.update(c_notes=NoteRenderer(plan.notes, "c"), notes=NoteRenderer(plan.notes, note_style))
+        environment.globals.update(c_notes=NoteRenderer(plan.notes, "c"), notes=NoteRenderer(plan.notes, note_style, plan.availability))
         environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.named_enums for member in definition.members})
         # An app can hold copies of these C headers from several bundles, so every target writes the same ones and their guards agree. Only the Swift importer reads the Swift one, which has a name of its own.
         headers = HeaderUnits(plan, self.config_span()) if target != "swift" else None

@@ -6,28 +6,41 @@ from polyglue.syntax_metadata import SyntaxMetadata
 # The Apple availability of each record, enum and interface, which also needs what it uses: a record the types of its fields and an interface its bases.
 class DeclaredAvailability:
     def __init__(self) -> None:
-        self.metadata: dict[str, SyntaxMetadata] = {}
+        self.metadata: dict[str, SyntaxMetadata | None] = {}
         self.dependencies: dict[str, list[str]] = {}
         self.resolved: dict[str, dict[str, str]] = {}
 
-    def declare(self, name: str, metadata: SyntaxMetadata, fields: list[NativeType], bases: list[str] | None = None) -> None:
+    def declare(self, name: str, metadata: SyntaxMetadata | None, fields: list[NativeType], bases: list[str] | None = None) -> None:
         self.metadata[name] = metadata
         self.dependencies[name] = [*(bases or []), *(used for field in fields for used in DeclaredAvailability.referenced(field))]
 
-    # A record that reaches itself through an optional or a list adds nothing on the way back, so a cycle ends at its own declaration.
-    def resolve(self, name: str, visiting: frozenset[str] = frozenset()) -> dict[str, str]:
+    # What each declaration and operation needs, for those that need more than any system.
+    @property
+    def versions(self) -> dict[str, dict[str, str]]:
+        return {name: needed for name, needed in self.resolved.items() if needed}
+
+    # A declaration needs the highest version of everything it reaches, so records that list each other all need the same.
+    def resolve(self, name: str) -> dict[str, str]:
         if name in self.resolved:
             return self.resolved[name]
 
-        if name not in self.metadata or name in visiting:
-            return apple_availability(self.metadata[name]) if name in self.metadata else {}
-
+        reached = {name}
+        pending = list(self.dependencies.get(name, ()))
         needed: dict[str, str] = {}
 
-        for dependency in self.dependencies[name]:
-            needed = widest_requirement(needed, self.resolve(dependency, visiting | {name}))
+        while pending:
+            used = pending.pop()
 
-        effective = narrowed_availability(needed, self.metadata[name], "the declarations it uses")
+            if used in reached:
+                continue
+
+            reached.add(used)
+            pending.extend(self.dependencies.get(used, ()))
+            metadata = self.metadata.get(used)
+            needed = needed if metadata is None else widest_requirement(needed, apple_availability(metadata))
+
+        metadata = self.metadata.get(name)
+        effective = needed if metadata is None else narrowed_availability(needed, metadata, "the declarations it uses")
         self.resolved[name] = effective
         return effective
 

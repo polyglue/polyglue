@@ -71,7 +71,7 @@ jobs:
           for target in c cpp swift; do
             uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target "$target" --output "$work/$target"
           done
-          cmake -S examples/native-external-types -B "$work/native" -DPOLYGLUE_C_BUNDLE="$work/c" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release
+          cmake -S examples/native-external-types -B "$work/native" -DPOLYGLUE_C_BUNDLE="$work/c" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           # The app package compiles the generated module with the app's adapters, so the bundle sits inside it.
           cp -R examples/native-external-types/swift "$work/app"
@@ -353,6 +353,8 @@ jobs:
 
       - name: Strict concurrency rejects a seeded race
         run: sh examples/apple/misuse/check.sh build/swift-misuse
+      - name: Oldest systems
+        run: sh examples/apple/oldest-systems.sh swift "$PWD/build/oldest-swift"
       - name: Apple availability
         run: |
           work="$PWD/build/swift-availability"
