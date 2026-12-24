@@ -1,14 +1,14 @@
-from polyglue.name_words import NAME_WORDS
+from polyglue.name_words import NAME_WORDS, NameWords
 from polyglue.native_field import NativeField
 from polyglue.swift_profile import swift_identifier, swift_label
 
 
 # A method names each parameter after its label, or after the IDL name when the label is omitted, and copies it to a private name before the body declares any local.
-def swift_parameters(arguments: tuple[NativeField, ...], reserved: tuple[str, ...] = ()) -> tuple[str, ...]:
+def swift_parameters(arguments: tuple[NativeField, ...], reserved: tuple[str, ...] = (), words: NameWords = NAME_WORDS) -> tuple[str, ...]:
     names: list[str] = []
 
     for argument in arguments:
-        name = argument.cpp_name if argument.cpp_name != "_" else NAME_WORDS.resolve(argument.logical_name, "camelCase")
+        name = argument.cpp_name if argument.cpp_name != "_" else words.resolve(argument.logical_name, "camelCase")
 
         while name in reserved or name in names:
             name += "Value"

@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from polyglue.name_words import NAME_WORDS
+from polyglue.name_words import NAME_WORDS, NameWords
 from polyglue.naming_rule import NamingRule
 
 CASES = ("PascalCase", "camelCase", "snake_case", "SCREAMING_SNAKE_CASE")
@@ -26,6 +26,8 @@ class NamingPolicy:
     rules: Mapping[str, NamingRule] = field(default_factory=dict)
     labels: str = "parameter_names"
     defaults: Mapping[str, NamingRule] = field(default_factory=lambda: CPP_DEFAULTS)
+    # The splitter of the public names. C names always use the default acronyms, so the naming settings never change the ABI.
+    words: NameWords = NAME_WORDS
 
     # A category inherits each unset property from its parent category and then from the built-in default.
     def rule(self, category: str) -> NamingRule:
@@ -41,7 +43,7 @@ class NamingPolicy:
 
     def apply(self, category: str, name: str) -> str:
         rule = self.rule(category)
-        return f"{rule.prefix}{NAME_WORDS.resolve(name, rule.case)}{rule.suffix}"
+        return f"{rule.prefix}{self.words.resolve(name, rule.case)}{rule.suffix}"
 
 
 DEFAULT_NAMING = NamingPolicy()

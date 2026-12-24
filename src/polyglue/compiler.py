@@ -1,4 +1,5 @@
 from dataclasses import replace
+from functools import partial
 from hashlib import sha256
 from importlib.metadata import version
 from os.path import relpath
@@ -728,7 +729,7 @@ class Compiler:
             swift_module = swift_module_name(manifest)
             interfaces = (*plan.interfaces, *(interface for dependency in dependencies for interface in dependency.plan.interfaces))
             call_only = frozenset(interface.cpp_name for interface in interfaces if not interface.implementable_in("swift"))
-            environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited, swift_parameters=swift_parameters, weak_targets=plan.weak_targets)
+            environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited, swift_parameters=partial(swift_parameters, words=plan.words), weak_targets=plan.weak_targets)
             # The closure of an imported callback names the types of its signature, which can come from any module its own module reaches.
             reached = NativeDependency.reached(dependencies)
             callbacks = swift_callbacks(plan, *(dependency.plan for dependency in reached))
@@ -804,6 +805,12 @@ class Compiler:
         if target == "kotlin":
             module = "_".join(manifest.name).replace("-", "_")
             files["polyglue-integration.gradle"] = environment.get_template("kotlin/integration.gradle.jinja").render(module=module, identity=f"polyglue {version('polyglue')} for the app binary {manifest.binary}").encode("utf-8")
+
+        # A C# bundle carries the MSBuild file a project imports, which names the assembly every module of the app compiles into.
+        if target == "csharp":
+            module = ".".join(manifest.name)
+            identity = f"polyglue {version('polyglue')} for the app binary {manifest.binary}"
+            files["polyglue-integration.props"] = environment.get_template("csharp/integration.props.jinja").render(module=module, target="".join(plan.words.resolve(part, "PascalCase") for part in manifest.name), identity=identity, assembly=manifest.csharp_assembly).encode("utf-8")
 
         return files
 

@@ -18,7 +18,7 @@ from polyglue.formatting import INDENT_STYLES, LINE_ENDINGS, Formatting
 from polyglue.formatting import KEYS as FORMATTING_KEYS
 from polyglue.invocation import Invocation
 from polyglue.language_names import valid_dart_package, valid_java_package, valid_kotlin_package, valid_swift_module
-from polyglue.name_words import NameWords
+from polyglue.name_words import NAME_WORDS, NameWords
 from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, JVM_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import module_file_stem, reserved_c_prefix, valid_clang_module, valid_cpp_namespace
@@ -36,6 +36,8 @@ OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 C_PREFIX = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 PYTHON_PACKAGE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 TARGET_DEFAULTS = {"swift": SWIFT_DEFAULTS, "python": PYTHON_DEFAULTS, "csharp": CSHARP_DEFAULTS, "kotlin": JVM_DEFAULTS, "java": JVM_DEFAULTS}
+# An assembly name is also the file stem of the compiled program or library.
+CSHARP_ASSEMBLY = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}(?:\.[A-Za-z][A-Za-z0-9_-]{0,63}){0,7}")
 CSHARP_NAMESPACE = re.compile(r"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)*")
 BINARY_NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
@@ -58,7 +60,7 @@ TARGET_KEYS = {
     "javascript": {"file_header", "module"},
     "typescript": {"file_header", "implementation_source", "module"},
     "python": {"file_header", "naming", "package"},
-    "csharp": {"file_header", "namespace", "naming"},
+    "csharp": {"assembly", "file_header", "namespace", "naming"},
 }
 # The targets whose public names follow a naming policy. C names come only from @c.name and the C ABI rules.
 NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
@@ -76,6 +78,7 @@ HOST_TYPE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z][A-Za-z0-9_]*)
 HOST_REFERENCE = re.compile(r"[A-Za-z0-9_@.:+-]+(?:/[A-Za-z0-9_@.:+-]+)*")
 MAX_MANIFESTS = 256
 AFFIX = re.compile(r"[A-Za-z0-9_]*")
+ACRONYM = re.compile(r"[A-Za-z][A-Za-z0-9]{1,31}")
 NPM_PACKAGE = re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*")
 DART_PUBSPEC_NAME = re.compile(r"^name:[ \t]+(?P<quote>['\"]?)(?P<name>[a-z][a-z0-9_]*)(?P=quote)(?:[ \t]+#.*|[ \t]*)$", re.MULTILINE)
 INCLUDE_PREFIX = re.compile(r"[a-z0-9][a-z0-9_-]*(?:/[a-z0-9][a-z0-9_-]*){0,7}")
@@ -154,6 +157,11 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
     graph = {name: module.dependencies for name, module in modules.items()}
     implementations = {name: manifests[path].dart_implementations for name, path in owners.items()}
     invocation = Invocation({name: manifests[path].document for name, path in owners.items()}, tuple(manifests[path].name for path in root_paths), graph, implementations)
+    # On Windows a .NET assembly and the app binary are both a DLL named after their stem, so one would replace the other.
+    for manifest in manifests.values():
+        if manifest.csharp_assembly is not None and manifest.csharp_assembly.lower() == binary.lower():
+            raise manifest.document.error("CONFIG_VALUE", f"The app binary is also named {binary}. Give targets.csharp.assembly another name", "targets.csharp.assembly")
+
     owners_binary = {name: replace(manifests[path], binary=binary, invocation=invocation) for name, path in owners.items()}
     roots = tuple(dict.fromkeys(manifests[path].name for path in root_paths))
     limits = CompilerLimits().tighten(project_limits)
@@ -220,11 +228,13 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     dart_implementations = parse_dart_implementations(document, blocks.get("dart", {}))
     python_package = setting(document, blocks, "python", "package", valid_python_package)
     csharp_namespace = setting(document, blocks, "csharp", "namespace", valid_csharp_namespace)
+    csharp_assembly = setting(document, blocks, "csharp", "assembly", valid_csharp_assembly)
     include_prefixes = {target: prefix for target in ("c", "cpp", "java", "kotlin", "wasm", "objc", "dart") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
     templates = {target: parse_templates(document, block["templates"], target) for target, block in blocks.items() if "templates" in block}
     limits = parse_limits(document, config)
     module_naming = naming_rules(document, config, "naming")
-    target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), TARGET_DEFAULTS.get(target, CPP_DEFAULTS)) for target in NAMED_TARGETS}
+    module_words = naming_acronyms(document, config, "naming", NAME_WORDS)
+    target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), TARGET_DEFAULTS.get(target, CPP_DEFAULTS), naming_acronyms(document, blocks.get(target, {}), f"targets.{target}.naming", module_words)) for target in NAMED_TARGETS}
     target_naming["swift"] = replace(target_naming["swift"], labels=label_policy(document, blocks.get("swift", {})))
     external_types = parse_external_types(document, config.get("external_types", []), tuple(target for target in blocks if target not in PACKAGE_TARGETS))
     module_header = header_settings(document, config, "file_header")
@@ -264,6 +274,7 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         java_package=java_package,
         kotlin_model_source=kotlin_model_source,
         csharp_namespace=csharp_namespace,
+        csharp_assembly=csharp_assembly,
         dart_integer_profile=dart_integer_profile,
         objc_swift_names=objc_swift_names,
         formatting=formatting,
@@ -484,10 +495,13 @@ def parse_dart_web(document: ConfigDocument, block: dict[str, ConfigValue], inte
 
 
 def naming_rules(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> dict[str, NamingRule]:
-    categories = mapping(document, block.get("naming", {}), label, set(CATEGORIES))
+    categories = mapping(document, block.get("naming", {}), label, {*CATEGORIES, "acronyms"})
     rules = {}
 
     for category, value in categories.items():
+        if category == "acronyms":
+            continue
+
         key = f"{label}.{category}"
         settings = {"case": value} if isinstance(value, str) else mapping(document, value, key, {"case", "prefix", "suffix"})
 
@@ -501,6 +515,25 @@ def naming_rules(document: ConfigDocument, block: dict[str, ConfigValue], label:
         rules[category] = NamingRule(settings.get("case"), settings.get("prefix"), settings.get("suffix"))
 
     return rules
+
+
+# The acronyms replace the inherited list, so an empty list splits names only at underscores, case changes and digits.
+def naming_acronyms(document: ConfigDocument, block: dict[str, ConfigValue], label: str, inherited: NameWords) -> NameWords:
+    naming = mapping(document, block.get("naming", {}), label, {*CATEGORIES, "acronyms"})
+
+    if "acronyms" not in naming:
+        return inherited
+
+    acronyms = naming["acronyms"]
+    key = f"{label}.acronyms"
+
+    if not isinstance(acronyms, list) or any(not isinstance(item, str) or ACRONYM.fullmatch(item) is None for item in acronyms):
+        raise document.error("CONFIG_VALUE", f"{key} must be a list of words of 2 to 32 ASCII letters and digits that start with a letter", key)
+
+    if len({item.lower() for item in acronyms}) != len(acronyms):
+        raise document.error("CONFIG_VALUE", f"{key} must name each acronym once, whatever its case", key)
+
+    return NameWords(tuple(acronyms))
 
 
 # Header settings come from the module and from each target, which wins one key at a time.
@@ -577,7 +610,7 @@ def label_policy(document: ConfigDocument, block: dict[str, ConfigValue]) -> str
 
 
 # A target's naming overrides the module's naming one property at a time, so a target can change only a prefix and keep the module's case.
-def merged_naming(module: dict[str, NamingRule], target: dict[str, NamingRule], defaults: Mapping[str, NamingRule]) -> NamingPolicy:
+def merged_naming(module: dict[str, NamingRule], target: dict[str, NamingRule], defaults: Mapping[str, NamingRule], words: NameWords) -> NamingPolicy:
     rules = {}
 
     for category in module.keys() | target.keys():
@@ -585,7 +618,7 @@ def merged_naming(module: dict[str, NamingRule], target: dict[str, NamingRule], 
         override = target.get(category, NamingRule())
         rules[category] = NamingRule(override.case if override.case is not None else base.case, override.prefix if override.prefix is not None else base.prefix, override.suffix if override.suffix is not None else base.suffix)
 
-    return NamingPolicy(rules, defaults=defaults)
+    return NamingPolicy(rules, defaults=defaults, words=words)
 
 
 # The JVM target that owns the records, enums, flags and variants. When Java is declared it owns them by default, so a Java and a Kotlin module share one model class each (section 9.5).
@@ -752,6 +785,10 @@ def valid_csharp_namespace(namespace: str) -> bool:
     return CSHARP_NAMESPACE.fullmatch(namespace) is not None
 
 
+def valid_csharp_assembly(assembly: str) -> bool:
+    return CSHARP_ASSEMBLY.fullmatch(assembly) is not None
+
+
 # The app binary is a file stem on every platform and a C identifier, because Python names its module init function after it.
 def parse_binary(document: ConfigDocument, metadata: dict[str, ConfigValue], label: str) -> str | None:
     if "binary" not in metadata:
@@ -768,7 +805,7 @@ def parse_binary(document: ConfigDocument, metadata: dict[str, ConfigValue], lab
 # Without a declared name the binary is named after the project, or after the first selected module, with a native suffix. The suffix keeps it apart from the names of the generated API, such as a Python package or a .NET assembly that loaders find by the same name.
 def default_binary(document: ConfigDocument, project_name: str | None, module: tuple[str, ...]) -> str:
     source = project_name if project_name is not None else ".".join(module)
-    binary = "_".join([*NameWords().split(source), "native"])
+    binary = "_".join([*NAME_WORDS.split(source), "native"])
 
     if BINARY_NAME.fullmatch(binary) is None:
         raise document.error("CONFIG_VALUE", f"Cannot derive an app binary name from {source!r}. Set project.binary.", "project.name")

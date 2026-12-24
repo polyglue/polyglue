@@ -7,7 +7,6 @@ from jinja2 import Environment
 from polyglue.imported_layouts import ImportedLayouts
 from polyglue.instance_naming import InstanceNaming
 from polyglue.kotlin_word_layout import KotlinWordLayout
-from polyglue.name_words import NAME_WORDS
 from polyglue.native_defaults import KOTLIN_ARRAY_ELEMENTS, kotlin_default
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
@@ -50,7 +49,7 @@ class KotlinProfile:
         self.module = plan.module
         self.imports = dict(imports or {})
         self.header = header or module_file_stem(plan.module)
-        self.constants = "".join(NAME_WORDS.resolve(part, "PascalCase") for part in plan.module) + "Constants"
+        self.constants = "".join(plan.words.resolve(part, "PascalCase") for part in plan.module) + "Constants"
         self.merged = self.merge(plan, self.imports)
         # The external types whose mapping names a host type and adapter, which the public API uses in place of the representation, with those that the records of other modules hold.
         self.adapters = self.merged.adapters

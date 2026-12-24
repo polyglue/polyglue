@@ -13,7 +13,7 @@ from polyglue.float_literal import parse_float_token
 from polyglue.integer_literal import parse_integer_token
 from polyglue.literal_expression import LiteralExpression
 from polyglue.literal_kind import LiteralKind
-from polyglue.name_words import NAME_WORDS
+from polyglue.name_words import NAME_WORDS, NameWords
 from polyglue.naming_policy import CASES, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_constants import c_string
@@ -138,6 +138,14 @@ def test_the_casing_resolver_is_idempotent_and_keeps_affixes(source, source_case
     assert policy.apply("types", styled) == styled
     assert NAME_WORDS.split(NAME_WORDS.resolve(styled, "snake_case")) == NAME_WORDS.split(styled)
     assert affixed == f"{prefix}{styled}{suffix}"
+
+
+@BOUNDED
+@given(NAME, st.lists(st.from_regex(r"[A-Za-z][A-Za-z0-9]{1,5}", fullmatch=True), max_size=4), st.sampled_from(CASES))
+def test_resolving_with_any_acronyms_keeps_every_letter_and_digit(source, acronyms, case):
+    resolved = NameWords(tuple(acronyms)).resolve(source, case)
+
+    assert resolved.lower().replace("_", "") == source.lower().replace("_", "")
 
 
 @BOUNDED

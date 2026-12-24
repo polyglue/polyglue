@@ -9,3 +9,4 @@ targets:
     namespace: app::ledger
   csharp:
     namespace: Books
+    assembly: Ledger.Checks

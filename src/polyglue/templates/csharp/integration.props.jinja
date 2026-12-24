@@ -1,0 +1,27 @@
+<!-- Import this file from your project file. It adds the generated C# sources of the {{ module }} module, and once per project the PolyGlue C# runtime. -->
+<Project>
+
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The first imported bundle provides the one copy of the runtime that a project compiles. -->
+    <PolyGlueRuntimeFolder Condition="'$(PolyGlueRuntimeFolder)' == ''">$(MSBuildThisFileDirectory)</PolyGlueRuntimeFolder>
+    <PolyGlueRuntimeIdentity Condition="'$(PolyGlueRuntimeIdentity)' == ''">{{ identity }}</PolyGlueRuntimeIdentity>
+{% if assembly %}
+    <PolyGlueAssembly Condition="'$(PolyGlueAssembly)' == ''">{{ assembly }}</PolyGlueAssembly>
+    <AssemblyName>$(PolyGlueAssembly)</AssemblyName>
+{% endif %}
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)csharp/**/*.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)support/csharp/runtime/*.cs" Condition="'$(PolyGlueRuntimeFolder)' == '$(MSBuildThisFileDirectory)'" />
+  </ItemGroup>
+
+  <Target Name="PolyGlueCheck{{ target }}" BeforeTargets="CoreCompile">
+    <Error Condition="'$(PolyGlueRuntimeIdentity)' != '{{ identity }}'" Text="The {{ module }} module needs the C# runtime of {{ identity }}, and this project already uses $(PolyGlueRuntimeIdentity). Generate every module with one PolyGlue version for one app binary." />
+{% if assembly %}
+    <Error Condition="'$(PolyGlueAssembly)' != '{{ assembly }}'" Text="The {{ module }} module names the assembly {{ assembly }}, and another module of this project names it $(PolyGlueAssembly). Give targets.csharp.assembly one value in the project." />
+{% endif %}
+  </Target>
+
+</Project>

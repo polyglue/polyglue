@@ -7,7 +7,6 @@ from jinja2 import Environment
 from polyglue.external_adapter import ExternalAdapter
 from polyglue.imported_layouts import ImportedLayouts
 from polyglue.instance_naming import InstanceNaming
-from polyglue.name_words import NAME_WORDS
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import python_default
 from polyglue.native_field import NativeField
@@ -44,6 +43,7 @@ class PythonProfile:
         # A declaration of a dependency lives in the package of its own module, so this package refers to it, and to its codecs, through that package.
         self.owners: dict[str, str] = {name: owner for profile in imported for name, owner in profile.declarations().items()}
         self.span = span
+        self.words = plan.words
         self.package = package or "_".join(plan.module)
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
         # The glue of this module is a submodule of the app binary, which is a top-level extension module next to the package.
@@ -149,7 +149,7 @@ class PythonProfile:
                     self.check_name(field.cpp_name)
 
             for case in record.fields if record.type.variant else ():
-                self.check_generated(PythonProfile.case_name(record.type, case.cpp_name), names)
+                self.check_generated(self.case_name(record.type, case.cpp_name), names)
 
         for definition in plan.enums:
             self.check_declaration(definition.type.cpp_name)
@@ -272,14 +272,12 @@ class PythonProfile:
     def keyword_only(record: NativeRecord) -> bool:
         return any(field.default is not None for field in record.fields)
 
-    @staticmethod
-    def case_name(variant: NativeType, case: str) -> str:
-        return variant.cpp_name + NAME_WORDS.resolve(case, "PascalCase")
+    def case_name(self, variant: NativeType, case: str) -> str:
+        return variant.cpp_name + self.words.resolve(case, "PascalCase")
 
     # The names the package exports, which api.py imports in order.
-    @staticmethod
-    def public_names(plan: NativePlan) -> list[str]:
-        cases = [PythonProfile.case_name(record.type, case.cpp_name) for record in plan.records if record.type.variant for case in record.fields]
+    def public_names(self, plan: NativePlan) -> list[str]:
+        cases = [self.case_name(record.type, case.cpp_name) for record in plan.records if record.type.variant for case in record.fields]
         types = [definition.type.cpp_name for definition in plan.enums] + [record.type.cpp_name for record in plan.records]
         return sorted([*types, *cases, *(item.cpp_name for item in (*plan.interfaces, *plan.constants, *plan.aliases))], key=str.lower)
 

@@ -6,7 +6,7 @@ INDENT_STYLES = ("spaces", "tabs")
 LINE_ENDINGS = ("lf", "crlf")
 
 # The indentation step each family of templates is written with. Indentation is rescaled step by step, so alignment spaces below one step stay as they are.
-INDENT_UNITS = {".dart": 2}
+INDENT_UNITS = {".dart": 2, ".props": 2}
 
 # Data files keep their indentation, because JSON is hashed as written and YAML forbids tabs. Their line endings and final newline still follow the settings.
 DATA_SUFFIXES = frozenset({".json", ".yaml", ".yml"})

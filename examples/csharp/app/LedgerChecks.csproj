@@ -5,7 +5,6 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- The generated bundles of every module and the native library this check loads. -->
@@ -16,14 +15,14 @@
     <PolyGlueSubscriptionsBundle Condition="'$(PolyGlueSubscriptionsBundle)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-ledger/subscriptions-csharp</PolyGlueSubscriptionsBundle>
   </PropertyGroup>
 
+  <Import Project="$(PolyGlueBundle)/polyglue-integration.props" />
+  <Import Project="$(PolyGlueRatesBundle)/polyglue-integration.props" />
+  <Import Project="$(PolyGlueCameraBundle)/polyglue-integration.props" />
+  <Import Project="$(PolyGlueSubscriptionsBundle)/polyglue-integration.props" />
+
   <ItemGroup>
-    <Compile Include="$(PolyGlueBundle)/csharp/**/*.cs" />
-    <Compile Include="$(PolyGlueRatesBundle)/csharp/**/*.cs" />
-    <Compile Include="$(PolyGlueCameraBundle)/csharp/**/*.cs" />
-    <Compile Include="$(PolyGlueSubscriptionsBundle)/csharp/**/*.cs" />
     <Compile Include="../../camera/csharp/*.cs" />
     <Compile Include="../../subscriptions/csharp/*.cs" />
-    <Compile Include="$(PolyGlueBundle)/support/csharp/runtime/*.cs" />
     <None Include="$(PolyGlueNative)/**/libledger_native.so;$(PolyGlueNative)/**/libledger_native.dylib;$(PolyGlueNative)/**/ledger_native.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
 

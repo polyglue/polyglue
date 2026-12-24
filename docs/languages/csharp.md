@@ -8,6 +8,7 @@ PolyGlue generates C# for .NET 11. Your C# code calls C++ objects directly, pass
 
 - `csharp/`: one `.cs` file per record, enum, flags and interface, plus a few internal helper files.
 - `support/csharp/runtime/`: the C# runtime, such as `ServiceRegistry` and `PolyGlueException`.
+- `polyglue-integration.props`: the file your C# project imports to add all of this.
 - `ledger-csharp.cpp`: the native glue that C# calls with P/Invoke.
 - `support/`: the native runtime sources.
 
@@ -26,9 +27,11 @@ targets:
     namespace: app::ledger
   csharp:
     namespace: Books
+    assembly: Ledger.Checks
 ```
 
 - `targets.csharp.namespace` sets the C# namespace. The default is the module name in PascalCase.
+- `targets.csharp.assembly` names the .NET assembly your project builds. Without it, the assembly keeps the name of your project file.
 - `module.binary`, or `project.binary` in a project file, sets the name of the app binary. The default is the module name in snake_case with `_native` added, here `ledger_native`. See [The App Binary](../configuration.md#-the-app-binary).
 
 A type cannot have the same name as a part of its namespace, because C# code that imports the namespace could not reach it. The generator reports `CSHARP_NAME_COLLISION` and you set another namespace. It reports the same error for the few other names C# cannot express, such as a record field named `clone`, a variant case named `Value`, or a type, operation or parameter that starts with `polyglue`. Rename those with `@csharp.name`.
@@ -54,22 +57,21 @@ The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the lib
 
 When the file is missing, the first call and every later one throw `PolyGlueException` with `PolyGlueStatus.MissingBinary`, and the message names the file.
 
-Add the generated sources to your project and copy the native library next to the program. The project needs unsafe code, because the generated code passes pointers to native code:
+Import `polyglue-integration.props` of each module in your project file and copy the native library next to the program. The file adds the generated sources and one copy of the C# runtime, and allows unsafe code, because the generated code passes pointers to native code:
 
-📄 **XML · Allow Unsafe Code in the Project File**
+📄 **XML · Add the Generated Code to the Project File**
 
 ```xml
-<PropertyGroup>
-  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  <Nullable>enable</Nullable>
-</PropertyGroup>
+<Import Project="build/csharp-ledger/csharp/polyglue-integration.props" />
+<Import Project="build/csharp-ledger/rates-csharp/polyglue-integration.props" />
 <ItemGroup>
-  <Compile Include="build/csharp-ledger/csharp/csharp/**/*.cs" />
-  <Compile Include="build/csharp-ledger/csharp/support/csharp/runtime/*.cs" />
+  <None Include="build/csharp-ledger/native/libledger_native.so" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
 </ItemGroup>
 ```
 
-The [example project](../../examples/csharp/app/LedgerChecks.csproj) does both.
+Every module of an app compiles into the same .NET assembly. The build fails with a clear message when two modules come from different PolyGlue versions or name different assemblies.
+
+The [example project](../../examples/csharp/app/LedgerChecks.csproj) does all of this.
 
 ## 🔢 Types
 

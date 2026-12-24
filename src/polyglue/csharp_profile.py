@@ -10,7 +10,6 @@ from polyglue.csharp_member import CsharpMember
 from polyglue.csharp_packed_codec import CsharpPackedCodec
 from polyglue.imported_layouts import ImportedLayouts
 from polyglue.instance_naming import InstanceNaming
-from polyglue.name_words import NAME_WORDS
 from polyglue.native_contract import contract_words
 from polyglue.native_enum import NativeEnum
 from polyglue.native_field import NativeField
@@ -120,7 +119,7 @@ class CsharpProfile:
         imported = list((imports or {}).values())
         self.span = span
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
-        self.namespace = namespace or ".".join(CsharpProfile.pascal(part) for part in plan.module)
+        self.namespace = namespace or ".".join(plan.words.resolve(part, "PascalCase") for part in plan.module)
         self.plan = plan
         # A declaration of a dependency lives in the namespace of its own module. Generated code names every declaration by its full name, so neither a member nor a namespace the app imports can hide it.
         self.owners: dict[str, tuple[str, str]] = {c_name: owner for profile in imported for c_name, owner in profile.declarations().items()}
@@ -128,7 +127,7 @@ class CsharpProfile:
         self.imported_glue = [profile.glue for profile in imported]
         self.glue = ImportedLayouts.merge(plan, self.imported_glue)
         self.contract = contract_words(plan)
-        self.constants = "".join(CsharpProfile.pascal(part) for part in plan.module) + "Constants"
+        self.constants = "".join(plan.words.resolve(part, "PascalCase") for part in plan.module) + "Constants"
         self.contract_entry = f"polyglue_csharp_check_contract_{'_'.join(plan.module)}"
         self.aliases = InstanceNaming.alias_names(plan, "C#", span)
         # The external types whose C# mapping names a host type and adapter, which the public API uses in place of the representation.
@@ -205,9 +204,8 @@ class CsharpProfile:
         c_name = item.interface if isinstance(item, NativeType) and item.interface else item.c_name
         return self.owners[c_name][0] if c_name in self.owners else self.namespace
 
-    @staticmethod
-    def parameter(field: NativeField) -> str:
-        return CsharpProfile.escape(NAME_WORDS.resolve(field.cpp_name, "camelCase"))
+    def parameter(self, field: NativeField) -> str:
+        return CsharpProfile.escape(self.plan.words.resolve(field.cpp_name, "camelCase"))
 
     def validate(self, plan: NativePlan) -> None:
         for interface in plan.interfaces:
@@ -236,9 +234,8 @@ class CsharpProfile:
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# can implement {interface.cpp_name} only when it can also implement every interface it inherits", self.span)
 
     # A variant case is a nested record named in PascalCase, such as Shape.Circle.
-    @staticmethod
-    def case_name(case: NativeField) -> str:
-        return NAME_WORDS.resolve(case.cpp_name, "PascalCase")
+    def case_name(self, case: NativeField) -> str:
+        return self.plan.words.resolve(case.cpp_name, "PascalCase")
 
     def check_names(self, plan: NativePlan) -> None:
         types = [record.type.cpp_name for record in plan.records] + [definition.type.cpp_name for definition in plan.enums] + [interface.cpp_name for interface in plan.interfaces]
@@ -263,7 +260,7 @@ class CsharpProfile:
             reserved = {"Value"} if record.type.variant and any(case.type.c_name != "void" for case in record.fields) else set()
 
             for field in record.fields:
-                name = CsharpProfile.case_name(field) if record.type.variant else field.cpp_name
+                name = self.case_name(field) if record.type.variant else field.cpp_name
 
                 if name in {record.type.cpp_name, *CLASS_MEMBERS, *RECORD_MEMBERS, *reserved}:
                     raise SemanticError("CSHARP_NAME_COLLISION", f"C# member {record.type.cpp_name}.{name} collides with its record or an object member", self.span)
@@ -725,7 +722,7 @@ class CsharpProfile:
 
     # The arguments a record's shorter constructor passes on: each required parameter, and the declared default of every other field. A null names its type, because the copy constructor of a record with one field would accept it too.
     def defaulted(self, fields: tuple[NativeField, ...]) -> str:
-        return ", ".join(CsharpProfile.parameter(field) if field.default is None else f"({self.type(field.type)})null" if field.default.payload is None else self.value(field.type, field.default) for field in fields)
+        return ", ".join(self.parameter(field) if field.default is None else f"({self.type(field.type)})null" if field.default.payload is None else self.value(field.type, field.default) for field in fields)
 
     # The comparer that follows the PolyGlue rule for a type, or nothing when the default comparer of the type already does.
     def comparer(self, native_type: NativeType) -> str:

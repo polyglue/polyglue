@@ -1,7 +1,6 @@
 from collections.abc import Iterable, Mapping
 
 from polyglue.external_target import ExternalTarget
-from polyglue.name_words import NAME_WORDS
 from polyglue.native_interface import NativeInterface
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
@@ -180,7 +179,7 @@ def swift_throwing_types(plan: NativePlan) -> set[str]:
 
 
 def swift_module_name(manifest: SourceManifest) -> str:
-    return manifest.swift_module or "".join(NAME_WORDS.resolve(part, "PascalCase") for part in manifest.name)
+    return manifest.swift_module or "".join(manifest.naming["swift"].words.resolve(part, "PascalCase") for part in manifest.name)
 
 
 def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None, escaping: bool = False, sendable: bool = False, adapters: Mapping[tuple[str, ...], ExternalTarget] | None = None) -> str:

@@ -439,6 +439,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         tuple((declaration.name, types[identity].instance, declaration.public) for identity, declaration, _ in specializations),
         external_adapters(analysis, module, "cpp"),
         external_adapters(analysis, module, target),
+        words=policy.words,
     )
     declared.declare(plan, {identity: declaration.span for identity, (declaration, _) in entries.items()}, source_span)
     return plan

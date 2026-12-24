@@ -5,7 +5,6 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- The generated bundles of both modules and the native library this check loads. -->
@@ -14,10 +13,10 @@
     <PolyGlueNative Condition="'$(PolyGlueNative)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-accounts/native</PolyGlueNative>
   </PropertyGroup>
 
+  <Import Project="$(PolyGlueDomainBundle)/polyglue-integration.props" />
+  <Import Project="$(PolyGlueRepositoryBundle)/polyglue-integration.props" />
+
   <ItemGroup>
-    <Compile Include="$(PolyGlueDomainBundle)/csharp/**/*.cs" />
-    <Compile Include="$(PolyGlueRepositoryBundle)/csharp/**/*.cs" />
-    <Compile Include="$(PolyGlueRepositoryBundle)/support/csharp/runtime/*.cs" />
     <None Include="$(PolyGlueNative)/**/libsamples_native.so;$(PolyGlueNative)/**/libsamples_native.dylib;$(PolyGlueNative)/**/samples_native.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
 

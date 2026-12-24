@@ -3,6 +3,7 @@ import re
 from polyglue.compiler_limits import DEFAULT_LIMITS, LIMIT_KEYS
 from polyglue.config_document import ConfigValue
 from polyglue.config_setting import ConfigSetting
+from polyglue.name_words import DEFAULT_ACRONYMS
 from polyglue.naming_policy import CASES, CATEGORIES, LABEL_POLICIES
 
 SCHEMA_FORMAT = 1
@@ -39,6 +40,8 @@ SETTINGS = (
     ConfigSetting("targets.typescript.module", "target", "string", "npm package name, only in a package of its own", None, "The module name in kebab-case", "replace"),
     ConfigSetting("targets.typescript.implementation_source", "target", "string", "`javascript` or `typescript`", None, "`javascript` when the module also declares JavaScript, otherwise `typescript`", "replace"),
     ConfigSetting("targets.cpp.namespace", "target", "string", "C++ namespace of identifiers, no reserved names", None, "The module name, with `.` replaced by `::`", "replace"),
+    ConfigSetting("naming.acronyms", "module", "list<string>", "words of 2 to 32 ASCII letters and digits", list(DEFAULT_ACRONYMS), "See [Naming](#-naming)", "replace"),
+    ConfigSetting("targets.<named>.naming.acronyms", "target", "list<string>", "words of 2 to 32 ASCII letters and digits", None, "The module `naming.acronyms`, see [Naming](#-naming)", "replace"),
     ConfigSetting("naming.<category>", "module", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "See [Naming](#-naming)", "inherit"),
     ConfigSetting("targets.<named>.naming.<category>", "target", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "The module `naming`, see [Naming](#-naming)", "inherit"),
     ConfigSetting("formatting.indent", "module", "integer", "1 to 8", None, "The template's own step: four spaces, two for Dart", "replace"),
@@ -75,6 +78,7 @@ SETTINGS = (
     ConfigSetting("targets.dart.web", "target", "boolean", "true or false", False, "`false`", "replace"),
     ConfigSetting("targets.dart.implementations", "target", "string", "path of a Dart library inside the lib folder of a package, relative to the module YAML", None, "None", "replace"),
     ConfigSetting("targets.wasm.implementations", "target", "string", "ESM package name or relative path, resolved from the generated JavaScript", None, "None", "replace"),
+    ConfigSetting("targets.csharp.assembly", "target", "string", "dotted .NET assembly name that differs from the app binary", None, "The name of your C# project", "replace"),
     ConfigSetting("targets.csharp.namespace", "target", "string", "dotted PascalCase C# namespace", None, "The module name in PascalCase", "replace"),
     ConfigSetting("targets.python.package", "target", "string", "snake_case Python package name that is not a keyword", None, "The module name in snake_case", "replace"),
     ConfigSetting("targets.<target>.templates.directory", "target", "string", "folder inside the module directory", None, "None", "replace"),

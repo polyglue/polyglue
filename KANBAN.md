@@ -2,25 +2,27 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (0 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (233 tasks, 30 days) |
+| TODO (19 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (235 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| — | — | — | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
-| — | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
-| — | — | — | — | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 |
-| — | — | — | — | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 |
-| — | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
-| — | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
-| — | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
-| — | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
-| — | — | — | — | — | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 |
-| — | — | — | — | — | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 |
-| — | — | — | — | — | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 |
-| — | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
-| — | — | — | — | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
-| — | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
+| **[KB-568 · Generate field defaults of type bytes](#kb-568)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-571 · Accept the assembly name of the C# target](#kb-571)**<br>🟢 low · `feature` · 2/10 |
+| **[KB-569 · Generate defaults for dates, timestamps and durations](#kb-569)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
+| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 |
+| **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 |
+| **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
+| **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 |
+| **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 | — | — | — | — | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 |
+| **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 |
+| **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 |
@@ -6727,6 +6729,463 @@ Section 12 lists byte budgets for owned, temporary and queued memory and limits 
 
 - None
 
+### KB-567
+
+- **Title:** Implement what the specification still calls planned
+- **Status:** todo
+- **Type:** epic
+- **Priority:** medium
+- **Complexity:** 9
+
+#### Description
+
+PROJECT.md names capabilities that no acceptance gate of 0.0.1 needs and that nothing generates today. Each one has its own card, whose parent is this card. The complexity of every card is a rough estimate.
+
+#### Acceptance criteria
+
+- [ ] Every card of this epic is done or withdrawn with a reason.
+- [ ] PROJECT.md calls nothing planned that is implemented, and nothing implemented that is planned.
+
+#### Attachments
+
+- None
+
+### KB-568
+
+- **Title:** Generate field defaults of type bytes
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 4
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 5.4 accepts a default for a record field, and a `bytes` default is not rendered on any target.
+
+#### Acceptance criteria
+
+- [ ] A `bytes` field default compiles and has its exact value in every language, with a check that runs.
+
+#### Attachments
+
+- None
+
+### KB-569
+
+- **Title:** Generate defaults for dates, timestamps and durations
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 5.12 calls temporal defaults planned.
+
+#### Acceptance criteria
+
+- [ ] A temporal field default compiles and has its exact value in every language, with a check that runs.
+- [ ] A default outside the range of its type fails analysis with a diagnostic.
+
+#### Attachments
+
+- None
+
+### KB-570
+
+- **Title:** Convert external types in every remaining position
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 9
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 5.13 lists the positions that fail with a diagnostic today: constants, generic record arguments, lists of numbers or text, set keys, weak references, callbacks and streams on targets other than C++, Swift and Objective-C resources, and collection and DataRef representations.
+
+#### Acceptance criteria
+
+- [ ] Each position converts through the adapter of the app on every target that has one, with a check that runs.
+- [ ] A position that cannot be converted keeps a diagnostic, and the specification says why.
+
+#### Attachments
+
+- None
+
+### KB-571
+
+- **Title:** Accept the assembly name of the C# target
+- **Status:** done
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 2
+- **Finished:** 2026-12-24
+- **Parent:** [KB-567](#kb-567)
+- **Progress:** `targets.csharp.assembly` names the assembly through `polyglue-integration.props`, which every C# bundle now has. The ledger, accounts, transport and blocking examples passed on macOS with .NET 11.0.101, and a second assembly name fails the build.
+
+#### Description
+
+Section 6.4 calls `targets.csharp.assembly` planned.
+
+#### Acceptance criteria
+
+- [x] The setting is validated, documented and visible in the generated output, and a consumer builds with it.
+
+#### Attachments
+
+- None
+
+### KB-572
+
+- **Title:** Accept the remaining formatting overrides
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 8
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 7.6 calls line length, brace style, blank-line, quote and import-order overrides planned. A backend advertises only the options it honors.
+
+#### Acceptance criteria
+
+- [ ] Each accepted option changes every source of a target that advertises it, and the result compiles.
+- [ ] An option a target does not honor fails with a diagnostic.
+- [ ] Unset options leave the output byte-identical.
+
+#### Attachments
+
+- None
+
+### KB-573
+
+- **Title:** Accept configurable file naming
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 6
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 7.2 calls configurable file naming planned.
+
+#### Acceptance criteria
+
+- [ ] File names, includes and imports follow the setting on every target that honors it, and the result compiles.
+- [ ] Two declarations that get one file name fail with a diagnostic.
+
+#### Attachments
+
+- None
+
+### KB-574
+
+- **Title:** Accept a configurable acronym list
+- **Status:** done
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 4
+- **Finished:** 2026-12-24
+- **Parent:** [KB-567](#kb-567)
+- **Progress:** `naming.acronyms` and `targets.<target>.naming.acronyms` replace the default list for the public names of every target, and C names keep the default list. The Java and Python output compiled with a custom list, and the module configuration is an input of the fingerprint.
+
+#### Description
+
+Section 7.4 has a fixed list of acronyms.
+
+#### Acceptance criteria
+
+- [x] A module adds its own acronyms, and every generated name of every target follows them.
+- [x] The setting is an input of the fingerprint.
+
+#### Attachments
+
+- None
+
+### KB-575
+
+- **Title:** Free the support names that user types cannot use in Dart
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 7.4 reserves names such as `List`, `Set`, `Map` and `PolyGlueError`, because the generated Dart code names them directly.
+
+#### Acceptance criteria
+
+- [ ] A module declares types with these names, and its Dart package compiles and runs.
+
+#### Attachments
+
+- None
+
+### KB-576
+
+- **Title:** Build the generated Swift for older Apple systems
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 7
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 8.3 records that the generated Swift support needs macOS 15 and iOS 18.
+
+#### Acceptance criteria
+
+- [ ] The oldest system each construct needs is measured, and the package builds for it.
+- [ ] The specification states the floor and what sets it.
+
+#### Attachments
+
+- None
+
+### KB-577
+
+- **Title:** Fail when a build still finds a retired file
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 3
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 10.4 calls this check planned.
+
+#### Acceptance criteria
+
+- [ ] A generation that leaves a retired file inside the source glob of the generated build fragment fails with a diagnostic that names the file.
+
+#### Attachments
+
+- None
+
+### KB-578
+
+- **Title:** Report warnings
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 4
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 10.8 defines severities, and every current code is an error.
+
+#### Acceptance criteria
+
+- [ ] At least one real warning exists, does not fail a command and appears in the text and JSON output.
+- [ ] An option turns warnings into errors.
+
+#### Attachments
+
+- None
+
+### KB-579
+
+- **Title:** Check the attachment of the caller on every adapter
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 8
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 11.3 calls caller attachment checks and the attachments of the WASM, C and C++ adapters planned.
+
+#### Acceptance criteria
+
+- [ ] A call through a closed or foreign attachment fails on every adapter before it enters a provider, with a check that runs.
+
+#### Attachments
+
+- None
+
+### KB-580
+
+- **Title:** Record public API digests in the manifest
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 11.8 calls the digests of the managed target names, their place in the manifest and golden recursive and generic cases planned.
+
+#### Acceptance criteria
+
+- [ ] The manifest records the ABI and public API digests of every target.
+- [ ] A renamed public declaration changes the public digest and keeps the ABI digest.
+- [ ] Golden recursive and generic cases protect the encoding.
+
+#### Attachments
+
+- None
+
+### KB-581
+
+- **Title:** Set a service asynchronously with lossless listeners
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 8
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 13.6 calls the async setter, the admission generations and the lossless serialized example planned.
+
+#### Acceptance criteria
+
+- [ ] The example of the section compiles and runs in every language that it covers.
+
+#### Attachments
+
+- None
+
+### KB-582
+
+- **Title:** Create Swift implementations on the main actor
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 4
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 14.8 records that `@swift.main_actor` is not lowered for a creation, and that no workflow runs a creation in Dart Web.
+
+#### Acceptance criteria
+
+- [ ] A class marked with the annotation is created on the main actor, also when the first call comes from another thread, with a check that runs.
+- [ ] A workflow creates a named implementation in Dart Web.
+
+#### Attachments
+
+- None
+
+### KB-583
+
+- **Title:** Load the Python bindings in subinterpreters and free-threaded builds
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 9
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 15.8 calls both planned.
+
+#### Acceptance criteria
+
+- [ ] The bindings import and pass their checks in a subinterpreter and in a free-threaded CPython.
+- [ ] Each interpreter owns its types, attachment and callbacks.
+
+#### Attachments
+
+- None
+
+### KB-584
+
+- **Title:** Select support components from the build of the consumer
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 5
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 15.17 calls reading the SDK and the target properties of the consumer planned.
+
+#### Acceptance criteria
+
+- [ ] The generated CMake selects its components from the target it is linked to, and a consumer project proves it.
+
+#### Attachments
+
+- None
+
+### KB-585
+
+- **Title:** Compare the public signatures of every language
+- **Status:** todo
+- **Type:** test
+- **Priority:** medium
+- **Complexity:** 7
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 17.3 compares C, C++, Swift, JVM and JavaScript artifacts. Objective-C, Kotlin, Dart, Python and C# are not compared.
+
+#### Acceptance criteria
+
+- [ ] The inventory holds the surface of the five languages, and a changed signature fails its workflow.
+
+#### Attachments
+
+- None
+
+### KB-586
+
+- **Title:** Compile the snippets of the documentation
+- **Status:** todo
+- **Type:** test
+- **Priority:** medium
+- **Complexity:** 7
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 18.1 calls running the documented snippets planned.
+
+#### Acceptance criteria
+
+- [ ] CI compiles the snippets of the guides against generated output, and a snippet that stops compiling fails.
+
+#### Attachments
+
+- None
+
+### KB-587
+
+- **Title:** Record case IDs, sanitizers and copy counts in the evidence
+- **Status:** todo
+- **Type:** ci
+- **Priority:** low
+- **Complexity:** 3
+- **Parent:** [KB-567](#kb-567)
+
+#### Description
+
+Section 18.3 calls this planned.
+
+#### Acceptance criteria
+
+- [ ] The evidence record of a job names its case IDs, its sanitizers and its copy counts, and the report prints them.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -6749,7 +7208,7 @@ Section 12 lists byte budgets for owned, temporary and queued memory and limits 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-567. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-588. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

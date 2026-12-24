@@ -48,6 +48,7 @@ class DartProfile:
         implementations: DartImplementations | None = None,
         implementations_path: str = "",
     ) -> None:
+        self.words = plan.words
         # Dart has no generic records, so each concrete instance is named after its C name, such as BoxInt32 for Box<int32>.
         plan = InstanceNaming.plan(plan)
         self.package = package or plan.namespace.replace("::", "_")
@@ -99,7 +100,7 @@ class DartProfile:
     def validate_names(self, plan: NativePlan, types: set[str]) -> None:
         names = DartNames(self.span)
         names.types(types, {"FieldValue"} if self.uses_field_value else set())
-        names.constants(DartProfile.constant_name(constant) for constant in plan.constants)
+        names.constants(self.constant_name(constant) for constant in plan.constants)
 
         for definition in plan.enums:
             members = [member.cpp_name for member in definition.members]
@@ -306,9 +307,8 @@ class DartProfile:
         return f"RecordListCodec<{entry}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {entry}({read_key}, {read_value}){owners})"
 
     # Dart names constants in camelCase (section 7.2).
-    @staticmethod
-    def constant_name(constant: NativeField) -> str:
-        return camel_from_snake(constant.cpp_name.lower())
+    def constant_name(self, constant: NativeField) -> str:
+        return self.words.resolve(constant.cpp_name.lower(), "camelCase")
 
     # A public constant is const when Dart can evaluate it at compile time. Otherwise it is final over an unmodifiable value, so shared storage cannot change.
     def constant(self, constant: NativeField, members: dict[tuple[str, int], str]) -> tuple[str, str]:

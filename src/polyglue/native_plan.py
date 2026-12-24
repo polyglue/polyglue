@@ -3,6 +3,7 @@ from dataclasses import dataclass, field, replace
 
 from polyglue.contract_fingerprint import ContractFingerprint
 from polyglue.external_target import ExternalTarget
+from polyglue.name_words import NAME_WORDS, NameWords
 from polyglue.native_alias import NativeAlias
 from polyglue.native_enum import NativeEnum
 from polyglue.native_field import NativeField
@@ -43,6 +44,8 @@ class NativePlan:
     adapters: Mapping[tuple[str, ...], ExternalTarget] = field(default_factory=dict)
     # Set on the part of a module that one header declares, because an operation or stream in another header retains the values it declares.
     retains_values: bool = False
+    # The splitter of the target's public names, for the names a profile derives from them.
+    words: NameWords = NAME_WORDS
 
     # The headers of every host type the C++ signatures name, in a stable order.
     @property

@@ -50,6 +50,7 @@ class SourceManifest:
     # The JVM target that owns the models: java when both JVM targets are declared, unless the YAML chooses kotlin.
     kotlin_model_source: str = "kotlin"
     csharp_namespace: str | None = None
+    csharp_assembly: str | None = None
     dart_integer_profile: str = "portable"
     objc_swift_names: ObjcSwiftNames = field(default_factory=ObjcSwiftNames)
     formatting: dict[str, Formatting] = field(default_factory=dict)

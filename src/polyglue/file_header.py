@@ -27,9 +27,12 @@ LINE_COMMENTS = {
     ".pyi": "#",
     ".cs": "//",
     ".gradle": "//",
+    ".props": "<!--",
 }
 # The comment rules a file follows when its language reads more than the marker. Groovy resolves unicode escapes in comments like Java.
-COMMENT_STYLES = {".h": "c", ".hpp": "c", ".c": "c", ".cpp": "c", ".m": "c", ".mm": "c", ".modulemap": "c", ".java": "java", ".gradle": "java"}
+COMMENT_STYLES = {".h": "c", ".hpp": "c", ".c": "c", ".cpp": "c", ".m": "c", ".mm": "c", ".modulemap": "c", ".java": "java", ".gradle": "java", ".props": "xml"}
+# An XML comment has no line form, so each line closes its own comment.
+COMMENT_ENDS = {".props": " -->"}
 KEYS = ("generated_warning", "copyright", "license", "include_generator_version", "include_source_path")
 
 
@@ -71,7 +74,7 @@ class FileHeader:
             return contents
 
         encoded = [text for line in lines for text in comment_lines(line, COMMENT_STYLES.get(suffix, ""))]
-        header = "".join(f"{marker} {line}".rstrip() + "\n" for line in encoded) + "\n"
+        header = "".join(f"{marker} {line}".rstrip() + COMMENT_ENDS.get(suffix, "") + "\n" for line in encoded) + "\n"
 
         # SwiftPM reads the tools version from the first line of a manifest, so the header follows that line.
         if PurePosixPath(name).name == "Package.swift":

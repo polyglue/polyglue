@@ -136,6 +136,7 @@ Every template can also use these helpers:
 | `csharp/constants.cs.jinja` | `csharp` | One file when the module declares constants | `plan`, `profile` |
 | `csharp/dispatcher.cs.jinja` | `csharp` | One file per interface C# implements | `interface`, `profile` |
 | `csharp/enum.cs.jinja` | `csharp` | One file per enum or flags | `definition`, `profile` |
+| `csharp/integration.props.jinja` | `csharp` | One MSBuild file per bundle | `assembly`, `identity`, `module`, `target` |
 | `csharp/interface.cs.jinja` | `csharp` | One file per interface | `interface`, `profile` |
 | `csharp/native.cs.jinja` | `csharp` | One file | `plan`, `profile` |
 | `csharp/proxy.cs.jinja` | `csharp` | One file per interface C# implements | `interface`, `profile` |

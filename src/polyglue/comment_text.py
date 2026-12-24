@@ -18,6 +18,10 @@ def comment_lines(text: str, style: str) -> list[str]:
     if style == "java":
         return [UNICODE_ESCAPE.sub("&#92;", line) for line in lines]
 
+    # An XML comment cannot hold two hyphens in a row.
+    if style == "xml":
+        return [line.replace("--", "-&#45;") for line in lines]
+
     return lines
 
 

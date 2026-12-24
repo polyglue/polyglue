@@ -66,6 +66,7 @@ class JavaProfile(KotlinProfile):
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: "Mapping[tuple[str, ...], JavaProfile] | None" = None, header: str | None = None, shared: bool = False) -> None:
         # The Kotlin bindings of the same module use these models when Java owns them, so its codecs are public.
         self.shared = shared
+        self.words = plan.words
         self.aliases = InstanceNaming.alias_names(plan, "Java", span)
         plan = InstanceNaming.plan(plan, self.aliases)
         self.check_names(plan, span)
@@ -265,9 +266,8 @@ class JavaProfile(KotlinProfile):
         return java_default(constant, members, self.spelling)
 
     # An array or bytes constant is a method, so Java names it in camelCase.
-    @staticmethod
-    def constant_method(constant: NativeField) -> str:
-        return camel_from_snake(constant.cpp_name.lower())
+    def constant_method(self, constant: NativeField) -> str:
+        return self.words.resolve(constant.cpp_name.lower(), "camelCase")
 
     # The arguments a record's shorter constructor passes to the full one: each field without a default, or the default it declares.
     def defaulted(self, record: NativeRecord, members: dict[tuple[str, int], str]) -> str:

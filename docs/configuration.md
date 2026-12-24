@@ -89,6 +89,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | `file_header.license` | None | A license identifier, written as `SPDX-License-Identifier: <license>`. It is one line of text. |
 | `file_header.include_generator_version` | `false` | Adds the PolyGlue version to the header. |
 | `file_header.include_source_path` | `false` | Adds the `sources` patterns of the module to the header. |
+| `naming.acronyms` | See [Naming](#-naming) | Words that stay together in public names, such as `HTTP`. The list replaces the default one. |
 | `naming.<category>` | See [Naming](#-naming) | Case style and affixes of public names in every target. |
 
 ## ⚙️ Target Settings
@@ -102,6 +103,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.c.prefix` | The module name in snake_case, with `.` replaced by `_` | Prefix of every C symbol. All languages share the C layer, so this prefix applies to every target. It cannot be `polyglue` or start with `polyglue_`, because the support library owns those names. |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | None | Writes the headers as `include/<prefix>/<module>.h` and `.hpp`, so you include them as `<prefix>/<module>.hpp`, with the header of each declaration in `include/<prefix>/<module>/`. Required when another module imports this one in C or C++. |
 | `targets.cpp.namespace` | The module name, with `.` replaced by `::` | C++ namespace. |
+| `targets.<named>.naming.acronyms` | The module `naming.acronyms`, see [Naming](#-naming) | Acronyms of one target's public names. The list replaces the module's. |
 | `targets.<named>.naming.<category>` | The module `naming`, see [Naming](#-naming) | Case style and affixes of one target's public names. `<named>` is `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `wasm`, `python` or `csharp`. |
 | `targets.swift.argument_labels` | None | Swift argument label settings. |
 | `targets.swift.argument_labels.policy` | `parameter_names` | Swift argument labels: `parameter_names` labels every argument with its name, `omit_first` omits the first label and `omit_all` omits every label. `@swift.label` and the labels of `@swift.name` win over the policy. |
@@ -131,6 +133,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.dart.implementations` | None | The Dart library that defines the classes the IDL names with `@dart.implementation`, as a path relative to the module YAML. It must sit in the `lib` folder of the app package, and the generated package depends on that package by path. Required when the module names a Dart implementation or has a Dart adapter for an external type. See [Named Implementations](languages/dart.md#-named-implementations). |
 | `targets.flutter.package` | The Dart package name plus `_flutter` | Name of the generated Flutter plugin, a lowercase Dart package name that differs from the Dart package. See [Flutter](languages/dart.md#-flutter). |
 | `targets.python.package` | The module name in snake_case | The Python package name. It must be snake_case and not a Python keyword. |
+| `targets.csharp.assembly` | The name of your C# project | Name of the .NET assembly your project builds, set by the generated `polyglue-integration.props`. Every module of a project that sets it uses one value, and it differs from the app binary. |
 | `targets.csharp.namespace` | The module name in PascalCase | C# namespace of the generated types. |
 | `targets.dart.include_prefix` | None | Writes the C header of the Dart bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Dart. |
 | `targets.<target>.file_header` | The module `file_header` | Header settings for one target. |
@@ -209,6 +212,17 @@ With this, `record User` becomes `UserModel` in C++ and Kotlin, `interface Store
 | `constants` | SCREAMING_SNAKE_CASE | |
 
 The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE_CASE`. A name annotation such as `@kotlin.name` always wins over the naming settings. Some targets start from their own defaults. Swift spells enum cases and constants in camelCase. Java and Kotlin spell enum and flags constants in SCREAMING_SNAKE_CASE, and their variant cases are classes in PascalCase. Python spells methods, fields and parameters in snake_case and enum members in SCREAMING_SNAKE_CASE. C# spells methods, properties and constants in PascalCase and adds `Async` to async operations.
+
+Acronyms stay one word when a name changes case. The default list is `HTTP`, `URL`, `UUID`, `ID`, `GPU`, `XML`, `JSON`, `API`, `RGBA` and `IPv6`. Your own `acronyms` list replaces it, so repeat the default words you still need.
+
+📄 **YAML · Add an Acronym**
+
+```yaml
+naming:
+  acronyms: [HTTP, URL, ID, OAuth]
+```
+
+With this, `refreshOAuthToken` becomes `refresh_oauth_token` in Python. Without it, the name becomes `refresh_o_auth_token`. The names of the C layer always use the default list.
 
 ## 📥 Several Modules
 
