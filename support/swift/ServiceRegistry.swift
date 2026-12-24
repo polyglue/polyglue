@@ -11,14 +11,14 @@ public enum ServiceRegistry {
         return token
     }
 
-    /// The attachment of Swift, which generated code binds every implementation in.
+    /// The attachment of Swift, which generated code binds every implementation in and holds every reference with.
     package static func host() throws -> polyglue_token {
         try PolyGlueSupport.HostAttachment.shared.scope()
     }
 
     /// Detaches Swift from the process runtime: clears the services Swift set, ends its observations and waits until native code has released every Swift object and closure it holds. Services that other languages set keep working.
     ///
-    /// It blocks the calling thread for at most the time limit and fails with `drainPending` when native code still holds an object. Swift then stays closing, and another call goes on waiting. After a successful close, the next implementation attaches Swift again.
+    /// It blocks the calling thread for at most the time limit and fails with `drainPending` when native code still holds an object. Swift then stays closing, and another call goes on waiting. After a successful close, the references Swift still holds fail with `closedAttachment`, and the next use attaches Swift again.
     public static func close(timeoutMilliseconds: Swift.UInt64) throws {
         try PolyGlueSupport.HostAttachment.shared.close(timeoutMilliseconds: timeoutMilliseconds)
     }

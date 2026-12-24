@@ -161,13 +161,28 @@ Cancelling an async call asks the implementation to stop and ends the caller's f
 
 ## 🚪 Detach a Language
 
-Every language that implements interfaces attaches to the process runtime when it sets its first service or passes its first object. Most apps stay attached until the process ends and never think about it. Detach a language when its part of the app ends earlier, such as a plugin that the app unloads or a test that must leave nothing behind.
+Every language attaches to the process runtime when it first keeps a reference, sets a service or passes an object. The runtime remembers which language holds each reference. Most apps stay attached until the process ends and never think about it. Detach a language when its part of the app ends earlier, such as a plugin that the app unloads or a test that must leave nothing behind.
 
-Detaching does three things, and only to the language that asks for it:
+Detaching does four things, and only to the language that asks for it:
 
 - 🗂️ It clears the services that language set. Services of other languages keep working.
 - 👀 It ends the observations that language opened.
+- 🔒 It ends every reference that language still holds. A call through an old object, service, callback, weak reference or stream fails with `ClosedAttachment` and never reaches the implementation.
 - ⏳ It waits until native code has released every object and callback of that language.
+
+🔧 **C · Detach C and C++**
+
+```c
+polyglue_error_details *details = NULL;
+polyglue_status status = polyglue_runtime_attachment_close(5000, &details);
+polyglue_error_details_destroy(details);
+```
+
+🟦 **C++ · Detach C++ and C**
+
+```cpp
+polyglue::ServiceRegistry::close(std::chrono::seconds(5));
+```
 
 🍎 **Swift · Detach Swift**
 
@@ -216,8 +231,15 @@ ServiceRegistry.Close(TimeSpan.FromSeconds(5));
 await PolyGlue.close();
 ```
 
-- 🧵 **It waits on the calling thread.** In Swift, Objective-C, Kotlin, Java, Python and C#, the call blocks for at most the time you give, so call it from a worker thread and never from the UI thread. In a Python event loop, use `await asyncio.to_thread(ServiceRegistry.close, 5_000)`, so the loop can finish its work. Dart waits without blocking its event loop.
-- ⌛ **When the time runs out.** The call fails with `DrainPending`, which Python names `DRAIN_PENDING`, because native code still holds one of your objects or a call into that language still runs, such as a service observer that calls close itself. New services and objects of that language fail with `ClosedAttachment`, or `CLOSED_ATTACHMENT` in Python, until you call close again and it finishes.
-- 🔁 **Attach again.** In Swift, Objective-C, Kotlin, Java, Python and C#, the next service you set after a finished close attaches the language again. A Dart isolate does not attach again, so use a new isolate.
-- 🤝 **Kotlin and Java leave together**, because they share one JVM. Swift and Objective-C leave separately.
-- 📌 **The other languages stay attached.** C, C++ and JavaScript clear their own services with `clear` when they no longer offer them.
+🟨 **JavaScript / TypeScript · Detach JavaScript**
+
+```js
+PolyGlue.close();
+```
+
+- 🧵 **It waits on the calling thread.** In C, C++, Swift, Objective-C, Kotlin, Java, Python and C#, the call blocks for at most the time you give, so call it from a worker thread and never from the UI thread. In a Python event loop, use `await asyncio.to_thread(ServiceRegistry.close, 5_000)`, so the loop can finish its work. Dart waits without blocking its event loop. JavaScript never waits, because WebAssembly has one thread.
+- ⌛ **When the time runs out.** The call fails with `DrainPending`, which Python names `DRAIN_PENDING`, because native code still holds one of your objects or a call into that language still runs, such as a service observer that calls close itself. JavaScript fails with it at once. New services and objects of that language, and the calls through its old references, fail with `ClosedAttachment`, or `CLOSED_ATTACHMENT` in Python, until you call close again and it finishes. A closing language makes no calls, so clear the callbacks you gave to other languages before you close, or release the objects that keep them.
+- 🔁 **Attach again.** The next use after a finished close attaches the language again, such as a new `create()` or `ServiceRegistry.get`. The old references stay closed, so get new ones. A Dart isolate or Dart Web page does not attach again, and its later calls fail with `closedContext`.
+- 🤝 **Some languages leave together.** Kotlin and Java share one JVM, and C and C++ share one native attachment. Swift and Objective-C leave separately.
+- 🌐 **Dart Web calls through JavaScript.** Closing Dart leaves JavaScript working. Closing JavaScript also ends the references of Dart, so close it last on a page that runs both.
+- ♻️ **Releasing still works.** You may release an old reference after a close, and the garbage collector does the same.

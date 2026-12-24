@@ -240,7 +240,7 @@ void polyglueProvide{{ interface.cpp_name }}({{ interface.cpp_name }} value, Pol
         final bridge = polyglueModuleBridge;
 
         if (bridge.supports(reference.nativeOwner, 'polyglue_dart_supports_{{ interface.c_name }}')) {
-            return {{ proxy }}(bridge, bridge.retainCopy(reference.nativeOwner));
+            return {{ proxy }}(bridge, bridge.viewOwner(reference.nativeOwner));
         }
     }
 

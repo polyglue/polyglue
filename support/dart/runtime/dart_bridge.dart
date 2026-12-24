@@ -53,7 +53,7 @@ final class DartBridge {
   // The isolate attaches once to the app binary, and every module of the app checks its contracts through the same attachment.
   DartBridge(DynamicLibrary library) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
-    if (abi() != 9) {
+    if (abi() != 10) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 
@@ -74,6 +74,7 @@ final class DartBridge {
     _finalizer = _finalizers.putIfAbsent(finalize.address, () => NativeFinalizer(finalize));
     _retain = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_provider_retain');
     _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Uint64), int Function(Pointer<DartAttachment>, int)>('polyglue_dart_detach');
+    _hold = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>)>('polyglue_dart_hold');
     _closeServices = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_close_services');
     _closeObservation = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_service_observation_close');
     _readDetails = library.lookupFunction<_DetailsReadNative, _DetailsReadDart>('polyglue_dart_error_details_read');
@@ -140,7 +141,7 @@ final class DartBridge {
   final _observations = <int, Pointer<PolyGlueToken>>{};
   late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_async_watch');
   late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_async_release');
-  late final _subscribeStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_stream_subscribe');
+  late final _subscribeStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_stream_subscribe');
   late final _requestStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint64), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_request');
   late final _watchStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_watch');
   late final _cancelStream = _library.lookupFunction<_StreamCancelNative, _StreamCancelDart>('polyglue_dart_stream_cancel');
@@ -148,6 +149,7 @@ final class DartBridge {
   late final _createStream = _library.lookupFunction<_StreamCreateNative, _StreamCreateDart>('polyglue_dart_stream_create');
   late final _watchProducer = _library.lookupFunction<Uint32 Function(Pointer<_StreamProducer>, Uint32), int Function(Pointer<_StreamProducer>, int)>('polyglue_dart_stream_producer_watch');
   late final _weaken = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_weak_weaken');
+  late final _upgrade = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>, Pointer<Uint32>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>, Pointer<Uint32>)>('polyglue_dart_weak_upgrade');
   late final _finishStream = _library.lookupFunction<_StreamFinishNative, _StreamFinishDart>('polyglue_dart_stream_finish');
 
   // Releases a stream source the collector dropped before anything listened to it, or a subscription its isolate left open when it ended, which stops the producer.
@@ -171,6 +173,7 @@ final class DartBridge {
   final _anchor = _IsolateAnchor();
   late final int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>) _retain;
   late final int Function(Pointer<DartAttachment>, int) _detach;
+  late final int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>) _hold;
   late final int Function(Pointer<DartAttachment>) _closeServices;
   late final int Function(Pointer<PolyGlueToken>) _closeObservation;
   late final _DetailsReadDart _readDetails;
@@ -284,13 +287,31 @@ final class DartBridge {
   /// Retains the owner token that native code lends to a Dart implementation for one call, so the implementation may keep it until it or the collector releases it.
   ProviderOwner retainOwner(Pointer<Uint64> words) {
     _ensureOpen();
-    return _own(_newToken((output) => _retain(words.cast<PolyGlueToken>(), output)));
+    return _keep(_newToken((output) => _retain(words.cast<PolyGlueToken>(), output)));
   }
 
   /// Retains a new owner token for the reference another owner holds, so a Dart implementation hands native code its own token and keeps using the reference.
   ProviderOwner retainCopy(ProviderOwner owner) {
     _checkOwner(owner);
     return owner._borrow((_, token) => _own(_newToken((output) => _retain(token, output))));
+  }
+
+  /// Retains a new owner token for another view of a reference Dart keeps, such as a cast to a derived interface.
+  ProviderOwner viewOwner(ProviderOwner owner) {
+    _checkOwner(owner);
+    return owner._borrow((_, token) => _keep(_newToken((output) => _retain(token, output))));
+  }
+
+  /// Marks a ticket Dart keeps as held by this isolate and returns the status, so a call through it fails once the isolate closes. Generated code reaches it through PolyGlueWeakRef.
+  int hold(Pointer<PolyGlueToken> ticket) {
+    _ensureOpen();
+    return _hold(_attachment, ticket);
+  }
+
+  /// Writes a new owner token into [owner] while the implementation of [weak] lives, sets [present] and returns the status. Generated code reaches it through PolyGlueWeakRef.
+  int upgrade(Pointer<PolyGlueToken> weak, Pointer<PolyGlueToken> owner, Pointer<Uint32> present) {
+    _ensureOpen();
+    return _upgrade(weak, owner, present);
   }
 
   /// Writes the token of an owner into the result words of a Dart implementation. The returned transfer hands the owner to native code, which releases it after delivering the result, or releases it here when the result fails.
@@ -308,19 +329,19 @@ final class DartBridge {
   /// Takes over the owner token that a native call wrote into its result words, and clears those words, so native code releases only the owners Dart never took over.
   ProviderOwner adoptOwner(Pointer<Uint64> words) {
     _ensureOpen();
-    final owner = _own(_copyToken(words));
+    final token = _copyToken(words);
 
     for (var index = 0; index < _tokenWords; ++index) {
       words[index] = 0;
     }
 
-    return owner;
+    return _keep(token);
   }
 
   /// Borrows the scoped callback lease that native code lends to a Dart implementation for one call. Native code revokes the lease when the call returns, so releasing the owner only forgets it.
   ProviderOwner borrowOwner(Pointer<Uint64> words) {
     _ensureOpen();
-    return _own(_copyToken(words), borrowed: true);
+    return _keep(_copyToken(words), borrowed: true);
   }
 
   Pointer<PolyGlueToken> _copyToken(Pointer<Uint64> words) {
@@ -504,7 +525,7 @@ final class DartBridge {
   ProviderOwner getService(String symbol) {
     _ensureOpen();
     final get = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>(symbol);
-    return _own(_newToken(get));
+    return _keep(_newToken(get));
   }
 
   void changeService(String symbol) {
@@ -621,6 +642,22 @@ final class DartBridge {
     }
 
     return owner;
+  }
+
+  // The isolate holds every reference it keeps, so a call through one fails once the isolate closes. An owner that only goes on to native code stays without a holder, and one the isolate cannot hold is released here.
+  ProviderOwner _keep(Pointer<PolyGlueToken> token, {bool borrowed = false}) {
+    final status = _hold(_attachment, token);
+
+    if (status != 0) {
+      if (!borrowed) {
+        _release(token);
+      }
+
+      _free(token.cast());
+      throw PolyGlueError(PolyGlueStatus.of(status));
+    }
+
+    return _own(token, borrowed: borrowed);
   }
 
   PolyGlueError _closedStream() => const PolyGlueError(PolyGlueStatus.closedContext, PolyGlueErrorDetails('', 'close', 'PolyGlue closed in Dart while the stream was open'));

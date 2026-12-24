@@ -4,7 +4,7 @@ import { failureMessage, isAbort } from "./failure-message.mjs";
 import { PolyGlueError } from "./polyglue-error.mjs";
 import { PolyGlueStatus, codeOf, statusOf } from "./polyglue-status.mjs";
 
-export const abiVersion = 5;
+export const abiVersion = 6;
 const tokenWidth = 4;
 const ticketWord = 3;
 const providerRelease = "_polyglue_wasm_provider_release";
@@ -168,7 +168,7 @@ export class WasmBridge {
         return this.#withWords(tokenWidth, (output) => {
             this.#write(output, new BigUint64Array(tokenWidth));
             check(this.#module[entryPoint](output));
-            return this.#remember(output);
+            return this.#hold(this.#remember(output));
         });
     }
 
@@ -192,6 +192,11 @@ export class WasmBridge {
 
     // Retains an owner that native code lends to a JavaScript implementation for one call, so the implementation may keep it until it releases it or the garbage collector does.
     retain(words) {
+        return this.#hold(this.retainCopy(words));
+    }
+
+    // A new owner that JavaScript hands on to native code, so JavaScript does not hold it.
+    retainCopy(words) {
         return this.#withWords(tokenWidth, (output) => {
             this.#write(output, new BigUint64Array(tokenWidth));
             check(this.#module._polyglue_wasm_provider_retain(...words, output));
@@ -286,6 +291,10 @@ export class WasmBridge {
 
         try {
             const { value, adapted } = readUnadapted(() => decode(words, values));
+
+            for (const token of adoption.owners) {
+                this.#hold(token);
+            }
 
             if (!adapted) {
                 return value;
@@ -387,7 +396,7 @@ export class WasmBridge {
         return this.#withWords(tokenWidth, (output) => {
             this.#write(output, new BigUint64Array(tokenWidth));
             check(this.#module._polyglue_wasm_weak_weaken(...words, output));
-            return this.#token(this.#read(output, tokenWidth), false, weakRelease);
+            return this.#hold(this.#token(this.#read(output, tokenWidth), false, weakRelease));
         });
     }
 
@@ -399,7 +408,7 @@ export class WasmBridge {
             this.#write(output, new BigUint64Array(tokenWidth + 1));
             check(this.#module._polyglue_wasm_weak_upgrade(...words, output));
             const result = this.#read(output, tokenWidth + 1);
-            return result[tokenWidth] === 0n ? null : this.#token(result.slice(0, tokenWidth));
+            return result[tokenWidth] === 0n ? null : this.#hold(this.#token(result.slice(0, tokenWidth)));
         });
     }
 
@@ -408,8 +417,14 @@ export class WasmBridge {
         return words[ticketWord] === 0n ? null : this.#adoptOwner(words, weakRelease);
     }
 
-    // A new weak ticket for the one in the given words, so a JavaScript implementation keeps one its caller lent, or hands one to its caller. An empty ticket stays empty.
+    // A new weak ticket for the one in the given words, so a JavaScript implementation keeps one its caller lent. An empty ticket stays empty.
     retainWeak(words) {
+        const token = this.retainWeakCopy(words);
+        return token === null ? null : this.#hold(token);
+    }
+
+    // A new weak ticket that JavaScript hands on to native code, so JavaScript does not hold it.
+    retainWeakCopy(words) {
         if (words[ticketWord] === 0n) {
             return null;
         }
@@ -497,6 +512,7 @@ export class WasmBridge {
     // A native stream as an AsyncIterable. Iterating it subscribes once, keeps a window of demand and takes items in order. Ending the loop early cancels the subscription, and a stream that is never iterated releases its source when it is garbage collected.
     stream(words, takePoint, width, values, decode) {
         const source = { words: words.slice(0, tokenWidth), released: false, release: () => this.#releaseTicket(source) };
+        this.#holdStream(source.words);
         const stream = {
             [Symbol.asyncIterator]: () => {
                 if (source.released) {
@@ -511,6 +527,7 @@ export class WasmBridge {
                 });
                 source.release();
                 this.#streams.unregister(stream);
+                this.#holdStream(subscription);
                 return this.#iterate(subscription, takePoint, width, values, decode);
             },
         };
@@ -781,6 +798,34 @@ export class WasmBridge {
         }
 
         return { ready, cancel };
+    }
+
+    // Marks a token JavaScript keeps as held by its attachment, so every later use fails once JavaScript closes. DataRef owners name bytes and never reach an implementation, so no attachment holds them.
+    #hold(token) {
+        const entry = this.#find(token);
+        const status = entry.releasePoint === dataRelease ? 0 : this.#module._polyglue_wasm_hold(...entry.words);
+
+        if (status !== 0) {
+            token.release();
+            throw new PolyGlueError(statusOf(status));
+        }
+
+        return token;
+    }
+
+    // Marks a stream ticket as held by the attachment of JavaScript, or releases it when JavaScript is closing.
+    #holdStream(words) {
+        const status = this.#module._polyglue_wasm_hold(...words);
+
+        if (status !== 0) {
+            this.#module._polyglue_wasm_stream_release(...words);
+            throw new PolyGlueError(statusOf(status));
+        }
+    }
+
+    // Closes the attachment of JavaScript. Every reference it holds ends with it, and the next use opens a new attachment.
+    close() {
+        check(this.#module._polyglue_wasm_close());
     }
 
     #releaseTicket(source) {

@@ -235,7 +235,7 @@ Status Runtime::close(detail::Token control) {
 
         // Every allocation happens before the first change, so a failed close leaves the context open.
         revoked.reserve(pendingTransfers(control.context, nullptr));
-        ending.reserve(static_cast<std::size_t>(std::count_if(streams.begin(), streams.end(), [&context](const auto& entry) { return entry.second.second->context() == context; })));
+        ending.reserve(static_cast<std::size_t>(std::count_if(streams.begin(), streams.end(), [&context](const auto& entry) { return entry.second.stream->context() == context; })));
 
         // Concurrent close requests converge on one transition, so only the first one traces.
         if (!context->closing) {
@@ -254,8 +254,8 @@ Status Runtime::close(detail::Token control) {
         revokeTransfers(control.context, nullptr, revoked);
 
         for (const auto& [ticket, entry] : streams) {
-            if (entry.second->context() == context) {
-                ending.push_back(entry.second);
+            if (entry.stream->context() == context) {
+                ending.push_back(entry.stream);
             }
         }
     }

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "attachment.hpp"
 #include "provider.hpp"
 
 namespace polyglue {
@@ -12,6 +13,7 @@ namespace polyglue {
 struct WeakTicket {
     std::uint64_t context;
     std::weak_ptr<Provider> provider;
+    std::shared_ptr<Attachment> holder{};
 };
 
 }  // namespace polyglue

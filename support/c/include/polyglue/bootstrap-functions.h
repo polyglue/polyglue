@@ -130,6 +130,9 @@
     STATUS(polyglue_context_trace_read, contextTraceRead, (polyglue_token control, polyglue_trace_event* events, uint32_t capacity, uint32_t* count, uint64_t* dropped), (control, events, capacity, count, dropped)) \
     STATUS(polyglue_transfer_create, transferCreate, (polyglue_token owner, polyglue_token destination, polyglue_token* transfer), (owner, destination, transfer)) \
     STATUS(polyglue_transfer_claim, transferClaim, (polyglue_token transfer, polyglue_token destination, polyglue_token* owner), (transfer, destination, owner)) \
-    STATUS(polyglue_transfer_abandon, transferAbandon, (polyglue_token transfer), (transfer))
+    STATUS(polyglue_transfer_abandon, transferAbandon, (polyglue_token transfer), (transfer)) \
+    STATUS(polyglue_attachment_hold, attachmentHold, (polyglue_token attachment, polyglue_token ticket), (attachment, ticket)) \
+    STATUS(polyglue_runtime_attachment, runtimeAttachment, (polyglue_token* attachment), (attachment)) \
+    STATUS(polyglue_runtime_attachment_close, runtimeAttachmentClose, (uint64_t timeoutMilliseconds), (timeoutMilliseconds))
 
 #endif

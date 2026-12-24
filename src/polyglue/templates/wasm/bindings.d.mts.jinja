@@ -247,5 +247,5 @@ export declare abstract class {{ interface.cpp_name }} {
 
 {% endfor %}
 /** Loads the app binary, which every PolyGlue module of the app shares. Await it once when the app starts, before any other PolyGlue call. A relative location resolves against the folder of the generated JavaScript, and the default is the binary next to it. The options are Emscripten module settings such as `print`. */
-export declare const PolyGlue: { load(wasm?: string | globalThis.URL, options?: globalThis.Record<string, unknown>): globalThis.Promise<void> };
+export declare const PolyGlue: { load(wasm?: string | globalThis.URL, options?: globalThis.Record<string, unknown>): globalThis.Promise<void>; close(): void };
 export declare const ServiceRegistry: ServiceRegistry;

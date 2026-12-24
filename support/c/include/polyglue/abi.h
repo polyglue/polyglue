@@ -282,6 +282,9 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_trace_read(polyglue_
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_close(polyglue_token attachment, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_await_closed(polyglue_token attachment, uint64_t timeoutMilliseconds, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_release(polyglue_token attachment, polyglue_error_details** details);
+
+/* A host holds each ticket it keeps: a provider owner, a service reference, a lease, a weak reference, a stream source or a subscription. Once the attachment closes, every use of a held ticket fails with POLYGLUE_CLOSED_ATTACHMENT before it reaches a provider, and only its release and the cancel of a subscription still work. A ticket has one holder, so another attachment gets POLYGLUE_INVALID_ORIGIN, except for a stream source, which moves to the attachment that holds it last. A retained ticket starts without a holder, so it can go to another host. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_hold(polyglue_token attachment, polyglue_token ticket, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_reference(polyglue_token ticket, polyglue_token* reference, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_reference_release(polyglue_token reference, polyglue_error_details** details);
 

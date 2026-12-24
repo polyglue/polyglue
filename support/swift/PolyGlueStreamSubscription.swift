@@ -13,6 +13,7 @@ extension PolyGlueSupport {
             try PolyGlueSupport.Provider.check(polyglue_stream_subscribe(source, &subscription, nil))
             self.subscription = subscription
             self.take = take
+            try PolyGlueSupport.HostAttachment.shared.hold(subscription)
         }
 
         deinit {

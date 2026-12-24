@@ -2,7 +2,7 @@ import Foundation
 import polyglue
 
 extension PolyGlueSupport {
-    /// The one attachment of Swift in the process runtime. The first implementation or observation opens it, and closing it takes them with it.
+    /// The one attachment of Swift in the process runtime. The first use opens it, and closing it takes the implementations and observations of Swift with it.
     package final class HostAttachment: @unchecked Swift.Sendable {
         package static let shared = PolyGlueSupport.HostAttachment()
 
@@ -22,6 +22,11 @@ extension PolyGlueSupport {
                 stored = opened
                 return opened
             }
+        }
+
+        // Marks a ticket as held by Swift, so a call through it fails once Swift closes.
+        package func hold(_ ticket: polyglue_token) throws {
+            try PolyGlueSupport.Provider.check(polyglue_attachment_hold(scope(), ticket, nil))
         }
 
         package func close(timeoutMilliseconds: Swift.UInt64) throws {

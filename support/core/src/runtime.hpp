@@ -28,6 +28,7 @@
 #include "service-observer.hpp"
 #include "service-slots.hpp"
 #include "service-ticket.hpp"
+#include "stream-ticket.hpp"
 #include "stream.hpp"
 #include "ticket-kind.hpp"
 #include "ticket.hpp"
@@ -52,6 +53,7 @@ class Runtime {
     Status createStream(detail::Token scope, std::uint32_t capacity, detail::Token& producer, detail::Token& source);
     Status subscribeStream(detail::Token source, detail::Token& subscription);
     Status findStream(detail::Token token, TicketKind kind, std::shared_ptr<Stream>& stream);
+    Status cancelStream(detail::Token subscription);
     Status releaseStream(detail::Token ticket);
     Status createData(detail::Token scope, std::shared_ptr<DataStorage> storage, detail::Token& owner);
     Status deriveData(detail::Token owner, std::uint64_t offset, std::uint64_t length, bool whole, detail::Token& derived);
@@ -67,6 +69,7 @@ class Runtime {
     Status closeAttachment(detail::Token attachment);
     Status awaitAttachment(detail::Token attachment, std::uint64_t timeoutMilliseconds);
     Status releaseAttachment(detail::Token attachment);
+    Status hold(detail::Token attachment, detail::Token ticket);
     Status awaitContext(detail::Token control, std::uint64_t timeoutMilliseconds);
     Status countContext(detail::Token control, abi::ContextCounts& counts);
     Status readTrace(detail::Token control, abi::TraceEvent* events, std::uint32_t capacity, std::uint32_t& count, std::uint64_t& dropped);
@@ -130,6 +133,12 @@ class Runtime {
     Status findAttachment(detail::Token token, std::shared_ptr<Attachment>& attachment) const;
     Status findStreamLocked(detail::Token token, TicketKind kind, std::shared_ptr<Stream>& stream) const;
     Status findDataLocked(detail::Token owner, DataTicket& ticket) const;
+    static Status usable(const std::shared_ptr<Attachment>& holder) noexcept;
+    Status locateHolder(detail::Token ticket, std::shared_ptr<Attachment>*& holder);
+    Status findTicket(detail::Token token, TicketKind kind, const Ticket*& ticket) const;
+    Status findStreamTicket(detail::Token token, TicketKind kind, const StreamTicket*& ticket) const;
+    Status findWeak(detail::Token token, const WeakTicket*& ticket) const;
+    Status findServiceTicket(detail::Token token, const ServiceTicket*& ticket) const;
     Status findProvider(detail::Token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
     Status createService(detail::Token owner, abi::ErrorDetails** details);
     static void publishCreation(abi::ErrorDetails** details, Status status, const std::string& identity, const std::string& message);
@@ -168,7 +177,7 @@ class Runtime {
     std::unordered_map<std::uint64_t, ValueTicket> valueTickets;
     std::unordered_map<std::uint64_t, std::shared_ptr<Context>> storedReferences;
     std::unordered_map<std::uint64_t, std::shared_ptr<Attachment>> attachments;
-    std::unordered_map<std::uint64_t, std::pair<TicketKind, std::shared_ptr<Stream>>> streams;
+    std::unordered_map<std::uint64_t, StreamTicket> streams;
     std::unordered_map<std::uint64_t, DataTicket> storedData;
     std::unordered_map<std::uint64_t, ServiceTicket> serviceTickets;
     std::unordered_map<std::uint64_t, WeakTicket> weakTickets;

@@ -5,6 +5,7 @@
 
 #include <exception>
 #include <polyglue/runtime-call.hpp>
+#include <polyglue/runtime.hpp>
 #include <polyglue/status.hpp>
 
 namespace polyglue::detail {
@@ -14,6 +15,13 @@ class ProviderReference {
     explicit ProviderReference(abi::Token owner) {
         RuntimeCall runtime;
         runtime.require(polyglue_provider_retain(owner, &storedOwned, runtime.details()));
+
+        try {
+            Runtime::hold(storedOwned);
+        } catch (...) {
+            (void)polyglue_provider_release(storedOwned, nullptr);
+            throw;
+        }
     }
 
     ~ProviderReference() {

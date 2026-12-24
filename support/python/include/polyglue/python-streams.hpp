@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <polyglue/python-failure.hpp>
 #include <polyglue/python-gil.hpp>
+#include <polyglue/python-host.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-unlocked.hpp>
@@ -35,14 +36,20 @@ class Streams {
             const auto subscribed = polyglue_stream_subscribe(source, &subscription, nullptr);
             const auto released = polyglue_stream_release(source, nullptr);
 
-            if (subscribed != Status::Ok || released == Status::Ok) {
+            if (subscribed != Status::Ok) {
                 return subscribed;
+            }
+
+            const auto held = released == Status::Ok ? Host::hold(subscription) : static_cast<Status>(released);
+
+            if (held == Status::Ok) {
+                return held;
             }
 
             polyglue_stream_cancel(subscription, nullptr);
             polyglue_stream_release(subscription, nullptr);
             subscription = abi::Token{};
-            return released;
+            return held;
         });
         // clang-format on
 

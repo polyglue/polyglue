@@ -13,6 +13,7 @@ final class WebBridge {
   final JSObject _calls;
   final _clears = <String, JSFunction>{};
   final _observers = <StreamController<void>, JSObject>{};
+  bool _open = true;
 
   /// The service registry of the JavaScript module, shared with every JavaScript caller of the same WASM instance.
   JSObject get services => module.getProperty<JSObject>('ServiceRegistry'.toJS);
@@ -31,12 +32,12 @@ final class WebBridge {
     _calls.callMethod<JSAny?>('declareCreator'.toJS, service.toJS, run.toJS);
   }
 
-  /// Sets a Dart implementation in the service slot of the interface [name] and keeps how to clear it for [closeServices].
+  /// Sets a Dart implementation in the service slot of the interface [name] and keeps how to clear it for [close].
   void setService(String name, JSObject implementation) {
     _clears[name] = settle(_calls.callMethod<JSObject>('setService'.toJS, token(name), implementation)) as JSFunction;
   }
 
-  /// Observes the service slot of the interface [name], from when listening starts until it is cancelled or [closeServices] ends it.
+  /// Observes the service slot of the interface [name], from when listening starts until it is cancelled or [close] ends it.
   Stream<void> observeService(String name) {
     final service = token(name);
     late final StreamController<void> controller;
@@ -58,8 +59,8 @@ final class WebBridge {
     }
   }
 
-  /// Clears the services that still hold what Dart set and ends its observations, as closing a native isolate does. A service another language has replaced keeps that implementation.
-  void closeServices() {
+  /// Clears the services that still hold what Dart set, ends its observations and refuses every later call in either direction, as closing a native isolate does. A service another language has replaced keeps that implementation.
+  void close() {
     for (final clear in _clears.values) {
       invoke(clear, []);
     }
@@ -70,6 +71,15 @@ final class WebBridge {
       _stopObserving(controller);
       // A paused listener receives the end only when it resumes, so closing never waits for it.
       unawaited(controller.close());
+    }
+
+    _open = false;
+  }
+
+  /// Fails once Dart is closed. Every call Dart makes and every call that reaches a Dart implementation passes it first.
+  void ensureOpen() {
+    if (!_open) {
+      throw const PolyGlueError(PolyGlueStatus.closedContext);
     }
   }
 
@@ -90,19 +100,29 @@ final class WebBridge {
     return object;
   }
 
-  JSAny? call(JSObject target, String method, List<JSAny?> arguments) => settle(_calls.callMethod<JSObject>('call'.toJS, target, method.toJS, arguments.toJS));
+  JSAny? call(JSObject target, String method, List<JSAny?> arguments) {
+    ensureOpen();
+    return settle(_calls.callMethod<JSObject>('call'.toJS, target, method.toJS, arguments.toJS));
+  }
+
+  /// Releases a JavaScript reference, which stays possible after Dart is closed.
+  void release(JSObject target) => settle(_calls.callMethod<JSObject>('call'.toJS, target, 'release'.toJS, <JSAny?>[].toJS));
 
   /// The view of a reference as a derived interface when its implementation advertises it, or null.
   JSObject? cast(String name, JSObject value) => call(token(name), 'cast', [value]) as JSObject?;
 
   /// Calls a JavaScript function, such as a native callback a Dart implementation received, with its failure as a PolyGlueError.
-  JSAny? invoke(JSFunction function, List<JSAny?> arguments) => settle(_calls.callMethod<JSObject>('invoke'.toJS, function, arguments.toJS));
+  JSAny? invoke(JSFunction function, List<JSAny?> arguments) {
+    ensureOpen();
+    return settle(_calls.callMethod<JSObject>('invoke'.toJS, function, arguments.toJS));
+  }
 
   /// Reads a property whose getter may fail, with the failure as its PolyGlueError.
   JSAny? property(JSObject target, String name) => settle(_calls.callMethod<JSObject>('property'.toJS, target, name.toJS));
 
   /// Calls an async operation and converts its result. The Dart future never completes with a JavaScript object, because Dart marks the class of such an object, and the generated classes are frozen.
   Future<T> callAsync<T>(JSObject target, String method, List<JSAny?> arguments, T Function(JSAny? value) convert) async {
+    ensureOpen();
     final envelope = await _calls.callMethod<JSPromise<JSObject>>('callAsync'.toJS, target, method.toJS, arguments.toJS).toDart;
     return convert(settle(envelope));
   }
@@ -155,12 +175,21 @@ final class WebBridge {
   JSObject iterable<T>(Stream<T> stream, JSAny? Function(T item) convert) {
     final iterator = StreamIterator(stream);
     JSPromise<JSAny?> pull() => serve(iterator.moveNext, (bool more) => <JSAny?>[more.toJS, more ? convert(iterator.current) : null].toJS);
-    JSPromise<JSAny?> stop() => serve(iterator.cancel, (_) => null);
+    JSPromise<JSAny?> stop() => _settled(iterator.cancel, (_) => null);
     return _calls.callMethod<JSObject>('iterable'.toJS, pull.toJS, stop.toJS);
   }
 
   /// Runs an async operation of a Dart implementation for the JavaScript bridge. The promise resolves with the converted result, or rejects with the PolyGlue failure, and any other error fails as providerFailed.
   JSPromise<JSAny?> serve<T>(Future<T> Function() start, JSAny? Function(T value) convert) {
+    Future<T> admitted() {
+      ensureOpen();
+      return start();
+    }
+
+    return _settled(admitted, convert);
+  }
+
+  JSPromise<JSAny?> _settled<T>(Future<T> Function() start, JSAny? Function(T value) convert) {
     void run(JSFunction resolve, JSFunction reject) {
       final settled = Future<T>.sync(start).then<void>((value) => resolve.callAsFunction(null, convert(value)));
       settled.catchError((Object error) => reject.callAsFunction(null, _rejection(error)));

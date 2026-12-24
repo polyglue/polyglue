@@ -548,7 +548,47 @@ async function verifyWeakReferences(api, retoucher, noticed) {
     check(rejected, "A JavaScript object has no native owner to weaken");
 }
 
+// Closing JavaScript ends every reference it holds, so none of them reaches C++ again. The next use attaches JavaScript again, and a C++ service stays in its slot.
+async function verifyClosedCallers(api) {
+    const closedAttachment = (error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.ClosedAttachment;
+    const keeper = api.Keeper.create();
+    api.ServiceRegistry.set(api.StormLantern, keeper.stormLantern());
+    const lantern = api.ServiceRegistry.get(api.StormLantern);
+    const room = api.Darkroom.create();
+    const weak = api.Darkroom.weaken(room);
+    const crowd = new api.Crowd([weak], new Map(), { ok: true, value: weak });
+    const timer = api.Timer.shared();
+    const unread = timer.members(crowd);
+    const reading = timer.members(crowd)[Symbol.asyncIterator]();
+    const fuel = lantern.fuel();
+    check(room.blank(4).size === 4 && weak.lock() !== null && (await timer.noticeLater(weak)).lock() !== null, "Every reference works while JavaScript is attached");
+    api.PolyGlue.close();
+
+    const calls = {
+        "A proxy": () => room.blank(4),
+        "A service": () => lantern.fuel(),
+        "A cast": () => api.Dog.cast(keeper.adopt()),
+        "A weak reference": () => weak.lock(),
+        "A new weak reference": () => api.Darkroom.weaken(room),
+        "A lent reference": () => api.Timer.shared().members(crowd),
+        "An async call": () => timer.noticeLater(weak),
+        "An unread stream": () => unread[Symbol.asyncIterator]().next(),
+        "An open subscription": () => reading.next(),
+    };
+
+    for (const [what, call] of Object.entries(calls)) {
+        await rejects(closedAttachment, call, `${what} of a closed JavaScript fails with ClosedAttachment`);
+    }
+
+    room.release();
+    api.PolyGlue.close();
+    check(api.Darkroom.create().blank(4).size === 4, "The next use attaches JavaScript again");
+    check(api.ServiceRegistry.get(api.StormLantern).fuel() === fuel, "The C++ service stays in its slot");
+    await rejects(closedAttachment, () => timer.noticeLater(weak), "Attaching again never revives a closed reference");
+}
+
 export async function verifyInterop(api) {
+    await verifyClosedCallers(api);
     const keeper = api.Keeper.create();
     verifyInheritance(api, keeper);
     await verifyAsyncInheritance(api, keeper);

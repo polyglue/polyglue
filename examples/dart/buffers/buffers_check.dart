@@ -1,6 +1,9 @@
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:darkroom/darkroom.dart';
+
+import 'closed_callers.dart';
 
 void check(bool condition, String message) {
   if (!condition) {
@@ -402,6 +405,9 @@ Future<void> main() async {
     await verifyWeakReferences(DartRetoucher());
     await verifyWorkerCalls();
     await verifyOwnImplementations();
+    // An isolate of its own closes, so this one stays attached and closes on its own below.
+    await Isolate.run(ClosedCallers.verify);
+    check(Darkroom.create().blank(4).size == 4, 'Closing one isolate leaves the other attached');
     print('Dart buffers passed');
   } finally {
     await PolyGlue.close();

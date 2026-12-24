@@ -43,7 +43,7 @@ class ServiceRegistry:
     def observe(interface: type, callback: Callable[[], None]) -> ServiceObservation:
         return ServiceRegistry.slot(interface).observe(callback)
 
-    # Detaches Python from the process runtime: clears the services Python set, ends its observations and waits until native code released every Python object it holds. Services that other languages set keep working. It fails with DRAIN_PENDING when native code still holds an object after the time limit, and another call goes on waiting. The next implementation Python binds attaches it again.
+    # Detaches Python from the process runtime: clears the services Python set, ends its observations and waits until native code released every Python object it holds. Services that other languages set keep working. It fails with DRAIN_PENDING when native code still holds an object after the time limit, and another call goes on waiting. The references Python still holds fail with CLOSED_ATTACHMENT, and the next use attaches Python again.
     @staticmethod
     def close(timeout_milliseconds: int) -> None:
         PolyGlueError.check(NativeBinary.open().host_close(timeout_milliseconds))

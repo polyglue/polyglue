@@ -1,7 +1,5 @@
 part of 'polyglue_weak_ref.dart';
 
-typedef _UpgradeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>, Pointer<Uint32>);
-typedef _UpgradeDart = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>, Pointer<Uint32>);
 typedef _RetainNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
 typedef _RetainDart = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
 typedef _ReleaseNative = Uint32 Function(Pointer<PolyGlueToken>);
@@ -13,7 +11,6 @@ final class _WeakNatives {
   _WeakNatives(DynamicLibrary library)
     : allocateBytes = library.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('polyglue_dart_allocate'),
       free = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('polyglue_dart_free'),
-      upgrade = library.lookupFunction<_UpgradeNative, _UpgradeDart>('polyglue_dart_weak_upgrade'),
       retain = library.lookupFunction<_RetainNative, _RetainDart>('polyglue_dart_weak_retain'),
       release = library.lookupFunction<_ReleaseNative, _ReleaseDart>('polyglue_dart_weak_release'),
       finalizer = NativeFinalizer(library.lookup<NativeFunction<_FinalizeNative>>('polyglue_dart_weak_finalize'));
@@ -22,7 +19,6 @@ final class _WeakNatives {
 
   final Pointer<Void> Function(int) allocateBytes;
   final void Function(Pointer<Void>) free;
-  final _UpgradeDart upgrade;
   final _RetainDart retain;
   final _ReleaseDart release;
   final NativeFinalizer finalizer;

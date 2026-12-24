@@ -83,7 +83,7 @@ export function sendWeak(exchange, value) {
         throw new PolyGlueError(PolyGlueStatus.InvalidOrigin);
     }
 
-    return exchange.implementation ? bridge.transfer(bridge.retainWeak(bridge.words(token))) : bridge.words(token);
+    return exchange.implementation ? bridge.transfer(bridge.retainWeakCopy(bridge.words(token))) : bridge.words(token);
 }
 
 // Checks that a record field holds a PolyGlueWeakRef, so a wrong value fails when the record is built. Generated code calls it.

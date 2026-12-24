@@ -51,7 +51,7 @@ def test_two_scoped_swift_closures_nest_their_lending(tmp_path):
 def test_native_callbacks_reach_a_swift_implementation_as_closures_over_their_reference(tmp_path):
     source = generate(tmp_path, CALLBACKS)
 
-    assert "let value = try provider.send(progress: polyglue_swift_scoped_demo_progress(arg1), label: polyglue_swift_scoped_demo_label(arg2))" in source
+    assert "let value = try provider.send(progress: try polyglue_swift_scoped_demo_progress(arg1), label: try polyglue_swift_scoped_demo_label(arg2))" in source
     assert "try provider.keep(progress: try polyglue_swift_retained_demo_progress(arg1))" in source
     assert "let reference = try PolyGlueSupport.Provider(retaining: owner)" in source
     assert "static func call(_ owner: polyglue_token, done: Swift.Int64, total: Swift.Int64) throws -> Swift.Bool {" in source

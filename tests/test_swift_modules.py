@@ -67,7 +67,7 @@ def test_a_swift_weak_reference_to_an_imported_interface_uses_the_declaring_modu
     Compiler.from_file(config).generate("swift", tmp_path / "out")
     source = (tmp_path / "out/repository.swift").read_text(encoding="utf-8")
 
-    assert "return polyglueWeak_domain_clock(taking: result)" in source
+    assert "return try polyglueWeak_domain_clock(taking: result)" in source
     assert "package func polyglueWeak_domain_clock" not in source
 
 

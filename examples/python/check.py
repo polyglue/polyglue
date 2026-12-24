@@ -100,6 +100,7 @@ from atelier_postman import PythonPostman
 from atelier_potter import PythonPotter
 from atelier_tea_kettle import PythonTeaKettle
 from camera_checks import CameraChecks
+from closed_caller_checks import ClosedCallerChecks
 from framing.api import Frame, Hanger, Mat, Score, TallyInt32, Tone
 from lifecycle_checks import LifecycleChecks
 from polyglue_support.cancellation_source import CancellationSource
@@ -1142,6 +1143,7 @@ class AtelierChecks:
         # The studio still holds the guest of an earlier check.
         studio.release()
         AtelierChecks.detached()
+        asyncio.run(ClosedCallerChecks.run())
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

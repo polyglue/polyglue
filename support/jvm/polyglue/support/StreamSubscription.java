@@ -12,7 +12,7 @@ public final class StreamSubscription {
         private final PolyGlueHandle storedHandle;
 
         public Source(long[] words) {
-            storedHandle = new PolyGlueHandle(words, StreamSubscription::nativeRelease);
+            storedHandle = PolyGlueHandle.keep(words, StreamSubscription::nativeRelease);
         }
 
         /** Writes the subscription words and returns the status of the subscription. */

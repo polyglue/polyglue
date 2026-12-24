@@ -305,7 +305,7 @@ using var observation = ServiceRegistry.Observe<Clock>(() => Console.WriteLine("
 
 A listener that throws during a change does not stop the observation. Its exception is rethrown on the thread pool, where .NET treats it as unhandled.
 
-`Close` detaches C# from the app binary. It clears the services C# set, ends its observations and waits until native code has released every C# object. The time is the longest wait. Most programs never call it, because the process ends. [Detach a Language](../threading.md#-detach-a-language) explains when to use it.
+`Close` detaches C# from the app binary. It clears the services C# set, ends its observations and waits until native code has released every C# object. The time is the longest wait. Every reference C# still holds then fails with `ClosedAttachment`, and the next use attaches C# again. Most programs never call it, because the process ends. [Detach a Language](../threading.md#-detach-a-language) explains when to use it.
 
 🟪 **C# · Detach C#**
 

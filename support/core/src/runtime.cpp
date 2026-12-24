@@ -378,6 +378,89 @@ Status Runtime::releaseAttachment(detail::Token token) {
     return Status::Ok;
 }
 
+// A host holds every ticket it keeps, so its close ends their use. The core issues each ticket unheld, because it can still travel to another host.
+Status Runtime::hold(detail::Token token, detail::Token ticket) {
+    const std::lock_guard lock(storedMutex);
+    std::shared_ptr<Attachment> attachment;
+    const auto status = findAttachment(token, attachment);
+
+    if (status != Status::Ok) {
+        return status;
+    }
+
+    if (attachment->closing) {
+        return Status::ClosedAttachment;
+    }
+
+    std::shared_ptr<Attachment>* holder = nullptr;
+    const auto located = locateHolder(ticket, holder);
+
+    if (located != Status::Ok) {
+        return located;
+    }
+
+    if (ticket.context != token.context) {
+        return Status::InvalidOrigin;
+    }
+
+    if (*holder == nullptr) {
+        *holder = std::move(attachment);
+        return Status::Ok;
+    }
+
+    if ((*holder)->closing) {
+        return Status::ClosedAttachment;
+    }
+
+    if (*holder == attachment) {
+        return Status::Ok;
+    }
+
+    // A stream has one source, which moves between hosts and is never retained, so its next host takes it over.
+    if (check(ticket, TicketKind::streamSource) != Status::Ok) {
+        return Status::InvalidOrigin;
+    }
+
+    *holder = std::move(attachment);
+    return Status::Ok;
+}
+
+Status Runtime::locateHolder(detail::Token ticket, std::shared_ptr<Attachment>*& holder) {
+    if (check(ticket, TicketKind::service) == Status::Ok) {
+        const ServiceTicket* found = nullptr;
+        const auto status = findServiceTicket(ticket, found);
+        holder = status == Status::Ok ? &serviceTickets.at(ticket.ticket).holder : nullptr;
+        return status;
+    }
+
+    if (check(ticket, TicketKind::weakProvider) == Status::Ok) {
+        const WeakTicket* found = nullptr;
+        const auto status = findWeak(ticket, found);
+        holder = status == Status::Ok ? &weakTickets.at(ticket.ticket).holder : nullptr;
+        return status;
+    }
+
+    for (const auto kind : {TicketKind::streamSource, TicketKind::streamSubscription}) {
+        if (check(ticket, kind) == Status::Ok) {
+            const StreamTicket* found = nullptr;
+            const auto status = findStreamTicket(ticket, kind, found);
+            holder = status == Status::Ok ? &streams.at(ticket.ticket).holder : nullptr;
+            return status;
+        }
+    }
+
+    const auto kind = check(ticket, TicketKind::lease) == Status::Ok ? TicketKind::lease : TicketKind::provider;
+    const Ticket* found = nullptr;
+    const auto status = findTicket(ticket, kind, found);
+    holder = status == Status::Ok ? &storedTickets.at(ticket.ticket).holder : nullptr;
+    return status;
+}
+
+// A ticket of a closed host only releases what it names.
+Status Runtime::usable(const std::shared_ptr<Attachment>& holder) noexcept {
+    return holder != nullptr && holder->closing ? Status::ClosedAttachment : Status::Ok;
+}
+
 Status Runtime::awaitContext(detail::Token control, std::uint64_t timeoutMilliseconds) {
     std::shared_ptr<Context> context;
 
@@ -497,7 +580,7 @@ Status Runtime::retain(detail::Token owner, detail::Token& retained) {
             return Status::ResourceExhausted;
         }
 
-        serviceTickets.emplace(token.ticket, std::move(service));
+        serviceTickets.emplace(token.ticket, ServiceTicket{token.context, std::move(service.key)});
         retained = token;
         return Status::Ok;
     }
@@ -558,19 +641,18 @@ Status Runtime::upgrade(detail::Token weak, detail::Token& owner, std::uint32_t&
 
     {
         const std::lock_guard lock(storedMutex);
-        const auto status = check(weak, TicketKind::weakProvider);
+        const WeakTicket* ticket = nullptr;
+        auto status = findWeak(weak, ticket);
+
+        if (status == Status::Ok) {
+            status = usable(ticket->holder);
+        }
 
         if (status != Status::Ok) {
             return status;
         }
 
-        const auto entry = weakTickets.find(weak.ticket);
-
-        if (entry == weakTickets.end() || entry->second.context != weak.context) {
-            return Status::StaleHandle;
-        }
-
-        provider = entry->second.provider.lock();
+        provider = ticket->provider.lock();
         present = provider ? 1 : 0;
 
         if (!provider) {
@@ -601,16 +683,15 @@ Status Runtime::upgrade(detail::Token weak, detail::Token& owner, std::uint32_t&
 
 Status Runtime::copyWeak(detail::Token weak, detail::Token& copy) {
     const std::lock_guard lock(storedMutex);
-    const auto status = check(weak, TicketKind::weakProvider);
+    const WeakTicket* ticket = nullptr;
+    auto status = findWeak(weak, ticket);
+
+    if (status == Status::Ok) {
+        status = usable(ticket->holder);
+    }
 
     if (status != Status::Ok) {
         return status;
-    }
-
-    const auto entry = weakTickets.find(weak.ticket);
-
-    if (entry == weakTickets.end() || entry->second.context != weak.context) {
-        return Status::StaleHandle;
     }
 
     const auto token = issue(weak.context, TicketKind::weakProvider);
@@ -619,26 +700,38 @@ Status Runtime::copyWeak(detail::Token weak, detail::Token& copy) {
         return Status::ResourceExhausted;
     }
 
-    weakTickets.emplace(token.ticket, WeakTicket{token.context, entry->second.provider});
+    weakTickets.emplace(token.ticket, WeakTicket{token.context, ticket->provider});
     copy = token;
     return Status::Ok;
 }
 
 Status Runtime::forget(detail::Token weak) {
     const std::lock_guard lock(storedMutex);
-    const auto status = check(weak, TicketKind::weakProvider);
+    const WeakTicket* ticket = nullptr;
+    const auto status = findWeak(weak, ticket);
 
     if (status != Status::Ok) {
         return status;
     }
 
-    const auto entry = weakTickets.find(weak.ticket);
+    weakTickets.erase(weak.ticket);
+    return Status::Ok;
+}
 
-    if (entry == weakTickets.end() || entry->second.context != weak.context) {
+Status Runtime::findWeak(detail::Token token, const WeakTicket*& ticket) const {
+    const auto status = check(token, TicketKind::weakProvider);
+
+    if (status != Status::Ok) {
+        return status;
+    }
+
+    const auto entry = weakTickets.find(token.ticket);
+
+    if (entry == weakTickets.end() || entry->second.context != token.context) {
         return Status::StaleHandle;
     }
 
-    weakTickets.erase(entry);
+    ticket = &entry->second;
     return Status::Ok;
 }
 
@@ -659,12 +752,17 @@ Status Runtime::enter(detail::Token owner, abi::ContractId contract, std::uint32
             if (status != Status::Ok) {
                 return status;
             }
+
+            // Providers of an any-thread attachment reach their owner thread themselves, so one lock admits their calls.
+            const auto* member = candidate->attachment();
+
+            if (member == nullptr || member->anyThread) {
+                return admit(owner, candidate, contract, tableSize, call);
+            }
         }
 
-        // The affinity test is foreign code, so it runs before the runtime lock is taken again. Providers of an any-thread attachment reach their owner thread themselves.
-        const auto* member = candidate->attachment();
-
-        if (member != nullptr && !member->anyThread && !member->owner->isCurrent()) {
+        // The affinity test is foreign code, so it runs before the runtime lock is taken again.
+        if (!candidate->attachment()->owner->isCurrent()) {
             return Status::WrongExecutor;
         }
 
@@ -796,8 +894,8 @@ Status Runtime::retire(detail::Token token, TicketKind kind) {
         const std::lock_guard lock(storedMutex);
 
         if (kind == TicketKind::provider && check(token, TicketKind::service) == Status::Ok) {
-            ServiceTicket service;
-            const auto status = findService(token, service);
+            const ServiceTicket* service = nullptr;
+            const auto status = findServiceTicket(token, service);
 
             if (status == Status::Ok) {
                 serviceTickets.erase(token.ticket);
@@ -806,21 +904,30 @@ Status Runtime::retire(detail::Token token, TicketKind kind) {
             return status;
         }
 
-        const auto status = findProvider(token, kind, provider);
+        const Ticket* ticket = nullptr;
+        const auto status = findTicket(token, kind, ticket);
 
         if (status != Status::Ok) {
             return status;
         }
 
+        provider = ticket->provider;
         storedTickets.erase(token.ticket);
+        auto* attachment = provider->attachment();
+
+        if (kind != TicketKind::invocation || attachment == nullptr) {
+            return Status::Ok;
+        }
+
+        // Only a closing attachment has waiters, and the runtime lock orders its close after this call or before it.
+        if (!attachment->closing) {
+            attachment->executions.fetch_sub(1, std::memory_order_release);
+            return Status::Ok;
+        }
     }
 
     auto* attachment = provider->attachment();
-
-    if (kind == TicketKind::invocation && attachment != nullptr) {
-        attachment->context->retire(attachment->executions);
-    }
-
+    attachment->context->retire(attachment->executions);
     return Status::Ok;
 }
 
@@ -890,6 +997,18 @@ Status Runtime::findAdmission(detail::Token scope, std::shared_ptr<Context>& con
 }
 
 Status Runtime::findProvider(detail::Token token, TicketKind kind, std::shared_ptr<Provider>& provider) const {
+    const Ticket* ticket = nullptr;
+    const auto status = findTicket(token, kind, ticket);
+
+    if (status != Status::Ok) {
+        return status;
+    }
+
+    provider = ticket->provider;
+    return usable(ticket->holder);
+}
+
+Status Runtime::findTicket(detail::Token token, TicketKind kind, const Ticket*& ticket) const {
     const auto status = check(token, kind);
 
     if (status != Status::Ok) {
@@ -902,7 +1021,7 @@ Status Runtime::findProvider(detail::Token token, TicketKind kind, std::shared_p
         return Status::StaleHandle;
     }
 
-    provider = entry->second.provider;
+    ticket = &entry->second;
     return Status::Ok;
 }
 

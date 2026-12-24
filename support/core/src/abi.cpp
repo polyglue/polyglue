@@ -175,6 +175,10 @@ polyglue::abi::Status polyglue::CoreFunctions::attachmentRelease(polyglue::abi::
     return AbiBoundary::callRuntime(&Runtime::releaseAttachment, attachment);
 }
 
+polyglue::abi::Status polyglue::CoreFunctions::attachmentHold(polyglue::abi::Token attachment, polyglue::abi::Token ticket) {
+    return AbiBoundary::callRuntime(&Runtime::hold, attachment, ticket);
+}
+
 polyglue::abi::Status polyglue::CoreFunctions::providerCreate(polyglue::abi::Token scope, const polyglue::abi::ProviderDescriptor* descriptor, polyglue::abi::Token* owner) {
     if (!AbiBoundary::aligned(owner) || AbiBoundary::overlaps(owner, sizeof(*owner), descriptor, sizeof(*descriptor))) {
         return polyglue::Status::InvalidArgument;
@@ -360,7 +364,7 @@ polyglue::abi::Status polyglue::CoreFunctions::streamTake(polyglue::abi::Token s
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::streamCancel(polyglue::abi::Token subscription) {
-    return AbiBoundary::withStream(subscription, TicketKind::streamSubscription, [](polyglue::Stream& stream) { return stream.cancel(); });
+    return AbiBoundary::callRuntime(&Runtime::cancelStream, subscription);
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::streamOffer(polyglue::abi::Token producer, polyglue::abi::AsyncPayload* item) {

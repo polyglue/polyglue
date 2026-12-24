@@ -34,7 +34,7 @@ def test_inheritance_refines_protocols_subclasses_call_only_classes_and_adopts_t
     # A received name becomes the deepest interface its provider advertises.
     adopt = source[source.index("package func polyglueAdopt_zoo_resident(") :]
     assert adopt.index("zoo_dog_contract()") < adopt.index("zoo_animal_contract()")
-    assert "return try polyglueAdopt_zoo_resident(PolyGlueSupport.Provider(taking: result))" in source
+    assert "return try polyglueAdopt_zoo_resident(PolyGlueSupport.Provider(holding: result))" in source
 
     # A Swift animal binds a nested table whose inherited entry reads the animal storage.
     assert "base: zoo_resident_table(header: polyglue_abi_header(abiVersion: POLYGLUE_ABI_VERSION, structSize: Swift.UInt32(Swift.MemoryLayout<zoo_resident_table>.size)), name: polyglue_swift_zoo_animal_zoo_resident_name)" in source
@@ -101,7 +101,7 @@ def test_streams_read_and_feed_native_streams(tmp_path):
     source = example(tmp_path, "streams")
 
     assert "public func readings(count: Swift.Int32) throws -> PolyGlueStream<Reading> {" in source
-    assert "return PolyGlueStream(source: result, take: polyglueTake_telemetry_stream_reading)" in source
+    assert "return try PolyGlueStream(source: result, take: polyglueTake_telemetry_stream_reading)" in source
     assert "if status == POLYGLUE_CANCELLED {\n        return .end(.cancelled, nil)" in source
     assert "let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_telemetry_stream_int64)" in source
     assert "    PolyGlueSupport.Values.withView(value) { native in\n        telemetry_stream_string_offer(producer, native)" in source

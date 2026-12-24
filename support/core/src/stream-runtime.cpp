@@ -28,10 +28,10 @@ Status Runtime::createStream(detail::Token scope, std::uint32_t capacity, detail
         return Status::ResourceExhausted;
     }
 
-    streams.emplace(producerToken.ticket, std::pair{TicketKind::streamProducer, stream});
+    streams.emplace(producerToken.ticket, StreamTicket{TicketKind::streamProducer, stream});
 
     try {
-        streams.emplace(sourceToken.ticket, std::pair{TicketKind::streamSource, stream});
+        streams.emplace(sourceToken.ticket, StreamTicket{TicketKind::streamSource, stream});
     } catch (...) {
         streams.erase(producerToken.ticket);
         throw;
@@ -62,7 +62,7 @@ Status Runtime::subscribeStream(detail::Token source, detail::Token& subscriptio
     }
 
     // The ticket is stored before the single subscription right is claimed, so an allocation failure keeps the right.
-    streams.emplace(token.ticket, std::pair{TicketKind::streamSubscription, stream});
+    streams.emplace(token.ticket, StreamTicket{TicketKind::streamSubscription, stream});
     status = stream->subscribe();
 
     if (status != Status::Ok) {
@@ -79,6 +79,25 @@ Status Runtime::findStream(detail::Token token, TicketKind kind, std::shared_ptr
     return findStreamLocked(token, kind, stream);
 }
 
+// A cancel only ends the subscription, so a host that closed can still send it.
+Status Runtime::cancelStream(detail::Token subscription) {
+    std::shared_ptr<Stream> stream;
+
+    {
+        const std::lock_guard lock(storedMutex);
+        const StreamTicket* ticket = nullptr;
+        const auto status = findStreamTicket(subscription, TicketKind::streamSubscription, ticket);
+
+        if (status != Status::Ok) {
+            return status;
+        }
+
+        stream = ticket->stream;
+    }
+
+    return stream->cancel();
+}
+
 Status Runtime::releaseStream(detail::Token ticket) {
     std::shared_ptr<Stream> stream;
     TicketKind kind{};
@@ -91,14 +110,14 @@ Status Runtime::releaseStream(detail::Token ticket) {
             return Status::StaleHandle;
         }
 
-        const auto status = check(ticket, entry->second.first);
+        const auto status = check(ticket, entry->second.kind);
 
         if (status != Status::Ok) {
             return status;
         }
 
-        kind = entry->second.first;
-        stream = std::move(entry->second.second);
+        kind = entry->second.kind;
+        stream = std::move(entry->second.stream);
         streams.erase(entry);
     }
 
@@ -116,6 +135,18 @@ Status Runtime::releaseStream(detail::Token ticket) {
 }
 
 Status Runtime::findStreamLocked(detail::Token token, TicketKind kind, std::shared_ptr<Stream>& stream) const {
+    const StreamTicket* ticket = nullptr;
+    const auto status = findStreamTicket(token, kind, ticket);
+
+    if (status != Status::Ok) {
+        return status;
+    }
+
+    stream = ticket->stream;
+    return usable(ticket->holder);
+}
+
+Status Runtime::findStreamTicket(detail::Token token, TicketKind kind, const StreamTicket*& ticket) const {
     const auto status = check(token, kind);
 
     if (status != Status::Ok) {
@@ -128,7 +159,7 @@ Status Runtime::findStreamLocked(detail::Token token, TicketKind kind, std::shar
         return Status::StaleHandle;
     }
 
-    stream = entry->second.second;
+    ticket = &entry->second;
     return Status::Ok;
 }
 

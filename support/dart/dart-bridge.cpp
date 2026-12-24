@@ -63,7 +63,7 @@ class Finalized {
 }  // namespace polyglue::dart
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
-    return 9;
+    return 10;
 }
 
 // Each isolate attaches to the process runtime, so closing the attachment clears the services it set. The api is the function table of the Dart VM that runs the isolate.
@@ -156,6 +156,11 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_deta
 
     delete attachment;
     return polyglue::Status::Ok;
+}
+
+// Marks a ticket as held by the isolate, so a call through it fails once the isolate closes.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_hold(const dart::Attachment* attachment, const polyglue_token* ticket) {
+    return attachment == nullptr || ticket == nullptr ? polyglue::Status::InvalidArgument : polyglue_attachment_hold(attachment->scope(), *ticket, nullptr);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_observation_close(const polyglue_token* observation) {
@@ -265,8 +270,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_asyn
 }
 
 // Subscribing consumes the source, so the source is released whether or not the subscription starts.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_subscribe(const polyglue_token* source, polyglue_token* subscription) {
-    if (source == nullptr || subscription == nullptr) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_subscribe(const dart::Attachment* attachment, const polyglue_token* source, polyglue_token* subscription) {
+    if (attachment == nullptr || source == nullptr || subscription == nullptr) {
         return polyglue::Status::InvalidArgument;
     }
 
@@ -277,13 +282,14 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
         return status;
     }
 
-    if (released != polyglue::Status::Ok) {
+    const auto held = released == polyglue::Status::Ok ? polyglue_attachment_hold(attachment->scope(), *subscription, nullptr) : released;
+
+    if (held != polyglue::Status::Ok) {
         (void)polyglue_stream_cancel(*subscription, nullptr);
         (void)polyglue_stream_release(*subscription, nullptr);
-        return released;
     }
 
-    return polyglue::Status::Ok;
+    return held;
 }
 
 // The request wakes the producer on this thread, which may call Dart for its next item.

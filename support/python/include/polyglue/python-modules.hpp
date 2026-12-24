@@ -62,6 +62,7 @@ class Modules {
         {"cancel_token_release", Cancellation::tokenRelease, METH_O, nullptr},
         {"async_cancel", Cancellation::operation, METH_O, nullptr},
         {"host_close", Host::close, METH_O, nullptr},
+        {"host_hold", Host::holdTicket, METH_O, nullptr},
         {"service_observation_close", Observers::close, METH_O, nullptr},
         {"data_allocate", Data::allocate, METH_O, nullptr},
         {"data_copy", Data::copy, METH_O, nullptr},

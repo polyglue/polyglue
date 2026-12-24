@@ -66,6 +66,7 @@ inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(
 // A scoped or one-shot callback keeps only the lease it received, so a copy never extends its scope.
 inline ::{{ plan.namespace }}::{{ callback.cpp_name }} Bridge<{{ callback.c_name }}_table>::fromOwner(::polyglue::abi::Token owner, bool retained) {
     if (!retained) {
+        ::polyglue::detail::Runtime::hold(owner);
         // clang-format off
         return [owner]({% for arg in invoke.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) { return call(owner{% for arg in invoke.arguments %}, ::std::move(polyglueArg{{ loop.index }}){% endfor %}); };
         // clang-format on

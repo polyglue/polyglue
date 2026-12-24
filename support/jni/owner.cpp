@@ -1,8 +1,19 @@
 #include <polyglue/async.h>
 
 #include <polyglue/jni-async-consumer.hpp>
+#include <polyglue/jni-host.hpp>
 #include <polyglue/jni-provider.hpp>
 #include <polyglue/jni-signal.hpp>
+
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueProvider_nativeHold(JNIEnv* env, jclass, jlongArray ticket) {
+    polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, ticket, token)) {
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue::jni::Host::hold(env, token));
+}
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueProvider_nativeRelease(JNIEnv* env, jclass, jlongArray owner) {
     polyglue::abi::Token token{};

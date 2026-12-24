@@ -35,7 +35,7 @@ public final class PolyGlueWeakRef<T> {
         }
 
         long[] owner = ((PolyGlueReference) value).polyglueOwner().borrow();
-        return new PolyGlueWeakRef<>(PolyGlueHandle.acquire(PolyGlueWeakRef::nativeRelease, weak -> nativeWeaken(owner, weak)), open);
+        return new PolyGlueWeakRef<>(keep(weak -> nativeWeaken(owner, weak)), open);
     }
 
     /**
@@ -49,7 +49,7 @@ public final class PolyGlueWeakRef<T> {
      */
     public static <T> PolyGlueWeakRef<T> adopt(long[] words, int offset, Open<T> open) {
         long[] weak = java.util.Arrays.copyOfRange(words, offset, offset + 4);
-        return new PolyGlueWeakRef<>(empty(weak) ? null : new PolyGlueHandle(weak, PolyGlueWeakRef::nativeRelease), open);
+        return new PolyGlueWeakRef<>(empty(weak) ? null : keep(weak), open);
     }
 
     /**
@@ -68,7 +68,7 @@ public final class PolyGlueWeakRef<T> {
             return new PolyGlueWeakRef<>(null, open);
         }
 
-        return new PolyGlueWeakRef<>(PolyGlueHandle.acquire(PolyGlueWeakRef::nativeRelease, retained -> nativeRetain(weak, retained)), open);
+        return new PolyGlueWeakRef<>(keep(retained -> nativeRetain(weak, retained)), open);
     }
 
     /**
@@ -86,9 +86,8 @@ public final class PolyGlueWeakRef<T> {
             return retained(words, offset, open);
         }
 
-        PolyGlueWeakRef<T> adopted = adopt(words, offset, open);
         exchange.claim(words, offset);
-        return adopted;
+        return adopt(words, offset, open);
     }
 
     /**
@@ -110,6 +109,16 @@ public final class PolyGlueWeakRef<T> {
         }
 
         return weak;
+    }
+
+    private static PolyGlueHandle keep(NativeCall create) {
+        long[] weak = new long[4];
+        PolyGlueRuntimeError.check(create.call(weak));
+        return keep(weak);
+    }
+
+    private static PolyGlueHandle keep(long[] weak) {
+        return PolyGlueHandle.keep(weak, PolyGlueWeakRef::nativeRelease);
     }
 
     static int releaseToken(long[] weak) {

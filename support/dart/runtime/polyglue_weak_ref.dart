@@ -22,10 +22,24 @@ final class PolyGlueWeakRef<T> implements Finalizable {
     }
   }
 
+  // The isolate holds every weak ticket it keeps, so locking one fails once the isolate closes. A ticket it cannot hold is released here.
+  factory PolyGlueWeakRef._keep(_WeakNatives natives, DartBridge bridge, Pointer<PolyGlueToken> weak, PolyGlueWeakOpen<T> open) {
+    final kept = PolyGlueWeakRef._(natives, bridge, weak, open);
+
+    try {
+      PolyGlueError.check(bridge.hold(weak));
+    } catch (_) {
+      kept.release();
+      rethrow;
+    }
+
+    return kept;
+  }
+
   /// A weak reference to the implementation a native owner holds. Generated code calls it from the weaken function of an interface.
   factory PolyGlueWeakRef.weaken(DartBridge bridge, ProviderOwner owner, PolyGlueWeakOpen<T> open) {
     final natives = _WeakNatives.instance;
-    return PolyGlueWeakRef._(natives, bridge, natives.take((weak) => bridge.weaken(owner, weak)), open);
+    return PolyGlueWeakRef._keep(natives, bridge, natives.take((weak) => bridge.weaken(owner, weak)), open);
   }
 
   /// Takes over the weak ticket that native code wrote into the words of a call, and clears those words, so native code releases only the tickets Dart never took over. An empty ticket names no implementation. Generated code calls it.
@@ -43,7 +57,7 @@ final class PolyGlueWeakRef<T> implements Finalizable {
       words[offset + index] = 0;
     }
 
-    return PolyGlueWeakRef._(natives, bridge, weak.cast(), open);
+    return PolyGlueWeakRef._keep(natives, bridge, weak.cast(), open);
   }
 
   /// Retains a weak ticket native code lent a Dart implementation, so the implementation may keep it after its call. Generated code calls it.
@@ -54,7 +68,7 @@ final class PolyGlueWeakRef<T> implements Finalizable {
       return PolyGlueWeakRef._(natives, bridge, nullptr, open);
     }
 
-    return PolyGlueWeakRef._(natives, bridge, natives.take((weak) => natives.retain((words + offset).cast(), weak)), open);
+    return PolyGlueWeakRef._keep(natives, bridge, natives.take((weak) => natives.retain((words + offset).cast(), weak)), open);
   }
 
   /// Takes the weak ticket native code transferred to a caller, or retains the one it lent a Dart implementation, as the exchange of the call decides. Generated code calls it.
@@ -85,7 +99,7 @@ final class PolyGlueWeakRef<T> implements Finalizable {
         throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
       }
 
-      PolyGlueError.check(_natives.upgrade(weak, owner, present));
+      PolyGlueError.check(_bridge.upgrade(weak, owner, present));
       return present.value == 0 ? null : _open(_bridge, owner.cast());
     } finally {
       _natives.free(present.cast());

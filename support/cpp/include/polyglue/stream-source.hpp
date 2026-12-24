@@ -48,7 +48,9 @@ class StreamSource {
         detail::RuntimeCall runtime;
         runtime.require(polyglue_stream_subscribe(storedSource, &subscription, runtime.details()));
 
-        return StreamSubscription<T, Traits>(subscription);
+        StreamSubscription<T, Traits> reader(subscription);
+        detail::Runtime::hold(subscription);
+        return reader;
     }
 
    private:

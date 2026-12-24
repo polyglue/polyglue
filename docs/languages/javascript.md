@@ -825,6 +825,14 @@ const isStore: boolean = store instanceof Store;
 
 Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PolyGlueStatus.ProviderFailed`. A method declared `void` may return any other value, such as an arrow function that returns `push`, and PolyGlue ignores it.
 
+`PolyGlue.close()` detaches JavaScript from the app binary. It clears the services JavaScript set, ends its observations and every reference JavaScript still holds, which then fails with `PolyGlueStatus.ClosedAttachment`. It throws `PolyGlueStatus.DrainPending` while native code still holds a JavaScript object, and you call it again later. The next use attaches JavaScript again without another load. Most apps never call it, because the page ends. [Detach a Language](../threading.md#-detach-a-language) explains when to use it.
+
+🟨 **JavaScript / TypeScript · Detach JavaScript**
+
+```js
+PolyGlue.close();
+```
+
 ### 🔌 Static Factories and Interface Values
 
 Mark an interface with the languages that implement it. A `+cpp` interface with a `static` factory is implemented in C++, and JavaScript calls it directly through the export of the same name. A listener marked `+js` can be implemented in JavaScript and passed to C++ as an argument.

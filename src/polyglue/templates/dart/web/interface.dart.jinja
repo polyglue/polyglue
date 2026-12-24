@@ -174,6 +174,7 @@ JSObject polyglueWebOffer{{ name }}(WebBridge bridge, {{ name }} value) {
 {% else %}
         '{{ operation.cpp_name }}': (({{ crossed(operation) }}) {
             try {
+                bridge.ensureOpen();
 {% if operation.result.c_name == "void" %}
                 value.{{ operation.cpp_name }}({{ converted(operation) }});
 {% else %}
@@ -263,7 +264,7 @@ final class {{ proxy }} {{ "extends " ~ name ~ " implements WebReference" if cal
 
     @override
     void release() {
-        _bridge.call(webObject, 'release', []);
+        _bridge.release(webObject);
     }
 {% endif %}
 }

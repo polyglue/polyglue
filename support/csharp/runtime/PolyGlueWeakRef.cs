@@ -74,7 +74,7 @@ public sealed unsafe class PolyGlueWeakRef<T> : IDisposable where T : class
             held.Owner.DangerousRelease();
         }
 
-        return new PolyGlueWeakRef<T>(PolyGlueWeakHandle.Take(token, status), open);
+        return new PolyGlueWeakRef<T>(PolyGlueHold.Take(PolyGlueWeakHandle.Take(token, status)), open);
     }
 
     // Takes over a weak ticket a native call returned. An empty ticket names no implementation.

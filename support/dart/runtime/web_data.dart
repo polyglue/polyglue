@@ -44,7 +44,7 @@ final class PolyGlueData {
 
   /// Releases this reference at once. A second call does nothing, and a later use throws [PolyGlueStatus.staleHandle]. The storage lives on while a slice or native code still refers to it.
   void release() {
-    _bridge.call(jsData, 'release', []);
+    _bridge.release(jsData);
   }
 
   static WebBridge get _bridge => PolyGlue.supportBridge('PolyGlueData');

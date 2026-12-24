@@ -32,7 +32,7 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     assert "readonly delta: number;" in types
     assert "echo(input: Sample): Sample;" in types
     assert "reset(): void;" in types
-    assert "export declare const PolyGlue: { load(wasm?: string | globalThis.URL, options?: globalThis.Record<string, unknown>): globalThis.Promise<void> };" in types
+    assert "export declare const PolyGlue: { load(wasm?: string | globalThis.URL, options?: globalThis.Record<string, unknown>): globalThis.Promise<void>; close(): void };" in types
     assert "export declare const ServiceRegistry: ServiceRegistry;" in types
     assert 'const bridge = polyglueRuntime("demo");\n        bridge.checkContract(polyglueContract);' in js
     wasm = (bundle / "demo-wasm.cpp").read_text(encoding="utf-8")

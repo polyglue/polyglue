@@ -256,7 +256,7 @@ You can pass provider handles around directly. When one part of a program provid
 
 Every interface has one service slot for the whole process. Any language can set an implementation in it, and the last one set wins. The generated `_service_key` function names the slot. It holds the interface name as `<module>.<Interface>`, so a service set from Swift, Kotlin or C++ is found from C.
 
-The slots live in the process runtime. `polyglue_runtime_context` returns it, and creates it the first time you call it. Bind your provider in that context, set it, and release your handle. The slot keeps its own reference.
+The slots live in the process runtime. `polyglue_runtime_attachment` attaches your code to it and creates it the first time you call it. Bind your provider in that attachment, set it, and release your handle. The slot keeps its own reference.
 
 ⚙️ **C · Put the Calculator in Its Service Slot**
 
@@ -264,11 +264,11 @@ The slots live in the process runtime. `polyglue_runtime_context` returns it, an
 #include <polyglue/service.h>
 
 const polyglue_service_key key = calculator_calculator_service_key();
-polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_token attachment = POLYGLUE_TOKEN_INIT;
 polyglue_token provider = POLYGLUE_TOKEN_INIT;
 
-polyglue_runtime_context(&context, NULL);
-calculator_calculator_bind(context, &table, NULL, destroy, &provider);
+polyglue_runtime_attachment(&attachment, NULL);
+calculator_calculator_bind(attachment, &table, NULL, destroy, &provider);
 polyglue_service_set(key, provider, NULL);
 polyglue_provider_release(provider, NULL);
 ```
@@ -296,7 +296,7 @@ polyglue_provider_release(calculator, NULL);
 | `polyglue_service_observe` | Calls your function after every set, clear and notify of the slot. |
 | `polyglue_service_observation_close` | Stops the observation. |
 
-An observer is a `polyglue_notification` with your `data`, a `notify` function and a `destroy` function. `notify` runs on the thread that changed the slot. It never runs twice at the same time for one observation, and several changes can arrive as one call. Read the new data through the service's operations. `destroy` runs once, after the last `notify` returns, so you can free `data` there. Pass the runtime context as the scope.
+An observer is a `polyglue_notification` with your `data`, a `notify` function and a `destroy` function. `notify` runs on the thread that changed the slot. It never runs twice at the same time for one observation, and several changes can arrive as one call. Read the new data through the service's operations. `destroy` runs once, after the last `notify` returns, so you can free `data` there. Pass the attachment as the scope.
 
 ⚙️ **C · Hear When the Calculator Service Changes**
 
@@ -313,12 +313,36 @@ static int changes = 0;
 polyglue_notification notification = {&changes, calculator_changed, observer_released};
 polyglue_token observation = POLYGLUE_TOKEN_INIT;
 
-polyglue_service_observe(context, key, &notification, &observation, NULL);
+polyglue_service_observe(attachment, key, &notification, &observation, NULL);
 polyglue_service_notify(key, NULL);
 polyglue_service_observation_close(observation, NULL);
 ```
 
 Closing never waits for a `notify` that is running, so `notify` may close its own observation. The full example is [examples/native-registry/registry-c.c](../../examples/native-registry/registry-c.c), and [tests/native/service-slots.c](../../tests/native/service-slots.c) covers every case. [Call code across languages](../cross-layer-calls.md#-service-slots) implements a media player in C with a pthread mutex.
+
+### 🚪 Close the Attachment
+
+C and C++ share one attachment in the process runtime. Most programs keep it until the process ends. A plugin that unloads earlier closes it, so nothing calls into code that is gone.
+
+A handle works after the close unless the attachment holds it. Hold each handle you keep, such as a provider, a service, a callback, a weak reference or a stream. A handle has one holder, so holding it from another attachment fails with `POLYGLUE_INVALID_ORIGIN`.
+
+⚙️ **C · Hold the Calculator You Keep**
+
+```c
+polyglue_token kept = POLYGLUE_TOKEN_INIT;
+
+polyglue_service_get(key, &kept, NULL);
+polyglue_attachment_hold(attachment, kept, NULL);
+```
+
+⚙️ **C · Close the Attachment**
+
+```c
+polyglue_runtime_attachment_close(5000, NULL);
+polyglue_provider_release(kept, NULL);
+```
+
+The close clears the services C and C++ set, ends their observations and waits until the other languages release their objects. The number is the longest wait in milliseconds, and `POLYGLUE_DRAIN_PENDING` means one object is still held. A call through a held handle then fails with `POLYGLUE_CLOSED_ATTACHMENT`, and only its release still works. The next `polyglue_runtime_attachment` opens a new attachment. [Detach a Language](../threading.md#-detach-a-language) shows every language.
 
 ## 🔢 Types
 

@@ -63,14 +63,15 @@
 {{ call_method(invoke, "parameter", "static func call") }}
 }
 
-// Native code lends a scoped or one-shot callback only for the current call, or until an async operation completes, so the closure borrows its reference.
-{{ notes.available(interface.c_name) }}package func polyglue_swift_scoped_{{ interface.c_name }}(_ owner: polyglue_token) -> @Sendable {{ closure }} {
-    { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(owner{% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_argument }}{{ "&" if arg.type.buffer == "mutable" }}polyglueValue{{ loop.index }}{% endfor %}) }
+// Native code lends a scoped or one-shot callback only for the current call, or until an async operation completes, so the closure borrows its reference and only holds it.
+{{ notes.available(interface.c_name) }}package func polyglue_swift_scoped_{{ interface.c_name }}(_ owner: polyglue_token) throws -> @Sendable {{ closure }} {
+    try PolyGlueSupport.HostAttachment.shared.hold(owner)
+    return { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(owner{% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_argument }}{{ "&" if arg.type.buffer == "mutable" }}polyglueValue{{ loop.index }}{% endfor %}) }
 }
 
 // A returned callback belongs to the caller, so the closure takes over the owner token native code transferred.
-{{ notes.available(interface.c_name) }}package func polyglue_swift_returned_{{ interface.c_name }}(_ owner: polyglue_token) -> @Sendable {{ closure }} {
-    let reference = PolyGlueSupport.Provider(taking: owner)
+{{ notes.available(interface.c_name) }}package func polyglue_swift_returned_{{ interface.c_name }}(_ owner: polyglue_token) throws -> @Sendable {{ closure }} {
+    let reference = try PolyGlueSupport.Provider(holding: owner)
     return { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(reference.borrow(){% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_argument }}{{ "&" if arg.type.buffer == "mutable" }}polyglueValue{{ loop.index }}{% endfor %}) }
 }
 

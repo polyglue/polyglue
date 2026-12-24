@@ -1,5 +1,6 @@
 package polyglue.example
 
+import java.net.URI
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -56,13 +57,15 @@ private fun verifyClose(client: BlockingHttpClient, server: String) {
 
     client.requestBlocking("$server/held")
     val closing = status { ServiceRegistry.close(50) }
-    client.requestBlocking("$server/release")
+    // A closing Kotlin starts no call, so the JVM itself releases the held request.
+    val refused = status { client.requestBlocking("$server/release") }
+    URI("$server/release").toURL().readBytes()
     val outcome = blocked.get()
     val closed = status { ServiceRegistry.close(5000) }
-    check(closing == PolyGlueStatus.DrainPending && outcome == PolyGlueStatus.ClosedAttachment && closed == PolyGlueStatus.Ok && reports.get() == 0) { "Kotlin close during a blocked call failed: $closing, $outcome, $closed, $reports" }
+    check(closing == PolyGlueStatus.DrainPending && refused == PolyGlueStatus.ClosedAttachment && outcome == PolyGlueStatus.ClosedAttachment && closed == PolyGlueStatus.Ok && reports.get() == 0) { "Kotlin close during a blocked call failed: $closing, $refused, $outcome, $closed, $reports" }
 
-    // The next lambda attaches Kotlin again. It closes Kotlin from inside its own call, which ends at the time limit instead of waiting for itself.
-    val pending = client.requestReporting("$server/hello") { reply -> reply == 200 && status { ServiceRegistry.close(50) } == PolyGlueStatus.DrainPending }
+    // The next client attaches Kotlin again. It closes Kotlin from inside its own call, which ends at the time limit instead of waiting for itself.
+    val pending = BlockingHttpClient.create().requestReporting("$server/hello") { reply -> reply == 200 && status { ServiceRegistry.close(50) } == PolyGlueStatus.DrainPending }
     check(pending && status { ServiceRegistry.close(5000) } == PolyGlueStatus.Ok) { "Kotlin close inside a callback failed: $pending" }
 }
 

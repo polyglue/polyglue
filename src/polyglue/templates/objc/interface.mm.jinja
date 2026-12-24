@@ -370,7 +370,7 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 }
 
 {{ object }}ObjcInterface<{{ interface.c_name }}_table>::adopt(::polyglue::abi::Token owner) {
-    PolyGlueObjcProvider *provider = [[PolyGlueObjcProvider alloc] initTakingOwner:owner];
+    PolyGlueObjcProvider *provider = [[PolyGlueObjcProvider alloc] initHoldingOwner:owner];
     return [[{{ proxy }} alloc] initWithPolyglueOwner:provider];
 }
 

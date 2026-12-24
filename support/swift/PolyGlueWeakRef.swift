@@ -18,7 +18,7 @@ public struct PolyGlueWeakRef<PolyGlueTarget>: @unchecked Swift.Sendable {
 
         var weak = polyglue_token()
         try PolyGlueSupport.Provider.check(polyglue_provider_weaken(backed.polyglueProvider.borrow(), &weak, nil))
-        self.init(handle: PolyGlueSupport.WeakHandle(taking: weak), open: open)
+        self.init(handle: try PolyGlueSupport.WeakHandle(taking: weak), open: open)
     }
 
     /// Whether this reference names no implementation at all.
@@ -40,7 +40,7 @@ public struct PolyGlueWeakRef<PolyGlueTarget>: @unchecked Swift.Sendable {
             return nil
         }
 
-        return try open(PolyGlueSupport.Provider(taking: owner))
+        return try open(PolyGlueSupport.Provider(holding: owner))
     }
 
     package func borrow() -> polyglue_token {

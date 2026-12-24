@@ -55,7 +55,7 @@ internal object {{ profile.binding(interface) }} {
     // Gives native code an owner token for a returned closure. A proxy retains a new reference, and a Kotlin closure becomes a new provider.
     internal fun transfer(value: {{ interface.cpp_name }}): kotlin.LongArray = provide(value).transfer()
 
-    private fun provide(value: {{ interface.cpp_name }}): polyglue.support.PolyGlueProvider = if (value is PolyGlueProxy) polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0) else bind(value, polyglue.support.kotlin.ServiceRegistry.host)
+    private fun provide(value: {{ interface.cpp_name }}): polyglue.support.PolyGlueProvider = if (value is PolyGlueProxy) value.polyglueOwner().share() else bind(value, polyglue.support.kotlin.ServiceRegistry.host)
 
     // A returned callback is an owner token that the caller adopts.
     internal fun adopt(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = PolyGlueProxy(polyglue.support.PolyGlueProvider.adopt(words, offset))

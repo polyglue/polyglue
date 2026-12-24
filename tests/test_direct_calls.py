@@ -99,7 +99,7 @@ def test_swift_call_only_interfaces_are_open_classes_with_static_operations(tmp_
     assert "open class Greeter: PolyGlueSupport.ProviderBacked, @unchecked Swift.Sendable {" in source
     assert "    public static func create(prefix: Swift.String) throws -> Greeter {" in source
     assert "greetings_greeter_create(polyglueView1, &result, &polyglueDetails)" in source
-    assert "return Greeter(provider: PolyGlueSupport.Provider(taking: result))" in source
+    assert "return try Greeter(provider: PolyGlueSupport.Provider(holding: result))" in source
     assert "public func announce(listener: any Listener & Swift.Sendable, name: Swift.String) throws -> Swift.Int32 {" in source
     assert "let polyglueLent1 = try polyglueLend(polyglueArg1)" in source
     assert "public static func get(_ type: Greeter.Type) throws -> Greeter {" in source

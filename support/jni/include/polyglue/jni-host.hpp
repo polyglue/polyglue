@@ -32,6 +32,13 @@ class Host {
         return Values::writeToken(env, output, token) ? Status::Ok : Status::InvalidArgument;
     }
 
+    // Holds a ticket the JVM keeps, so a call through it fails once the JVM closes.
+    static Status hold(JNIEnv* env, abi::Token ticket) noexcept {
+        abi::Token token{};
+        const auto status = scope(env, token);
+        return status == Status::Ok ? static_cast<Status>(polyglue_attachment_hold(token, ticket, nullptr)) : status;
+    }
+
     static Status close(jlong timeoutMilliseconds) noexcept {
         return timeoutMilliseconds < 0 ? Status::InvalidArgument : attachment().close(static_cast<std::uint64_t>(timeoutMilliseconds));
     }

@@ -73,23 +73,33 @@ struct BlockingCheck {
 
         _ = try client.requestBlocking(url: "\(server)/held")
         let closing = status { try ServiceRegistry.close(timeoutMilliseconds: 50) }
-        _ = try client.requestBlocking(url: "\(server)/release")
+        // A closing Swift starts no call, so Foundation releases the held request.
+        let refused = status { _ = try client.requestBlocking(url: "\(server)/release") }
+        try release(server)
         finished.wait()
         let closed = status { try ServiceRegistry.close(timeoutMilliseconds: 5_000) }
         let outcome = blocked.withLock { $0 }
 
-        guard closing == .drainPending, outcome == .closedAttachment, closed == .ok, reports.withLock({ $0 }) == 0 else {
-            fatalError("Swift close during a blocked call failed: \(closing), \(outcome), \(closed)")
+        guard closing == .drainPending, refused == .closedAttachment, outcome == .closedAttachment, closed == .ok, reports.withLock({ $0 }) == 0 else {
+            fatalError("Swift close during a blocked call failed: \(closing), \(refused), \(outcome), \(closed)")
         }
 
-        // The next closure attaches Swift again. It closes Swift from inside its own call, which ends at the time limit instead of waiting for itself.
-        let pending = try client.requestReporting(url: "\(server)/hello") { reply in
+        // The next client attaches Swift again. It closes Swift from inside its own call, which ends at the time limit instead of waiting for itself.
+        let pending = try BlockingHttpClient.create().requestReporting(url: "\(server)/hello") { reply in
             reply == 200 && status { try ServiceRegistry.close(timeoutMilliseconds: 50) } == .drainPending
         }
 
         guard pending, status({ try ServiceRegistry.close(timeoutMilliseconds: 5_000) }) == .ok else {
             fatalError("Swift close inside a callback failed: \(pending)")
         }
+    }
+
+    static func release(_ server: Swift.String) throws {
+        guard let address = URL(string: "\(server)/release") else {
+            fatalError("Swift blocking worker failed: \(server) is no address")
+        }
+
+        _ = try Data(contentsOf: address)
     }
 
     static func status(_ action: () throws -> Void) -> PolyGlueStatus {

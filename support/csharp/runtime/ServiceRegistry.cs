@@ -39,7 +39,7 @@ public static class ServiceRegistry
         return Service<T>().Observe(listener);
     }
 
-    // Detaches C# from the process runtime: clears the services C# set, ends its observations and waits until native code released every C# object it holds. Services that other languages set keep working. It fails with DrainPending when native code still holds an object after the timeout, and another call goes on waiting. The next implementation C# passes attaches it again.
+    // Detaches C# from the process runtime: clears the services C# set, ends its observations and waits until native code released every C# object it holds. Services that other languages set keep working. It fails with DrainPending when native code still holds an object after the timeout, and another call goes on waiting. The references C# still holds fail with ClosedAttachment, and the next use attaches C# again.
     public static void Close(System.TimeSpan timeout)
     {
         System.ArgumentOutOfRangeException.ThrowIfLessThan(timeout, System.TimeSpan.Zero);

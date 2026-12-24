@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 from polyglue_support.error import PolyGlueError
 from polyglue_support.exchange import Exchange
+from polyglue_support.held_reference import HeldReference
 from polyglue_support.native_binary import NativeBinary
 from polyglue_support.reference import NativeReference, Token
 from polyglue_support.status import PolyGlueStatus
@@ -10,9 +11,9 @@ EMPTY: Token = (0, 0, 0, 0)
 
 
 # Names an implementation without keeping it alive. lock() returns the implementation while some owner still holds it, or None after its last owner has gone. The collector releases the weak ticket, and release() releases it at once without affecting the implementation.
-class PolyGlueWeakRef[T](NativeReference):
+class PolyGlueWeakRef[T](HeldReference):
     def __init__(self, token: Token, owned: bool, opener: Callable[[Token], T]) -> None:
-        NativeReference.__init__(self, token, owned and token != EMPTY, NativeBinary.open().weak_release)
+        HeldReference.__init__(self, token, owned and token != EMPTY, NativeBinary.open().weak_release)
         self.polyglue_empty = token == EMPTY
         self.polyglue_opener = opener
 

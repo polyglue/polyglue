@@ -63,33 +63,64 @@ public final class PolyGlueProvider {
         return previous;
     }
 
-    public static PolyGlueProvider acquire(NativeCall attach) {
+    /** Owns a token that goes on to native code, so the attachment of the JVM does not hold it. */
+    public static PolyGlueProvider acquire(NativeCall create) {
         long[] token = new long[4];
-        PolyGlueRuntimeError.check(attach.call(token));
+        PolyGlueRuntimeError.check(create.call(token));
         return new PolyGlueProvider(token, true);
+    }
+
+    /** Owns a token that stays in the JVM, so it stops working when the JVM closes. */
+    public static PolyGlueProvider keep(NativeCall create) {
+        long[] token = new long[4];
+        PolyGlueRuntimeError.check(create.call(token));
+        return keep(token);
+    }
+
+    /** Another token of the same provider, which goes on to native code. */
+    public PolyGlueProvider share() {
+        long[] borrowed = borrow();
+        return acquire(owner -> nativeRetain(borrowed, owner));
     }
 
     /** Takes over an owner token that native code returned, such as the result of a call. */
     public static PolyGlueProvider adopt(long[] words, int offset) {
-        return new PolyGlueProvider(Arrays.copyOfRange(words, offset, offset + 4), true);
+        return keep(Arrays.copyOfRange(words, offset, offset + 4));
     }
 
     /** Takes over an owner token inside a result, which the exchange held until now. */
     public static PolyGlueProvider adopt(long[] words, int offset, PolyGlueExchange exchange) {
-        PolyGlueProvider adopted = adopt(words, offset);
         exchange.claim(words, offset);
-        return adopted;
+        return adopt(words, offset);
     }
 
     /** Borrows a lease that native code grants for one call. The runtime ends the lease, so releasing it releases nothing. */
     public static PolyGlueProvider lease(long[] words, int offset) {
-        return new PolyGlueProvider(Arrays.copyOfRange(words, offset, offset + 4), false);
+        long[] lease = Arrays.copyOfRange(words, offset, offset + 4);
+        PolyGlueRuntimeError.check(hold(lease));
+        return new PolyGlueProvider(lease, false);
     }
 
     /** Retains an owner token that native code lends only for the current call. */
     public static PolyGlueProvider retain(long[] words, int offset) {
         long[] borrowed = Arrays.copyOfRange(words, offset, offset + 4);
-        return acquire(owner -> nativeRetain(borrowed, owner));
+        return keep(owner -> nativeRetain(borrowed, owner));
+    }
+
+    private static PolyGlueProvider keep(long[] owner) {
+        int status = hold(owner);
+
+        if (status != PolyGlueStatus.Ok.getCode()) {
+            nativeRelease(owner);
+        }
+
+        PolyGlueRuntimeError.check(status);
+        return new PolyGlueProvider(owner, true);
+    }
+
+    /** Holds a token in the attachment of the JVM, whose close ends every use of the token except its release. */
+    static int hold(long[] token) {
+        return nativeHold(token);
     }
 
     static int releaseToken(long[] owner) {
@@ -101,6 +132,8 @@ public final class PolyGlueProvider {
         long[] copy = owner.clone();
         return PolyGlueCleaner.register(owner, () -> nativeRelease(copy));
     }
+
+    private static native int nativeHold(long[] token);
 
     private static native int nativeRelease(long[] owner);
 

@@ -2,14 +2,15 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (4 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (250 tasks, 30 days) |
+| TODO (3 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (251 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
-| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
-| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
+| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
+| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
+| — | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
 | — | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 |
 | — | — | — | — | — | **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 |
@@ -7029,11 +7030,13 @@ Section 10.8 defines severities, and every current code is an error.
 ### KB-579
 
 - **Title:** Check the attachment of the caller on every adapter
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 8
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** Each host holds the references it keeps, and the core refuses a call through one after the host closes, before it reaches the implementation. C with C++ and JavaScript now have their own attachment to close. A check in every language proves it, and a native test proves the foreign case in the core.
 
 #### Description
 
@@ -7041,7 +7044,7 @@ Section 11.3 calls caller attachment checks and the attachments of the WASM, C a
 
 #### Acceptance criteria
 
-- [ ] A call through a closed or foreign attachment fails on every adapter before it enters a provider, with a check that runs.
+- [x] A call through a closed or foreign attachment fails on every adapter before it enters a provider, with a check that runs.
 
 #### Attachments
 

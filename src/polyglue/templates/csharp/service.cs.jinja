@@ -49,7 +49,7 @@ internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{
             throw PolyGlueException.From(status);
         }
 
-        return {{ interface.cpp_name }}Binding.PolyGlueWrap(PolyGlueOwner.Take(token));
+        return {{ interface.cpp_name }}Binding.PolyGlueWrap(PolyGlueOwner.Keep(token));
     }
 
     internal override void Clear()

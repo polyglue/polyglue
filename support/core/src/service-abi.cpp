@@ -6,6 +6,7 @@
 
 #include "abi-boundary.hpp"
 #include "core-functions.hpp"
+#include "native-attachment.hpp"
 #include "service-declarations.hpp"
 #include "service-key-reader.hpp"
 
@@ -16,6 +17,19 @@ polyglue::abi::Status polyglue::CoreFunctions::runtimeContext(polyglue::abi::Tok
 
     *context = {};
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::processContext, *context);
+}
+
+polyglue::abi::Status polyglue::CoreFunctions::runtimeAttachment(polyglue::abi::Token* attachment) {
+    if (!polyglue::AbiBoundary::aligned(attachment)) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    *attachment = {};
+    return polyglue::NativeAttachment::instance().scope(nullptr, *attachment);
+}
+
+polyglue::abi::Status polyglue::CoreFunctions::runtimeAttachmentClose(uint64_t timeoutMilliseconds) {
+    return polyglue::NativeAttachment::instance().close(timeoutMilliseconds);
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::serviceSet(polyglue::abi::ServiceKey key, polyglue::abi::Token provider) {

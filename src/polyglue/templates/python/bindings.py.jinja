@@ -108,6 +108,7 @@ from polyglue_support import exchange as polyglue_exchange
 {% if profile.adapters %}
 from polyglue_support import external_conversion as polyglue_external_conversion
 {% endif %}
+from polyglue_support import held_reference as polyglue_held_reference
 from polyglue_support import native_binary as polyglue_native_binary
 from polyglue_support import native_slot as polyglue_native_slot
 from polyglue_support import reference as polyglue_reference
@@ -337,9 +338,13 @@ def polyglue_retained(token: polyglue_reference.Token) -> polyglue_reference.Tok
 
 
 # A callback native code passes to a Python implementation. It calls the native function, and a lease that ended fails with a typed error.
-class {{ interface.cpp_name }}Proxy(polyglue_reference.NativeReference):
+class {{ interface.cpp_name }}Proxy(polyglue_held_reference.HeldReference):
     def __init__(self, token: polyglue_reference.Token, owned: bool) -> None:
-        polyglue_reference.NativeReference.__init__(self, token, owned, polyglue_native().release)
+        polyglue_held_reference.HeldReference.__init__(self, token, owned, polyglue_native().release)
+
+        # Native code makes a lease for one call and releases it, so Python only marks it as held.
+        if not owned:
+            self.polyglue_hold()
 
     def __call__(self{% for argument in operation.arguments %}, {{ argument.cpp_name }}: {{ profile.type_hint(argument.type) }}{% endfor %}) -> {{ profile.type_hint(operation.result) }}:
 {{ call(operation, true) | indent(8, first=true) }}
@@ -403,16 +408,16 @@ def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_e
 {% set base = interface.ancestors[0] if interface.ancestors else none %}
 {% if base %}
 {% set base_name = profile.named(base.c_name, base.cpp_name) %}
-{% set bases = base_name if implementable or not base.implementable_in("python") else base_name ~ ", polyglue_reference.NativeReference" %}
+{% set bases = base_name if implementable or not base.implementable_in("python") else base_name ~ ", polyglue_held_reference.HeldReference" %}
 {% else %}
-{% set bases = "polyglue_abc.ABC" if implementable else "polyglue_reference.NativeReference" if not pure else "" %}
+{% set bases = "polyglue_abc.ABC" if implementable else "polyglue_held_reference.HeldReference" if not pure else "" %}
 {% endif %}
 
 
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}class {{ interface.cpp_name }}{% if bases %}({{ bases }}){% endif %}:
 {% if not implementable and not pure and not (base and not base.implementable_in("python")) %}
     def __init__(self, token: polyglue_reference.Token, owned: bool) -> None:
-        polyglue_reference.NativeReference.__init__(self, token, owned, polyglue_native().release)
+        polyglue_held_reference.HeldReference.__init__(self, token, owned, polyglue_native().release)
 {% endif %}
 {% for operation in profile.class_operations(interface) %}
 
@@ -453,9 +458,9 @@ def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_e
 {% if implementable %}
 
 
-class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, {{ profile.named(base.c_name, profile.proxy(base)) if base else "polyglue_reference.NativeReference" }}):
+class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, {{ profile.named(base.c_name, profile.proxy(base)) if base else "polyglue_held_reference.HeldReference" }}):
     def __init__(self, token: polyglue_reference.Token, owned: bool) -> None:
-        polyglue_reference.NativeReference.__init__(self, token, owned, polyglue_native().release)
+        polyglue_held_reference.HeldReference.__init__(self, token, owned, polyglue_native().release)
 {% if interface.ancestors %}
 
     # Reports whether a received reference also advertises {{ interface.cpp_name }}, so it becomes this proxy instead of a base one.
@@ -525,7 +530,7 @@ def polyglue_receive_{{ interface.c_name }}(token: polyglue_reference.Token, own
 
 # A caller lends a reference for one call: a native reference lends its own token, and a Python implementation is bound as the most derived interface it implements and released after the call.
 def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_exchange.Exchange) -> list[int]:
-    if isinstance(value, {{ interface.cpp_name }}) and isinstance(value, polyglue_reference.NativeReference):
+    if isinstance(value, {{ interface.cpp_name }}) and isinstance(value, polyglue_held_reference.HeldReference):
         return list(value.polyglue_token)
 
     bind = polyglue_binding.Binding.binder(value, {{ interface.cpp_name }})
@@ -540,7 +545,7 @@ def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_excha
 
 # An implementation hands a reference over to native code, which releases it after it keeps what it needs. The exchange releases it when a later part of the value fails first.
 def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_exchange.Exchange) -> list[int]:
-    if isinstance(value, {{ interface.cpp_name }}) and isinstance(value, polyglue_reference.NativeReference):
+    if isinstance(value, {{ interface.cpp_name }}) and isinstance(value, polyglue_held_reference.HeldReference):
         status, token = polyglue_native().retain(value.polyglue_token)
         polyglue_error.PolyGlueError.check(status)
         return list(exchange.give(token))
@@ -562,7 +567,7 @@ def polyglue_service_get_{{ interface.c_name }}() -> {{ interface.cpp_name }}:
 
 
 def polyglue_service_set_{{ interface.c_name }}(implementation: object) -> None:
-    if isinstance(implementation, {{ interface.cpp_name }}) and isinstance(implementation, polyglue_reference.NativeReference):
+    if isinstance(implementation, {{ interface.cpp_name }}) and isinstance(implementation, polyglue_held_reference.HeldReference):
         polyglue_error.PolyGlueError.check(polyglue_native().{{ "service_put_" ~ interface.c_name }}(implementation.polyglue_token))
         return
 

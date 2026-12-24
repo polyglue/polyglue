@@ -19,8 +19,9 @@ public final class PolyGlueStream<Element: Swift.Sendable>: Swift.AsyncSequence,
         }
     }
 
-    package init(source: polyglue_token, take: @escaping @Sendable (polyglue_token) throws -> PolyGlueSupport.StreamEvent<Element>) {
+    package init(source: polyglue_token, take: @escaping @Sendable (polyglue_token) throws -> PolyGlueSupport.StreamEvent<Element>) throws {
         origin = .native(source, take)
+        try PolyGlueSupport.HostAttachment.shared.hold(source)
     }
 
     deinit {

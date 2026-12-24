@@ -58,8 +58,8 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
 
     # An interface Python may implement is an ABC with a proxy, and one only C++ implements is a call-only class with its static factories.
     assert "class Guest(polyglue_abc.ABC):" in bindings
-    assert "class GuestProxy(Guest, polyglue_reference.NativeReference):" in bindings
-    assert "class Studio(polyglue_reference.NativeReference):" in bindings
+    assert "class GuestProxy(Guest, polyglue_held_reference.HeldReference):" in bindings
+    assert "class Studio(polyglue_held_reference.HeldReference):" in bindings
     assert '    @staticmethod\n    def create(prefix: str) -> "Studio":' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
     assert "polyglue_service_notify_atelier_store" in bindings and "polyglue_service_notify, atelier_store_service_key(), nullptr)" in extension
@@ -91,10 +91,10 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "class PagePoint:\n" in bindings and "# The `specialize` name of PagePoint.\nPointPage = PagePoint\n" in bindings
 
     # A derived interface subclasses its base, also one of an imported module, and a call-only class over a base Python implements answers the inherited calls itself.
-    assert "class Brush(Tool):\n" in bindings and "class BrushProxy(Brush, ToolProxy):\n" in bindings and "class Ruler(Tool, polyglue_reference.NativeReference):\n" in bindings
+    assert "class Brush(Tool):\n" in bindings and "class BrushProxy(Brush, ToolProxy):\n" in bindings and "class Ruler(Tool, polyglue_held_reference.HeldReference):\n" in bindings
     assert "class Rail(polyglue_import_framing.Hanger):\n" in bindings and "class RailProxy(Rail, polyglue_import_framing.HangerProxy):\n" in bindings
     # A callback is a callable type alias, a Python function is bound as a provider for the call, and an implementation retains only a retained callback.
-    assert "type Progress = polyglue_collections.Callable[[int, int], bool]\n" in bindings and "class ProgressProxy(polyglue_reference.NativeReference):\n" in bindings
+    assert "type Progress = polyglue_collections.Callable[[int, int], bool]\n" in bindings and "class ProgressProxy(polyglue_held_reference.HeldReference):\n" in bindings
     assert "polyglue_receive_atelier_progress(polyglue_retained(polyglue_token(words, 0)), True)" in bindings and "polyglue_receive_atelier_caption(polyglue_token(words, 1), False)" in bindings
     assert "polyglue_service_get_atelier_progress" not in bindings
 

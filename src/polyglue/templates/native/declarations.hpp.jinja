@@ -762,10 +762,10 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::wra
         throw ::polyglue::RuntimeError(::polyglue::Status::InvalidArgument);
     }
 
-    const auto context = ::polyglue::detail::Runtime::context();
-    auto holder = ::std::make_unique<detail::polyglue_holder_{{ interface.c_name }}>(context, ::std::move(provider));
+    const auto scope = ::polyglue::detail::Runtime::attachment();
+    auto holder = ::std::make_unique<detail::polyglue_holder_{{ interface.c_name }}>(scope, ::std::move(provider));
     ::polyglue::abi::Token owner{};
-    const auto status = static_cast<::polyglue::Status>({{ interface.c_name }}_bind(context, &detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), detail::polyglue_destroy_{{ interface.c_name }}, &owner));
+    const auto status = static_cast<::polyglue::Status>({{ interface.c_name }}_bind(scope, &detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), detail::polyglue_destroy_{{ interface.c_name }}, &owner));
 
     if (status != ::polyglue::Status::Ok) {
         throw ::polyglue::RuntimeError(status);
@@ -865,7 +865,7 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
         ::polyglue::abi::Token owner{};
 
         // The slot binds the value as a call does: a proxy keeps its provider, and an implementation of a derived interface binds with its own table.
-        ProviderScope providers(scope);
+        auto providers = ProviderScope::within(scope);
         const auto bound = ::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::{{ "provide" if interface.has_async else "toOwner" }}(providers, implementation);
         ::polyglue::detail::RuntimeCall runtime;
         runtime.require(polyglue_provider_retain(bound, &owner, runtime.details()));

@@ -38,10 +38,12 @@ internal class KotlinSlotConsumer(private val partner: SlotPartner, private val 
     fun meet(): Runnable {
         val clerk = ServiceRegistry.get(Clerk::class)
         check(holds(clerk, 9)) { "The clerk of $provider is not in the slot" }
-        return Runnable { require(isEmpty(clerk), "host-detach") }
+        // Java and Kotlin share one attachment, so once Java detaches, the clerk that Kotlin holds ends too.
+        val expected = if (provider == "java") PolyGlueStatus.ClosedAttachment else PolyGlueStatus.MissingService
+        return Runnable { require(isEmpty(clerk, expected), "host-detach") }
     }
 
-    private fun isEmpty(clerk: Clerk): Boolean = !ServiceRegistry.contains(Clerk::class) && recorder.failure { clerk.name() } == PolyGlueStatus.MissingService
+    private fun isEmpty(clerk: Clerk, expected: PolyGlueStatus = PolyGlueStatus.MissingService): Boolean = !ServiceRegistry.contains(Clerk::class) && recorder.failure { clerk.name() } == expected
 
     private fun holds(clerk: Clerk, number: Int): Boolean = ServiceRegistry.contains(Clerk::class) && clerk.name() == "$provider:$number"
 

@@ -34,13 +34,16 @@ static void verifyClose(BlkBlockingHttpClient *client, NSString *server) {
     CHECK([client requestBlocking:[server stringByAppendingString:@"/held"] error:&error] != nil);
     CHECK(![PolyGlueObjcHost closeWithTimeoutMilliseconds:50 error:&error] && error.code == PolyGlueStatusDrainPending);
     error = nil;
-    CHECK([client requestBlocking:[server stringByAppendingString:@"/release"] error:&error] != nil);
+    /* A closing Objective-C starts no call, so Foundation releases the held request. */
+    CHECK([client requestBlocking:[server stringByAppendingString:@"/release"] error:&error] == nil && error.code == PolyGlueStatusClosedAttachment);
+    CHECK([NSData dataWithContentsOfURL:[NSURL URLWithString:[server stringByAppendingString:@"/release"]]] != nil);
     dispatch_semaphore_wait(finished, DISPATCH_TIME_FOREVER);
     CHECK(blocked == PolyGlueStatusClosedAttachment && reports == 0);
     CHECK([PolyGlueObjcHost closeWithTimeoutMilliseconds:5000 error:&error]);
 
-    // The next block attaches Objective-C again. It closes Objective-C from inside its own call, which ends at the time limit instead of waiting for itself.
+    // The next client attaches Objective-C again. It closes Objective-C from inside its own call, which ends at the time limit instead of waiting for itself.
     BOOL accepted = NO;
+    client = [BlkBlockingHttpClient createWithError:&error];
     CHECK([client requestReporting:[server stringByAppendingString:@"/hello"]
                             report:^BOOL(int32_t status, BOOL *result, NSError **failure) {
                               (void)failure;

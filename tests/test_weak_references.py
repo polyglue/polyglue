@@ -33,7 +33,7 @@ def test_swift_weak_references_borrow_retain_and_adopt_weak_tickets(tmp_path):
 
     assert "func keep(listener: PolyGlueWeakRef<Listener>) throws" in swift
     assert "hub_hub_keep(owner, polyglueArg1.borrow(), &polyglueDetails)" in swift
-    assert "return polyglueWeak_hub_listener(taking: result)" in swift
+    assert "return try polyglueWeak_hub_listener(taking: result)" in swift
     assert "try provider.keep(listener: try polyglueWeak_hub_listener(retaining: arg1))" in swift
     assert "extension PolyGlueWeakRef where PolyGlueTarget == Listener {" in swift
 

@@ -67,7 +67,7 @@ public final class ServiceRegistry {
         return new PolyGlueContext(token);
     }
 
-    /** The attachment of the JVM in the process runtime, shared by Kotlin and Java. The first implementation or observation opens it, and generated code binds every implementation in it. */
+    /** The attachment of the JVM in the process runtime, shared by Kotlin and Java. The first use opens it. Generated code binds every implementation in it, and it holds every reference that Kotlin and Java keep. */
     public static PolyGlueContext host() {
         PolyGlueBinary.load();
         long[] token = new long[4];
@@ -76,9 +76,9 @@ public final class ServiceRegistry {
     }
 
     /**
-     * Detaches Kotlin and Java from the process runtime: clears the services they set, ends their observations and waits until native code has released every Kotlin and Java object it holds. Services that other languages set keep working.
+     * Detaches Kotlin and Java from the process runtime: clears the services they set, ends their observations and waits until native code has released every Kotlin and Java object it holds. Services that other languages set keep working, and the references Kotlin and Java still hold fail with ClosedAttachment.
      *
-     * <p>It fails with DrainPending when native code still holds an object after the time limit. The JVM then stays closing, and another call goes on waiting. After a successful close, the next implementation attaches the JVM again.
+     * <p>It fails with DrainPending when native code still holds an object after the time limit. The JVM then stays closing, and another call goes on waiting. After a successful close, the next use attaches the JVM again.
      */
     public static void close(long timeoutMillis) {
         drainDeferredReleases();
@@ -97,7 +97,7 @@ public final class ServiceRegistry {
 
     public static PolyGlueProvider lookUp(NativeCall publish) {
         PolyGlueBinary.load();
-        return PolyGlueProvider.acquire(publish);
+        return PolyGlueProvider.keep(publish);
     }
 
     public static boolean query(Query read) {

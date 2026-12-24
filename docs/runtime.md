@@ -27,7 +27,7 @@ The runtime is created on the first call that needs it and lives until the proce
 
 C is the one language that sees the runtime directly. Most C calls take a context, a `polyglue_token` that owns the handles created in it. `polyglue_runtime_context` gives the context of the process runtime, which owns the objects `create()`, `shared()` and service slots return. A handle used with another context fails with `InvalidOrigin`. The [C guide](languages/c.md#-contexts-and-providers) shows how to open your own context.
 
-Swift, Objective-C and the JVM each attach to the runtime once, when they set their first service or pass their first object. Dart attaches once per isolate, on the first call of that isolate. A language detaches alone, and the others keep working. [Detach a Language](threading.md#-detach-a-language) shows the call of each one.
+Each language attaches to the runtime once, when it first keeps a reference, sets a service or passes an object. C and C++ share one attachment, and so do Kotlin and Java. Dart attaches once per isolate, on the first call of that isolate. The runtime knows which attachment holds each reference, so a reference of a closed language fails with `ClosedAttachment` before it reaches an implementation, and a reference another language holds fails with `InvalidOrigin`. A language detaches alone, and the others keep working. [Detach a Language](threading.md#-detach-a-language) shows the call of each one.
 
 ## 🔐 Compatibility Checks
 
@@ -61,7 +61,7 @@ Along with the status, every failure carries error details: the operation, the p
 | `Ok` | The call worked. |
 | `InvalidArgument` | An argument is not valid, such as text that is not UTF-8, a number out of range or a C output that already holds a value. |
 | `InvalidDescriptor` | A function table, completion or producer was used the wrong way, such as completing an operation twice. |
-| `InvalidOrigin` | A handle was used with a context it does not belong to. |
+| `InvalidOrigin` | A handle was used with a context it does not belong to, or kept by a language while another one holds it. |
 | `StaleHandle` | A handle was released, or a callback was used after its lifetime ended. |
 | `WrongHandleKind` | A handle of one kind was passed where another kind belongs. |
 | `IncompatibleContract` | The caller was built from a different IDL. |
@@ -77,7 +77,7 @@ Along with the status, every failure carries error details: the operation, the p
 | `HostLost` | The language that should finish the operation shut down first. |
 | `NotReady` | The web module was not loaded with `PolyGlue.load()` yet. |
 | `SchedulerRejected` | A scheduler refused to queue work. |
-| `ClosedAttachment` | The language that owns the object, such as a Dart isolate, is closing. |
+| `ClosedAttachment` | The language that owns the object or holds the reference is closing or already closed. |
 | `MissingService` | The service slot is empty. |
 | `UnsupportedCapability` | The language cannot do this, such as setting a service only C++ may implement. |
 | `UnavailablePlatform` | The operation needs a newer Apple system than the one running, or the platform has no main thread to run it on. |

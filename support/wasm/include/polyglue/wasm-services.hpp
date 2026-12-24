@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <new>
+#include <polyglue/wasm-host.hpp>
 #include <polyglue/wasm-provider.hpp>
 #include <polyglue/wasm-values.hpp>
 
@@ -23,7 +24,7 @@ class ServiceSignal {
     std::uint32_t storedKey;
 };
 
-// The native side of the generated JavaScript service functions. JavaScript implementations bind in the process runtime.
+// The native side of the generated JavaScript service functions. JavaScript implementations bind in the attachment of JavaScript.
 class Services {
    public:
     template <typename Table, typename Bind>
@@ -107,13 +108,13 @@ class Services {
     }
 
     static abi::Status observe(std::uint32_t key, abi::ServiceKey service, std::uint32_t output) noexcept {
-        abi::Token context{};
+        abi::Token scope{};
 
         if (key == 0 || !Values::valid(output, sizeof(abi::Token))) {
             return Status::InvalidArgument;
         }
 
-        auto status = polyglue_runtime_context(&context, nullptr);
+        auto status = static_cast<abi::Status>(Host::scope(scope));
 
         if (status != Status::Ok) {
             return status;
@@ -127,7 +128,7 @@ class Services {
 
         abi::Notification notification{signal, ServiceSignal::dispatch, ServiceSignal::destroy};
         abi::Token observation{};
-        status = polyglue_service_observe(context, service, &notification, &observation, nullptr);
+        status = polyglue_service_observe(scope, service, &notification, &observation, nullptr);
 
         if (status != Status::Ok) {
             delete signal;
@@ -141,8 +142,8 @@ class Services {
    private:
     template <typename Table, typename Bind>
     static abi::Status bind(std::uint32_t key, const Table& table, Bind attach, abi::Token& owner) noexcept {
-        abi::Token context{};
-        const auto status = polyglue_runtime_context(&context, nullptr);
+        abi::Token scope{};
+        const auto status = static_cast<abi::Status>(Host::scope(scope));
 
         if (status != Status::Ok) {
             return status;
@@ -158,7 +159,7 @@ class Services {
             return Status::ResourceExhausted;
         }
 
-        const auto attached = attach(context, &table, provider, Provider::destroy, &owner);
+        const auto attached = attach(scope, &table, provider, Provider::destroy, &owner);
 
         if (attached != Status::Ok) {
             delete provider;

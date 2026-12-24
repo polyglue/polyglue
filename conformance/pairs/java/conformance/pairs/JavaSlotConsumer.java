@@ -36,7 +36,16 @@ final class JavaSlotConsumer {
     }
 
     static boolean isEmpty(Clerk clerk) {
-        return !ServiceRegistry.contains(Clerk.class) && JavaRecorder.failure(clerk::name) == PolyGlueStatus.MissingService;
+        return isEmpty(clerk, PolyGlueStatus.MissingService);
+    }
+
+    /** Java and Kotlin share one attachment, so once Kotlin detaches, the clerk that Java holds ends too. */
+    static boolean isDetached(Clerk clerk, String provider) {
+        return isEmpty(clerk, provider.equals("kotlin") ? PolyGlueStatus.ClosedAttachment : PolyGlueStatus.MissingService);
+    }
+
+    private static boolean isEmpty(Clerk clerk, PolyGlueStatus expected) {
+        return !ServiceRegistry.contains(Clerk.class) && JavaRecorder.failure(clerk::name) == expected;
     }
 
     private boolean holds(Clerk clerk, int number) {

@@ -402,8 +402,62 @@ static void checkProducedStreams(TasksBakery *bakery) {
     CHECK(asked <= 4 && oven.asked == asked);
 }
 
+// A reference of a closed Objective-C fails with ClosedAttachment before it reaches C++.
+static void refused(const char *what, NSError *error) {
+    if (error == nil || error.code != PolyGlueStatusClosedAttachment) {
+        fprintf(stderr, "%s after Objective-C closed: %ld\n", what, (long)error.code);
+        abort();
+    }
+}
+
+// Closing Objective-C ends every reference it still holds, and a later use attaches it again.
+static void checkClosedCallers(void) {
+    NSError *error = nil;
+    int32_t value = 0;
+    TasksBakery *bakery = [TasksBakery sharedWithError:&error];
+    TasksBakery *service = [TasksBakeryService getWithError:&error];
+    TasksStep times = [bakery multiplier:4 error:&error];
+    PolyGlueObjcStream<TasksOrder *> *unread = [bakery loaves:2 error:&error];
+    PolyGlueObjcStream<TasksOrder *> *reading = [bakery loaves:3 error:&error];
+    CHECK(next(reading, &error) != nil && times(3, &value, &error) && value == 12 && [bakery restack:@"z" error:&error] != nil && error == nil);
+
+    CHECK([PolyGlueObjcHost closeWithTimeoutMilliseconds:5000 error:&error]);
+    CHECK([bakery restack:@"z" error:&error] == nil);
+    refused("A proxy", error);
+    error = nil;
+    CHECK([service restack:@"z" error:&error] == nil);
+    refused("A service", error);
+    error = nil;
+    (void)times(3, &value, &error);
+    refused("A callback", error);
+
+    __block NSError *failure = nil;
+    await(^(dispatch_semaphore_t done) {
+      [bakery count:[[TasksOrder alloc] initWithName:@"a" size:3]
+          completion:^(int32_t result, NSError *late) {
+            (void)result;
+            failure = late;
+            dispatch_semaphore_signal(done);
+          }];
+    });
+    refused("An async call", failure);
+    error = nil;
+    (void)next(unread, &error);
+    refused("An unread stream", error);
+    error = nil;
+    (void)next(reading, &error);
+    refused("An open stream", error);
+
+    error = nil;
+    CHECK([[TasksBakery sharedWithError:&error] multiplier:4 error:&error] != nil && error == nil);
+    (void)[bakery restack:@"z" error:&error];
+    refused("An earlier reference of a later use", error);
+}
+
 int main(void) {
     @autoreleasepool {
+        checkClosedCallers();
+
         NSError *error = nil;
         TasksBakery *bakery = [TasksBakery sharedWithError:&error];
         CHECK(bakery != nil);
@@ -525,6 +579,9 @@ int main(void) {
         });
         CHECK(baked == 10);
         CHECK([TasksBakeryService clearWithError:&error]);
+    }
+
+    @autoreleasepool {
         printf("Objective-C async, callbacks and streams passed\n");
     }
 

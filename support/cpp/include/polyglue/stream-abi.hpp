@@ -3,6 +3,7 @@
 
 #include <polyglue/abi.h>
 
+#include <polyglue/runtime.hpp>
 #include <polyglue/stream-source.hpp>
 #include <utility>
 
@@ -14,8 +15,10 @@ class StreamAbi {
     StreamAbi() = delete;
 
     template <typename Source>
-    static Source adopt(abi::Token* owner) noexcept {
-        return Source(std::exchange(*owner, {}));
+    static Source adopt(abi::Token* owner) {
+        Source source(std::exchange(*owner, {}));
+        Runtime::hold(source.storedSource);
+        return source;
     }
 
     template <typename Source>

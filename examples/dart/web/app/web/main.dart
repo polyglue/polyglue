@@ -3,7 +3,9 @@ import 'dart:js_interop';
 import 'package:polyglue_dart_web_example/journal_checks.dart';
 import 'package:journal/journal.dart';
 
-/// The page calls this after it replaced one of the services Dart set.
+import 'closed_callers.dart';
+
+/// The page calls this after it replaced one of the services Dart set. It closes Dart and checks what a closed Dart refuses.
 @JS('closeDart')
 external set closeDart(JSFunction close);
 
@@ -38,7 +40,7 @@ Future<void> main() async {
     await verifyWaitingStream();
     await verifyJournal();
     ServiceRegistry.set<PageOwner>(DartPageOwner());
-    closeDart = (() => PolyGlue.close().toJS).toJS;
+    closeDart = (() => closeDartAndRefuse().toJS).toJS;
   } catch (error) {
     print('Dart Web journal failed: $error');
     rethrow;

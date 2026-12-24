@@ -24,6 +24,7 @@ class PolyGlueStream[T]:
         self.sources: list[Token | None] = [source]
         self.subscriptions: list[Token | None] = [None]
         self.finalizer = weakref.finalize(self, PolyGlueStream.discard, self.sources, self.subscriptions)
+        self.check(NativeBinary.open().host_hold(source))
 
     def __aiter__(self) -> "PolyGlueStream[T]":
         return self

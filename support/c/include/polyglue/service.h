@@ -21,6 +21,12 @@ typedef struct polyglue_service_key {
 /* The process runtime is created by the first call that needs it and lives until the process ends. Its context cannot be closed. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_runtime_context(polyglue_token* context, polyglue_error_details** details);
 
+/* The attachment of the C and C++ code of the app in the process runtime. The first call opens it. It is the scope of the providers and observations of that code and holds the tickets the code keeps. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_runtime_attachment(polyglue_token* attachment, polyglue_error_details** details);
+
+/* Closes the attachment of the C and C++ code: it clears the services the code set, ends its observations and waits until the other languages release its objects. POLYGLUE_DRAIN_PENDING means one is still held at the time limit, and a later call goes on waiting. The next use after the close opens a new attachment. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_runtime_attachment_close(uint64_t timeoutMilliseconds, polyglue_error_details** details);
+
 /* Each interface has one slot in the process runtime. The last implementation set wins and nothing is restored. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_set(polyglue_service_key key, polyglue_token provider, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_clear(polyglue_service_key key, polyglue_error_details** details);

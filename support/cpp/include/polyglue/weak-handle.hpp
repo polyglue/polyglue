@@ -5,6 +5,7 @@
 
 #include <exception>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime.hpp>
 #include <polyglue/status.hpp>
 
 namespace polyglue::detail {
@@ -12,7 +13,14 @@ namespace polyglue::detail {
 // Owns one weak ticket of the C ABI and releases it with the last copy of the reference that holds it.
 class WeakHandle {
    public:
-    explicit WeakHandle(abi::Token weak) noexcept : storedWeak(weak) {}
+    explicit WeakHandle(abi::Token weak) : storedWeak(weak) {
+        try {
+            Runtime::hold(weak);
+        } catch (...) {
+            (void)polyglue_weak_release(weak, nullptr);
+            throw;
+        }
+    }
 
     ~WeakHandle() {
         if (polyglue_weak_release(storedWeak, nullptr) != Status::Ok) {

@@ -8,6 +8,12 @@ bool ObjcHost::scope(abi::Token &output, NSError **error) {
     return ObjcBridge::check(attachment().scope(nullptr, output), error);
 }
 
+Status ObjcHost::hold(abi::Token ticket) noexcept {
+    abi::Token attached{};
+    const auto status = attachment().scope(nullptr, attached);
+    return status == Status::Ok ? static_cast<Status>(polyglue_attachment_hold(attached, ticket, nullptr)) : status;
+}
+
 detail::HostAttachment &ObjcHost::attachment() noexcept {
     static detail::HostAttachment stored(isCurrent);
     return stored;

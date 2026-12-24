@@ -12,6 +12,8 @@ namespace polyglue {
 class ObjcHost {
    public:
     static bool scope(abi::Token &output, NSError *_Nullable *_Nullable error);
+    // Marks a ticket as held by Objective-C, so a call through it fails once Objective-C closes.
+    static Status hold(abi::Token ticket) noexcept;
     static detail::HostAttachment &attachment() noexcept;
 
    private:

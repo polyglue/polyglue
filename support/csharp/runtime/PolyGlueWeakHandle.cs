@@ -16,14 +16,19 @@ internal sealed unsafe class PolyGlueWeakHandle : PolyGlueReference
     {
         var token = PolyGlueOwner.Allocate();
         *token = *(PolyGlueToken*)(words + offset);
-        return new PolyGlueWeakHandle(token);
+        return PolyGlueHold.Take(new PolyGlueWeakHandle(token));
     }
 
     // Keeps its own weak ticket for one that native code only lent.
     internal static PolyGlueWeakHandle Retain(ulong* words, int offset)
     {
+        return PolyGlueHold.Take(Copy((PolyGlueToken*)(words + offset)));
+    }
+
+    private static PolyGlueWeakHandle Copy(PolyGlueToken* source)
+    {
         var token = PolyGlueOwner.Allocate();
-        return Take(token, PolyGlueBridge.WeakRetain((PolyGlueToken*)(words + offset), token));
+        return Take(token, PolyGlueBridge.WeakRetain(source, token));
     }
 
     internal override PolyGlueWeakHandle Retained()
@@ -32,7 +37,7 @@ internal sealed unsafe class PolyGlueWeakHandle : PolyGlueReference
 
         try
         {
-            return Retain((ulong*)token, 0);
+            return Copy(token);
         }
         finally
         {

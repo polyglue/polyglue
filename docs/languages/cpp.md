@@ -214,6 +214,14 @@ auto observation = polyglue::ServiceRegistry::observe<app::demo::Store>([store] 
 });
 ```
 
+`close(timeout)` detaches C++ from the app binary, together with C. It clears the services they set, ends their observations and waits until the other languages release their objects. Every reference C++ still holds then fails with `ClosedAttachment`, and the next use attaches C++ again. Most programs never call it, because the process ends. [Detach a Language](../threading.md#-detach-a-language) explains when to use it.
+
+🟦 **C++ · Detach C++**
+
+```cpp
+polyglue::ServiceRegistry::close(std::chrono::seconds(5));
+```
+
 [Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements and uses a media player in C++ and in every other language.
 
 ## 🔢 Types

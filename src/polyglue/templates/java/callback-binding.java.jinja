@@ -65,7 +65,7 @@ public final class {{ profile.binding(interface) }} {
 
     private static polyglue.support.PolyGlueProvider provide({{ interface.cpp_name }} value) {
         polyglue.support.Values.require(value);
-        return value instanceof PolyGlueProxy proxy ? polyglue.support.PolyGlueProvider.retain(proxy.polyglueOwner().borrow(), 0) : bind(value, polyglue.support.ServiceRegistry.host());
+        return value instanceof PolyGlueProxy proxy ? proxy.polyglueOwner().share() : bind(value, polyglue.support.ServiceRegistry.host());
     }
 
     // A returned callback is an owner token that the caller adopts.

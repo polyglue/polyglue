@@ -105,8 +105,13 @@ async function open(location, loader, options, record) {
     }
 }
 
-/** Loads the app binary. Await it once when the app starts, before any other PolyGlue call. */
-export const PolyGlue = globalThis.Object.freeze({ load });
+// Closing before the app binary is loaded finds nothing to close.
+function close() {
+    globalThis[runtimeKey]?.bridge?.close();
+}
+
+/** The app binary of the page or process. Await load once when the app starts, before any other PolyGlue call. close detaches JavaScript and leaves the other languages working: it clears the services JavaScript set, ends its observations and every reference it holds, and the next use attaches JavaScript again. */
+export const PolyGlue = globalThis.Object.freeze({ load, close });
 
 // The instance a module calls through. A call before load finishes names the module whose call came too early.
 export function polyglueRuntime(module) {

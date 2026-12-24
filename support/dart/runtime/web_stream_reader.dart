@@ -22,6 +22,7 @@ final class WebStreamReader<T> {
 
   void _start() {
     try {
+      _bridge.ensureOpen();
       _iterator = _bridge.settle(_calls.callMethod<JSObject>('iterate'.toJS, _iterable)) as JSObject;
     } catch (error, trace) {
       _fail(error, trace);
@@ -54,6 +55,7 @@ final class WebStreamReader<T> {
   }
 
   Future<void> _step() async {
+    _bridge.ensureOpen();
     final step = _bridge.settle(await _calls.callMethod<JSPromise<JSObject>>('next'.toJS, _iterator).toDart) as JSObject;
 
     if (_iterator == null) {

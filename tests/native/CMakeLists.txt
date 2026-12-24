@@ -92,6 +92,12 @@ set_target_properties(host-attachment PROPERTIES CXX_STANDARD 20 CXX_STANDARD_RE
 target_link_libraries(host-attachment PRIVATE polyglue::cpp Threads::Threads)
 add_test(NAME host-attachment COMMAND host-attachment)
 
+add_executable(caller-attachment caller-attachment.cpp)
+set_target_properties(caller-attachment PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(caller-attachment PRIVATE polyglue::cpp Threads::Threads)
+add_test(NAME caller-attachment COMMAND caller-attachment)
+set_tests_properties(caller-attachment PROPERTIES TIMEOUT 60)
+
 add_executable(executor-affinity executor-affinity.cpp)
 set_target_properties(executor-affinity PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(executor-affinity PRIVATE polyglue::runtime Threads::Threads)

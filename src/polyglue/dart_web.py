@@ -228,7 +228,7 @@ class DartWebProfile:
             arguments = ", ".join(self.from_js(argument.type, name, depth + 1) for argument, name in zip(operation.arguments, names, strict=True))
             answer = f"result{depth + 1}"
             body = f"{value}({arguments});" if operation.result.c_name == "void" else f"final {answer} = {value}({arguments}); return {self.to_js(operation.result, answer, depth + 1)};"
-            return f"(({parameters}) {{ try {{ {body} }} catch (error) {{ bridge.fail(error); }} }}).toJS"
+            return f"(({parameters}) {{ try {{ bridge.ensureOpen(); {body} }} catch (error) {{ bridge.fail(error); }} }}).toJS"
 
         if native_type.interface:
             return f"polyglueWebLend{self.interfaces[native_type.interface].cpp_name}({self.bridge(native_type)}, {value})"

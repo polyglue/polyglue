@@ -1,6 +1,8 @@
 package polyglue.example;
 
+import java.io.InputStream;
 import java.math.BigInteger;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
@@ -68,17 +70,23 @@ public final class BlockingCheck {
 
         client.requestBlocking(server + "/held");
         PolyGlueStatus closing = status(() -> ServiceRegistry.close(50));
-        client.requestBlocking(server + "/release");
+        // A closing Java starts no call, so the JVM itself releases the held request.
+        PolyGlueStatus refused = status(() -> client.requestBlocking(server + "/release"));
+
+        try (InputStream released = URI.create(server + "/release").toURL().openStream()) {
+            released.readAllBytes();
+        }
+
         PolyGlueStatus blocked = outcome.get();
         worker.shutdown();
         PolyGlueStatus closed = status(() -> ServiceRegistry.close(5000));
 
-        if (closing != PolyGlueStatus.DrainPending || blocked != PolyGlueStatus.ClosedAttachment || closed != PolyGlueStatus.Ok || reports.get() != 0) {
-            throw new AssertionError("Java close during a blocked call failed: " + closing + ", " + blocked + ", " + closed + ", " + reports);
+        if (closing != PolyGlueStatus.DrainPending || refused != PolyGlueStatus.ClosedAttachment || blocked != PolyGlueStatus.ClosedAttachment || closed != PolyGlueStatus.Ok || reports.get() != 0) {
+            throw new AssertionError("Java close during a blocked call failed: " + closing + ", " + refused + ", " + blocked + ", " + closed + ", " + reports);
         }
 
-        // The next lambda attaches Java again. It closes Java from inside its own call, which ends at the time limit instead of waiting for itself.
-        boolean pending = client.requestReporting(server + "/hello", reply -> reply == 200 && status(() -> ServiceRegistry.close(50)) == PolyGlueStatus.DrainPending);
+        // The next client attaches Java again. It closes Java from inside its own call, which ends at the time limit instead of waiting for itself.
+        boolean pending = BlockingHttpClient.create().requestReporting(server + "/hello", reply -> reply == 200 && status(() -> ServiceRegistry.close(50)) == PolyGlueStatus.DrainPending);
 
         if (!pending || status(() -> ServiceRegistry.close(5000)) != PolyGlueStatus.Ok) {
             throw new AssertionError("Java close inside a callback failed: " + pending);

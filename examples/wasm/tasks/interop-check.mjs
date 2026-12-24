@@ -338,8 +338,25 @@ function verifyCreation(api) {
     check(api.Setup.alarmFailure().endsWith("A failed creation is not retried, so set the service in its slot, or fix the implementation and restart the app"), "A failed creation is not retried");
 }
 
+// A C++ object that still holds a JavaScript function keeps the close pending, and JavaScript calls nothing meanwhile.
+function verifyPendingClose(api) {
+    const hasStatus = (status) => (error) => error instanceof api.PolyGlueError && error.status === status;
+    const closedAttachment = hasStatus(api.PolyGlueStatus.ClosedAttachment);
+    const postOffice = api.PostOffice.create();
+    const pace = postOffice.pacer(2);
+    postOffice.keep(() => true);
+    check(pace(2, 4) && postOffice.fire(1), "Both callbacks work while JavaScript is attached");
+    throws(hasStatus(api.PolyGlueStatus.DrainPending), () => api.PolyGlue.close(), "A close waits for the C++ object that holds a JavaScript function");
+    throws(closedAttachment, () => pace(2, 4), "A callback of a closing JavaScript fails with ClosedAttachment");
+    throws(closedAttachment, () => postOffice.fire(1), "A proxy of a closing JavaScript fails with ClosedAttachment");
+    postOffice.release();
+    api.PolyGlue.close();
+    throws(closedAttachment, () => pace(2, 4), "A callback of a closed JavaScript fails with ClosedAttachment");
+}
+
 export async function verifyInterop(api) {
     verifyCreation(api);
+    verifyPendingClose(api);
     const postOffice = api.PostOffice.shared();
     await verifyAsync(api, postOffice);
     await verifyCourier(api, api.ServiceRegistry, postOffice);

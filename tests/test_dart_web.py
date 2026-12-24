@@ -187,7 +187,7 @@ def test_web_functions_cross_to_native_code_as_javascript_functions(tmp_path):
     shelf = (lib / "src/web/demo_shelf.dart").read_text(encoding="utf-8")
 
     assert "import 'demo_item.dart';" in shelf
-    assert "[((JSAny? level1Argument1, JSAny? level1Argument2) { try { final result1 = polyglueArgument1(polyglueWebReadItem(bridge, level1Argument1 as JSObject), (level1Argument2 as JSNumber).toDartInt); return result1.toJS; } catch (error) { bridge.fail(error); } }).toJS]" in shelf
+    assert "[((JSAny? level1Argument1, JSAny? level1Argument2) { try { bridge.ensureOpen(); final result1 = polyglueArgument1(polyglueWebReadItem(bridge, level1Argument1 as JSObject), (level1Argument2 as JSNumber).toDartInt); return result1.toJS; } catch (error) { bridge.fail(error); } }).toJS]" in shelf
     assert "typedef Each = bool Function(Item item, int index);" in (lib / "src/web/demo_each.dart").read_text(encoding="utf-8")
     assert "Each" not in (lib / "src/web/service_registry.dart").read_text(encoding="utf-8")
 

@@ -38,7 +38,7 @@ export class PairsRun {
     }
   }
 
-  // Detaches a host while its clerk is in the slot. JavaScript lives as long as the app binary, so it never detaches.
+  // Detaches a host while its clerk is in the slot. The guests reach the app binary through JavaScript, so JavaScript stays attached, and the WASM workflow checks its own close.
   async verifyDetach(name, host) {
     await host.attach();
     await this.others(name, (other) => other.meet(name));

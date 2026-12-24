@@ -71,7 +71,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
     public void set({{ interface.cpp_name }} implementation) {
 {% if implementable %}
         // The slot keeps what a call would lend: the provider of a proxy, or the implementation bound as the most derived interface it implements.
-        polyglue.support.ServiceRegistry.setProvider(context -> implementation instanceof polyglue.support.PolyGlueReference reference ? polyglue.support.PolyGlueProvider.retain(reference.polyglueOwner().borrow(), 0) : provide(implementation, context), owner -> nativeSet(owner));
+        polyglue.support.ServiceRegistry.setProvider(context -> implementation instanceof polyglue.support.PolyGlueReference reference ? reference.polyglueOwner().share() : provide(implementation, context), owner -> nativeSet(owner));
 {% else %}
         throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.UnsupportedCapability);
 {% endif %}
@@ -207,7 +207,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
             polyglue.support.PolyGlueProvider owner = ((polyglue.support.PolyGlueReference) value).polyglueOwner();
 
             if (exchange.isImplementation()) {
-                return polyglue.support.PolyGlueProvider.retain(owner.borrow(), 0).transfer(exchange);
+                return owner.share().transfer(exchange);
             }
 
             exchange.held().add(owner);

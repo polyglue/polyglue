@@ -45,6 +45,7 @@ let memoryLeft = Infinity;
 let implementationKey = 0;
 let clearedSlots = 0;
 let slotHolder = 4096;
+let holdStatus = 0;
 
 // A fake stream keeps a queue, demand, a terminal state and one-shot watches, like the native stream runtime.
 const streams = new Map();
@@ -81,7 +82,8 @@ const module = {
         return address;
     },
     _free: () => {},
-    _polyglue_wasm_abi: () => 5,
+    _polyglue_wasm_abi: () => 6,
+    _polyglue_wasm_hold: () => holdStatus,
     _polyglue_wasm_bind_creators: () => 0,
     _check: () => 0,
     _polyglue_wasm_values_create: () => 0,
@@ -473,6 +475,13 @@ for (const [first, , last] of adopted) {
 }
 
 check(providerReleases.splice(0).join(",") === "21,22,21,22", "Each adopted owner is released once");
+
+// While JavaScript closes it can hold nothing more, so the references a late result carries are released again.
+holdStatus = codeOf(PolyGlueStatus.ClosedAttachment);
+const refusedPair = await failure(() => bridge.callStatic("_pair", 0, 9, false, false, () => {}, readPair((value) => Number(value))));
+const refusedStream = await failure(() => bridge.stream(new BigUint64Array([0n, 0n, 0n, 5n]), "_take", 1, false, decode));
+check([refusedPair, refusedStream].every((error) => error?.status === PolyGlueStatus.ClosedAttachment) && providerReleases.splice(0).join(",") === "21,22", "A closing JavaScript keeps no reference of a late result");
+holdStatus = 0;
 
 // Clearing the own service leaves the slot alone once another implementation took it over, even while a reference still keeps the replaced one.
 const ownKey = bridge.setService("_set", provider);

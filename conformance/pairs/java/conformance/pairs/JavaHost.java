@@ -41,6 +41,6 @@ public final class JavaHost {
             throw new IllegalStateException("The clerk of " + provider + " is not in the slot");
         }
 
-        return () -> new JavaRecorder(provider).require(JavaSlotConsumer.isEmpty(clerk), "services.slot.host-detach", "input-output");
+        return () -> new JavaRecorder(provider).require(JavaSlotConsumer.isDetached(clerk, provider), "services.slot.host-detach", "input-output");
     }
 }

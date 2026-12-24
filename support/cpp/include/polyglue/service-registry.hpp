@@ -3,6 +3,8 @@
 
 #include <polyglue/service.h>
 
+#include <chrono>
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <memory>
@@ -23,7 +25,7 @@ class ServiceRegistry {
 
     template <typename Interface>
     static void set(const std::shared_ptr<typename detail::ServiceTraits<Interface>::Implementation>& implementation) {
-        const auto owner = detail::ServiceTraits<Interface>::bind(detail::Runtime::context(), implementation);
+        const auto owner = detail::ServiceTraits<Interface>::bind(detail::Runtime::attachment(), implementation);
         detail::RuntimeCall runtime;
         const auto status = polyglue_service_set(detail::ServiceTraits<Interface>::key(), owner, runtime.details());
         const auto released = polyglue_provider_release(owner, runtime.details());
@@ -82,11 +84,21 @@ class ServiceRegistry {
         abi::Notification notification{owned.get(), dispatch, destroy};
         abi::Token observation{};
         detail::RuntimeCall runtime;
-        runtime.require(polyglue_service_observe(detail::Runtime::context(), detail::ServiceTraits<Interface>::key(), &notification, &observation, runtime.details()));
+        runtime.require(polyglue_service_observe(detail::Runtime::attachment(), detail::ServiceTraits<Interface>::key(), &notification, &observation, runtime.details()));
         (void)owned.release();
         return ServiceObservation(observation);
     }
 
+    // Detaches C and C++ from the process runtime: it clears the services they set, ends their observations and waits until the other languages release their objects. Services of other languages keep working, and the references C++ still holds fail with ClosedAttachment.
+    // It fails with DrainPending when an object is still held after the time limit. C++ then stays closing, and another call goes on waiting. After a successful close, the next use attaches C++ again.
+    static void close(std::chrono::milliseconds timeout) {
+        if (timeout < std::chrono::milliseconds::zero()) {
+            throw RuntimeError(Status::InvalidArgument);
+        }
+
+        detail::RuntimeCall runtime;
+        runtime.require(polyglue_runtime_attachment_close(static_cast<std::uint64_t>(timeout.count()), runtime.details()));
+    }
 
     // A handler that throws would carry an exception across the C ABI, so it ends the process instead.
     static void POLYGLUE_CALL dispatch(void* data) noexcept { (*static_cast<std::function<void()>*>(data))(); }

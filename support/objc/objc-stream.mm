@@ -1,4 +1,5 @@
 #import <polyglue/objc-bridge-private.h>
+#import <polyglue/objc-host-private.h>
 #import <polyglue/objc-stream-delivery-private.h>
 #import <polyglue/objc-stream-private.h>
 
@@ -6,6 +7,7 @@
     polyglue::abi::Token storedSource;
     polyglue::abi::Token storedSubscription;
     polyglue::ObjcStreamTake storedTake;
+    polyglue::Status storedStatus;
     void (^storedProducer)(void (^)(id _Nullable, NSError *_Nullable));
     void (^storedPending)(id _Nullable, NSError *_Nullable);
     BOOL storedRequested;
@@ -19,6 +21,7 @@
     if (self != nil) {
         storedSource = source;
         storedTake = take;
+        storedStatus = polyglue::ObjcHost::hold(source);
     }
 
     return self;
@@ -167,9 +170,23 @@
         return polyglue::Status::InvalidState;
     }
 
-    const auto subscribed = static_cast<polyglue::Status>(polyglue_stream_subscribe(storedSource, &storedSubscription, nullptr));
+    auto status = storedStatus;
+
+    if (status == polyglue::Status::Ok) {
+        status = static_cast<polyglue::Status>(polyglue_stream_subscribe(storedSource, &storedSubscription, nullptr));
+    }
+
     polyglue_stream_clear(&storedSource);
-    return subscribed;
+
+    if (status == polyglue::Status::Ok) {
+        status = polyglue::ObjcHost::hold(storedSubscription);
+    }
+
+    if (status != polyglue::Status::Ok) {
+        polyglue_stream_clear(&storedSubscription);
+    }
+
+    return status;
 }
 
 // Takes the next event for the waiting read, or waits for the runtime to signal that one is ready.

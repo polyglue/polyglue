@@ -254,13 +254,12 @@ bool Runtime::isProcessContext(std::uint64_t context) const noexcept {
 Status Runtime::createService(detail::Token owner, abi::ErrorDetails** details) {
     ServiceKey key;
 
+    if (check(owner, TicketKind::service) != Status::Ok) {
+        return Status::Ok;
+    }
+
     {
         const std::lock_guard lock(storedMutex);
-
-        if (check(owner, TicketKind::service) != Status::Ok) {
-            return Status::Ok;
-        }
-
         ServiceTicket ticket;
         std::shared_ptr<Provider> provider;
 
@@ -346,6 +345,18 @@ Status Runtime::findScope(detail::Token scope, std::shared_ptr<Context>& context
 }
 
 Status Runtime::findService(detail::Token token, ServiceTicket& ticket) const {
+    const ServiceTicket* found = nullptr;
+    const auto status = findServiceTicket(token, found);
+
+    if (status != Status::Ok) {
+        return status;
+    }
+
+    ticket = *found;
+    return usable(found->holder);
+}
+
+Status Runtime::findServiceTicket(detail::Token token, const ServiceTicket*& ticket) const {
     const auto status = check(token, TicketKind::service);
 
     if (status != Status::Ok) {
@@ -358,7 +369,7 @@ Status Runtime::findService(detail::Token token, ServiceTicket& ticket) const {
         return Status::StaleHandle;
     }
 
-    ticket = entry->second;
+    ticket = &entry->second;
     return Status::Ok;
 }
 

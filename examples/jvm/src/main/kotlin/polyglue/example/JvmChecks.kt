@@ -12,6 +12,7 @@ fun main() {
         CameraChecks.verify()
         PairedChecks.verify()
         verifyClose()
+        ClosedCallerChecks.verify()
     } finally {
         ServiceRegistry.drainDeferredReleases()
     }

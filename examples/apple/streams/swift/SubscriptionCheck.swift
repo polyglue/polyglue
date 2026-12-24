@@ -12,7 +12,7 @@ struct SubscriptionCheck {
         let stopped = Mutex(false)
 
         PolyGlueSupport.StopSignal.arm(producer, stop: { stopped.withLock { $0 = true } }) { polyglue_stream_producer_cancel_watch($0, $1, nil) }
-        var iterator = PolyGlueStream<Swift.Int64>(source: source) { _ in throw PolyGlueRuntimeError(.conversionFailed) }.makeAsyncIterator()
+        var iterator = try PolyGlueStream<Swift.Int64>(source: source) { _ in throw PolyGlueRuntimeError(.conversionFailed) }.makeAsyncIterator()
 
         do {
             _ = try await iterator.next()

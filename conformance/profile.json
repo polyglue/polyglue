@@ -153,7 +153,7 @@
       "case": "services.slot.host-detach",
       "platforms": ["web", "node"],
       "providers": ["javascript", "typescript"],
-      "reason": "JavaScript loads the WebAssembly module and ends together with it, so it has no attachment that closes first."
+      "reason": "Dart and Flutter reach the WebAssembly module through the attachment of JavaScript, so it stays open while they run, and the WASM workflow checks its close alone."
     }
   ],
   "categories": [

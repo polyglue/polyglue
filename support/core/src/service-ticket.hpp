@@ -2,7 +2,9 @@
 #define POLYGLUE_SERVICE_TICKET_HPP
 
 #include <cstdint>
+#include <memory>
 
+#include "attachment.hpp"
 #include "service-key.hpp"
 
 namespace polyglue {
@@ -11,6 +13,7 @@ namespace polyglue {
 struct ServiceTicket {
     std::uint64_t context;
     ServiceKey key;
+    std::shared_ptr<Attachment> holder{};
 };
 
 }  // namespace polyglue

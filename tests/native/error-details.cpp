@@ -209,7 +209,17 @@ class ErrorDetailsTest {
         }
     }
 
+    static void POLYGLUE_CALL ignore(void*) noexcept {}
+
     static void testEveryRuntimeFunctionPublishesDetails() {
+        // An object that is still held keeps the attachment of native code from closing, so its close fails like the others.
+        static constexpr abi::AbiHeader table{abi::abiVersion, sizeof(abi::AbiHeader)};
+        const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, {}, &table, nullptr, ignore};
+        abi::Token attachment{};
+        abi::Token held{};
+        CHECK(polyglue_runtime_attachment(&attachment, nullptr) == Status::Ok);
+        CHECK(polyglue_provider_create(attachment, &descriptor, &held, nullptr) == Status::Ok);
+
         // clang-format off
 #define TEST_STATUS(function, member, parameters, arguments) testRuntimeFunction(#function, function);
 #define TEST_DIRECT(function, member, parameters, arguments)
@@ -218,6 +228,7 @@ class ErrorDetailsTest {
         // clang-format on
         POLYGLUE_BOOTSTRAP_FUNCTIONS(TEST_STATUS, TEST_DIRECT, TEST_VALUE, TEST_VOID)
         testRuntimeFunction("polyglue_provider_enter", polyglue_provider_enter);
+        CHECK(polyglue_provider_release(held, nullptr) == Status::Ok && polyglue_runtime_attachment_close(0, nullptr) == Status::Ok);
 #undef TEST_STATUS
 #undef TEST_DIRECT
 #undef TEST_VALUE

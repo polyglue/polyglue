@@ -16,6 +16,7 @@ extension DartStreams on DartBridge {
     _ensureOpen();
     final take = _library.lookupFunction<_StreamTakeNative, _StreamTakeDart>(takeSymbol);
     final source = _StreamSource._(this, _copyToken(words));
+    source._hold();
     final pump = _StreamPump<T>(this, take, decode);
     pump.controller = StreamController<T>(onListen: () => pump.listen(source), onResume: pump.pump, onCancel: pump.cancel);
     return pump.controller.stream;
@@ -31,6 +32,16 @@ final class _StreamSource implements _OpenReference {
 
   final DartBridge _bridge;
   Pointer<PolyGlueToken> _token;
+
+  // A source this isolate cannot hold is released, which stops its producer.
+  void _hold() {
+    final status = _bridge.hold(_token);
+
+    if (status != 0) {
+      release();
+      throw PolyGlueError(PolyGlueStatus.of(status));
+    }
+  }
 
   Pointer<PolyGlueToken> _take() {
     final token = _token;
@@ -83,7 +94,7 @@ final class _StreamPump<T> implements Finalizable {
       final token = source._take();
 
       try {
-        _subscription = _bridge._newToken((output) => _bridge._subscribeStream(token, output));
+        _subscription = _bridge._newToken((output) => _bridge._subscribeStream(_bridge._attachment, token, output));
       } finally {
         _bridge._free(token.cast());
       }

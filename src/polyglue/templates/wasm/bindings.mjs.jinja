@@ -460,7 +460,7 @@ function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
             throw new PolyGlueError(PolyGlueStatus.InvalidOrigin);
         }
 
-        return bridge.transfer(bridge.retain(bridge.words(owner.retained)));
+        return bridge.transfer(bridge.retainCopy(bridge.words(owner.retained)));
     }
 
 {% if implementable %}

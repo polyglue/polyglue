@@ -20,7 +20,7 @@ internal sealed unsafe class PolyGlueOwner : PolyGlueReference
     {
         var token = Allocate();
         *token = *(PolyGlueToken*)(words + offset);
-        return new PolyGlueOwner(token);
+        return Keep(token);
     }
 
     // Uses a reference native code lends for one call, such as a scoped callback, without owning it. A use after the call fails with a typed status.
@@ -28,14 +28,25 @@ internal sealed unsafe class PolyGlueOwner : PolyGlueReference
     {
         var token = Allocate();
         *token = *(PolyGlueToken*)(words + offset);
-        return new PolyGlueOwner(token, false);
+        return PolyGlueHold.Take(new PolyGlueOwner(token, false));
     }
 
     // Keeps its own reference to one that native code only lent for a call.
     internal static PolyGlueOwner Retain(ulong* words, int offset)
     {
+        return PolyGlueHold.Take(Copy((PolyGlueToken*)(words + offset)));
+    }
+
+    // Holds a reference a bridge function wrote into a token from Allocate, such as the handle of a service.
+    internal static PolyGlueOwner Keep(PolyGlueToken* token)
+    {
+        return PolyGlueHold.Take(new PolyGlueOwner(token));
+    }
+
+    private static PolyGlueOwner Copy(PolyGlueToken* source)
+    {
         var token = Allocate();
-        var status = PolyGlueBridge.ProviderRetain((PolyGlueToken*)(words + offset), token);
+        var status = PolyGlueBridge.ProviderRetain(source, token);
 
         if (status != (uint)PolyGlueStatus.Ok)
         {
@@ -52,7 +63,7 @@ internal sealed unsafe class PolyGlueOwner : PolyGlueReference
 
         try
         {
-            return Retain((ulong*)token, 0);
+            return Copy(token);
         }
         finally
         {
@@ -65,6 +76,7 @@ internal sealed unsafe class PolyGlueOwner : PolyGlueReference
         return (PolyGlueToken*)NativeMemory.AllocZeroed((nuint)sizeof(PolyGlueToken));
     }
 
+    // Owns a reference that goes on to native code, such as a new C# provider.
     internal static PolyGlueOwner Take(PolyGlueToken* token)
     {
         return new PolyGlueOwner(token);

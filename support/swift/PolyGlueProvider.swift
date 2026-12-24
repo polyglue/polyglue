@@ -5,8 +5,15 @@ extension PolyGlueSupport {
     package final class Provider: @unchecked Sendable {
         private let owner: polyglue_token
 
+        // Owns a provider that Swift bound, which goes on to native code.
         package init(taking token: polyglue_token) {
             owner = token
+        }
+
+        // Swift holds every reference it receives, so a call through one fails with closedAttachment once Swift closes.
+        package init(holding token: polyglue_token) throws {
+            owner = token
+            try PolyGlueSupport.HostAttachment.shared.hold(token)
         }
 
         // Native code lends a reference only for the current call, so a provider that outlives the call retains it.
@@ -14,6 +21,7 @@ extension PolyGlueSupport {
             var retained = polyglue_token()
             try PolyGlueSupport.Provider.check(polyglue_provider_retain(token, &retained, nil))
             owner = retained
+            try PolyGlueSupport.HostAttachment.shared.hold(retained)
         }
 
         deinit {

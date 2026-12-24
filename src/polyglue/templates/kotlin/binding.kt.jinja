@@ -127,7 +127,7 @@ internal object {{ profile.binding(interface) }} {
 
     internal fun set(implementation: {{ interface.cpp_name }}{% if interface.has_async %}, scope: kotlinx.coroutines.CoroutineScope{% endif %}) {
         // The slot keeps what a call would lend: the provider of a proxy, or the implementation bound as the most derived interface it implements.
-        polyglue.support.kotlin.ServiceRegistry.setProvider({ context -> if (implementation is polyglue.support.PolyGlueReference) polyglue.support.PolyGlueProvider.retain(implementation.polyglueOwner().borrow(), 0) else provide(implementation, context{% if interface.has_async %}, scope{% endif %}) }) { owner -> nativeSet(owner) }
+        polyglue.support.kotlin.ServiceRegistry.setProvider({ context -> if (implementation is polyglue.support.PolyGlueReference) implementation.polyglueOwner().share() else provide(implementation, context{% if interface.has_async %}, scope{% endif %}) }) { owner -> nativeSet(owner) }
     }
 
     // A Kotlin implementation of a derived interface, of this module or one that imports it, binds as the most derived interface it implements, so its provider advertises every view and a cast in another language finds it.
@@ -178,7 +178,7 @@ internal object {{ profile.binding(interface) }} {
     // Binds what a Kotlin implementation returns to an owner token of its own. A returned proxy retains a new reference and stays usable, and a Kotlin object becomes a new provider.
     private fun provide(value: {{ interface.cpp_name }}): polyglue.support.PolyGlueProvider {
         if (value is polyglue.support.PolyGlueReference) {
-            return polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0)
+            return value.polyglueOwner().share()
         }
 
 {% if implementable %}

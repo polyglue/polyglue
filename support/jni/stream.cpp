@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <polyglue/jni-errors.hpp>
+#include <polyglue/jni-host.hpp>
 #include <polyglue/jni-signal.hpp>
 #include <polyglue/jni-values.hpp>
 
@@ -22,10 +23,12 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSubscription_nativ
         return polyglue::jni::Values::statusWord(status);
     }
 
-    if (released != polyglue::Status::Ok || !polyglue::jni::Values::writeToken(env, output, subscription)) {
+    const auto held = released == polyglue::Status::Ok ? polyglue::jni::Host::hold(env, subscription) : static_cast<polyglue::Status>(released);
+
+    if (held != polyglue::Status::Ok || !polyglue::jni::Values::writeToken(env, output, subscription)) {
         polyglue_stream_cancel(subscription, nullptr);
         polyglue_stream_release(subscription, nullptr);
-        return polyglue::jni::Values::statusWord(released != polyglue::Status::Ok ? released : polyglue::Status::InvalidArgument);
+        return polyglue::jni::Values::statusWord(held != polyglue::Status::Ok ? held : polyglue::Status::InvalidArgument);
     }
 
     return polyglue::jni::Values::statusWord(polyglue::Status::Ok);

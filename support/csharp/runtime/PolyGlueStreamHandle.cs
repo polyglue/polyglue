@@ -27,7 +27,7 @@ internal sealed unsafe class PolyGlueStreamHandle : SafeHandle
     {
         var token = PolyGlueOwner.Allocate();
         *token = *(PolyGlueToken*)(words + offset);
-        return new PolyGlueStreamHandle(token);
+        return PolyGlueHold.Take(new PolyGlueStreamHandle(token));
     }
 
     // Consumes the source ticket whether or not the subscription succeeds, so a stream subscribes once.

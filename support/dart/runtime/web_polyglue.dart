@@ -59,10 +59,10 @@ abstract final class PolyGlue {
     return bridges;
   }
 
-  /// Clears the services Dart set and ends its observations. A later call fails with `closedContext`, as on native platforms.
+  /// Clears the services Dart set, ends its observations and every reference it holds. A later call fails with `closedContext`, as on native platforms, and so does a call that reaches a Dart implementation. JavaScript and native code keep working.
   static Future<void> close() async {
     for (final bridge in _bridges?.values ?? const <WebBridge>[]) {
-      bridge.closeServices();
+      bridge.close();
     }
 
     _closed = true;

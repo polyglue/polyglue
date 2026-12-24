@@ -185,7 +185,7 @@ The collector closes the observation when nothing refers to it. `release()` clos
 ServiceRegistry.notify(Store)
 ```
 
-`close` detaches Python from the app binary. It clears the services Python set, ends its observations and waits until native code has released every Python object. The number is the longest wait in milliseconds. Most programs never call it, because the process ends. [Detach a Language](../threading.md#-detach-a-language) explains when to use it.
+`close` detaches Python from the app binary. It clears the services Python set, ends its observations and waits until native code has released every Python object. The number is the longest wait in milliseconds. Every reference Python still holds then fails with `CLOSED_ATTACHMENT`, and the next use attaches Python again. Most programs never call it, because the process ends. [Detach a Language](../threading.md#-detach-a-language) explains when to use it.
 
 🐍 **Python · Detach Python**
 

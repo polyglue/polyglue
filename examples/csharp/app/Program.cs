@@ -45,6 +45,7 @@ public static class Program
         CameraChecks.Verify();
         SubscriptionsChecks.Verify();
         VerifyDetach();
+        await ClosedCallerChecks.Verify();
         Expect.True(typeof(Program).Assembly.GetName().Name == "Ledger.Checks", "The module YAML names the assembly");
         Console.WriteLine("C# ledger checks passed");
         return 0;

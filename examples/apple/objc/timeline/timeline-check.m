@@ -495,6 +495,28 @@ static void checkWeakReferences(TimelineTimeline *timeline) {
     CHECK([[PolyGlueObjcWeakRef alloc] initWeakening:[ObjcTimelineRetoucher new] error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
 }
 
+// Closing Objective-C ends every weak reference it still holds, and a later use attaches it again.
+static void checkClosedReferences(void) {
+    NSError *error = nil;
+    TimelineTimeline *timeline = [TimelineTimeline createWithError:&error];
+    TimelineHost *ana = [timeline invite:@"Ana" error:&error];
+    PolyGlueObjcWeakRef<TimelineHost *> *weak = [[PolyGlueObjcWeakRef alloc] initWeakening:ana error:&error];
+    CHECK([lockedName(weak) isEqualToString:@"Ana"] && [PolyGlueObjcHost closeWithTimeoutMilliseconds:5000 error:&error] && error == nil);
+
+    CHECK([weak lockWithError:&error] == nil && error.code == PolyGlueStatusClosedAttachment);
+    error = nil;
+    CHECK([[PolyGlueObjcWeakRef alloc] initWeakening:ana error:&error] == nil && error.code == PolyGlueStatusClosedAttachment);
+    error = nil;
+    CHECK([ana nameWithError:&error] == nil && error.code == PolyGlueStatusClosedAttachment);
+    error = nil;
+    CHECK(![timeline remember:weak error:&error] && error.code == PolyGlueStatusClosedAttachment);
+
+    error = nil;
+    TimelineTimeline *later = [TimelineTimeline createWithError:&error];
+    CHECK([[[later invite:@"Bia" error:&error] nameWithError:&error] isEqualToString:@"Bia"] && error == nil);
+    CHECK([ana nameWithError:&error] == nil && error.code == PolyGlueStatusClosedAttachment);
+}
+
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
@@ -508,6 +530,7 @@ int main(void) {
         checkAgenda(timeline);
         checkVerdicts(timeline);
         checkWeakReferences(timeline);
+        checkClosedReferences();
         printf("Objective-C variants and time passed in time zone %s\n", [NSTimeZone localTimeZone].name.UTF8String);
     }
 

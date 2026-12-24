@@ -286,6 +286,7 @@ struct CallbacksCheck {
     }
 
     static func main() async throws {
+        try await closedCallers()
         let downloader = try Downloader.create()
         let calls = Mutex(0)
         let sent = try downloader.run(size: 5) { done, total in
@@ -385,5 +386,65 @@ struct CallbacksCheck {
         let report = try Checker.verify(uploader: SwiftUploader())
         expect(report == "ok", "C++ drives a Swift uploader with lambdas: \(report)")
         print("Swift callbacks passed")
+    }
+
+    // Closing Swift ends every reference Swift still holds, so none of them reaches C++ again, and a later use attaches Swift again.
+    private static func closedCallers() async throws {
+        let downloader = try Downloader.create()
+        let counter = try Counter.create()
+        let service = try ServiceRegistry.get(Downloader.self)
+        let pacer = try downloader.pacer(step: 2)
+        let receipt = try downloader.issue(total: 9)
+        let weak = try PolyGlueWeakRef(receipt)
+        let crowd = Crowd(members: [weak, weak], rooms: [:], lead: .success(weak))
+        let unread = try counter.members(crowd: crowd)
+        var reading = try counter.members(crowd: crowd).makeAsyncIterator()
+        let first = try await reading.next()
+        expect(first != nil && attached(try receipt.total()) == 9 && attached(try pacer(1, 3)) == true && attached(try weak.lock()) != nil, "Every reference works while Swift is attached")
+        await refused(.missingService, "An empty service answers") { try service.fire(done: 1) }
+
+        try ServiceRegistry.close(timeoutMilliseconds: 5_000)
+        await refused(.closedAttachment, "A proxy reaches no C++ object") { try receipt.total() }
+        await refused(.closedAttachment, "A service resolves no implementation") { try service.fire(done: 1) }
+        await refused(.closedAttachment, "A callback reaches no C++ closure") { try pacer(1, 3) }
+        await refused(.closedAttachment, "A weak reference locks nothing") { try weak.lock() }
+        await refused(.closedAttachment, "A proxy gives no weak reference") { try PolyGlueWeakRef(receipt) }
+        await refused(.closedAttachment, "An async call never starts") { try await counter.pacing(step: 2) }
+
+        do {
+            for try await _ in unread {
+                expect(false, "An unread stream has no reader after Swift closed")
+            }
+
+            expect(false, "An unread stream fails after Swift closed")
+        } catch let error as PolyGlueRuntimeError {
+            expect(error.status == .closedAttachment, "An unread stream has no reader after Swift closed: \(error.status)")
+        }
+
+        do {
+            _ = try await reading.next()
+            expect(false, "An open stream asks for no item after Swift closed")
+        } catch let error as PolyGlueRuntimeError {
+            expect(error.status == .closedAttachment, "An open stream asks for no item after Swift closed: \(error.status)")
+        }
+
+        let later = try Downloader.create().issue(total: 4).total()
+        expect(later == 4, "A later use attaches Swift again")
+        await refused(.closedAttachment, "A later use never revives an earlier reference") { try receipt.total() }
+    }
+
+    private static func attached<Value>(_ value: @autoclosure () throws -> Value) -> Value? {
+        try? value()
+    }
+
+    private static func refused(_ expected: PolyGlueStatus, _ what: String, _ action: () async throws -> Any?) async {
+        do {
+            _ = try await action()
+            expect(false, "\(what): the call passed")
+        } catch let error as PolyGlueRuntimeError {
+            expect(error.status == expected, "\(what): \(error.status)")
+        } catch {
+            expect(false, "\(what): \(error)")
+        }
     }
 }

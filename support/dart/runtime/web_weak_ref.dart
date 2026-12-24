@@ -31,6 +31,6 @@ final class PolyGlueWeakRef<T> {
 
   /// Releases the weak ticket at once. A second call does nothing, and the implementation is not affected.
   void release() {
-    _bridge.call(jsWeak, 'release', []);
+    _bridge.release(jsWeak);
   }
 }

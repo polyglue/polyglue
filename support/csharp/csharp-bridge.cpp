@@ -41,7 +41,7 @@ class ReadyWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 11;
+    return 12;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Signal signal, csharp::Create create) {
@@ -51,6 +51,11 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 // Closes the attachment of .NET and waits up to the time limit until native code released every C# object it holds.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_detach(std::uint64_t timeoutMilliseconds) {
     return csharp::Attachment::close(timeoutMilliseconds);
+}
+
+// Marks a ticket as held by .NET, so a call through it fails once .NET closes.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_hold(const polyglue_token* ticket) {
+    return ticket == nullptr ? polyglue::Status::InvalidArgument : csharp::Attachment::hold(*ticket);
 }
 
 // Ends an async operation C# started, once its task finished. The words C# wrote into the job's output are its result.
@@ -346,6 +351,15 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
         (void)polyglue_stream_cancel(subscription, nullptr);
         (void)polyglue_stream_release(subscription, nullptr);
         status = released;
+    }
+
+    if (status == polyglue::Status::Ok) {
+        status = csharp::Attachment::hold(subscription);
+
+        if (status != polyglue::Status::Ok) {
+            (void)polyglue_stream_cancel(subscription, nullptr);
+            (void)polyglue_stream_release(subscription, nullptr);
+        }
     }
 
     *ticket = status == polyglue::Status::Ok ? subscription : polyglue::abi::Token{};

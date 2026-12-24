@@ -1,6 +1,8 @@
 #ifndef POLYGLUE_CSHARP_ATTACHMENT_HPP
 #define POLYGLUE_CSHARP_ATTACHMENT_HPP
 
+#include <polyglue/abi.h>
+
 #include <cstdint>
 #include <polyglue/host-attachment.hpp>
 #include <polyglue/status.hpp>
@@ -12,6 +14,13 @@ class Attachment {
    public:
     static Status scope(abi::Token& output) noexcept {
         return shared().scope(nullptr, output);
+    }
+
+    // Marks a ticket as held by .NET, so a call through it fails once .NET closes.
+    static Status hold(abi::Token ticket) noexcept {
+        abi::Token attached{};
+        const auto status = scope(attached);
+        return status == Status::Ok ? static_cast<Status>(polyglue_attachment_hold(attached, ticket, nullptr)) : status;
     }
 
     static Status close(std::uint64_t timeoutMilliseconds) noexcept {

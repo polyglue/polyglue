@@ -1,16 +1,34 @@
 #import <polyglue/objc-bridge-private.h>
+#import <polyglue/objc-host-private.h>
 #import <polyglue/objc-provider-private.h>
 
 #include <cstdlib>
 
 @implementation PolyGlueObjcProvider {
     polyglue::abi::Token storedOwner;
+    polyglue::Status storedStatus;
 }
 
 - (instancetype)initTakingOwner:(polyglue::abi::Token)owner {
     self = [super init];
     if (self != nil) {
         storedOwner = owner;
+        storedStatus = polyglue::Status::StaleHandle;
+    }
+
+    return self;
+}
+
+// A reference that Objective-C cannot hold is released here, and every call through it reports why.
+- (instancetype)initHoldingOwner:(polyglue::abi::Token)owner {
+    self = [self initTakingOwner:owner];
+    if (self != nil) {
+        const auto status = polyglue::ObjcHost::hold(owner);
+
+        if (status != polyglue::Status::Ok) {
+            [self releaseOwner];
+            storedStatus = status;
+        }
     }
 
     return self;
@@ -21,7 +39,7 @@
         *owner = storedOwner;
     }
 
-    return owner->ticket == 0 ? polyglue::Status::StaleHandle : polyglue::Status::Ok;
+    return owner->ticket == 0 ? storedStatus : polyglue::Status::Ok;
 }
 
 - (polyglue::Status)releaseOwner {

@@ -3,7 +3,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <polyglue/host-attachment.hpp>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime.hpp>
 #include <polyglue/stream-abi.hpp>
 #include <polyglue/stream-source.hpp>
 #include <polyglue/stream-subscription.hpp>
@@ -18,6 +20,7 @@ class StreamReader {
     static void run() {
         keepsItsDemandWhenItSaturates();
         wakesWhenAnotherThreadCancels();
+        failsAfterItsHostCloses();
     }
 
    private:
@@ -106,6 +109,45 @@ class StreamReader {
 
             while (waiting.try_acquire()) {
             }
+        }
+    }
+
+    static Status failure(auto&& action) {
+        try {
+            action();
+        } catch (const RuntimeError& error) {
+            return error.status();
+        }
+
+        return Status::Ok;
+    }
+
+    // A closed host asks for no item and subscribes to no stream it still holds, and a source that moved to another host goes on there.
+    static void failsAfterItsHostCloses() {
+        detail::HostAttachment host([](void*) noexcept -> std::uint8_t { return 1; });
+        abi::Token scope{};
+        abi::Token first{};
+        abi::Token second{};
+        abi::Token third{};
+        abi::Token moved{};
+        auto read = open(first);
+        auto unread = open(second);
+        auto subscription = read.subscribe();
+        auto leaving = open(third);
+        moved = detail::StreamAbi::release(leaving);
+        check(host.scope(nullptr, scope) == Status::Ok && polyglue_attachment_hold(scope, moved, nullptr) == Status::Ok, __LINE__);
+
+        check(polyglue_runtime_attachment_close(0, nullptr) == Status::Ok, __LINE__);
+        check(failure([&] { subscription.request(1); }) == Status::ClosedAttachment, __LINE__);
+        check(failure([&] { (void)unread.subscribe(); }) == Status::ClosedAttachment, __LINE__);
+
+        abi::Token subscribed{};
+        check(polyglue_stream_subscribe(moved, &subscribed, nullptr) == Status::Ok, __LINE__);
+        check(polyglue_stream_release(subscribed, nullptr) == Status::Ok && polyglue_stream_release(moved, nullptr) == Status::Ok, __LINE__);
+        check(host.close(0) == Status::Ok, __LINE__);
+
+        for (const auto producer : {first, second, third}) {
+            check(polyglue_stream_release(producer, nullptr) == Status::Ok, __LINE__);
         }
     }
 };

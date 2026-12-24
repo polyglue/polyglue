@@ -29,6 +29,18 @@ final class PolyGlueHandle {
         return new PolyGlueHandle(words, release);
     }
 
+    /** Owns a token that stays in the JVM. The attachment of the JVM holds it, and a token it refuses is released. */
+    static PolyGlueHandle keep(long[] words, Release release) {
+        int status = PolyGlueProvider.hold(words);
+
+        if (status != PolyGlueStatus.Ok.getCode()) {
+            release.release(words);
+        }
+
+        PolyGlueRuntimeError.check(status);
+        return new PolyGlueHandle(words, release);
+    }
+
     synchronized long[] borrow() {
         if (storedWords == null) {
             throw new PolyGlueRuntimeError(PolyGlueStatus.StaleHandle);

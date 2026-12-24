@@ -35,7 +35,7 @@
     case 1:
 {% if payload.callback %}
         {# A parameter borrows its closure for the call, and a value retains its own through polyglueRetained. #}
-        return polyglue_swift_scoped_{{ payload.interface }}(value.value)
+        return try polyglue_swift_scoped_{{ payload.interface }}(value.value)
 {% else %}
         return {{ from_c(payload, "value.value", retained=true) }}
 {% endif %}
