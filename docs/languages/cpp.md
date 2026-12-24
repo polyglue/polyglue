@@ -72,7 +72,7 @@ add_executable(integration-check integration-check.cpp counter.cpp)
 polyglue_attach_generated(integration-check)
 ```
 
-The function is also named after the module, here `polyglue_attach_tally`. When a project uses several modules, include each integration file and call each module's own function. Attaching a module twice changes nothing. Two bundles whose support differs cannot join one build, and CMake stops with an error.
+The function is also named after the module, here `polyglue_attach_tally`. When a project uses several modules, include each integration file and call each module's own function. Attaching a module twice changes nothing. When you include several languages of one module, the function takes the ones that fit your target. See [The App Binary](../configuration.md#-the-app-binary). Two bundles whose support differs cannot join one build, and CMake stops with an error.
 
 ## 📅 The Runtime
 

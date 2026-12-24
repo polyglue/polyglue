@@ -272,6 +272,8 @@ jobs:
           node examples/accounts/wasm/accounts-check.mjs "$work/repository/repository.mjs" "$work/domain/domain.mjs" "$work/native/samples_native.wasm" | grep -F "JavaScript accounts passed"
           cp examples/accounts/wasm/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
+      - name: Language selection
+        run: sh examples/native-integration/selection/check.sh build/selection -DCMAKE_TOOLCHAIN_FILE="$(em-config EMSCRIPTEN_ROOT)/cmake/Modules/Platform/Emscripten.cmake"
       - name: Custom templates
         run: |
           work="$PWD/build/wasm-templates"

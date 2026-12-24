@@ -436,6 +436,8 @@ jobs:
             exit 1
           fi
           grep -q "conflicts with the support already attached" build/integration-conflict.log
+      - name: Language selection
+        run: sh examples/native-integration/selection/check.sh build/selection -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
       - name: Headers on their own
         run: |
           uv run --locked python tools/check-headers.py $(ls -d build/generated-* | grep -v -e generated-repository -e generated-external-values)

@@ -237,6 +237,10 @@ jobs:
           xcrun simctl spawn "$device" "$tasks/ios-native/objc-check.app/objc-check"
           xcrun simctl spawn "$device" "$tasks/imported-ios"
 
+      - name: Language selection
+        run: |
+          sh examples/native-integration/selection/check.sh build/selection -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
+          sh examples/native-integration/selection/check.sh build/selection-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0
       - name: Custom templates
         run: |
           work="$PWD/build/objc-templates"

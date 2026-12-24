@@ -90,7 +90,7 @@ Each of these examples focuses on one feature and runs from C, C++ or both, and 
 | [native-faults](../examples/native-faults) | Allocation failures injected into the generated glue of each language. | `csharp`, `cxx`, `dart`, `java`, `objective-c`, `python-bindings`, `swift`, `wasm` |
 | [native-generics](../examples/native-generics) | Generic records and specialization aliases. | `c`, `cxx` |
 | [native-inheritance](../examples/native-inheritance) | Single interface inheritance with base views. | `c`, `cxx` |
-| [native-integration](../examples/native-integration) | The generated integration file. | `cxx` |
+| [native-integration](../examples/native-integration) | The generated integration file, and one CMake file that builds nine languages and takes the ones that fit each platform. | `cxx`, `kotlin`, `objective-c`, `wasm` |
 | [native-interfaces](../examples/native-interfaces) | Interface references as parameters and results. | `cxx` |
 | [native-keyed](../examples/native-keyed) | Sets and maps. | `c`, `cxx` |
 | [native-lists](../examples/native-lists) | Lists of scalars, text, records and optional values. | `c`, `cxx` |

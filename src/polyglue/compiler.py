@@ -805,7 +805,7 @@ class Compiler:
             folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h") and name not in declared} | {""})
             module = "_".join(manifest.name).replace("-", "_")
             binary_source = "support/python/polyglue-binary.cpp" if target == "python" else None
-            files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, components=components, sources=sources, include_dirs=folders, arc=target == "objc", binary=manifest.binary, binary_source=binary_source).encode("utf-8")
+            files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, language=target, components=components, sources=sources, include_dirs=folders, arc=target == "objc", binary=manifest.binary, binary_source=binary_source).encode("utf-8")
 
         # A Kotlin bundle also carries a Gradle snippet that adds its sources, so a consumer applies one file instead of listing source folders. Bundles from one generator share one support copy.
         if target == "kotlin":

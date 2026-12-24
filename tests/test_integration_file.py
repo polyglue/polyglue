@@ -35,7 +35,9 @@ def test_a_native_bundle_attaches_its_sources_and_only_the_support_it_needs(tmp_
     c = integration(generate(tmp_path, ROOT / "examples/native-uuid/module.yaml", "c"))
 
     assert 'include("${CMAKE_CURRENT_LIST_DIR}/support/cmake/support-lib.cmake")' in cpp
-    assert "function(polyglue_attach_tally target)" in cpp
+    assert "polyglue_register_bundle(tally cpp COMPONENTS cpp)" in cpp
+    assert "function(polyglue_bundle_cpp_tally target)" in cpp
+    assert "function(polyglue_attach_tally target)\n    polyglue_attach_module(${target} tally)\n" in cpp
     assert "    polyglue_attach_support(${target} COMPONENTS cpp)" in cpp
     assert 'target_sources(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/tally.cpp")' in cpp
     assert "    polyglue_attach_tally(${target})" in cpp

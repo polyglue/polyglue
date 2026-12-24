@@ -104,6 +104,127 @@ function(polyglue_attach_support target)
     set_target_properties(${target} PROPERTIES POLYGLUE_ATTACHED_COMPONENTS "${attached}" POLYGLUE_CORE_MODE "${mode}")
 endfunction()
 
+# Every included bundle registers its module, its language and the components its sources need.
+function(polyglue_register_bundle module language)
+    cmake_parse_arguments(PARSE_ARGV 2 polyglue "" "" "COMPONENTS")
+    get_property(languages GLOBAL PROPERTY POLYGLUE_LANGUAGES_${module})
+
+    if(NOT language IN_LIST languages)
+        set_property(GLOBAL APPEND PROPERTY POLYGLUE_LANGUAGES_${module} ${language})
+    endif()
+
+    set_property(GLOBAL PROPERTY POLYGLUE_COMPONENTS_${module}_${language} "${polyglue_COMPONENTS}")
+endfunction()
+
+# Tells why a component cannot be part of a target, from the platform the toolchain builds for and the properties of the target. An empty reason means that it fits.
+function(polyglue_component_reason target component result)
+    get_target_property(type ${target} TYPE)
+    get_target_property(libraries ${target} LINK_LIBRARIES)
+    set(extension OFF)
+    set(embedding OFF)
+    set(reason "")
+
+    if(type STREQUAL "MODULE_LIBRARY" AND libraries MATCHES "Python3?::Module")
+        set(extension ON)
+    elseif(libraries MATCHES "Python3?::Python")
+        set(embedding ON)
+    endif()
+
+    if(component MATCHES "^(c|cpp)$")
+        set(reason "")
+    elseif(component STREQUAL "wasm")
+        if(NOT CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+            set(reason "it needs the Emscripten toolchain")
+        endif()
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+        set(reason "Emscripten builds only the web")
+    elseif(component STREQUAL "python")
+        if(NOT extension AND NOT embedding)
+            set(reason "${target} is neither a Python extension module nor linked with Python3::Python")
+        endif()
+    elseif(extension)
+        set(reason "${target} is a Python extension module")
+    elseif(component STREQUAL "objc")
+        if(NOT APPLE)
+            set(reason "it needs an Apple platform")
+        endif()
+    elseif(component STREQUAL "jni")
+        if(CMAKE_SYSTEM_NAME MATCHES "^(iOS|tvOS|watchOS|visionOS)$")
+            set(reason "${CMAKE_SYSTEM_NAME} has no JVM")
+        endif()
+    endif()
+
+    set(${result} "${reason}" PARENT_SCOPE)
+endfunction()
+
+# Attaches one included language of a module, whatever the target is. Repeating it changes nothing.
+function(polyglue_attach_language target module language)
+    if(NOT TARGET ${target})
+        message(FATAL_ERROR "polyglue_attach_language: ${target} is not a target")
+    endif()
+
+    get_property(languages GLOBAL PROPERTY POLYGLUE_LANGUAGES_${module})
+
+    if(NOT language IN_LIST languages)
+        message(FATAL_ERROR "polyglue_attach_language: include the polyglue-integration.cmake of the ${language} bundle of ${module} first")
+    endif()
+
+    get_target_property(attached ${target} POLYGLUE_ATTACHED_BUNDLES)
+
+    if("${module}-${language}" IN_LIST attached)
+        return()
+    endif()
+
+    cmake_language(CALL polyglue_bundle_${language}_${module} ${target})
+    set_property(TARGET ${target} APPEND PROPERTY POLYGLUE_ATTACHED_BUNDLES "${module}-${language}")
+endfunction()
+
+# Attaches the languages of one module that fit the target, among those the build includes.
+function(polyglue_attach_module target module)
+    if(NOT TARGET ${target})
+        message(FATAL_ERROR "polyglue_attach_${module}: ${target} is not a target")
+    endif()
+
+    get_property(languages GLOBAL PROPERTY POLYGLUE_LANGUAGES_${module})
+    set(fitting "")
+    set(reasons "")
+
+    foreach(language IN LISTS languages)
+        get_property(components GLOBAL PROPERTY POLYGLUE_COMPONENTS_${module}_${language})
+        set(refused "")
+
+        foreach(component IN LISTS components)
+            polyglue_component_reason(${target} ${component} reason)
+
+            if(reason)
+                set(refused "${reason}")
+            endif()
+        endforeach()
+
+        if(refused)
+            string(APPEND reasons "\n  ${language}: ${refused}")
+        else()
+            list(APPEND fitting ${language})
+        endif()
+    endforeach()
+
+    if(NOT fitting)
+        message(FATAL_ERROR "polyglue_attach_${module}: no included bundle of ${module} fits ${target}${reasons}")
+    endif()
+
+    get_target_property(before ${target} POLYGLUE_ATTACHED_BUNDLES)
+
+    foreach(language IN LISTS fitting)
+        polyglue_attach_language(${target} ${module} ${language})
+    endforeach()
+
+    get_target_property(after ${target} POLYGLUE_ATTACHED_BUNDLES)
+
+    if(reasons AND NOT before STREQUAL after)
+        message(STATUS "PolyGlue left these languages of ${module} out of ${target}:${reasons}")
+    endif()
+endfunction()
+
 # Every module of an app compiles into one app binary, and the source that opens it is added once. A module generated for another app binary is a conflict.
 function(polyglue_attach_binary target binary source)
     get_target_property(known ${target} POLYGLUE_BINARY)

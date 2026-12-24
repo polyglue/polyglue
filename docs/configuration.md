@@ -297,6 +297,35 @@ The support library opens the app binary on the first call that needs it, so you
 
 On the web, JavaScript and Dart Web call `await PolyGlue.load()` once when the app starts, before any other call. The default location is the binary next to the generated JavaScript, and you can pass another one so the app can show progress and handle a failure. A call before the load fails with `NotReady` and names the module. See the [JavaScript guide](languages/javascript.md#-load-the-module) and the [Dart guide](languages/dart.md#-dart-web).
 
+One CMake file can build the app binary of every platform. Include the integration file of each language you generate and attach the module once. PolyGlue looks at your target and at the platform the toolchain builds for, and takes the languages that fit.
+
+🔨 **CMake · Build Every Platform From One File**
+
+```cmake
+foreach(language cpp kotlin objc dart python csharp wasm)
+    include(../shop/generated/${language}/polyglue-integration.cmake)
+endforeach()
+
+if(EMSCRIPTEN)
+    add_executable(shop_native cart.cpp)
+else()
+    add_library(shop_native SHARED cart.cpp)
+endif()
+
+polyglue_attach_shop(shop_native)
+```
+
+| Build | Languages It Takes |
+| --- | --- |
+| Android, Linux and Windows | C, C++, Java, Kotlin, Dart and C# |
+| macOS | The same ones and Objective-C |
+| iOS, tvOS, watchOS and visionOS | C, C++, Objective-C, Dart and C# |
+| Emscripten | C, C++ and the web |
+| A target made with `Python3_add_library(... MODULE ...)` | C, C++ and Python |
+| A target linked with `Python3::Python` | The languages of its platform and Python |
+
+CMake prints the languages it left out, each with the reason. When no included language fits, it stops with an error. To choose a language yourself, call `polyglue_attach_language(shop_native shop kotlin)` with the target, the module and the language.
+
 To generate one module of a project into a folder of your choice, pass `--module` with `--output`:
 
 💻 **Shell · Generate One Module for Kotlin**
