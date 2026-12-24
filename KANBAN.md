@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (3 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (252 tasks, 30 days) |
+| TODO (3 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (252 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | **[KB-589 · Review every change made after the final stabilization](#kb-589)**<br>🔴 critical · `test` · 8/10 | — | — | — | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
 | **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 |
 | — | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
@@ -7259,6 +7259,30 @@ Section 7.2 gives Dart enum values and constants camelCase names. The generator 
 
 - None
 
+### KB-589
+
+- **Title:** Review every change made after the final stabilization
+- **Status:** doing
+- **Type:** test
+- **Priority:** critical
+- **Complexity:** 8
+- **Parent:** [KB-567](#kb-567)
+- **Progress:** Five line-by-line reviews run over `026477e5..6d41d92b`: the core with C and C++, Dart with the web, the JVM with Apple, the generator with Python and C#, and the documentation. A first defect is fixed: a native observer that called Dart while Dart cancelled failed with `InvalidState`, and `examples/dart/cancellation` now proves the call.
+
+#### Description
+
+The ten reviews of [KB-378](#kb-378) ended before the work of [KB-567](#kb-567) began, so the later changes to the generator, the support libraries and the documentation need the same line-by-line review against the specification.
+
+#### Acceptance criteria
+
+- [ ] Every changed line since `026477e5` is read against the specification, one review per area.
+- [ ] Every confirmed defect is fixed with a check that failed before, or has its own card.
+- [ ] The generator suite and every affected check pass, and all workflows pass on the final revision.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -7281,7 +7305,7 @@ Section 7.2 gives Dart enum values and constants camelCase names. The generator 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-589. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-590. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
