@@ -7,6 +7,7 @@ from jinja2 import Environment
 from polyglue.dart_implementations import DartImplementations
 from polyglue.dart_imports import DartImports
 from polyglue.dart_names import ENUM_MEMBERS, FLAGS_MEMBERS, DartNames
+from polyglue.dart_type_names import DartTypeNames
 from polyglue.instance_naming import InstanceNaming
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import DART_ARRAY_TYPES, dart_default
@@ -50,7 +51,7 @@ class DartProfile:
     ) -> None:
         self.words = plan.words
         # Dart has no generic records, so each concrete instance is named after its C name, such as BoxInt32 for Box<int32>.
-        plan = InstanceNaming.plan(plan)
+        plan = DartTypeNames.plan(InstanceNaming.plan(plan))
         self.package = package or plan.namespace.replace("::", "_")
         self.span = span
         self.imports = dict(imports or {})
@@ -81,9 +82,10 @@ class DartProfile:
         clashing = sorted({case for case in cases if cases.count(case) > 1 or case in names})
 
         if clashing:
-            raise SemanticError("DART_NAME_COLLISION", f"The Dart variant case class collides with another name: {clashing[0]}", span)
+            raise SemanticError("DART_NAME_COLLISION", f"The Dart variant case class collides with another name: {DartTypeNames.public(clashing[0])}", span)
 
         names |= set(cases) | {alias.cpp_name for alias in plan.aliases}
+        self.type_names = DartTypeNames(names, (native_type.cpp_name for item in plan.imports for native_type in item.types))
         self.uses_field_value = any(self.wraps_default(field) for record in plan.records for field in record.fields)
         imported_interfaces = {name: interface for dependency in self.imports.values() for name, interface in dependency.interfaces.items()}
         imported_records = {name: record for dependency in self.imports.values() for name, record in dependency.records.items()}
@@ -145,10 +147,10 @@ class DartProfile:
             return
 
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {DartTypeNames.public(interface.cpp_name)} only when it can also implement every interface it inherits", span)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
-        plan = InstanceNaming.plan(plan)
+        plan = DartTypeNames.plan(InstanceNaming.plan(plan))
         # The adapters of one hierarchy name the host-facing types of the renamed plan.
         self.local = [interface for interface in plan.interfaces if not interface.statics_of and not interface.callback]
         environment.filters["dart_default"] = self.default
@@ -195,7 +197,7 @@ class DartProfile:
 
             add_output_file(files, f"dart/lib/src/{interface.c_name}_adapter.dart", adapter, self.span)
 
-        return files
+        return self.type_names.files(files, f"dart/lib/{self.package}.dart")
 
     # The glue of an importing module carries its own codecs for the composite values of its dependencies, so it sees the layouts of every dependency before its own. C names carry their module prefix, so only a dependency reached twice repeats a layout.
     @staticmethod

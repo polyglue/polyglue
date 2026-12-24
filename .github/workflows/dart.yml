@@ -264,6 +264,31 @@ jobs:
           "${watch[@]}" dart run bin/referee_check.dart
           dart compile exe bin/referee_check.dart -o referee-check.exe
           "${watch[@]}" ./referee-check.exe
+      - name: Shared type names
+        shell: bash
+        run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
+          work="$PWD/build/dart-names"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/dart/names/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/dart/names/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NAMES_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/names/pubspec.yaml examples/dart/names/pubspec.lock "$work/app/"
+          cp examples/dart/names/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          "${watch[@]}" dart run bin/festival_check.dart
+          dart compile exe bin/festival_check.dart -o festival-check.exe
+          "${watch[@]}" ./festival-check.exe
       - name: Generated glue fault sweep
         shell: bash
         run: |

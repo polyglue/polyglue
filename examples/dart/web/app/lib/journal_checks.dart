@@ -328,6 +328,10 @@ Future<void> verifyJournal() async {
   final entry = Entry('first', BigInt.parse('-9223372036854775808'), BigInt.parse('18446744073709551615'), 0.5, data, Tone.Loud, Marks.Starred, note: 'kept');
   check(journal.add(entry) == 1, 'C++ stores the entry');
   check(journal.last() == entry, 'Every field round-trips exactly, including the 64-bit extremes');
+  final shell = Object('shell', {'sea'}, Uint8List.fromList([1, 2]));
+  final leaf = Object('leaf', const {}, Uint8List(0));
+  final found = journal.found([shell, leaf]);
+  check(found.length == 2 && found[0] == leaf && found[1] == shell, 'A record named like a type of Dart crosses in a list');
   check(journal.stamp() == BigInt.parse('9223372036854775801'), 'An int64 result stays exact above 2^53');
 
   final reader = DartReader();

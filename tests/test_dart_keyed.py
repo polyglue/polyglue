@@ -54,11 +54,6 @@ def test_dart_overloads_need_a_distinct_dart_name_on_each_operation(tmp_path):
     assert error.value.code == "NATIVE_NAME_COLLISION"
 
 
-def test_dart_rejects_core_collection_names(tmp_path):
-    with pytest.raises(SemanticError, match="Dart bindings reserve the type name: Map"):
-        Compiler.from_file(project(tmp_path / "demo", "record Map { size: int32; }")).generate("dart", tmp_path / "dart")
-
-
 def test_dart_releases_names_the_generated_code_never_references(tmp_path):
     source = "record Never { size: int32; } record PolyGlueToken { size: int32; } interface Store +cpp { static create(): Store; echo(value: Never): PolyGlueToken; }"
     Compiler.from_file(project(tmp_path / "names", source)).generate("dart", tmp_path / "names-dart")

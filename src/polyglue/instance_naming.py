@@ -1,8 +1,8 @@
 from collections.abc import Mapping
-from dataclasses import fields, is_dataclass, replace
 
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
+from polyglue.plan_renaming import rename_plan
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
@@ -13,32 +13,15 @@ class InstanceNaming:
     def plan(plan: NativePlan, names: Mapping[str, str] | None = None) -> NativePlan:
         chosen = names or {}
         prefixes = {item.module: item.prefix for item in plan.imports}
-        memo: dict[int, object] = {}
 
-        def rename(value: object) -> object:
-            if id(value) in memo:
-                return memo[id(value)]
+        def name_of(value: object) -> str | None:
+            if not isinstance(value, NativeType) or not value.instance:
+                return None
 
-            renamed = value
+            stem = value.c_name.removeprefix(f"{prefixes.get(value.identity[:-1], plan.prefix)}_")
+            return chosen.get(value.c_name) or "".join(part[:1].upper() + part[1:] for part in stem.split("_"))
 
-            if isinstance(value, tuple):
-                renamed = tuple(rename(item) for item in value)
-            elif is_dataclass(value) and not isinstance(value, type):
-                changes = {field.name: rename(getattr(value, field.name)) for field in fields(value)}
-
-                if isinstance(value, NativeType) and value.instance:
-                    stem = value.c_name.removeprefix(f"{prefixes.get(value.identity[:-1], plan.prefix)}_")
-                    changes["cpp_name"] = chosen.get(value.c_name) or "".join(part[:1].upper() + part[1:] for part in stem.split("_"))
-
-                if any(changes[name] is not getattr(value, name) for name in changes):
-                    renamed = replace(value, **changes)
-
-            memo[id(value)] = renamed
-            return renamed
-
-        result = rename(plan)
-        assert isinstance(result, NativePlan)
-        return result
+        return rename_plan(plan, name_of)
 
     # A host without type aliases names each instance after its specialize name, so one instance cannot take two of them.
     @staticmethod

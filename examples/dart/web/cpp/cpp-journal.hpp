@@ -339,6 +339,11 @@ class CppJournal final : public Journal {
         return std::numeric_limits<int64_t>::max() - 6;
     }
 
+    std::vector<Object> found(std::vector<Object> objects) override {
+        std::reverse(objects.begin(), objects.end());
+        return objects;
+    }
+
     std::vector<Entry> batch(std::vector<Entry> entries) override {
         return {entries.rbegin(), entries.rend()};
     }

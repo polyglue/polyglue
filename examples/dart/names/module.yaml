@@ -1,0 +1,3 @@
+module:
+  name: festival
+sources: [festival.idl]

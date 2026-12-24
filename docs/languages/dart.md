@@ -2256,7 +2256,7 @@ ServiceRegistry.get<Store>().reset();
 
 In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@cpp.name` changes only the C++ names.
 
-A name that Dart reserves stops generation with `DART_NAME_COLLISION`, because PolyGlue never renames a public name by itself. That happens with words such as `in`, `is`, `with`, `final` and `var`, with the members every object has, such as `hashCode`, and with the types of the support package, such as `PolyGlueData`. `@dart.name` gives the declaration, operation or parameter another name in Dart only. Dart accepts words such as `get`, `set` and `external` as operation names, so they need no annotation.
+A name that Dart reserves stops generation with `DART_NAME_COLLISION`, because PolyGlue never renames a public name by itself. That happens with words such as `in`, `is`, `with`, `final` and `var`, with the members every object has, such as `hashCode`, and with the two types every package exports, `PolyGlue` and `ServiceRegistry`. `@dart.name` gives the declaration, operation or parameter another name in Dart only. Dart accepts words such as `get`, `set` and `external` as operation names, so they need no annotation.
 
 📄 **IDL · Rename a Parameter Dart Reserves**
 
@@ -2271,6 +2271,46 @@ interface Journal +cpp {
 ```dart
 final entry = journal.find('travel');
 ```
+
+A type of yours can have the name of a Dart type, such as `Set`, `List` or `Future`, or of a type of the support package, such as `PolyGlueError`. The generated code keeps the two apart, and your app does the same with an import prefix.
+
+📄 **IDL · Declare a Set of a Festival**
+
+```idl
+record Set {
+    band: string;
+    songs: list<string>;
+    minutes: map<string, int32>;
+    tags: set<string>;
+    poster: bytes;
+}
+```
+
+🎯 **Dart · Use the Festival's Set Next to Dart's Own**
+
+```dart
+import 'dart:typed_data';
+
+import 'package:festival/festival.dart' as festival;
+
+final opening = festival.Set('Tide', ['Wave', 'Foam'], {'Wave': 4, 'Foam': 5}, {'rock'}, Uint8List.fromList([7]));
+```
+
+When your module declares a type of the support package, the generated package exports yours. To catch PolyGlue's own error, import it from the support package.
+
+🎯 **Dart · Catch the Error of PolyGlue**
+
+```dart
+import 'package:polyglue_support/polyglue_error.dart';
+
+try {
+  plans.cancel();
+} on PolyGlueError catch (error) {
+  print(error.details!.message);
+}
+```
+
+This comes from [festival_check.dart](../../examples/dart/names/festival_check.dart), which CI runs.
 
 ## 🚀 Next Steps
 

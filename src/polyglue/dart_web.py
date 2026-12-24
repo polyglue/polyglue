@@ -4,6 +4,7 @@ from dataclasses import replace
 from jinja2 import Environment
 
 from polyglue.dart_profile import TYPES, WEB_SUPPORT, DartProfile
+from polyglue.dart_type_names import DartTypeNames
 from polyglue.instance_naming import InstanceNaming
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
@@ -19,7 +20,7 @@ class DartWebProfile:
 
     def __init__(self, profile: DartProfile, plan: NativePlan) -> None:
         # Dart and JavaScript have no generic records, so both name each concrete instance after its C name, such as BoxInt32 for Box<int32>.
-        plan = InstanceNaming.plan(plan)
+        plan = DartTypeNames.plan(InstanceNaming.plan(plan))
         self.profile = profile
         self.records = self.profile.records | {record.type.c_name: record for record in plan.records}
         self.interfaces = self.profile.interfaces | {interface.c_name: interface for interface in plan.interfaces}
@@ -50,7 +51,7 @@ class DartWebProfile:
         return [payload, *weak, *(leaf for child in DartWebProfile.children(payload) for leaf in DartWebProfile.leaves(child))]
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
-        plan = InstanceNaming.plan(plan)
+        plan = DartTypeNames.plan(InstanceNaming.plan(plan))
         record_template = environment.get_template("dart/record.dart.jinja")
         variant_template = environment.get_template("dart/variant.dart.jinja")
         alias_template = environment.get_template("dart/alias.dart.jinja")
@@ -70,7 +71,7 @@ class DartWebProfile:
             template = callback_template if interface.callback else interface_template
             add_output_file(files, f"dart/lib/src/web/{interface.c_name}.dart", template.render(interface=interface, profile=self.profile, web=self, plan=plan), self.profile.span)
 
-        return files
+        return self.profile.type_names.files(files)
 
     # A web record or interface sits next to the other web declarations, while enums and flags are shared with the native package. A call-only interface lives in the library of its topmost call-only ancestor, and a declaration of another module lives in that module's package.
     def source(self, name: str) -> str:

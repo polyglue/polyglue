@@ -229,6 +229,8 @@ interface Journal +cpp {
     keep(reader: Reader): void;
     kept(): Reader;
     stamp(): int64;
+    /// Returns the found objects in reverse order.
+    found(objects: list<Object>): list<Object>;
     /// Returns a batch of entries in reverse order.
     batch(entries: list<Entry>): list<Entry>;
     /// Describes scalar arrays, nested lists and optional elements in one line.
@@ -426,6 +428,13 @@ interface Archive +cpp {
     relayCrowds(spotter: Spotter, crowd: Crowd): Stream<Crowd>;
     /// Fails before any shelf, so the reader receives the failure with its message.
     broken(): Stream<int64>;
+}
+
+/// A thing found on a trip. Its name is also a type of Dart, which the generated files keep apart.
+record Object {
+    name: string;
+    tags: set<string>;
+    photo: bytes;
 }
 
 /// A voucher whose fields declare exact dates, times, durations and bytes as defaults.

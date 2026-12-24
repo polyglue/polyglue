@@ -1,0 +1,9 @@
+name: polyglue_dart_festival_example
+publish_to: none
+environment:
+  sdk: ">=3.14.1 <4.0.0"
+dependencies:
+  festival:
+    path: ../bundle/dart
+  polyglue_support:
+    path: ../bundle/dart-support

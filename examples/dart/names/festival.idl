@@ -1,0 +1,55 @@
+/// The kind of a stage. Dart has a Type of its own.
+enum Type {
+    Open = 0,
+    Covered = 1
+}
+
+/// The songs one band plays. Dart has a Set of its own.
+record Set {
+    band: string;
+    songs: list<string>;
+    minutes: map<string, int32>;
+    tags: set<string>;
+    poster: bytes;
+}
+
+/// The stages of the festival with the set each one opens with. Dart has a Map of its own.
+record Map {
+    stages: list<Type>;
+    openers: map<string, Set>;
+}
+
+/// The program of one day. Dart has a List of its own.
+record List {
+    sets: list<Set>;
+    total: int64;
+}
+
+/// Why a band cannot play. The support package has a PolyGlueError of its own.
+record PolyGlueError {
+    code: int32;
+    reason: string;
+}
+
+/// What a band does next. Dart has a Future of its own.
+variant Future {
+    Planned: Set;
+    Unknown;
+}
+
+/// Something Dart shows on the screens. Dart has an Object of its own.
+interface Object +dart {
+    describe(item: Set): string;
+}
+
+/// Plans the festival in C++.
+interface Festival +cpp {
+    static create(): Festival;
+    plan(sets: list<Set>): List;
+    opener(site: Map, stage: string): optional<Set>;
+    next(future: Future): Result<Set, PolyGlueError>;
+    async load(band: string): Set;
+    show(screen: Object, item: Set): string;
+    /// Always fails, so the caller receives the PolyGlueError of the support package.
+    cancel(): void;
+}
