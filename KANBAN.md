@@ -2,11 +2,12 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (3 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (251 tasks, 30 days) |
+| TODO (3 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (252 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
-| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
+| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 |
+| — | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
 | — | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
 | — | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
@@ -7191,12 +7192,13 @@ Section 17.3 compares C, C++, Swift, JVM and JavaScript artifacts. Objective-C, 
 ### KB-586
 
 - **Title:** Compile the snippets of the documentation
-- **Status:** testing
+- **Status:** done
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 7
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
-- **Progress:** `docs.yml` runs `tools/check-snippets.py`, which compiled 1,709 blocks of the guides in 13 checks on macOS with no failure and lists 25 blocks with the reason each one cannot compile. The hosted run on Linux and macOS is the open part.
+- **Progress:** `docs.yml` runs `tools/check-snippets.py`, which compiles the blocks of the guides against generated output on Linux and macOS, and run 51585641308 passed. Each block that cannot compile is listed with its reason.
 
 #### Description
 
@@ -7204,7 +7206,7 @@ Section 18.1 calls running the documented snippets planned.
 
 #### Acceptance criteria
 
-- [ ] CI compiles the snippets of the guides against generated output, and a snippet that stops compiling fails.
+- [x] CI compiles the snippets of the guides against generated output, and a snippet that stops compiling fails.
 
 #### Attachments
 
