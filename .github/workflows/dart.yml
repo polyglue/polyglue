@@ -81,13 +81,18 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          # Each declaration uses one type alone in one position, so a generated file that misses an import or imports too much fails the analysis. The modules with Dart Web also analyze its files, which convert every value through JavaScript.
+          # Each declaration uses one type alone in one position, so a generated file that misses an import or imports too much fails the analysis. The modules with Dart Web also analyze its files, which convert every value through JavaScript, and the last ones use the types of an app over each representation.
           work="$PWD/build/dart-positions"
           uv run --locked python tools/type-positions.py "$work/native"
           uv run --locked python tools/type-positions.py --web "$work/web"
+          uv run --locked python tools/type-positions.py --web --adapted "$work/adapted"
           for module in "$work"/*/*/; do
             uv run --locked polyglue generate --target dart --config "$module/module.yaml" --output "$module/bundle"
             dart pub get --offline --directory "$module/bundle/dart"
+
+            if [ -d "$module/app" ]; then
+              dart pub get --offline --directory "$module/app"
+            fi
           done
           dart analyze --fatal-infos "$work"
       - name: Signature inventory

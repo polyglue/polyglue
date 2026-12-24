@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from importlib.metadata import version as metadata_version
@@ -258,10 +259,18 @@ class DartProfile:
         decode = self.decode(element, "item", 0, "itemValues", f"PolyGlueExchange.caller({bridge})")
         return f"{bridge}.readStream({words}, 'polyglue_dart_take_{native_type.stream}', (item, itemValues) => {decode})"
 
-    # The support files of the date and time wrappers a declaration names.
+    # The support files a declaration names. It names the app's own type in place of an adapted external type, so the wrapper that type converts to is left out.
+    def named_imports(self, types: Iterable[NativeType]) -> list[str]:
+        nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
+        return DartProfile.wrapper_imports([item for item in nested if item.external not in self.adapters])
+
+    # The support files of the date and time wrappers the given types use.
     @staticmethod
     def type_imports(types: Iterable[NativeType]) -> list[str]:
-        nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
+        return DartProfile.wrapper_imports([item for native_type in types for item in DartProfile.nested_types(native_type)])
+
+    @staticmethod
+    def wrapper_imports(nested: list[NativeType]) -> list[str]:
         return sorted(
             {TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal}
             | {"polyglue_uuid" for item in nested if item.uuid}
@@ -442,11 +451,10 @@ class DartProfile:
         return DartImports(code)
 
     # The support files the declaration of an interface names, with the weak reference its weaken function returns.
-    @staticmethod
-    def declaration_support(interface: NativeInterface, weak_targets: set[str]) -> list[str]:
+    def declaration_support(self, interface: NativeInterface, weak_targets: set[str]) -> list[str]:
         types = DartProfile.operation_types(interface)
         weak = {"polyglue_weak_ref"} if interface.c_name in weak_targets else set()
-        return sorted({*DartProfile.value_result_imports(types), *DartProfile.type_imports(types), *weak})
+        return sorted({*DartProfile.value_result_imports(types), *self.named_imports(types), *weak})
 
     # The libraries that declare the referenced interfaces an adapter library names and those whose reference helpers it calls. A call-only class lives in the adapter library of its hierarchy.
     def reference_sources(self, referenced: list[NativeInterface], imports: DartImports) -> list[str]:
@@ -543,6 +551,19 @@ class DartProfile:
         representations = {self.source(item.c_name) for item in adapted if item.record or item.nominal} - {self.source(name) for name in self.model_imports(types)}
         return sorted((adapters | representations | {"package:polyglue_support/external_conversion.dart"}) - set(self.host_imports(types)))
 
+    # The libraries an adapter library converts adapted external types with. A conversion alone names neither the app's type nor the enum it converts to, so their libraries are imported only when the code names them.
+    def adapter_conversion_imports(self, types: Iterable[NativeType], imports: DartImports) -> list[str]:
+        types = list(types)
+        adapted = [item for native_type in types for item in DartProfile.nested_types(native_type) if item.external in self.adapters]
+
+        if not adapted:
+            return []
+
+        hosts = {uri for item in adapted if imports.declares(re.escape(self.adapters[item.external].type)) for uri in self.adapters[item.external].references}
+        adapters = {uri for item in adapted for uri in self.adapters[item.external].adapter.references}
+        representations = {self.source(item.c_name) for item in adapted if item.record or (item.nominal and imports.declares(re.escape(item.cpp_name)))}
+        return sorted((hosts | adapters | representations | {"package:polyglue_support/external_conversion.dart"}) - {self.source(name) for name in self.model_imports(types)})
+
     # A scalar needs the scalar codec directly or inside an optional or a packed list element, while arrays and lists of scalars convert through their own codecs. A native int64 crosses as a plain Dart int.
     def needs_scalar_codec(self, types: Iterable[NativeType]) -> bool:
         pending = list(types)
@@ -568,8 +589,13 @@ class DartProfile:
 
         return False
 
+    # Bytes are a mutable list in Dart, so a record keeps its own copy. The app's own type over bytes is an object like any other.
+    def copies_bytes(self, native_type: NativeType) -> bool:
+        payload = native_type.optional_payload or native_type
+        return payload.value_kind == "POLYGLUE_VALUE_BYTES" and payload.external not in self.adapters
+
     def uses_binary(self, types: Iterable[NativeType]) -> bool:
-        payloads = (item for native_type in types for item in DartProfile.nested_types(native_type))
+        payloads = (item for native_type in types for item in DartProfile.nested_types(native_type) if item.external not in self.adapters)
         return any(payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_LIST_BYTES"} or (payload.array_element is not None and self.type(payload).endswith("List")) for payload in payloads)
 
     @staticmethod

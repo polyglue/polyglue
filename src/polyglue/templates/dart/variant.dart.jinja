@@ -74,8 +74,7 @@ import 'package:polyglue_support/web_bridge.dart';
     @override
     int get hashCode => {{ loop.index0 }};
 {% else %}
-{% set payload = case.type.optional_payload or case.type %}
-{% if payload.value_kind == "POLYGLUE_VALUE_BYTES" %}
+{% if profile.copies_bytes(case.type) %}
     {{ name }}({{ profile.type(case.type) }} value) : value = snapshotResultValue(value);
 {% elif profile.validate(case.type, "value") == "value" %}
     const {{ name }}(this.value);

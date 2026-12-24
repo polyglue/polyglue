@@ -891,16 +891,24 @@ SCALAR_HOSTS = {
     "java": "    type: app.{name}\n    adapter: {{type: app.{name}Adapter, to_representation: to, from_representation: from}}\n",
     "kotlin": "    type: app.{name}\n    adapter: {{type: app.{name}Adapter, to_representation: to, from_representation: from}}\n",
     "swift": "    type: App.{name}\n    imports: [App]\n    adapter: {{type: {name}Adapter, to_representation: to, from_representation: from}}\n",
+    "dart": "    type: {name}\n    imports: [package:app/hosts.dart]\n    adapter: {{type: {name}Adapter, imports: [package:app/adapters.dart], to_representation: to, from_representation: from}}\n",
     "objc": "    type: APP{name}\n    includes: [App.h]\n    adapter: {{type: APP{name}Adapter, includes: [App.h], to_representation: to, from_representation: from}}\n",
 }
 
 
-def generate_scalars(root: Path, target: str, *, data: str) -> Path:
+def generate_scalars(root: Path, target: str, *, data: str, extra: str = "") -> Path:
     representations = {"Celsius": "float64", "Open": "bool", "Mode": "geo.ModeValue", "Data": data}
     mapping = "  cpp: {expose_representation: true}\n" + f"  {target}:\n"
     descriptors = {f"types/{name.lower()}.yaml": f'schema_version: 1\nname: {name}\nversion: "1.0.0"\nrepresentation: {representation}\nsemantics: value\nownership: value\ntargets:\n{mapping}{SCALAR_HOSTS[target].format(name=name)}' for name, representation in representations.items()}
-    config = write_module(root / "geo", descriptors, targets=f"targets:\n  cpp: {{}}\n  {target}: {{}}\n")
-    (root / "geo/geo.idl").write_text(SCALAR_IDL, encoding="utf-8")
+    settings = "{implementations: ../app/lib/adapters.dart}" if target == "dart" else "{}"
+
+    if target == "dart":
+        (root / "app/lib").mkdir(parents=True)
+        (root / "app/pubspec.yaml").write_text("name: app\n", encoding="utf-8")
+        (root / "app/lib/adapters.dart").write_text("", encoding="utf-8")
+
+    config = write_module(root / "geo", descriptors, targets=f"targets:\n  cpp: {{}}\n  {target}: {settings}\n")
+    (root / "geo/geo.idl").write_text(SCALAR_IDL + extra, encoding="utf-8")
 
     Compiler.from_file(config).generate(target, root / "out")
     return root / "out"
@@ -920,6 +928,46 @@ def test_jvm_records_hold_a_host_type_over_a_scalar_or_bytes_as_an_object(tmp_pa
 
     assert "public data class Leg(" in leg and "toBits" not in leg and "copyOf" not in leg
     assert "public data class `Raw`(val value: app.Data) : Found()" in found
+
+
+# A record copies bytes it is given, but the app's own type over bytes is an object the adapter reads.
+def test_dart_records_hold_a_host_type_over_bytes_as_an_object(tmp_path):
+    output = generate_scalars(tmp_path, "dart", data="bytes", extra="record Roll { first: optional<Data>; raw: bytes; }\n") / "dart/lib/src"
+    leg = (output / "geo_leg.dart").read_text(encoding="utf-8")
+    roll = (output / "geo_roll.dart").read_text(encoding="utf-8")
+    found = (output / "geo_found.dart").read_text(encoding="utf-8")
+
+    assert "final Data data;" in leg and "Uint8List" not in leg and "sameBytes" not in leg
+    assert "final Data? first;" in roll and "_raw = Uint8List.fromList(raw)" in roll
+    assert "snapshotResultValue" not in found
+
+
+# A declaration names only the app's type, and an adapter library that only converts names neither the app's type nor the enum it converts to.
+def test_dart_files_import_only_the_types_they_name_of_a_host_type(tmp_path):
+    extra = "callback Follow(): Data;\ninterface Diary { next(day: Data, last: optional<Data>): Stream<Data>; }\ninterface Album +cpp { static keep(mode: Mode): void; }\n"
+    output = generate_scalars(tmp_path, "dart", data="date", extra=extra) / "dart/lib/src"
+    diary = (output / "geo_diary.dart").read_text(encoding="utf-8")
+    follow = (output / "geo_follow_adapter.dart").read_text(encoding="utf-8")
+    album = (output / "geo_album_adapter.dart").read_text(encoding="utf-8")
+
+    assert "polyglue_date.dart" not in diary and "package:app/hosts.dart" in diary
+    assert "package:app/adapters.dart" in follow and "package:app/hosts.dart" not in follow
+    assert "ModeAdapter.to(" in album and "geo_mode_value.dart" not in album
+
+
+# The app decides whether its class can be copied, so a property keeps the object it is given, and a result of the app's type has a name of its own.
+def test_objc_never_copies_a_host_type_over_bytes_or_text(tmp_path):
+    extra = "interface Lab +cpp { static plain(value: bytes): Result<bytes, bytes>; static own(value: Data): Result<Data, Data>; static async mode(): Mode; }\n"
+    output = generate_scalars(tmp_path, "objc", data="bytes", extra=extra) / "objc"
+    header = read_header(output / "geo-leg.h")
+    leg = (output / "geo-leg.mm").read_text(encoding="utf-8")
+    lab = (output / "geo-lab.mm").read_text(encoding="utf-8")
+
+    assert "readonly, strong) APPData *data;" in header
+    assert "initWithBytes" not in leg
+    assert "@interface GeoBytesBytesResult " in read_header(output / "geo-result-5-bytes-bytes.h")
+    assert "@interface GeoDataDataResult " in read_header(output / "geo-result-17-external-geo-data-external-geo-data.h")
+    assert "static_cast<APPMode *>" not in lab and "::toObjc(*result)" in lab
 
 
 def test_swift_calls_carry_a_host_type_over_a_scalar_as_its_c_value(tmp_path):

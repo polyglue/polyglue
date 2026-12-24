@@ -1652,7 +1652,7 @@ A position that does not work stops the generation with `NATIVE_UNSUPPORTED` and
 - Two keys must compare the same way in every language, and PolyGlue cannot see how your class compares.
 - A `WeakRef<T>` keeps nothing alive, and an adapter needs the object. Use `WeakRef` with the interface itself.
 
-These rules hold when any target you generate has an adapter. When every target has `expose_representation: true`, the type works in every position its representation does. A few more rules:
+These rules hold for a language when it or C++ has an adapter, because every language compiles the C++ code too. When both have `expose_representation: true`, the type works in every position its representation does. A few more rules:
 
 - A representation can own memory, such as a record with a `string`. The generated code keeps it until the call ends.
 - When C++ exposes the representation, one module cannot use both `Page<GeoPoint>` and `Page<GeoPointValue>`, because they are the same C++ type. The generation stops with `NATIVE_NAME_COLLISION`.

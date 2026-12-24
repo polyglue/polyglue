@@ -47,13 +47,13 @@ export const PolyGlueStatus: {
 };
 export type PolyGlueStatus = (typeof PolyGlueStatus)[keyof typeof PolyGlueStatus];
 
-/** The operation, phase and safe message that explain a failed call across languages. */
 /** An async operation started with its cancellable start. `cancel()` asks the operation to stop, and the promise still settles once, failing with `Cancelled` when the cancellation wins. A call after the promise settled does nothing. */
 export interface PolyGlueAsyncCall<Result> {
     readonly promise: globalThis.Promise<Result>;
     cancel(): void;
 }
 
+/** The operation, phase and safe message that explain a failed call across languages. */
 export interface PolyGlueErrorDetails {
     readonly operation: string;
     readonly phase: string;

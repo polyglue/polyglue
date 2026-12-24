@@ -347,6 +347,10 @@ class ObjcProfile:
 
     @classmethod
     def type_word(cls, native_type: NativeType) -> str:
+        # A result of an external type holds the app's class, so its name never repeats the one of a result of the representation.
+        if native_type.external:
+            return native_type.external[-1]
+
         if native_type.optional_payload is not None:
             return f"{cls.type_word(native_type.optional_payload)}Optional"
 
@@ -504,9 +508,13 @@ class ObjcProfile:
 
         return tuple(names)
 
-    @staticmethod
-    def copies_field(native_type: NativeType) -> bool:
+    # A property copies an object that may be mutable, such as an NSMutableString. The app's own type decides itself whether it can be copied, so its object is kept as it is.
+    def copies_field(self, native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
+
+        if payload.external in self.adapters:
+            return False
+
         return payload.identity[0] in {"list", "set", "map"} or payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_VALUE_UTF8"} or payload.callback
 
     # Declares a property. An object type is a pointer that ends with its star, and a block or a scalar is separated from the name.

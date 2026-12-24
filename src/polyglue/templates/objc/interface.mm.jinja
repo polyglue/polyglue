@@ -156,7 +156,7 @@ struct {{ notes.attribute(interface.c_name) }}ObjcAsync<{{ async_table }}> {
                     @try {
 {% if profile.is_boolean(result) %}
                         value = *result != 0;
-{% elif result.nominal %}
+{% elif result.nominal and not profile.is_object(result) %}
                         value = {{ nominal_cast(result, "*result", profile.type(result)) }};
 {% elif profile.is_object(result) %}
                         value = {{ adopt_objc(result, "*result") if result.interface else to_objc(result, "*result", profile) }};

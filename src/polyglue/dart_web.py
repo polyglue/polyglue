@@ -133,6 +133,11 @@ class DartWebProfile:
         foreign = any(self.bridge(leaf) != "bridge" for native_type in listed for leaf in DartWebProfile.leaves(native_type))
         return [WEB_SUPPORT.get(name, name) for name in names] + (["web_polyglue"] if foreign else [])
 
+    # The support files a callback's function type names, which converts nothing itself.
+    def callback_imports(self, types: Iterable[NativeType]) -> list[str]:
+        listed = list(types)
+        return [WEB_SUPPORT.get(name, name) for name in self.profile.named_imports(listed) + DartProfile.value_result_imports(listed)]
+
     # The support files of an interface library: those its values need, and the weak reference when a member is a weak target, whose weaken function the library declares.
     def interface_support(self, interface: NativeInterface, types: Iterable[NativeType], weak_targets: set[str]) -> list[str]:
         weak = {"web_weak_ref"} if self.weakens(interface, weak_targets) else set()
