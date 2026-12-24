@@ -45,6 +45,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `FLUTTER_SUPPORT` | error | The Flutter plugins of an app cannot share one support plugin. | Generate the modules from one project file, which gives them one support plugin. |
 | `FORMATTER_FAILED` | error | The configured formatter failed or timed out on the staged output. | Fix the formatter options or raise targets.<target>.formatter.timeout. Nothing was published. |
 | `FORMATTER_MISSING` | error | The configured formatter cannot be found or started. | Install the formatter or fix targets.<target>.formatter.command. |
+| `FORMATTING_SOURCE` | error | A rendered source cannot be read, so its layout cannot change. | Correct the custom template that renders the source, or remove the formatting option. |
 | `GENERIC_OWNER` | error | No single module owns a concrete generic record. | Write one `specialize` in a module that every use depends on. |
 | `GENERIC_PARAMETER_CONFLICT` | error | A generic parameter name conflicts with another name. | Rename the generic parameter. |
 | `IDL_LITERAL_OR_LIMIT` | error | An IDL string is not valid Unicode or the source nests too deeply. | Fix the string or reduce the nesting at the reported location. |

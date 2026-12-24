@@ -23,7 +23,7 @@
 
 {% endif %}
 {% if part %}
-part of '{{ root.c_name }}.dart';
+part of '{{ profile.file(root.c_name) }}';
 {% else %}
 {% if web.uses_js(library) %}
 import 'dart:js_interop';
@@ -36,7 +36,7 @@ import 'dart:typed_data';
 import '{{ source }}';
 {% endfor %}
 {% if library.statics or web.weakens(interface, plan.weak_targets) %}
-import 'service_registry.dart';
+import '{{ profile.file("service_registry") }}';
 {% endif %}
 {% for name in web.interface_support(interface, types, plan.weak_targets) %}
 import 'package:polyglue_support/{{ name }}.dart';
@@ -56,7 +56,7 @@ import 'package:polyglue_support/web_reference.dart';
 {% if loop.first %}
 
 {% endif %}
-part '{{ member.c_name }}.dart';
+part '{{ profile.file(member.c_name) }}';
 {% endfor %}
 {% endif %}
 

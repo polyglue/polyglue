@@ -28,7 +28,7 @@ Without `--module`, the command generates every shared module beside its YAML fi
 
 | Example | What it shows | Workflows |
 | --- | --- | --- |
-| [accounts](../examples/accounts) | A sign-in and a user repository written in C++, called from all ten languages, with async calls, results, two modules and calls from worker threads. Its [README](../examples/accounts/README.md) explains every check. | `c`, `cxx`, `csharp`, `dart`, `java`, `kotlin`, `objective-c`, `python-bindings`, `swift`, `wasm` |
+| [accounts](../examples/accounts) | A sign-in and a user repository written in C++, called from all ten languages, with async calls, results, two modules, configured file names and formatting, and calls from worker threads. Its [README](../examples/accounts/README.md) explains every check. | `c`, `cxx`, `csharp`, `dart`, `java`, `kotlin`, `objective-c`, `python-bindings`, `swift`, `wasm` |
 | [native](../examples/native) | A calculator in C++ called from C, Objective-C and Swift. | `c`, `cxx`, `objective-c`, `swift` |
 | [greetings](../examples/greetings) | A greeter with listeners and records, implemented in C++ and in each managed language. | `cxx`, `dart`, `objective-c`, `swift`, `wasm` |
 

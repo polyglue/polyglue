@@ -1,10 +1,14 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from polyglue.file_naming import FileNaming
 from polyglue.name_words import NAME_WORDS, NameWords
 from polyglue.naming_rule import NamingRule
 
 CASES = ("PascalCase", "camelCase", "snake_case", "SCREAMING_SNAKE_CASE")
+# The category of the generated files, which no declaration has. File names also accept kebab-case, which no identifier can use.
+FILES = "files"
+FILE_CASES = (*CASES, "kebab-case")
 # Swift argument labels: every parameter labeled with its name, the first label omitted, or every label omitted.
 LABEL_POLICIES = ("parameter_names", "omit_first", "omit_all")
 CATEGORIES = ("types", "records", "interfaces", "enums", "flags", "callbacks", "methods", "async_methods", "fields", "parameters", "enum_values", "constants")
@@ -42,6 +46,10 @@ class NamingPolicy:
         prefix = next(value for value in (configured.prefix, default.prefix, parent.prefix) if value is not None)
         suffix = next(value for value in (configured.suffix, default.suffix, parent.suffix) if value is not None)
         return NamingRule(case, prefix, suffix)
+
+    @property
+    def files(self) -> FileNaming:
+        return FileNaming(self.rules.get(FILES, NamingRule()), self.words)
 
     def apply(self, category: str, name: str) -> str:
         rule = self.rule(category)

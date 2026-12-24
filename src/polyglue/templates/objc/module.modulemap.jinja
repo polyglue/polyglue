@@ -1,9 +1,9 @@
 module {{ profile.module }} {
     umbrella header "{{ profile.umbrella }}"
-    exclude header "records-private.h"
+    exclude header "{{ profile.file('records-private.h') }}"
     exclude header "{{ profile.private_header() }}"
 {% if plan.interfaces %}
-    exclude header "interfaces-private.h"
+    exclude header "{{ profile.file('interfaces-private.h') }}"
 {% endif %}
     export *
 }

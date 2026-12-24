@@ -1,6 +1,6 @@
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
 {% from "objc/record-method.jinja" import factory, initializer %}
-#import "records-private.h"
+#import "{{ profile.file('records-private.h') }}"
 #import <polyglue/objc-equality-private.h>
 #include <polyglue/float-word.hpp>
 #include <array>

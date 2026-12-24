@@ -1,9 +1,9 @@
 {% if profile.web %}
-export 'src/service_registry.dart' if (dart.library.js_interop) 'src/web/service_registry.dart' show ServiceRegistry;
+export 'src/{{ profile.file("service_registry") }}' if (dart.library.js_interop) 'src/web/{{ profile.file("service_registry") }}' show ServiceRegistry;
 export 'package:polyglue_support/polyglue.dart' if (dart.library.js_interop) 'package:polyglue_support/web_polyglue.dart';
 export 'package:polyglue_support/dart_attachment.dart' if (dart.library.js_interop) 'package:polyglue_support/web_platform.dart';
 {% else %}
-export 'src/service_registry.dart' show ServiceRegistry;
+export 'src/{{ profile.file("service_registry") }}' show ServiceRegistry;
 export 'package:polyglue_support/polyglue.dart';
 export 'package:polyglue_support/dart_attachment.dart';
 {% endif %}
@@ -17,17 +17,17 @@ export 'package:polyglue_support/void_result.dart';
 export 'package:polyglue_support/{{ name }}.dart'{% if profile.web and name in web_support %} if (dart.library.js_interop) 'package:polyglue_support/{{ web_support[name] }}.dart'{% endif %};
 {% endfor %}
 {% if plan.constants %}
-export 'src/constants.dart';
+export 'src/{{ profile.file("constants") }}';
 {% endif %}
 {% for definition in plan.enums %}
-export 'src/{{ definition.type.c_name }}.dart';
+export 'src/{{ profile.file(definition.type.c_name) }}';
 {% endfor %}
 {% for record in plan.records %}
-export 'src/{{ record.type.c_name }}.dart'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ record.type.c_name }}.dart'{% endif %} show {{ record.type.cpp_name }}{% if record.type.variant %}{% for case in record.fields %}, {{ profile.case_name(record, case) }}{% endfor %}{% endif %};
+export 'src/{{ profile.file(record.type.c_name) }}'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ profile.file(record.type.c_name) }}'{% endif %} show {{ record.type.cpp_name }}{% if record.type.variant %}{% for case in record.fields %}, {{ profile.case_name(record, case) }}{% endfor %}{% endif %};
 {% endfor %}
 {% for alias in plan.aliases %}
-export 'src/{{ alias.c_name }}.dart'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ alias.c_name }}.dart'{% endif %};
+export 'src/{{ profile.file(alias.c_name) }}'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ profile.file(alias.c_name) }}'{% endif %};
 {% endfor %}
 {% for interface in plan.interfaces %}
-export 'src/{{ interface.c_name }}.dart'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ profile.adapter_root(interface).c_name }}.dart' show {{ interface.cpp_name }}{% endif %};
+export 'src/{{ profile.file(interface.c_name) }}'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ profile.file(profile.adapter_root(interface).c_name) }}' show {{ interface.cpp_name }}{% endif %};
 {% endfor %}

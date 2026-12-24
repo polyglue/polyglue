@@ -80,7 +80,7 @@ import '{{ profile.source(name) }}';
 {% for uri in profile.host_imports(types) + profile.conversion_imports(types) %}
 import '{{ uri }}';
 {% endfor %}
-import '{{ interface.c_name }}.dart';
+import '{{ profile.file(interface.c_name) }}';
 {% for source in profile.reference_sources(profile.referenced_interfaces(interface), imports) %}
 import '{{ source }}';
 {% endfor %}

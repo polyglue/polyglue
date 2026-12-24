@@ -1,5 +1,5 @@
 import { Auth, LoginError, PolyGlue, UserRepository } from "./repository/repository.mjs";
-import { User, UserStatus } from "./domain/domain.mjs";
+import { User, UserStatus } from "./domain/Domain.mjs";
 
 // The repository declarations use the domain user, so TypeScript checks every result against the domain types.
 export async function check(): Promise<number> {

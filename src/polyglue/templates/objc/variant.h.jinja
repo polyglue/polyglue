@@ -5,7 +5,7 @@
 #pragma once
 
 #import <Foundation/Foundation.h>
-{{ support_imports(payloads | map(attribute="type") | list, profile) }}#import "{{ profile.stem(variant.type.c_name) }}-tag.h"
+{{ support_imports(payloads | map(attribute="type") | list, profile) }}#import "{{ profile.stem(variant.type.c_name, "-tag") }}.h"
 {% for dependency in profile.dependencies %}
 #import "{{ dependency.umbrella }}"
 {% endfor %}

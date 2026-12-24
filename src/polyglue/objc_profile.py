@@ -68,7 +68,8 @@ class ObjcProfile:
         self.module = module if module is not None else default_scope
         self.prefix = prefix if prefix is not None else default_scope
         self.header = header or module_file_stem(plan.module)
-        self.umbrella = f"{module_file_stem(plan.module)}-objc.h"
+        self.files = plan.files
+        self.umbrella = self.file(f"{module_file_stem(plan.module)}-objc.h")
         self.span = span
         # The external types whose Objective-C mapping names a host class and adapter, which the public API uses in place of the representation.
         self.adapters = plan.adapters
@@ -696,7 +697,8 @@ class ObjcProfile:
         return sorted({header for mapping in self.adapters.values() for header in (*mapping.references, *(mapping.adapter.references if mapping.adapter is not None else ()))})
 
     def private_header(self) -> str:
-        return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", self.module).lower() + "-private.h"
+        stem = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", self.module).lower()
+        return self.file(f"{stem}-private.h")
 
     # NS_SWIFT_NAME expands its argument, so a member named like a macro gives its name as a string.
     def member_swift_name(self, name: str) -> str:
@@ -726,9 +728,14 @@ class ObjcProfile:
 
         return {name: SWIFT_NAMES.sub("", contents.decode("utf-8")).encode("utf-8") if name.endswith(".h") else contents for name, contents in files.items()}
 
-    @staticmethod
-    def stem(c_name: str) -> str:
-        return c_name.replace("_", "-")
+    # The configured name of a file from its built-in one.
+    def file(self, name: str) -> str:
+        stem, _, extension = name.partition(".")
+        return f"{self.files.stem(stem)}.{extension}"
+
+    # The file name of a declaration without its extension, and with a suffix the name of a header that belongs to it.
+    def stem(self, c_name: str, suffix: str = "") -> str:
+        return self.files.stem(c_name.replace("_", "-") + suffix)
 
     # The C++ class that runs the adapter of an external type, named after this module and the type, because a module sees the private headers of every module it imports.
     def external_converter(self, identity: tuple[str, ...]) -> str:
@@ -740,7 +747,7 @@ class ObjcProfile:
         plan = InstanceNaming.plan(plan)
         files: dict[str, bytes] = {}
 
-        for template, name in (("umbrella.h", self.umbrella), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h"), ("module-private.h", self.private_header())):
+        for template, name in (("umbrella.h", self.umbrella), ("module.modulemap", "module.modulemap"), ("records-private.h", self.file("records-private.h")), ("module-private.h", self.private_header())):
             contents = environment.get_template(f"objc/{template}.jinja").render(plan=plan, profile=self)
             add_output_file(files, f"objc/{name}", contents, self.span)
 
@@ -755,7 +762,7 @@ class ObjcProfile:
 
         for record in plan.records:
             if record.type.variant:
-                for template, name in (("variant-tag.h", f"{self.stem(record.type.c_name)}-tag.h"), ("variant.h", f"{self.stem(record.type.c_name)}.h"), ("variant.mm", f"{self.stem(record.type.c_name)}.mm")):
+                for template, name in (("variant-tag.h", f"{self.stem(record.type.c_name, '-tag')}.h"), ("variant.h", f"{self.stem(record.type.c_name)}.h"), ("variant.mm", f"{self.stem(record.type.c_name)}.mm")):
                     contents = environment.get_template(f"objc/{template}.jinja").render(variant=record, profile=self)
                     add_output_file(files, f"objc/{name}", contents, self.span)
 
@@ -766,7 +773,7 @@ class ObjcProfile:
             for suffix in groups:
                 for extension in ("h", "mm"):
                     contents = environment.get_template(f"objc/record{suffix}.{extension}.jinja").render(record=record, profile=self)
-                    add_output_file(files, f"objc/{self.stem(record.type.c_name)}{suffix}.{extension}", contents, self.span)
+                    add_output_file(files, f"objc/{self.stem(record.type.c_name, suffix)}.{extension}", contents, self.span)
 
         for result in plan.results:
             for extension in ("h", "mm"):
@@ -776,11 +783,11 @@ class ObjcProfile:
         if plan.constants:
             for extension in ("h", "mm"):
                 contents = environment.get_template(f"objc/constants.{extension}.jinja").render(plan=plan, profile=self)
-                add_output_file(files, f"objc/constants.{extension}", contents, self.span)
+                add_output_file(files, f"objc/{self.file(f'constants.{extension}')}", contents, self.span)
 
         if plan.interfaces:
             contents = environment.get_template("objc/interfaces-private.h.jinja").render(plan=plan, profile=self)
-            add_output_file(files, "objc/interfaces-private.h", contents, self.span)
+            add_output_file(files, f"objc/{self.file('interfaces-private.h')}", contents, self.span)
 
         for interface in plan.interfaces:
             for extension in ("h", "mm"):

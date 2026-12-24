@@ -1,7 +1,7 @@
 {% from "objc/interface-method.jinja" import block_call %}
 {% from "objc/invoke.jinja" import call_body %}
 {% from "objc/provider-entry.jinja" import sync_entry %}
-#import "interfaces-private.h"
+#import "{{ profile.file('interfaces-private.h') }}"
 #import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-callback-private.h>
 #import <polyglue/objc-host-private.h>

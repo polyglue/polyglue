@@ -14,7 +14,7 @@ endif()
 add_subdirectory("${POLYGLUE_DOMAIN_WASM_BUNDLE}/support" support)
 include("${POLYGLUE_DOMAIN_WASM_BUNDLE}/support/wasm/wasm-target.cmake")
 
-add_executable(accounts-wasm ../cpp/accounts.cpp "${POLYGLUE_REPOSITORY_CPP_BUNDLE}/repository.cpp" "${POLYGLUE_DOMAIN_WASM_BUNDLE}/domain-wasm.cpp" "${POLYGLUE_REPOSITORY_WASM_BUNDLE}/repository-wasm.cpp")
+add_executable(accounts-wasm ../cpp/accounts.cpp "${POLYGLUE_REPOSITORY_CPP_BUNDLE}/repository.cpp" "${POLYGLUE_DOMAIN_WASM_BUNDLE}/DomainWasm.cpp" "${POLYGLUE_REPOSITORY_WASM_BUNDLE}/repository_wasm.cpp")
 target_include_directories(accounts-wasm PRIVATE "${POLYGLUE_DOMAIN_CPP_BUNDLE}/include" "${POLYGLUE_REPOSITORY_CPP_BUNDLE}" "${POLYGLUE_DOMAIN_WASM_BUNDLE}/include" "${POLYGLUE_REPOSITORY_WASM_BUNDLE}/include" ../cpp)
 target_link_libraries(accounts-wasm PRIVATE polyglue::wasm)
 target_compile_options(accounts-wasm PRIVATE -Wall -Wextra -Werror)

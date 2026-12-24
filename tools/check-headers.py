@@ -15,7 +15,7 @@ HEADER_SUFFIXES = {".h", ".hpp"}
 # The objc folder of a bundle holds the public Objective-C headers and the private Objective-C++ headers of its sources.
 def compiler_command(header: Path, bundle: Path) -> tuple[str, ...]:
     if header.relative_to(bundle).parts[0] == "objc":
-        return OBJCPP_COMPILER if header.stem.endswith("-private") else OBJC_COMPILER
+        return OBJCPP_COMPILER if header.stem.lower().endswith("private") else OBJC_COMPILER
 
     return C_COMPILER if header.suffix == ".h" else CPP_COMPILER
 

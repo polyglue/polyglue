@@ -39,5 +39,5 @@ __attribute__((objc_subclassing_restricted))
 NS_ASSUME_NONNULL_END
 {% if record.omittable_fields %}
 
-#import "{{ profile.stem(record.type.c_name) }}-options.h"
+#import "{{ profile.stem(record.type.c_name, "-options") }}.h"
 {% endif %}

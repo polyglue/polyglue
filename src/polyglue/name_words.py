@@ -105,6 +105,9 @@ class NameWords:
         if case == "SCREAMING_SNAKE_CASE":
             return "_".join(words).upper()
 
+        if case == "kebab-case":
+            return "-".join(words)
+
         pascal = [NameWords.capitalized(word) for word in words]
 
         if case == "camelCase" and words:

@@ -2,7 +2,7 @@
 {% set name = profile.prefix ~ variant.type.cpp_name %}
 {% set tag = profile.variant_tag(variant.type) %}
 {% set payloads = variant.fields | rejectattr("type.c_name", "eq", "void") | list %}
-#import "records-private.h"
+#import "{{ profile.file('records-private.h') }}"
 #import <polyglue/objc-equality-private.h>
 {% if payloads | selectattr("type.float_width") | list %}
 #include <polyglue/float-word.hpp>

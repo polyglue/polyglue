@@ -124,7 +124,7 @@ const auto take = [](::polyglue::abi::Token operation, {% if operation.result.c_
 
 #include {{ c_header }}
 {% for dependency in dependencies %}
-#include <{{ dependency.header }}.hpp>
+#include <{{ dependency.cpp_header }}.hpp>
 {% endfor %}
 {% for name in includes %}
 #include "{{ name }}.hpp"

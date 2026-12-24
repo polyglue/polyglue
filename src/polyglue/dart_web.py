@@ -58,31 +58,31 @@ class DartWebProfile:
         callback_template = environment.get_template("dart/callback.dart.jinja")
         interface_template = environment.get_template("dart/web/interface.dart.jinja")
         members = plan.enum_member_names
-        files = {"dart/lib/src/web/service_registry.dart": environment.get_template("dart/web/bindings.dart.jinja").render(web=self, plan=plan).encode("utf-8")}
+        files = {f"dart/lib/src/web/{self.profile.file('service_registry')}": environment.get_template("dart/web/bindings.dart.jinja").render(web=self, plan=plan).encode("utf-8")}
 
         for record in plan.records:
             template = variant_template if record.type.variant else record_template
-            add_output_file(files, f"dart/lib/src/web/{record.type.c_name}.dart", template.render(record=record, profile=self.profile, web=self, members=members), self.profile.span)
+            add_output_file(files, f"dart/lib/src/web/{self.profile.file(record.type.c_name)}", template.render(record=record, profile=self.profile, web=self, members=members), self.profile.span)
 
         for alias in plan.aliases:
-            add_output_file(files, f"dart/lib/src/web/{alias.c_name}.dart", alias_template.render(alias=alias, profile=self.profile, web=self), self.profile.span)
+            add_output_file(files, f"dart/lib/src/web/{self.profile.file(alias.c_name)}", alias_template.render(alias=alias, profile=self.profile, web=self), self.profile.span)
 
         for interface in plan.interfaces:
             template = callback_template if interface.callback else interface_template
-            add_output_file(files, f"dart/lib/src/web/{interface.c_name}.dart", template.render(interface=interface, profile=self.profile, web=self, plan=plan), self.profile.span)
+            add_output_file(files, f"dart/lib/src/web/{self.profile.file(interface.c_name)}", template.render(interface=interface, profile=self.profile, web=self, plan=plan), self.profile.span)
 
         return self.profile.type_names.files(files)
 
     # A web record or interface sits next to the other web declarations, while enums and flags are shared with the native package. A call-only interface lives in the library of its topmost call-only ancestor, and a declaration of another module lives in that module's package.
     def source(self, name: str) -> str:
-        package = self.profile.external.get(name)
+        owner = self.profile.external.get(name)
         library = self.profile.adapter_root(self.interfaces[name]).c_name if name in self.interfaces else name
         web = name in self.interfaces or name in self.records
 
-        if package is not None:
-            return f"package:{package}/src/{'web/' if web else ''}{library}.dart"
+        if owner is not None:
+            return f"package:{owner.package}/src/{'web/' if web else ''}{owner.file(library)}"
 
-        return f"{library}.dart" if web else f"../{library}.dart"
+        return self.profile.file(library) if web else f"../{self.profile.file(library)}"
 
     # The bridge a value crosses through: the bridge of the calling module, or for a record or interface of another module the bridge of that module.
     def bridge(self, native_type: NativeType) -> str:

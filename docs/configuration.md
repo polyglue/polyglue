@@ -85,6 +85,11 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | `formatting.indent_style` | `spaces` | `tabs` writes one tab per indentation level. |
 | `formatting.line_endings` | `lf` | `crlf` writes Windows line endings in every generated file. |
 | `formatting.final_newline` | `true` | `false` leaves the last line of every generated file without a line ending. |
+| `formatting.line_length` | No limit | Longest line, from 80 to 320 columns, where a line has a place to break. |
+| `formatting.max_blank_lines` | The template's own blank lines | Most blank lines in a row, from 0 to 2. |
+| `formatting.brace_style` | The template's own style: the next line in C#, the same line elsewhere | `same_line` or `next_line`, on the targets listed in [Formatting](#-formatting). |
+| `formatting.quotes` | The template's own quotes | `single` or `double`, on the targets listed in [Formatting](#-formatting). |
+| `formatting.sort_imports` | `false` | Whether each block of imports is sorted, on the targets listed in [Formatting](#-formatting). |
 | `file_header.generated_warning` | `true` | Starts every generated source with a comment that says PolyGlue generated it. |
 | `file_header.copyright` | None | A copyright line added to the header. It is one line of text. |
 | `file_header.license` | None | A license identifier, written as `SPDX-License-Identifier: <license>`. It is one line of text. |
@@ -92,6 +97,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | `file_header.include_source_path` | `false` | Adds the `sources` patterns of the module to the header. |
 | `naming.acronyms` | See [Naming](#-naming) | Words that stay together in public names, such as `HTTP`. The list replaces the default one. |
 | `naming.<category>` | See [Naming](#-naming) | Case style and affixes of public names in every target. |
+| `naming.files` | See [File Names](#-file-names) | Case style and affixes of the generated files of every target. |
 
 ## ⚙️ Target Settings
 
@@ -106,6 +112,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.cpp.namespace` | The module name, with `.` replaced by `::` | C++ namespace. |
 | `targets.<named>.naming.acronyms` | The module `naming.acronyms`, see [Naming](#-naming) | Acronyms of one target's public names. The list replaces the module's. |
 | `targets.<named>.naming.<category>` | The module `naming`, see [Naming](#-naming) | Case style and affixes of one target's public names. `<named>` is `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `wasm`, `python` or `csharp`. |
+| `targets.<files>.naming.files` | The module `naming.files`, see [File Names](#-file-names) | Case style and affixes of one target's generated files. `<files>` is `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` or `csharp`. |
 | `targets.swift.argument_labels` | None | Swift argument label settings. |
 | `targets.swift.argument_labels.policy` | `parameter_names` | Swift argument labels: `parameter_names` labels every argument with its name, `omit_first` omits the first label and `omit_all` omits every label. `@swift.label` and the labels of `@swift.name` win over the policy. |
 | `targets.objc.module` | The module name in PascalCase | Clang module name for Objective-C and Swift imports. |
@@ -167,6 +174,40 @@ targets:
 
 Indentation is rescaled level by level, so alignment inside a level stays as it is. JSON and YAML files keep their indentation. Without `formatting`, the output is exactly the same as before.
 
+Five more options change the layout of the generated sources:
+
+📄 **YAML · Set Line Length, Blank Lines, Braces, Quotes and Imports**
+
+```yaml
+formatting:
+  line_length: 100
+  max_blank_lines: 1
+targets:
+  cpp:
+    formatting:
+      brace_style: next_line
+  dart:
+    formatting:
+      quotes: double
+      sort_imports: true
+  swift: {}
+```
+
+| Layout | What the option does | Targets |
+| --- | --- | --- |
+| Line length | `line_length` breaks a longer line after a comma, an opening parenthesis or a logical operator | Every target except `flutter` |
+| Blank lines | `max_blank_lines` removes blank lines above this number in a row | Every target |
+| Braces | `brace_style` puts the opening brace of a block, with `else` and `catch`, on the next line or on the same line | `c`, `cpp`, `objc`, `java`, `dart`, `csharp` |
+| Quotes | `quotes` writes text in single or double quotes | `dart`, `flutter`, `wasm`, `javascript`, `typescript`, `python` |
+| Imports | `sort_imports` sorts each block of consecutive imports by path | `swift`, `dart`, `wasm`, `javascript`, `typescript`, `csharp` |
+
+- A target that cannot honor an option fails with `CONFIG_VALUE`, also when the option comes from the module `formatting`. Set such an option under `targets.<target>.formatting` of the targets that honor it.
+- In Swift, Kotlin and JavaScript a line break can end a statement, so they have no `brace_style`. C, C++ and Objective-C have no `sort_imports`, because the order of includes can carry meaning, and the imports of Java, Kotlin and Python are already sorted or absent.
+- Comments, macros and other preprocessor lines never change, and only `quotes` changes how a text literal is written. A line with no place to break, such as a long comment, stays longer than `line_length`.
+- `quotes` leaves a text that contains a quote as it is, so no escape changes. A brace that opens a value or is inside the parentheses of a call stays on its line.
+- The native sources of a bundle follow the options of their target. Support files never change.
+- A custom template that renders an unfinished text or comment fails with `FORMATTING_SOURCE`.
+
 ## 📐 External Formatter
 
 A target can run a formatter you choose, such as clang-format or swift-format, on its generated sources before PolyGlue writes them:
@@ -224,6 +265,42 @@ naming:
 ```
 
 With this, `refreshOAuthToken` becomes `refresh_oauth_token` in Python. Without it, the name becomes `refresh_o_auth_token`. The names of the C layer always use the default list.
+
+## 📄 File Names
+
+`naming.files` changes the names of the generated files, and every include, import and build file follows. It accepts the case styles of [Naming](#-naming) and `kebab-case`, with a prefix and a suffix:
+
+📄 **YAML · Name the Generated Files**
+
+```yaml
+naming:
+  files: snake_case
+targets:
+  cpp:
+    naming:
+      files: {case: PascalCase, suffix: Api}
+  kotlin: {}
+```
+
+With this, the module `shop` with the interface `OrderDetail` writes `ShopApi.hpp` and `shop/OrderDetailApi.hpp` in C++, `shop.h` and `shop/order_detail.h` in C and `order_detail.kt` in Kotlin. Without `naming.files`, each target keeps the names of its language, such as `shop/order-detail.hpp`, `OrderDetail.kt` and `shop_order_detail.dart`.
+
+| Language | Follows the setting | Keeps its name |
+| --- | --- | --- |
+| C | Every C header and the folder of the declaration headers | |
+| C++ | Every `.hpp` header and the `.cpp` source of the static operations | |
+| Swift | The module source and the file that creates the implementations | `Package.swift`, the module map and the C header it names |
+| Objective-C | Every header and source, with the umbrella header | `module.modulemap` |
+| Kotlin | Every Kotlin source | |
+| Dart | Every library below `lib/src` | The package entry, which has the name of the package |
+| JavaScript and TypeScript | The JavaScript module and its declarations. The npm packages use the `wasm` setting | `package.json` |
+| C# | Every C# source | |
+| Java and Python | Nothing of its own | Every Java source and Python module |
+
+- Java requires a public type in a file with its name, and Python imports a module by the name of its file, so `targets.java.naming.files` and `targets.python.naming.files` fail with `CONFIG_VALUE`.
+- Every bundle carries the same C headers, so only `naming.files` and `targets.c.naming.files` name them, and the change reaches every target at once. The native sources of a bundle, such as `shop_kotlin.cpp`, follow the setting of their target, and those of Java and Python follow `naming.files`.
+- Files that build tools read by name, such as `polyglue-integration.cmake` and `polyglue-manifest.json`, never change.
+- Two declarations that get one file name fail with `NATIVE_NAME`, also when the names differ only by case.
+- After a change of the setting, files with the old names stay as retired files. Pass `--cleanup-retired` to delete them. A name that only changes its case replaces the old file.
 
 ## 📥 Several Modules
 

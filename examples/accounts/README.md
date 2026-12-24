@@ -7,6 +7,8 @@ A fake sign-in and a user repository written in C++, called from every language 
 
 The C++ implementation is in [cpp](cpp). `MemoryUserRepository` keeps users in memory by id, and `FixtureAuth` signs in one fictional account, `ana` with the password `correct-horse`, and refuses every other pair with `LoginError.InvalidCredentials`. No server, database or authentication framework takes part, and no code writes a password anywhere.
 
+The two module YAML files also set `naming.files`, so every language compiles and runs with [file names](../../docs/configuration.md#-file-names) other than the default ones: PascalCase in the domain and snake_case in the repository. Their `formatting` settings change the line length, the blank lines, the braces, the quotes and the order of the imports in each language that honors them, so the same checks prove that a changed [layout](../../docs/configuration.md#-formatting) still compiles.
+
 ## Run the C++ Check
 
 From the repository root, with CMake and a C++20 compiler:

@@ -9,7 +9,7 @@
 {% set part = extends and profile.adapter_root(interface).c_name != interface.c_name %}
 {% set inherits_foreign = profile.inherits_foreign(interface) %}
 {% if part %}
-part of '{{ profile.adapter_root(interface).c_name }}_adapter.dart';
+part of '{{ profile.file(profile.adapter_root(interface).c_name ~ "_adapter") }}';
 {% else %}
 {% for name in imports.sdk() %}
 import 'dart:{{ name }}';
@@ -22,7 +22,7 @@ import '{{ profile.source(name) }}';
 import '{{ uri }}';
 {% endfor %}
 {% if not call_only %}
-import '{{ interface.c_name }}.dart';
+import '{{ profile.file(interface.c_name) }}';
 {% elif extends %}
 import '{{ profile.adapter_sources([base])[0] }}';
 {% elif base %}
@@ -37,14 +37,14 @@ import '{{ source }}';
 {% endfor %}
 {% if not call_only %}
 {% for derived in profile.bound(interface) if derived.c_name not in referenced | map(attribute="c_name") | list %}
-import '{{ derived.c_name }}.dart';
+import '{{ profile.file(derived.c_name) }}';
 {% endfor %}
 {% for source in profile.adapter_sources(profile.adopted(interface)) if source not in profile.reference_sources(referenced, imports) %}
 import '{{ source }}';
 {% endfor %}
 {% endif %}
 {% if imports.declares("polyglueModuleBridge") %}
-import 'service_registry.dart';
+import '{{ profile.file("service_registry") }}';
 {% endif %}
 {% for name in imports.support() %}
 import 'package:polyglue_support/{{ name }}.dart';
@@ -56,7 +56,7 @@ import 'package:polyglue_support/{{ name }}.dart' as {{ prefix }};
 {% if loop.first %}
 
 {% endif %}
-part '{{ member.c_name }}_adapter.dart';
+part '{{ profile.file(member.c_name ~ "_adapter") }}';
 {% endfor %}
 {% endif %}
 {{ code }}

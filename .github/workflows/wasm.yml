@@ -269,7 +269,7 @@ jobs:
           done
           emcmake cmake -S examples/accounts/wasm -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_WASM_BUNDLE="$work/domain" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_WASM_BUNDLE="$work/repository" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          node examples/accounts/wasm/accounts-check.mjs "$work/repository/repository.mjs" "$work/domain/domain.mjs" "$work/native/samples_native.wasm" | grep -F "JavaScript accounts passed"
+          node examples/accounts/wasm/accounts-check.mjs "$work/repository/repository.mjs" "$work/domain/Domain.mjs" "$work/native/samples_native.wasm" | grep -F "JavaScript accounts passed"
           cp examples/accounts/wasm/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
       - name: Language selection

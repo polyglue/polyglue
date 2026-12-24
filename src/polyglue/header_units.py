@@ -1,6 +1,8 @@
 import re
+from collections.abc import Mapping
 from dataclasses import replace
 
+from polyglue.file_naming import FileNaming
 from polyglue.header_unit import HeaderUnit
 from polyglue.native_interface import NativeInterface
 from polyglue.native_plan import NativePlan
@@ -15,9 +17,11 @@ CONSTANTS = "the constants"
 
 # Splits the C or C++ API of a module into one header per declaration. Declarations that need each other's complete definition share the header of one of them, and the others forward to it.
 class HeaderUnits:
-    def __init__(self, plan: NativePlan, span: SourceSpan) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, files: Mapping[str, FileNaming]) -> None:
         self.plan = plan
         self.span = span
+        # The file naming of each extension the target writes. The C headers are the same in every bundle of an app, and only the C++ target names its own headers.
+        self.files = files
         self.types = self.declared_types()
         self.order = {name: index for index, name in enumerate(self.types)}
         self.representations = {item.external: item.c_name for types in self.types.values() for item in types if item.external in plan.cpp_adapters}
@@ -70,7 +74,7 @@ class HeaderUnits:
         links.update(self.representations[external] for external, mapping in self.plan.cpp_adapters.items() if external in self.representations and headers & set(mapping.adapter.references))
         return tuple(sorted((links & self.types.keys()) - {name}, key=self.order.__getitem__))
 
-    # A header is named after its declaration without the C prefix of the module. A name given with @c.name may lack the prefix, so two headers that would share a file fail.
+    # A header is named after its declaration without the C prefix of the module. A name given with @c.name may lack the prefix and a configured case can join two names, so two headers that would share a file fail, also where the file system ignores case.
     def file_names(self) -> dict[str, str]:
         names: dict[str, str] = {}
         taken: dict[str, str] = {}
@@ -78,13 +82,20 @@ class HeaderUnits:
         for declared in self.types:
             name = "constants" if declared == CONSTANTS else re.sub(r"_+", "-", declared.removeprefix(f"{self.plan.prefix}_")).strip("-").lower()
 
-            if name in taken:
-                raise SemanticError("NATIVE_NAME", f"{taken[name]} and {declared} give the same header {name}.h. Rename one declaration or set @c.name", self.span)
+            for extension in self.files:
+                file = self.file(name, extension)
+                owner = taken.setdefault(file.casefold(), declared)
 
-            taken[name] = declared
+                if owner != declared:
+                    raise SemanticError("NATIVE_NAME", f"{owner} and {declared} give the same header {file}. Rename one declaration or set @c.name", self.span)
+
             names[declared] = name
 
         return names
+
+    # The file that holds the header with the given built-in name in C or C++.
+    def file(self, name: str, extension: str) -> str:
+        return f"{self.files[extension].stem(name)}.{extension}"
 
     # The groups of declarations that need each other, each after every group it needs.
     def groups(self) -> tuple[tuple[str, ...], ...]:
@@ -166,7 +177,7 @@ class HeaderUnits:
 
     # The modules whose types, bases or generic records a part names.
     def modules(self, part: NativePlan) -> frozenset[tuple[str, ...]]:
-        types = HeaderUnits(part, self.span).types.values()
+        types = HeaderUnits(part, self.span, self.files).types.values()
         named = {item.identity[:-1] for group in types for item in group}
         named.update(tuple(ancestor.identity.split("."))[:-1] for interface in part.interfaces for ancestor in interface.ancestors)
         return frozenset(named | {record.type.generic_module for record in part.records})

@@ -134,7 +134,7 @@ class JavaProfile(KotlinProfile):
         members = plan.enum_member_names
         weak_targets = plan.weak_targets
         composites = self.merge(plan, self.imports)
-        files = {f"{module_file_stem(plan.module)}-java.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=composites, profile=self).encode("utf-8")}
+        files = {f"{plan.files.stem(f'{module_file_stem(plan.module)}-java')}.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=composites, profile=self).encode("utf-8")}
 
         for definition in plan.enums:
             template = environment.get_template("java/flags.java.jinja" if definition.flags else "java/enum.java.jinja")

@@ -34,6 +34,11 @@ def test_words_split_at_case_changes_digit_runs_and_acronym_boundaries(name, wor
     assert NAME_WORDS.split(name) == words
 
 
+@pytest.mark.parametrize("name", ["shop_order_line", "ShopOrderLine", "shop-order-line"])
+def test_file_names_resolve_to_kebab_case(name):
+    assert NAME_WORDS.resolve(name, "kebab-case") == "shop-order-line"
+
+
 def test_one_letter_words_and_digits_resolve_to_a_stable_name():
     assert NAME_WORDS.resolve("aA", "PascalCase") == "Aa"
     assert NAME_WORDS.resolve("Aa", "PascalCase") == "Aa"

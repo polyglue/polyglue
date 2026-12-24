@@ -3,7 +3,7 @@
 // ignore_for_file: deprecated_member_use_from_same_package
 
 {% endif %}{% if profile.call_only(interface) %}
-export '{{ profile.adapter_root(interface).c_name }}_adapter.dart' show {{ interface.cpp_name }};
+export '{{ profile.file(profile.adapter_root(interface).c_name ~ "_adapter") }}' show {{ interface.cpp_name }};
 {% else %}
 {% if profile.uses_binary(profile.operation_types(interface)) %}
 import 'dart:typed_data';
@@ -26,7 +26,7 @@ import '{{ source }}';
 import '{{ profile.source(ancestor.c_name) }}';
 {% endfor %}
 {% if interface.statics or interface.c_name in plan.weak_targets %}
-import '{{ interface.c_name }}_adapter.dart';
+import '{{ profile.file(interface.c_name ~ "_adapter") }}';
 {% endif %}
 {% if inherits_foreign %}
 import 'package:polyglue_support/polyglue_binding.dart';

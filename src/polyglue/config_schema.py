@@ -4,12 +4,14 @@ from polyglue.compiler_limits import DEFAULT_LIMITS, LIMIT_KEYS
 from polyglue.config_document import ConfigValue
 from polyglue.config_setting import ConfigSetting
 from polyglue.name_words import DEFAULT_ACRONYMS
-from polyglue.naming_policy import CASES, CATEGORIES, LABEL_POLICIES
+from polyglue.naming_policy import CASES, CATEGORIES, FILE_CASES, LABEL_POLICIES
 
 SCHEMA_FORMAT = 1
 TARGETS = ("c", "cpp", "swift", "objc", "java", "kotlin", "dart", "flutter", "wasm", "javascript", "typescript", "python", "csharp")
 NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
-PLACEHOLDERS = {"<target>": "|".join(TARGETS), "<named>": "|".join(NAMED_TARGETS), "<alias>": "[^.]+", "<category>": "|".join(CATEGORIES), "<template>": ".+", "<header>": "generated_warning|copyright|license|include_generator_version|include_source_path"}
+# The targets that name their own files. Java and Python take a name from the file, and the packages of Flutter, JavaScript and TypeScript use the files of another target.
+FILE_TARGETS = ("c", "cpp", "swift", "objc", "kotlin", "dart", "wasm", "csharp")
+PLACEHOLDERS = {"<target>": "|".join(TARGETS), "<files>": "|".join(FILE_TARGETS), "<named>": "|".join(NAMED_TARGETS), "<alias>": "[^.]+", "<category>": "|".join(CATEGORIES), "<template>": ".+", "<header>": "generated_warning|copyright|license|include_generator_version|include_source_path"}
 
 # The schema is the single list of accepted keys. Validation, the documentation check and the effective settings report all read it.
 SETTINGS = (
@@ -44,10 +46,17 @@ SETTINGS = (
     ConfigSetting("targets.<named>.naming.acronyms", "target", "list<string>", "words of 2 to 32 ASCII letters and digits", None, "The module `naming.acronyms`, see [Naming](#-naming)", "replace"),
     ConfigSetting("naming.<category>", "module", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "See [Naming](#-naming)", "inherit"),
     ConfigSetting("targets.<named>.naming.<category>", "target", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "The module `naming`, see [Naming](#-naming)", "inherit"),
+    ConfigSetting("naming.files", "module", "string or mapping", f"a case ({', '.join(FILE_CASES)}) or a mapping of case, prefix and suffix", None, "See [File Names](#-file-names)", "inherit"),
+    ConfigSetting("targets.<files>.naming.files", "target", "string or mapping", f"a case ({', '.join(FILE_CASES)}) or a mapping of case, prefix and suffix", None, "The module `naming.files`, see [File Names](#-file-names)", "inherit"),
     ConfigSetting("formatting.indent", "module", "integer", "1 to 8", None, "The template's own step: four spaces, two for Dart", "replace"),
     ConfigSetting("formatting.indent_style", "module", "string", "`spaces` or `tabs`", "spaces", "`spaces`", "replace"),
     ConfigSetting("formatting.line_endings", "module", "string", "`lf` or `crlf`", "lf", "`lf`", "replace"),
     ConfigSetting("formatting.final_newline", "module", "boolean", "true or false", True, "`true`", "replace"),
+    ConfigSetting("formatting.line_length", "module", "integer", "80 to 320", None, "No limit", "replace"),
+    ConfigSetting("formatting.max_blank_lines", "module", "integer", "0 to 2", None, "The template's own blank lines", "replace"),
+    ConfigSetting("formatting.brace_style", "module", "string", "`same_line` or `next_line`", None, "The template's own style: the next line in C#, the same line elsewhere", "replace"),
+    ConfigSetting("formatting.quotes", "module", "string", "`single` or `double`", None, "The template's own quotes", "replace"),
+    ConfigSetting("formatting.sort_imports", "module", "boolean", "true or false", False, "`false`", "replace"),
     ConfigSetting("targets.<target>.formatter", "target", "mapping", "command and timeout", None, "No formatter", "replace"),
     ConfigSetting("targets.<target>.formatter.command", "target", "list of strings", "the executable, then its arguments", None, "None", "replace"),
     ConfigSetting("targets.<target>.formatter.timeout", "target", "integer", "1 to 600 seconds", 60, "`60`", "replace"),

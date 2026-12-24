@@ -69,7 +69,7 @@ def publish(root: Path, backup: Path, identity: dict, manifest: dict, files: dic
     preserved: dict[str, bytes] = {}
 
     if has_current:
-        current, raw, intact = existing(root, identity, overwrite_owned, replaced=set(files))
+        current, raw, intact = existing(root, identity, overwrite_owned, replaced={name.casefold() for name in files})
         retired, preserved = retire(root, current, files, cleanup_retired)
         check_retired(root, identity["target"], retired, cleanup_retired)
         expected = serialize(dict(manifest, retired=retired))
@@ -102,13 +102,14 @@ def publish(root: Path, backup: Path, identity: dict, manifest: dict, files: dic
             discard(backup)
 
 
-# A file the previous bundle owned and the new plan no longer emits stays owned as retired. Cleanup deletes it only when its content still matches the recorded hash, so an edited retired file is always preserved.
+# A file the previous bundle owned and the new plan no longer emits stays owned as retired. Cleanup deletes it only when its content still matches the recorded hash, so an edited retired file is always preserved. A name that changes only its case is one file on macOS and Windows, so the new file replaces the old one everywhere.
 def retire(root: Path, current: dict, files: dict[str, bytes], cleanup: bool) -> tuple[dict[str, str], dict[str, bytes]]:
     owned = current["retired"] | current["files"]
+    emitted = {name.casefold() for name in files}
     retired = {}
     preserved = {}
 
-    for name in sorted(set(owned) - set(files)):
+    for name in sorted(name for name in owned if name.casefold() not in emitted):
         path = root / name
 
         if path.is_symlink() or not path.is_file():
@@ -188,6 +189,7 @@ def read_manifest(manifest: Path) -> dict | None:
     return data
 
 
+# The replaced names are the files the new plan emits, without their case.
 def existing(root: Path, identity: dict, overwrite_owned: bool, *, replaced: set[str] | None = None) -> tuple[dict, bytes, bool]:
     manifest = root / MANIFEST
 
@@ -216,7 +218,7 @@ def existing(root: Path, identity: dict, overwrite_owned: bool, *, replaced: set
         if path.is_symlink() or (path.exists() and not path.is_dir()):
             raise output_error("OUTPUT_PATH", path, "Output directories must be real directories")
 
-        if path.exists() and any(entry.relative_to(root).as_posix() not in allowed for entry in path.iterdir()):
+        if path.exists() and any(not owned_entry(root, entry, allowed) for entry in path.iterdir()):
             raise output_error("OUTPUT_UNOWNED", root, "The output bundle contains unowned entries")
 
     intact = True
@@ -241,19 +243,25 @@ def existing(root: Path, identity: dict, overwrite_owned: bool, *, replaced: set
             continue
 
         # An edited file that the new plan no longer emits becomes retired and is preserved, so only a file the plan replaces needs authorization.
-        if (replaced is None or name in replaced) and not overwrite_owned:
+        if (replaced is None or name.casefold() in replaced) and not overwrite_owned:
             raise output_error("OUTPUT_MODIFIED", path, "Owned file was edited. Use --overwrite-owned to replace it")
 
         intact = False
 
     # A retired file that the new plan emits again is replaced like any other, so an edit needs the same authorization.
-    for name in sorted(data["retired"].keys() & (replaced or set())):
+    for name in sorted(name for name in data["retired"] if name.casefold() in (replaced or set())):
         path = root / name
 
         if path.exists() and sha256(path.read_bytes()).hexdigest() != data["retired"][name] and not overwrite_owned:
             raise output_error("OUTPUT_MODIFIED", path, "Retired file was edited. Use --overwrite-owned to replace it")
 
     return data, manifest.read_bytes(), intact
+
+
+# A file system that ignores case can report an owned entry with the case of an older name, so such an entry is owned only when both names reach the same file.
+def owned_entry(root: Path, entry: Path, allowed: set[str]) -> bool:
+    name = entry.relative_to(root).as_posix()
+    return name in allowed or any(owned.casefold() == name.casefold() and (root / owned).exists() and entry.samefile(root / owned) for owned in allowed)
 
 
 def discard(root: Path) -> None:

@@ -15,6 +15,7 @@ from polyglue.native_names import module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
+from polyglue.output_files import add_output_file
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
@@ -52,6 +53,7 @@ class KotlinProfile:
         self.module = plan.module
         self.imports = dict(imports or {})
         self.header = header or module_file_stem(plan.module)
+        self.span = span
         self.constants = "".join(plan.words.resolve(part, "PascalCase") for part in plan.module) + "Constants"
         self.merged = self.merge(plan, self.imports)
         # The external types whose mapping names a host type and adapter, which the public API uses in place of the representation, with those that the records of other modules hold.
@@ -129,67 +131,70 @@ class KotlinProfile:
         registry_template = environment.get_template("kotlin/registry.kt.jinja")
         jni_template = environment.get_template("kotlin/bindings.cpp.jinja")
         composites = self.merge(plan, self.imports)
-        files = {f"{module_file_stem(plan.module)}-kotlin.cpp": jni_template.render(plan=composites, profile=self).encode("utf-8")}
+        files = {f"{plan.files.stem(f'{module_file_stem(plan.module)}-kotlin')}.cpp": jni_template.render(plan=composites, profile=self).encode("utf-8")}
         members = plan.enum_member_names
         weak_targets = plan.weak_targets
+
+        def add(name: str, contents: str) -> None:
+            add_output_file(files, f"{directory}/{plan.files.stem(name)}.kt", contents, self.span)
 
         # When Java owns the models, Kotlin declares none of them, nor the constants built from them, and uses the Java classes.
         owned = self.models is None
 
         for definition in plan.enums if owned else ():
             template = environment.get_template("kotlin/flags.kt.jinja" if definition.flags else "kotlin/enum.kt.jinja")
-            files[f"{directory}/{definition.type.cpp_name}.kt"] = template.render(definition=definition, profile=self).encode("utf-8")
+            add(definition.type.cpp_name, template.render(definition=definition, profile=self))
 
         if plan.served_streams:
-            files[f"{directory}/polyglue-streams.kt"] = environment.get_template("kotlin/streams.kt.jinja").render(plan=plan, profile=self).encode("utf-8")
+            add("polyglue-streams", environment.get_template("kotlin/streams.kt.jinja").render(plan=plan, profile=self))
 
         for alias in plan.aliases if owned else ():
-            files[f"{directory}/{alias.cpp_name}.kt"] = environment.get_template("kotlin/alias.kt.jinja").render(alias=alias, profile=self).encode("utf-8")
+            add(alias.cpp_name, environment.get_template("kotlin/alias.kt.jinja").render(alias=alias, profile=self))
 
         for record in plan.records if owned else ():
             template = environment.get_template("kotlin/variant.kt.jinja") if record.type.variant else record_template
-            files[f"{directory}/{record.type.cpp_name}.kt"] = template.render(record=record, profile=self, nested=self.nested(), members=members).encode("utf-8")
+            add(record.type.cpp_name, template.render(record=record, profile=self, nested=self.nested(), members=members))
 
         if composites.optionals:
             template = environment.get_template("kotlin/optionals.kt.jinja")
-            files[f"{directory}/polyglue-optionals.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            add("polyglue-optionals", template.render(plan=composites, profile=self))
 
         if composites.arrays:
             template = environment.get_template("kotlin/arrays.kt.jinja")
-            files[f"{directory}/polyglue-arrays.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            add("polyglue-arrays", template.render(plan=composites, profile=self))
 
         if self.record_lists(composites):
             template = environment.get_template("kotlin/record-lists.kt.jinja")
-            files[f"{directory}/polyglue-record-lists.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            add("polyglue-record-lists", template.render(plan=composites, profile=self))
 
         if composites.keyed:
             template = environment.get_template("kotlin/keyed.kt.jinja")
-            files[f"{directory}/polyglue-keyed.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            add("polyglue-keyed", template.render(plan=composites, profile=self))
 
         if plan.constants and owned:
             template = environment.get_template("kotlin/constants.kt.jinja")
-            files[f"{directory}/{module_file_stem(plan.module)}-constants.kt"] = template.render(plan=plan, profile=self, members=members).encode("utf-8")
+            add(f"{module_file_stem(plan.module)}-constants", template.render(plan=plan, profile=self, members=members))
 
         if composites.results:
             template = environment.get_template("kotlin/results.kt.jinja")
-            files[f"{directory}/polyglue-results.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            add("polyglue-results", template.render(plan=composites, profile=self))
 
         for interface in plan.interfaces:
             if interface.callback:
-                files[f"{directory}/{interface.cpp_name}.kt"] = environment.get_template("kotlin/callback.kt.jinja").render(interface=interface, profile=self).encode("utf-8")
-                files[f"{directory}/{self.binding(interface)}.kt"] = environment.get_template("kotlin/callback-binding.kt.jinja").render(interface=self.shielded(interface), profile=self).encode("utf-8")
+                add(interface.cpp_name, environment.get_template("kotlin/callback.kt.jinja").render(interface=interface, profile=self))
+                add(self.binding(interface), environment.get_template("kotlin/callback-binding.kt.jinja").render(interface=self.shielded(interface), profile=self))
                 continue
 
-            files[f"{directory}/{interface.cpp_name}.kt"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
-            files[f"{directory}/{self.binding(interface)}.kt"] = binding_template.render(interface=self.shielded(interface), profile=self).encode("utf-8")
+            add(interface.cpp_name, interface_template.render(interface=interface, profile=self))
+            add(self.binding(interface), binding_template.render(interface=self.shielded(interface), profile=self))
 
             # A pure static interface has no service slot, so it gets no registry functions.
             if not interface.pure_static:
-                files[f"{directory}/{interface.cpp_name}Registry.kt"] = registry_template.render(interface=interface, profile=self).encode("utf-8")
+                add(f"{interface.cpp_name}Registry", registry_template.render(interface=interface, profile=self))
 
             # Every interface with instances gets the extension that weakens it.
             if interface.c_name in weak_targets:
-                files[f"{directory}/{interface.cpp_name}WeakRef.kt"] = environment.get_template("kotlin/weak.kt.jinja").render(interface=interface, profile=self).encode("utf-8")
+                add(f"{interface.cpp_name}WeakRef", environment.get_template("kotlin/weak.kt.jinja").render(interface=interface, profile=self))
 
         return files
 

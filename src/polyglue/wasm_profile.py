@@ -285,13 +285,14 @@ class WasmProfile:
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         scripts = self.render_scripts(environment, plan, declarations=True) if self.owns_scripts else {}
         adapter = environment.get_template("wasm/bindings.cpp.jinja").render(plan=plan, profile=self)
-        return {f"{module_file_stem(plan.module)}-wasm.cpp": adapter.encode("utf-8")} | scripts
+        return {f"{plan.files.stem(f'{module_file_stem(plan.module)}-wasm')}.cpp": adapter.encode("utf-8")} | scripts
 
     def render_scripts(self, environment: Environment, plan: NativePlan, *, declarations: bool) -> dict[str, bytes]:
         environment.filters["wasm_default"] = wasm_default
         script = WasmProfile.script_plan(plan)
+        stem = plan.files.stem(module_file_stem(plan.module))
         extensions = ("mjs", "d.mts") if declarations else ("mjs",)
-        return {f"{module_file_stem(plan.module)}.{extension}": environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=script, profile=self).encode("utf-8") for extension in extensions}
+        return {f"{stem}.{extension}": environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=script, profile=self).encode("utf-8") for extension in extensions}
 
     # JavaScript has no generic records, so the script side names each concrete instance after its C name, and the C++ glue keeps the C++ names.
     @staticmethod

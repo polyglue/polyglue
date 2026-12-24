@@ -15,10 +15,10 @@ add_subdirectory("${POLYGLUE_DOMAIN_DART_BUNDLE}/support" support)
 include("${POLYGLUE_DOMAIN_DART_BUNDLE}/support/dart/dart-target.cmake")
 
 # The app binary the generated Dart opens: the C++ implementation and the Dart glue of both modules.
-add_library(accounts-dart SHARED ../cpp/accounts.cpp "${POLYGLUE_REPOSITORY_CPP_BUNDLE}/repository.cpp" "${POLYGLUE_DOMAIN_DART_BUNDLE}/domain-dart.cpp" "${POLYGLUE_REPOSITORY_DART_BUNDLE}/repository-dart.cpp")
+add_library(accounts-dart SHARED ../cpp/accounts.cpp "${POLYGLUE_REPOSITORY_CPP_BUNDLE}/repository.cpp" "${POLYGLUE_DOMAIN_DART_BUNDLE}/DomainDart.cpp" "${POLYGLUE_REPOSITORY_DART_BUNDLE}/repository_dart.cpp")
 set_source_files_properties(../cpp/accounts.cpp "${POLYGLUE_REPOSITORY_CPP_BUNDLE}/repository.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_REPOSITORY_CPP_BUNDLE};${POLYGLUE_DOMAIN_CPP_BUNDLE}/include;${CMAKE_CURRENT_SOURCE_DIR}/../cpp")
-set_source_files_properties("${POLYGLUE_DOMAIN_DART_BUNDLE}/domain-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_DOMAIN_DART_BUNDLE}/include")
-set_source_files_properties("${POLYGLUE_REPOSITORY_DART_BUNDLE}/repository-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_REPOSITORY_DART_BUNDLE};${POLYGLUE_DOMAIN_DART_BUNDLE}/include")
+set_source_files_properties("${POLYGLUE_DOMAIN_DART_BUNDLE}/DomainDart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_DOMAIN_DART_BUNDLE}/include")
+set_source_files_properties("${POLYGLUE_REPOSITORY_DART_BUNDLE}/repository_dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_REPOSITORY_DART_BUNDLE};${POLYGLUE_DOMAIN_DART_BUNDLE}/include")
 target_link_libraries(accounts-dart PRIVATE polyglue::cpp polyglue::dart)
 set_target_properties(accounts-dart PROPERTIES OUTPUT_NAME samples_native CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 if(APPLE)

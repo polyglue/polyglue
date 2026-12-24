@@ -20,6 +20,7 @@ from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
+from polyglue.output_files import add_output_file
 from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
@@ -281,35 +282,38 @@ class CsharpProfile:
     def render(self, environment: Environment, glue: NativePlan) -> dict[str, bytes]:
         plan = InstanceNaming.plan(glue, self.aliases)
 
-        def render(template: str, **context: object) -> bytes:
-            return environment.get_template(f"csharp/{template}").render(profile=self, plan=plan, **context).encode("utf-8")
+        def render(template: str, **context: object) -> str:
+            return environment.get_template(f"csharp/{template}").render(profile=self, plan=plan, **context)
 
         native = ImportedLayouts.merge(glue, self.imported_glue)
-        files = {f"{module_file_stem(plan.module)}-csharp.cpp": environment.get_template("csharp/bindings.cpp.jinja").render(profile=self, plan=native).encode("utf-8")}
+        files = {f"{plan.files.stem(f'{module_file_stem(plan.module)}-csharp')}.cpp": environment.get_template("csharp/bindings.cpp.jinja").render(profile=self, plan=native).encode("utf-8")}
+
+        def add(name: str, contents: str) -> None:
+            add_output_file(files, f"csharp/{plan.files.stem(name)}.cs", contents, self.span)
 
         for record in plan.records:
-            files[f"csharp/{record.type.cpp_name}.cs"] = render("record.cs.jinja", record=record)
+            add(record.type.cpp_name, render("record.cs.jinja", record=record))
 
         for definition in plan.enums:
-            files[f"csharp/{definition.type.cpp_name}.cs"] = render("enum.cs.jinja", definition=definition)
+            add(definition.type.cpp_name, render("enum.cs.jinja", definition=definition))
 
         for interface in plan.interfaces:
-            files[f"csharp/{interface.cpp_name}.cs"] = render("interface.cs.jinja", interface=interface)
-            files[f"csharp/{interface.cpp_name}Binding.cs"] = render("binding.cs.jinja", interface=interface)
+            add(interface.cpp_name, render("interface.cs.jinja", interface=interface))
+            add(f"{interface.cpp_name}Binding", render("binding.cs.jinja", interface=interface))
 
             if interface.implementable_in("csharp"):
-                files[f"csharp/{interface.cpp_name}Proxy.cs"] = render("proxy.cs.jinja", interface=interface)
-                files[f"csharp/{interface.cpp_name}Dispatcher.cs"] = render("dispatcher.cs.jinja", interface=interface)
+                add(f"{interface.cpp_name}Proxy", render("proxy.cs.jinja", interface=interface))
+                add(f"{interface.cpp_name}Dispatcher", render("dispatcher.cs.jinja", interface=interface))
 
             if not interface.pure_static and not interface.callback:
-                files[f"csharp/{interface.cpp_name}Service.cs"] = render("service.cs.jinja", interface=interface)
+                add(f"{interface.cpp_name}Service", render("service.cs.jinja", interface=interface))
 
         if plan.constants:
-            files[f"csharp/{self.constants}.cs"] = render("constants.cs.jinja")
+            add(self.constants, render("constants.cs.jinja"))
 
-        files["csharp/PolyGlueCodecs.cs"] = render("codecs.cs.jinja")
-        files["csharp/PolyGlueNative.cs"] = render("native.cs.jinja")
-        files["csharp/PolyGlueServices.cs"] = render("services.cs.jinja")
+        add("PolyGlueCodecs", render("codecs.cs.jinja"))
+        add("PolyGlueNative", render("native.cs.jinja"))
+        add("PolyGlueServices", render("services.cs.jinja"))
         return files
 
     # The erased form drops the nullable annotation of a reference type, as the CLR signature of a method does.

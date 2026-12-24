@@ -11,10 +11,10 @@ import '{{ profile.implementations.library }}' as polyglue_implementations;
 
 {% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
 {% if not profile.call_only(interface) %}
-import '{{ interface.c_name }}.dart';
+import '{{ profile.file(interface.c_name) }}';
 {% endif %}
 {% if profile.adapter_root(interface).c_name == interface.c_name %}
-import '{{ interface.c_name }}_adapter.dart';
+import '{{ profile.file(interface.c_name ~ "_adapter") }}';
 {% endif %}
 {% endfor %}
 

@@ -13,6 +13,8 @@ class NativeDependency:
     inventory: AbiInventory
     checked_types: frozenset[str]
     dependencies: "tuple[NativeDependency, ...]" = ()
+    # The C++ umbrella header of the module, which only the C++ target writes.
+    cpp_header: str = ""
 
     # The modules reached through the dependencies, each once.
     @staticmethod

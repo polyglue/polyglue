@@ -4,25 +4,37 @@ sources: [user-repository.idl]
 dependencies:
   domain:
     path: ../domain/module.yaml
+naming:
+  files: snake_case
+formatting: {line_length: 80, max_blank_lines: 1, indent: 2}
 targets:
-  c: {}
+  c:
+    formatting: {brace_style: next_line}
   cpp:
+    formatting: {brace_style: next_line}
     namespace: accounts::repository
   python:
+    formatting: {quotes: single}
     package: accounts_repository
   csharp:
+    formatting: {brace_style: same_line, sort_imports: true}
     namespace: Accounts.Repository
   wasm:
+    formatting: {quotes: single, sort_imports: true}
     include_prefix: accounts/repository
   java:
+    formatting: {brace_style: next_line, indent_style: tabs}
     include_prefix: accounts/repository
     package: accounts.repository
   kotlin:
     include_prefix: accounts/repository
   swift:
+    formatting: {sort_imports: true}
     module: AccountsRepository
   objc:
+    formatting: {brace_style: next_line}
     module: AccountsRepositoryObjc
     prefix: ACR
   dart:
+    formatting: {brace_style: next_line, quotes: double, sort_imports: true}
     package: accounts_repository

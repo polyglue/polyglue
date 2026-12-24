@@ -2,19 +2,21 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (6 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (248 tasks, 30 days) |
+| TODO (4 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (250 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
-| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
-| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
-| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
-| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
+| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 |
 | — | — | — | — | — | **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 |
 | — | — | — | — | — | **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-571 · Accept the assembly name of the C# target](#kb-571)**<br>🟢 low · `feature` · 2/10 |
 | — | — | — | — | — | **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-569 · Generate defaults for dates, timestamps and durations](#kb-569)**<br>🟡 medium · `feature` · 5/10 |
@@ -6860,11 +6862,13 @@ Section 6.4 calls `targets.csharp.assembly` planned.
 ### KB-572
 
 - **Title:** Accept the remaining formatting overrides
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 8
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** The layout pass reads literals, comments and directives as whole tokens, so it only moves whitespace, import lines and the quotes of simple text. The accounts example sets every option and runs in ten languages.
 
 #### Description
 
@@ -6872,9 +6876,9 @@ Section 7.6 calls line length, brace style, blank-line, quote and import-order o
 
 #### Acceptance criteria
 
-- [ ] Each accepted option changes every source of a target that advertises it, and the result compiles.
-- [ ] An option a target does not honor fails with a diagnostic.
-- [ ] Unset options leave the output byte-identical.
+- [x] Each accepted option changes every source of a target that advertises it, and the result compiles.
+- [x] An option a target does not honor fails with a diagnostic.
+- [x] Unset options leave the output byte-identical.
 
 #### Attachments
 
@@ -6883,11 +6887,13 @@ Section 7.6 calls line length, brace style, blank-line, quote and import-order o
 ### KB-573
 
 - **Title:** Accept configurable file naming
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 6
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** The accounts example names its files in PascalCase in one module and snake_case in the other, and builds and runs in ten languages. Java and Python reject their own setting, because their tools read the file name.
 
 #### Description
 
@@ -6895,8 +6901,8 @@ Section 7.2 calls configurable file naming planned.
 
 #### Acceptance criteria
 
-- [ ] File names, includes and imports follow the setting on every target that honors it, and the result compiles.
-- [ ] Two declarations that get one file name fail with a diagnostic.
+- [x] File names, includes and imports follow the setting on every target that honors it, and the result compiles.
+- [x] Two declarations that get one file name fail with a diagnostic.
 
 #### Attachments
 

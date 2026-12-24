@@ -14,7 +14,7 @@ add_subdirectory("${POLYGLUE_REPOSITORY_CPP_BUNDLE}/support" support)
 include("${POLYGLUE_REPOSITORY_CSHARP_BUNDLE}/support/csharp/csharp-target.cmake")
 
 # The app binary the generated C# loads with P/Invoke: the C++ implementation and the C# glue of both modules, so they share one runtime.
-add_library(samples_native SHARED ../cpp/accounts.cpp "${POLYGLUE_REPOSITORY_CPP_BUNDLE}/repository.cpp" "${POLYGLUE_DOMAIN_CSHARP_BUNDLE}/domain-csharp.cpp" "${POLYGLUE_REPOSITORY_CSHARP_BUNDLE}/repository-csharp.cpp")
+add_library(samples_native SHARED ../cpp/accounts.cpp "${POLYGLUE_REPOSITORY_CPP_BUNDLE}/repository.cpp" "${POLYGLUE_DOMAIN_CSHARP_BUNDLE}/DomainCsharp.cpp" "${POLYGLUE_REPOSITORY_CSHARP_BUNDLE}/repository_csharp.cpp")
 target_include_directories(samples_native PRIVATE "${POLYGLUE_DOMAIN_CPP_BUNDLE}/include" "${POLYGLUE_REPOSITORY_CPP_BUNDLE}" "${POLYGLUE_DOMAIN_CSHARP_BUNDLE}" "${POLYGLUE_REPOSITORY_CSHARP_BUNDLE}" ../cpp)
 target_link_libraries(samples_native PRIVATE polyglue::csharp)
 set_target_properties(samples_native PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)

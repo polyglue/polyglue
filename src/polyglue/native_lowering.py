@@ -444,6 +444,7 @@ def lower_module(
         external_adapters(analysis, module, "cpp"),
         external_adapters(analysis, module, target),
         words=policy.words,
+        files=policy.files,
     )
     declared.declare(plan, {identity: declaration.span for identity, (declaration, _) in entries.items()}, source_span)
     return plan

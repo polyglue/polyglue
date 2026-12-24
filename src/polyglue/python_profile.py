@@ -125,7 +125,7 @@ class PythonProfile:
         context = {"plan": plan, "profile": self}
         root = f"python/{self.package}"
         return {
-            f"{module_file_stem(plan.module)}-python.cpp": environment.get_template("python/bindings.cpp.jinja").render(context).encode("utf-8"),
+            f"{plan.files.stem(f'{module_file_stem(plan.module)}-python')}.cpp": environment.get_template("python/bindings.cpp.jinja").render(context).encode("utf-8"),
             f"{root}/__init__.py": b"",
             f"{root}/bindings.py": environment.get_template("python/bindings.py.jinja").render(context).encode("utf-8"),
             f"{root}/api.py": environment.get_template("python/api.py.jinja").render(context).encode("utf-8"),

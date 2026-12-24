@@ -18,7 +18,7 @@ class EsmPackage:
     peers: dict[str, str]
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
-        document = environment.get_template("javascript/package.json.jinja").render(profile=self, stem=module_file_stem(plan.module))
+        document = environment.get_template("javascript/package.json.jinja").render(profile=self, stem=plan.files.stem(module_file_stem(plan.module)))
         return {"package.json": document.encode("utf-8")} | self.wasm.render_scripts(environment, plan, declarations=self.declarations)
 
     # The part of an ESM specifier that names a package, or nothing for a relative path.

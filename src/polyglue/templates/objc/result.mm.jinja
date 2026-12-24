@@ -1,6 +1,6 @@
 {% set success, failure = result.result_arguments %}
 {% set name = profile.prefix ~ profile.result_name(result) %}
-#import "records-private.h"
+#import "{{ profile.file('records-private.h') }}"
 #import <polyglue/objc-equality-private.h>
 
 {% macro equal(type, field) -%}

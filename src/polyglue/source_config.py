@@ -14,12 +14,12 @@ from polyglue.external_target import ExternalTarget
 from polyglue.external_type import ExternalType
 from polyglue.file_header import KEYS as HEADER_KEYS
 from polyglue.file_header import FileHeader
-from polyglue.formatting import INDENT_STYLES, LINE_ENDINGS, Formatting
+from polyglue.formatting import BRACE_STYLES, INDENT_STYLES, LINE_ENDINGS, OPTION_TARGETS, QUOTE_MARKS, Formatting
 from polyglue.formatting import KEYS as FORMATTING_KEYS
 from polyglue.invocation import Invocation
 from polyglue.language_names import valid_dart_package, valid_java_package, valid_kotlin_package, valid_swift_module
 from polyglue.name_words import NAME_WORDS, NameWords
-from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, DART_DEFAULTS, JVM_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
+from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, DART_DEFAULTS, FILE_CASES, FILES, JVM_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import module_file_stem, reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.objc_swift_names import ObjcSwiftNames
@@ -48,7 +48,7 @@ DART_INTEGER_PROFILES = frozenset({"portable", "native"})
 MODEL_SOURCES = frozenset({"java", "kotlin"})
 
 TARGET_KEYS = {
-    "c": {"file_header", "include_prefix", "prefix"},
+    "c": {"file_header", "include_prefix", "naming", "prefix"},
     "cpp": {"file_header", "include_prefix", "namespace", "naming"},
     "swift": {"argument_labels", "file_header", "module", "naming"},
     "objc": {"file_header", "include_prefix", "module", "naming", "prefix", "swift_names"},
@@ -64,6 +64,9 @@ TARGET_KEYS = {
 }
 # The targets whose public names follow a naming policy. C names come only from @c.name and the C ABI rules.
 NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
+NAMING_KEYS = frozenset({*CATEGORIES, FILES, "acronyms"})
+# The targets whose toolchain takes a name from the file, so the file names cannot change.
+FIXED_FILE_NAMES = {"java": "Java requires every public type in a file with its own name", "python": "Python imports a module by the name of its file"}
 # The targets that package the bindings of another target, whose external types they reach through it.
 PACKAGE_TARGETS = frozenset({"flutter", "javascript", "typescript"})
 IMPLEMENTATION_SOURCES = frozenset({"javascript", "typescript"})
@@ -232,14 +235,21 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     include_prefixes = {target: prefix for target in ("c", "cpp", "java", "kotlin", "wasm", "objc", "dart") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
     templates = {target: parse_templates(document, block["templates"], target) for target, block in blocks.items() if "templates" in block}
     limits = parse_limits(document, config)
+    check_file_names(document, blocks)
     module_naming = naming_rules(document, config, "naming")
     module_words = naming_acronyms(document, config, "naming", NAME_WORDS)
     target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), TARGET_DEFAULTS.get(target, CPP_DEFAULTS), naming_acronyms(document, blocks.get(target, {}), f"targets.{target}.naming", module_words)) for target in NAMED_TARGETS}
+    # Every bundle carries the same C headers, so one setting names them everywhere, and no acronym list or target changes them.
+    target_naming["c"] = merged_naming(module_naming, naming_rules(document, blocks.get("c", {}), "targets.c.naming", frozenset({FILES})), CPP_DEFAULTS, NAME_WORDS)
     target_naming["swift"] = replace(target_naming["swift"], labels=label_policy(document, blocks.get("swift", {})))
     external_types = parse_external_types(document, config.get("external_types", []), tuple(target for target in blocks if target not in PACKAGE_TARGETS))
     module_header = header_settings(document, config, "file_header")
     module_formatting = formatting_settings(document, config, "formatting")
     formatting = {target: Formatting(**(module_formatting | formatting_settings(document, blocks.get(target, {}), f"targets.{target}.formatting"))) for target in TARGET_KEYS}
+
+    for target in targets:
+        check_formatting(document, target, formatting[target])
+
     file_headers = {target: FileHeader(**(module_header | header_settings(document, blocks.get(target, {}), f"targets.{target}.file_header"))) for target in TARGET_KEYS}
 
     return SourceManifest(
@@ -494,8 +504,16 @@ def parse_dart_web(document: ConfigDocument, block: dict[str, ConfigValue], inte
     return web
 
 
-def naming_rules(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> dict[str, NamingRule]:
-    categories = mapping(document, block.get("naming", {}), label, {*CATEGORIES, "acronyms"})
+def check_file_names(document: ConfigDocument, blocks: dict[str, dict[str, ConfigValue]]) -> None:
+    for target, reason in FIXED_FILE_NAMES.items():
+        label = f"targets.{target}.naming"
+
+        if FILES in mapping(document, blocks.get(target, {}).get("naming", {}), label):
+            raise document.error("CONFIG_VALUE", f"{label}.{FILES} cannot be set, because {reason}. Remove it, or set naming.{FILES} to name the C headers and native sources of the bundle", f"{label}.{FILES}")
+
+
+def naming_rules(document: ConfigDocument, block: dict[str, ConfigValue], label: str, keys: frozenset[str] = NAMING_KEYS) -> dict[str, NamingRule]:
+    categories = mapping(document, block.get("naming", {}), label, set(keys))
     rules = {}
 
     for category, value in categories.items():
@@ -504,9 +522,10 @@ def naming_rules(document: ConfigDocument, block: dict[str, ConfigValue], label:
 
         key = f"{label}.{category}"
         settings = {"case": value} if isinstance(value, str) else mapping(document, value, key, {"case", "prefix", "suffix"})
+        cases = FILE_CASES if category == FILES else CASES
 
-        if "case" in settings and settings["case"] not in CASES:
-            raise document.error("CONFIG_VALUE", f"{key}.case must be one of {', '.join(CASES)}", f"{key}.case")
+        if "case" in settings and settings["case"] not in cases:
+            raise document.error("CONFIG_VALUE", f"{key}.case must be one of {', '.join(cases)}", f"{key}.case")
 
         for affix in ("prefix", "suffix"):
             if affix in settings and (not isinstance(settings[affix], str) or not AFFIX.fullmatch(settings[affix])):
@@ -519,7 +538,7 @@ def naming_rules(document: ConfigDocument, block: dict[str, ConfigValue], label:
 
 # The acronyms replace the inherited list, so an empty list splits names only at underscores, case changes and digits.
 def naming_acronyms(document: ConfigDocument, block: dict[str, ConfigValue], label: str, inherited: NameWords) -> NameWords:
-    naming = mapping(document, block.get("naming", {}), label, {*CATEGORIES, "acronyms"})
+    naming = mapping(document, block.get("naming", {}), label, set(NAMING_KEYS))
 
     if "acronyms" not in naming:
         return inherited
@@ -569,12 +588,33 @@ def formatting_settings(document: ConfigDocument, block: dict[str, ConfigValue],
         if key == "line_endings" and value not in LINE_ENDINGS:
             raise document.error("CONFIG_VALUE", f"{path} must be lf or crlf", path)
 
-        if key == "final_newline" and not isinstance(value, bool):
+        if key == "line_length" and (isinstance(value, bool) or not isinstance(value, int) or not 80 <= value <= 320):
+            raise document.error("CONFIG_VALUE", f"{path} must be an integer from 80 to 320", path)
+
+        if key == "max_blank_lines" and (isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 2):
+            raise document.error("CONFIG_VALUE", f"{path} must be an integer from 0 to 2", path)
+
+        if key == "brace_style" and value not in BRACE_STYLES:
+            raise document.error("CONFIG_VALUE", f"{path} must be same_line or next_line", path)
+
+        if key == "quotes" and value not in QUOTE_MARKS:
+            raise document.error("CONFIG_VALUE", f"{path} must be single or double", path)
+
+        if key in {"final_newline", "sort_imports"} and not isinstance(value, bool):
             raise document.error("CONFIG_TYPE", f"{path} must be true or false", path)
 
         parsed[key] = value
 
     return parsed
+
+
+# An option that a target cannot honor fails instead of leaving the sources of that target as they are.
+def check_formatting(document: ConfigDocument, target: str, formatting: Formatting) -> None:
+    option = formatting.unsupported(target)
+
+    if option is not None:
+        honored = ", ".join(OPTION_TARGETS[option])
+        raise document.error("CONFIG_VALUE", f"formatting.{option} cannot apply to the {target} target. Set it under targets.<target>.formatting of the targets that honor it: {honored}", f"targets.{target}.formatting.{option}")
 
 
 def header_settings(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> dict[str, bool | str]:

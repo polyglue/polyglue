@@ -50,6 +50,7 @@ class DartProfile:
         implementations_path: str = "",
     ) -> None:
         self.words = plan.words
+        self.files = plan.files
         # Dart has no generic records, so each concrete instance is named after its C name, such as BoxInt32 for Box<int32>.
         plan = DartTypeNames.plan(InstanceNaming.plan(plan))
         self.package = package or plan.namespace.replace("::", "_")
@@ -74,7 +75,8 @@ class DartProfile:
         self.contract_entry = f"polyglue_dart_check_contract_{'_'.join(plan.module)}"
         self.glue = DartProfile.merge(plan, self.imports)
         self.contracts = {profile.contract_entry: profile.contract for profile in self.imports.values()} | {self.contract_entry: contract_words(plan)}
-        self.external = {native_type.interface or native_type.c_name: self.imports[item.module].package for item in plan.imports for native_type in item.types}
+        # The module that owns each declaration of another package, which also names its files.
+        self.external = {native_type.interface or native_type.c_name: self.imports[item.module] for item in plan.imports for native_type in item.types}
         self.layout = PackedListLayout(self.glue, span, "DART")
         self.contract = contract_words(plan)
         cases = [DartProfile.case_name(record, case) for record in plan.records if record.type.variant for case in record.fields]
@@ -155,7 +157,7 @@ class DartProfile:
         self.local = [interface for interface in plan.interfaces if not interface.statics_of and not interface.callback]
         environment.filters["dart_default"] = self.default
         members = plan.enum_member_names
-        paths = {"bindings.cpp": f"{module_file_stem(plan.module)}-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/service_registry.dart"}
+        paths = {"bindings.cpp": f"{plan.files.stem(f'{module_file_stem(plan.module)}-dart')}.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": f"dart/lib/src/{self.file('service_registry')}"}
         files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan, web_support=WEB_SUPPORT).encode("utf-8") for template, path in paths.items()}
 
         if self.owns_support:
@@ -169,24 +171,24 @@ class DartProfile:
         callback_adapter_template = environment.get_template("dart/callback-adapter.dart.jinja")
 
         if plan.constants:
-            add_output_file(files, "dart/lib/src/constants.dart", environment.get_template("dart/constants.dart.jinja").render(plan=plan, profile=self, members=members), self.span)
+            add_output_file(files, f"dart/lib/src/{self.file('constants')}", environment.get_template("dart/constants.dart.jinja").render(plan=plan, profile=self, members=members), self.span)
 
         for definition in plan.enums:
             template = environment.get_template("dart/flags.dart.jinja" if definition.flags else "dart/enum.dart.jinja")
-            add_output_file(files, f"dart/lib/src/{definition.type.c_name}.dart", template.render(definition=definition), self.span)
+            add_output_file(files, f"dart/lib/src/{self.file(definition.type.c_name)}", template.render(definition=definition), self.span)
 
         for record in plan.records:
             template = variant_template if record.type.variant else record_template
-            add_output_file(files, f"dart/lib/src/{record.type.c_name}.dart", template.render(record=record, profile=self, members=members), self.span)
+            add_output_file(files, f"dart/lib/src/{self.file(record.type.c_name)}", template.render(record=record, profile=self, members=members), self.span)
 
         for alias in plan.aliases:
-            add_output_file(files, f"dart/lib/src/{alias.c_name}.dart", environment.get_template("dart/alias.dart.jinja").render(alias=alias, profile=self), self.span)
+            add_output_file(files, f"dart/lib/src/{self.file(alias.c_name)}", environment.get_template("dart/alias.dart.jinja").render(alias=alias, profile=self), self.span)
 
         adapters = {interface.c_name: adapter_code_template.render(interface=interface, profile=self, plan=plan) for interface in plan.interfaces if not interface.callback}
 
         for interface in plan.interfaces:
             declaration = callback_template if interface.callback else interface_template
-            add_output_file(files, f"dart/lib/src/{interface.c_name}.dart", declaration.render(interface=interface, profile=self, plan=plan), self.span)
+            add_output_file(files, f"dart/lib/src/{self.file(interface.c_name)}", declaration.render(interface=interface, profile=self, plan=plan), self.span)
 
             if interface.callback:
                 adapter = callback_adapter_template.render(interface=interface, profile=self, plan=plan)
@@ -195,7 +197,7 @@ class DartProfile:
                 imports = self.imports_of("\n".join(adapters[member.c_name] for member in (interface, *self.adapter_parts(interface))))
                 adapter = adapter_template.render(interface=interface, profile=self, plan=plan, library=self.adapter_library(interface), code=adapters[interface.c_name], imports=imports)
 
-            add_output_file(files, f"dart/lib/src/{interface.c_name}_adapter.dart", adapter, self.span)
+            add_output_file(files, f"dart/lib/src/{self.file(f'{interface.c_name}_adapter')}", adapter, self.span)
 
         return self.type_names.files(files, f"dart/lib/{self.package}.dart")
 
@@ -216,8 +218,12 @@ class DartProfile:
 
     # A declaration of another module lives in that module's package, so its library is imported through the package name.
     def source(self, name: str, suffix: str = "") -> str:
-        package = self.external.get(name)
-        return f"{name}{suffix}.dart" if package is None else f"package:{package}/src/{name}{suffix}.dart"
+        owner = self.external.get(name)
+        return self.file(f"{name}{suffix}") if owner is None else f"package:{owner.package}/src/{owner.file(f'{name}{suffix}')}"
+
+    # A library of the package below lib/src. The package entry keeps the name of the package.
+    def file(self, name: str) -> str:
+        return f"{self.files.stem(name)}.dart"
 
     # A variant case is a final class named after its variant and case, because Dart has no nested classes.
     @staticmethod

@@ -7,7 +7,7 @@ import pytest
 from polyglue.cli import main
 from polyglue.config_schema import SETTINGS, schema_document, setting_for
 from polyglue.config_yaml import read_config_yaml
-from polyglue.naming_policy import CATEGORIES
+from polyglue.naming_policy import CATEGORIES, FILES
 from polyglue.semantic_error import SemanticError
 from polyglue.source_config import TARGET_KEYS, analyze_source_config
 
@@ -27,7 +27,7 @@ def documented_settings() -> dict[str, str]:
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")] if line.startswith("| `") else []
 
         for key in re.findall(r"`([^`]+)`", cells[0]) if cells else ():
-            if key.startswith("polyglue ") or key in CATEGORIES:
+            if key.startswith("polyglue ") or key in (*CATEGORIES, FILES):
                 continue
 
             documented[f"compiler.limits.{key}" if key.startswith("max_") else key] = cells[1]
@@ -150,7 +150,7 @@ def test_config_command_on_a_module_reports_only_that_module(tmp_path, capsys):
 
 @pytest.mark.parametrize("setting", SETTINGS, ids=lambda setting: setting.path)
 def test_no_setting_accepts_null(tmp_path, setting):
-    names = {"<target>": "c", "<named>": "cpp", "<alias>": "shared", "<category>": "types", "<template>": "native/bindings.h.jinja", "<header>": "license"}
+    names = {"<target>": "c", "<named>": "cpp", "<files>": "cpp", "<alias>": "shared", "<category>": "types", "<template>": "native/bindings.h.jinja", "<header>": "license"}
     parts = [names.get(part, part) for part in re.sub(r"<template>$", "<template>", setting.path).split(".")]
     lines = [f"{'  ' * depth}{part}:" for depth, part in enumerate(parts)]
     config = write_config(tmp_path / "module.yaml", "\n".join(lines) + " null\n")

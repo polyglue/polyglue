@@ -41,7 +41,7 @@ from polyglue.python_profile import PythonProfile
 from polyglue.real_path import real_path
 from polyglue.semantic_error import SemanticError
 from polyglue.source_analysis import SourceAnalysis
-from polyglue.source_config import load_source_config
+from polyglue.source_config import check_formatting, load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.source_warning import SourceWarning
@@ -310,6 +310,8 @@ class Compiler:
 
         analysis, manifests, selected = load_source_config(self.config)
         manifest = manifests[self.select(selected, module)]
+        # The YAML is checked for its declared targets, and --target can choose another one.
+        check_formatting(manifest.document, target, manifest.formatting[target])
         unmapped = [external for external in manifest.external_types if target not in external.targets]
 
         if unmapped:
@@ -332,7 +334,7 @@ class Compiler:
         check_default_name(manifest, plan, target, span)
 
         # The folder of the declaration headers would otherwise mix with the headers of the support library or the system.
-        if target != "swift" and header in {"polyglue", "sys"}:
+        if target != "swift" and header.casefold() in {"polyglue", "sys"}:
             raise SemanticError("NATIVE_NAME", f"Module {header} writes its declaration headers to the folder {header}, which holds other headers on the include path. Rename the module or set targets.{target}.include_prefix.", span)
 
         self.check_adapted_types(analysis, plan, target)
@@ -365,7 +367,8 @@ class Compiler:
             nested = tuple(dependency(item.module) for item in dependency_plan.imports)
             inventory = AbiInventory(dependency_plan, (item.inventory for item in nested))
             checked = dependency_plan.checked_types(frozenset().union(*(item.checked_types for item in nested)))
-            cache[name] = NativeDependency(dependency_plan, f"{prefix}/{name[-1].replace('_', '-')}", manifests[name].cpp_namespace or dependency_plan.namespace, inventory, checked, nested)
+            published = {language: f"{prefix}/{manifests[name].naming[language].files.stem(name[-1].replace('_', '-'))}" for language in ("c", "cpp")}
+            cache[name] = NativeDependency(dependency_plan, published["c"], manifests[name].cpp_namespace or dependency_plan.namespace, inventory, checked, nested, published["cpp"])
             return cache[name]
 
         dependencies = tuple(dependency(item.module) for item in plan.imports)
@@ -393,7 +396,7 @@ class Compiler:
                 return folders[name] / "dart-support" if not roots else Compiler.single_support(roots, span)
 
             for name, item in cache.items():
-                packages[name] = DartProfile(item.plan, span, package=manifests[name].dart_package, imports=dict(packages), header=self.c_include(manifests[name], target), integer_profile=manifests[name].dart_integer_profile)
+                packages[name] = DartProfile(item.plan, span, package=manifests[name].dart_package, imports=dict(packages), header=self.include(manifests[name], target), integer_profile=manifests[name].dart_integer_profile)
 
             folder = real_path(output if output is not None else manifest.folder(target))
             located = {packages[item.module].package: Path(relpath(folders[item.module] / "dart", folder / "dart")).as_posix() for item in plan.imports}
@@ -420,11 +423,11 @@ class Compiler:
                 span,
                 package=manifest.dart_package,
                 imports=packages,
-                header=self.c_include(manifest, target),
+                header=self.include(manifest, target),
                 dependencies=located,
                 support=support,
                 owns_support=owns_support,
-                scripts={".".join(name): module_file_stem(name) for name in served},
+                scripts={".".join(name): manifests[name].naming["wasm"].files.stem(module_file_stem(name)) for name in served},
                 version=manifest.version,
                 integer_profile=manifest.dart_integer_profile,
                 web=manifest.dart_web,
@@ -452,17 +455,17 @@ class Compiler:
             for name, item in cache.items():
                 namespaces[name] = CsharpProfile(item.plan, span, namespace=manifests[name].csharp_namespace, imports=dict(namespaces))
 
-            profile = CsharpProfile(plan, span, namespace=manifest.csharp_namespace, header=self.c_include(manifest, target), imports=namespaces)
+            profile = CsharpProfile(plan, span, namespace=manifest.csharp_namespace, header=self.include(manifest, target), imports=namespaces)
 
         if target == "wasm":
             modules: dict[tuple[str, ...], WasmProfile] = {}
 
             # A dependency keeps its own bundle and ESM specifier, so the importing glue carries its codecs and the importing JavaScript imports its helpers. The cache holds a dependency before the modules that import it.
             for name, item in cache.items():
-                modules[name] = WasmProfile(item.plan, span, imports=dict(modules), header=self.c_include(manifests[name], target), specifier=manifests[name].esm_specifier("wasm"))
+                modules[name] = WasmProfile(item.plan, span, imports=dict(modules), header=self.include(manifests[name], target), specifier=manifests[name].esm_specifier("wasm"))
 
             Compiler.check_implementations(plan, span, "wasm", manifest.wasm_implementations)
-            profile = WasmProfile(plan, span, imports=modules, header=self.c_include(manifest, target), implementations=manifest.wasm_implementations, owns_scripts=not manifest.esm_packages)
+            profile = WasmProfile(plan, span, imports=modules, header=self.include(manifest, target), implementations=manifest.wasm_implementations, owns_scripts=not manifest.esm_packages)
 
         if target == "python":
             packages: dict[tuple[str, ...], PythonProfile] = {}
@@ -471,7 +474,7 @@ class Compiler:
             for name, item in cache.items():
                 packages[name] = PythonProfile(item.plan, span, binary=manifests[name].binary, package=manifests[name].python_package, imports=dict(packages))
 
-            profile = PythonProfile(plan, span, binary=manifest.binary, package=manifest.python_package, header=self.c_include(manifest, "cpp"), imports=packages)
+            profile = PythonProfile(plan, span, binary=manifest.binary, package=manifest.python_package, header=self.include(manifest, "cpp"), imports=packages)
 
         return plan, span, profile, manifest, dependencies, analysis
 
@@ -553,7 +556,7 @@ class Compiler:
         header = manifest.file_headers.get(target, FileHeader())
         header_lines = header.lines(".".join(plan.module), inputs.generator_version, manifest.sources)
         formatting = manifest.formatting.get(target, Formatting())
-        files = {name: formatting.apply(name, header.apply(name, contents, header_lines)) for name, contents in files.items()}
+        files = {name: formatting.apply(name, header.apply(name, contents, header_lines), span) for name, contents in files.items()}
 
         # An explicitly configured formatter runs on the staged files before publication, so its failure leaves the published output unchanged.
         if formatter is not None:
@@ -630,24 +633,25 @@ class Compiler:
         assert profile is not None
         return profile
 
-    # An include prefix publishes the module's umbrella headers under include/<prefix>.
+    # An include prefix publishes the module's umbrella headers under include/<prefix>. The C and the C++ header each follow the file naming of their own language.
     @staticmethod
-    def native_header(manifest: SourceManifest, target: str) -> str:
+    def native_header(manifest: SourceManifest, target: str, language: str = "c") -> str:
         include_prefix = manifest.include_prefixes.get(target)
+        files = manifest.naming[language].files
 
         if target == "swift":
             return f"native-abi/{swift_module_name(manifest)}NativeABI"
 
         if include_prefix is None:
-            return module_file_stem(manifest.name)
+            return files.stem(module_file_stem(manifest.name))
 
-        return f"include/{include_prefix}/{manifest.name[-1].replace('_', '-')}"
+        return f"include/{include_prefix}/{files.stem(manifest.name[-1].replace('_', '-'))}"
 
-    # The include spelling of a bundle's C header: its own file, or the published path when the module sets an include prefix.
+    # The include spelling of a bundle's own C or C++ header: its file, or the published path when the module sets an include prefix.
     @staticmethod
-    def c_include(manifest: SourceManifest, target: str) -> str:
-        include_prefix = manifest.include_prefixes.get(target)
-        return f'"{module_file_stem(manifest.name)}.h"' if include_prefix is None else f"<{include_prefix}/{manifest.name[-1].replace('_', '-')}.h>"
+    def include(manifest: SourceManifest, target: str, language: str = "c") -> str:
+        header = PurePosixPath(f"{Compiler.native_header(manifest, target, language)}.{'h' if language == 'c' else 'hpp'}")
+        return f'"{header}"' if manifest.include_prefixes.get(target) is None else f"<{header.relative_to('include')}>"
 
     # Dart resolves one package per name, so every dependency of a Dart module must reach the same support package.
     @staticmethod
@@ -667,21 +671,25 @@ class Compiler:
 
     # The headers of one declaration live in a folder named after the module, so a declaration named like a standard header never hides it. They include each other by relative path.
     @staticmethod
-    def declaration_headers(target: str, unit: HeaderUnit, headers: HeaderUnits, folder: str, abi: AbiInventory, context: dict[str, object], environment: Environment) -> dict[str, bytes]:
-        path = f"{folder}/{unit.name}"
-        extensions = ("h", "hpp") if target == "cpp" else ("h",)
-
+    def declaration_headers(unit: HeaderUnit, headers: HeaderUnits, folder: str, abi: AbiInventory, context: dict[str, object], environment: Environment) -> dict[str, bytes]:
         if unit.plan is None:
             template = environment.get_template("native/forward.h.jinja")
-            return {f"{path}.{extension}": template.render(guard=f"{unit.guard}_{extension.upper()}", target_header=f"{unit.includes[0]}.{extension}").encode("utf-8") for extension in extensions}
+            return {f"{folder}/{headers.file(unit.name, extension)}": template.render(guard=f"{unit.guard}_{extension.upper()}", target_header=headers.file(unit.includes[0], extension)).encode("utf-8") for extension in headers.files}
 
         modules = headers.modules(unit.plan)
         dependencies = [dependency for dependency in context["dependencies"] if dependency.plan.module in modules]
         public = replace(unit.plan, interfaces=tuple(interface for interface in unit.plan.interfaces if not interface.statics_of))
         statics = tuple(interface for interface in unit.plan.interfaces if interface.statics_of)
-        scope = {**context, "guard": unit.guard, "includes": unit.includes, "dependencies": dependencies, "abi": AbiInventory(unit.plan, (abi,))}
+        scope = {**context, "guard": unit.guard, "dependencies": dependencies, "abi": AbiInventory(unit.plan, (abi,))}
         plans = {"h": unit.plan, "hpp": public}
-        return {f"{path}.{extension}": environment.get_template(f"native/declarations.{extension}.jinja").render({**scope, "plan": plans[extension]}, c_header=f'"{unit.name}.h"', statics=statics).encode("utf-8") for extension in extensions}
+        files: dict[str, bytes] = {}
+
+        for extension, naming in headers.files.items():
+            template = environment.get_template(f"native/declarations.{extension}.jinja")
+            includes = tuple(naming.stem(name) for name in unit.includes)
+            files[f"{folder}/{headers.file(unit.name, extension)}"] = template.render({**scope, "plan": plans[extension], "includes": includes}, c_header=f'"{headers.file(unit.name, "h")}"', statics=statics).encode("utf-8")
+
+        return files
 
     # The plan without the hidden contracts of the static operations.
     @staticmethod
@@ -703,7 +711,7 @@ class Compiler:
         namespaces = {dependency.plan.module: dependency.namespace for dependency in dependencies}
         specialized = {record.type.identity: namespaces[record.type.generic_module] for record in plan.records if record.type.generic_module in namespaces}
         header = self.native_header(manifest, target)
-        c_header = self.c_include(manifest, target)
+        c_header = self.include(manifest, target)
 
         # A base interface of another module is named in its own namespace.
         foreign = {".".join(identity): namespace for identity, namespace in external.items()}
@@ -713,10 +721,12 @@ class Compiler:
         environment.globals.update(c_notes=NoteRenderer(plan.notes, "c"), notes=NoteRenderer(plan.notes, note_style, plan.availability))
         environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.named_enums for member in definition.members})
         # An app can hold copies of these C headers from several bundles, so every target writes the same ones and their guards agree. Only the Swift importer reads the Swift one, which has a name of its own.
-        headers = HeaderUnits(plan, self.config_span()) if target != "swift" else None
+        naming = {"h": manifest.naming["c"].files} | ({"hpp": manifest.naming["cpp"].files} if target == "cpp" else {})
+        headers = HeaderUnits(plan, self.config_span(), naming) if target != "swift" else None
         units = headers.units() if headers is not None else ()
         folder = PurePosixPath(header).name
-        context.update(units=[f"{folder}/{unit.name}" for unit in units if unit.plan is not None], module=plan, guard=plan.guard, includes=())
+        declared = [unit.name for unit in units if unit.plan is not None]
+        context.update(units=[f"{folder}/{naming['h'].stem(name)}" for name in declared], module=plan, guard=plan.guard, includes=())
         files = {f"{header}.h": environment.get_template("native/bindings.h.jinja").render(context).encode("utf-8"), "polyglue-abi.json": abi.document()}
 
         # The hidden statics contracts exist only in the C header and the C++ statics bridge. Every other template sees the public interfaces.
@@ -724,18 +734,24 @@ class Compiler:
         plan = Compiler.public_plan(plan)
         context["plan"] = plan
 
+        declarations: dict[str, bytes] = {}
+
         if headers is not None:
             environment.filters["cpp_default"] = cpp_default
 
             for unit in units:
-                files.update(self.declaration_headers(target, unit, headers, header, abi, context, environment))
+                declarations.update(self.declaration_headers(unit, headers, header, abi, context, environment))
+
+        files.update(declarations)
 
         if target == "cpp":
-            files[f"{header}.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(context, c_header=c_header).encode("utf-8")
+            cpp_header = self.native_header(manifest, target, "cpp")
+            cpp_units = [f"{folder}/{naming['hpp'].stem(name)}" for name in declared]
+            files[f"{cpp_header}.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(context, c_header=c_header, units=cpp_units).encode("utf-8")
 
             # The C functions that reach the C++ static operations need one definition, so they live in a source file the application compiles.
             if statics:
-                files[f"{header}.cpp"] = environment.get_template("native/statics.cpp.jinja").render(context, statics=statics, c_header=c_header, cpp_header=c_header.replace('.h"', '.hpp"').replace(".h>", ".hpp>")).encode("utf-8")
+                files[f"{cpp_header}.cpp"] = environment.get_template("native/statics.cpp.jinja").render(context, statics=statics, c_header=c_header, cpp_header=self.include(manifest, target, "cpp")).encode("utf-8")
 
         if target == "swift":
             swift_module = swift_module_name(manifest)
@@ -773,7 +789,8 @@ class Compiler:
             throwing_types = swift_throwing_types(plan).union(adapted_types, *(swift_throwing_types(dependency.plan) for dependency in dependencies))
             arena_values = swift_arena_values(plan)
             constant_names = swift_constant_names(plan, self.config_span())
-            swift_file = f"{module_file_stem(manifest.name)}.swift"
+            stem = module_file_stem(manifest.name)
+            swift_file = f"{plan.files.stem(stem)}.swift"
             # A base interface of another module adopts the derived interfaces of this module first and then asks the Swift module that declares it.
             owners = {interface.c_name: dependency.namespace for dependency in dependencies for interface in dependency.plan.interfaces}
             foreign_bases = [(owners[c_name], ancestor) for c_name, ancestor in sorted({ancestor.c_name: ancestor for interface in plan.interfaces for ancestor in interface.ancestors if ancestor.c_name in owners}.items())]
@@ -786,7 +803,7 @@ class Compiler:
 
             # Swift creates the classes the IDL names in a file the app compiles, because the package cannot name the app's types, and a C file in the package declares them while the app binary loads.
             created = [interface for interface in plan.interfaces if interface.implementation]
-            implementations = f"implementations/{module_file_stem(manifest.name)}-implementations"
+            implementations = f"implementations/{plan.files.stem(f'{stem}-implementations')}"
 
             if created:
                 files[f"{implementations}.swift"] = environment.get_template("swift/implementations.swift.jinja").render(plan=plan, interfaces=created, swift_module=swift_module).encode("utf-8")
@@ -811,8 +828,7 @@ class Compiler:
         # Every bundle that compiles native sources gets one integration file, so a consumer attaches it to its target instead of listing support files.
         if components is not None:
             sources = sorted(name for name in files if name.endswith((".c", ".cpp", ".mm")))
-            declared = {f"{header}/{unit.name}.h" for unit in units}
-            folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h") and name not in declared} | {""})
+            folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h") and name not in declarations} | {""})
             module = "_".join(manifest.name).replace("-", "_")
             binary_source = "support/python/polyglue-binary.cpp" if target == "python" else None
             files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, language=target, components=components, sources=sources, include_dirs=folders, arc=target == "objc", binary=manifest.binary, binary_source=binary_source).encode("utf-8")
