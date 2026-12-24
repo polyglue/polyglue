@@ -123,9 +123,14 @@ using ::{{ plan.namespace }}::detail::dart::WordBridge;
 
 {% for interface in plan.interfaces %}
 {% if interface.implementable_in("dart") and not interface.callback %}
-// Stores a reference Dart already holds, which the slot retains.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_put_{{ interface.c_name }}(const polyglue_token* owner) {
-    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_set({{ interface.c_name }}_service_key(), *owner, nullptr);
+// Stores a reference Dart already holds, which the slot retains. Its observers run on this thread and may call Dart, as they do when Dart clears the slot or notifies it.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_put_{{ interface.c_name }}(polyglue::dart::Attachment* attachment, const polyglue_token* owner) {
+    if (attachment == nullptr || owner == nullptr) {
+        return ::polyglue::Status::InvalidArgument;
+    }
+
+    const polyglue::dart::Entry entry(attachment);
+    return polyglue_service_set({{ interface.c_name }}_service_key(), *owner, nullptr);
 }
 {% if interface.implementation %}
 
@@ -175,7 +180,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
     return polyglue::dart::Services::get({{ interface.c_name }}_service_key(), owner);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_clear_{{ interface.c_name }}() {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_clear_{{ interface.c_name }}(polyglue::dart::Attachment* attachment) {
+    const polyglue::dart::Entry entry(attachment);
     return polyglue_service_clear({{ interface.c_name }}_service_key(), nullptr);
 }
 
@@ -183,7 +189,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
     return polyglue::dart::Services::contains({{ interface.c_name }}_service_key(), present);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_notify_{{ interface.c_name }}() {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_notify_{{ interface.c_name }}(polyglue::dart::Attachment* attachment) {
+    const polyglue::dart::Entry entry(attachment);
     return polyglue_service_notify({{ interface.c_name }}_service_key(), nullptr);
 }
 
@@ -203,8 +210,9 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 {% include "dart/async.cpp.jinja" %}
 {% else %}
 {% if discards %}
-// Dart calls it when it cannot convert the result of the operation, so no owner is left behind.
-extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_discard_{{ operation.function }}(const std::uint64_t* result, const polyglue::detail::ByteValues* outputValues) {
+// Dart calls it when it cannot convert the result of the operation, so no owner is left behind. A destructor that runs here may call Dart.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_discard_{{ operation.function }}(polyglue::dart::Attachment* attachment, const std::uint64_t* result, const polyglue::detail::ByteValues* outputValues) {
+    const polyglue::dart::Entry entry(attachment);
     {{ discards }}(result, outputValues);
 }
 
@@ -281,12 +289,13 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offe
 }
 {% endif %}
 
-// Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands Dart a copy of its item, read through the event's views before the event is cleared, with a reference or DataRef retained for Dart, or the details of a failed end, which Dart then owns. NOT_READY tells Dart to watch and wait.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ stream.stream }}(const polyglue_token* subscription, std::uint32_t* event, polyglue::dart::Materialize decode, polyglue_error_details** details) {
-    if (subscription == nullptr || event == nullptr || decode == nullptr || details == nullptr) {
+// Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands Dart a copy of its item, read through the event's views before the event is cleared, with a reference or DataRef retained for Dart, or the details of a failed end, which Dart then owns. NOT_READY tells Dart to watch and wait. Taking an item makes room for the next one, so the producer may run on this thread and call Dart.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ stream.stream }}(polyglue::dart::Attachment* attachment, const polyglue_token* subscription, std::uint32_t* event, polyglue::dart::Materialize decode, polyglue_error_details** details) {
+    if (attachment == nullptr || subscription == nullptr || event == nullptr || decode == nullptr || details == nullptr) {
         return ::polyglue::Status::InvalidArgument;
     }
 
+    const polyglue::dart::Entry entry(attachment);
     {{ stream.stream }}_event taken{};
     const auto status = {{ stream.stream }}_take(*subscription, &taken);
 

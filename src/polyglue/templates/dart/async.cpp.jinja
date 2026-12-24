@@ -24,8 +24,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_star
 {% endif %}
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ operation.function }}(const polyglue_token* pending, polyglue::dart::Materialize decode, polyglue_error_details** details) {
-    if (pending == nullptr || decode == nullptr || details == nullptr) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ operation.function }}(polyglue::dart::Attachment* attachment, const polyglue_token* pending, polyglue::dart::Materialize decode, polyglue_error_details** details) {
+    if (attachment == nullptr || pending == nullptr || decode == nullptr || details == nullptr) {
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -96,5 +96,6 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
 {% endif %}
     };
 
+    const polyglue::dart::Entry entry(attachment);
     return polyglue_private_{{ operation.async_prefix }}_deliver(*pending, materialize, &decode, details);
 }

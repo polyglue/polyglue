@@ -354,14 +354,7 @@ def test_a_generic_record_of_an_external_type_is_an_instance_of_its_own(tmp_path
 
 
 # An alias, a field of a generic record and a container around either name the instance of the external type, so each reads the declaration after the type was resolved.
-@pytest.mark.parametrize(
-    "source",
-    [
-        "specialize Box<GeoPoint> as Pin;\ninterface Pins +cpp { pin(value: Pin): Pin; }\n",
-        "specialize Box<GeoPoint> as Pin;\nrecord Pins { first: optional<Pin>; all: list<Pin>; }\n",
-        "record Outer<T> { inner: Box<GeoPoint>; item: T; }\nrecord Pins { outer: Outer<int32>; }\n",
-    ],
-)
+@pytest.mark.parametrize("source", ["specialize Box<GeoPoint> as Pin;\ninterface Pins +cpp { pin(value: Pin): Pin; }\n", "specialize Box<GeoPoint> as Pin;\nrecord Pins { first: optional<Pin>; all: list<Pin>; }\n", "record Outer<T> { inner: Box<GeoPoint>; item: T; }\nrecord Pins { outer: Outer<int32>; }\n"])
 def test_an_alias_and_a_generic_field_reach_the_instance_of_an_external_type(tmp_path, source):
     config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
     (tmp_path / "geo/geo.idl").write_text(f"{IDL}\n{source}", encoding="utf-8")

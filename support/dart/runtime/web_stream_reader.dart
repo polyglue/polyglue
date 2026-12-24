@@ -24,6 +24,7 @@ final class WebStreamReader<T> {
     try {
       _bridge.ensureOpen();
       _iterator = _bridge.settle(_calls.callMethod<JSObject>('iterate'.toJS, _iterable)) as JSObject;
+      _bridge.track(this);
     } catch (error, trace) {
       _fail(error, trace);
       return;
@@ -64,11 +65,18 @@ final class WebStreamReader<T> {
 
     if (step.getProperty<JSBoolean>('done'.toJS).toDart) {
       _iterator = null;
+      _bridge.forget(this);
       unawaited(_controller.close());
       return;
     }
 
     _controller.add(_convert(step.getProperty<JSAny?>('value'.toJS)));
+  }
+
+  /// Ends the stream with [error] when Dart closes, even while the next item is still awaited. A paused listener receives it when it resumes.
+  void end(Object error) {
+    unawaited(_close());
+    _fail(error, StackTrace.current);
   }
 
   void _fail(Object error, StackTrace trace) {
@@ -79,6 +87,7 @@ final class WebStreamReader<T> {
   Future<void> _close() async {
     final iterator = _iterator;
     _iterator = null;
+    _bridge.forget(this);
 
     if (iterator != null) {
       await _calls.callMethod<JSPromise<JSAny?>>('close'.toJS, iterator).toDart;

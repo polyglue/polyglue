@@ -1,6 +1,7 @@
 import 'dart:ffi';
 import 'dart:typed_data';
 
+import 'dart_attachment.dart';
 import 'polyglue.dart';
 import 'polyglue_error.dart';
 import 'polyglue_exchange.dart';

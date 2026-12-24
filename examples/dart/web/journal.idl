@@ -71,6 +71,9 @@ callback Grew(count: int64): void;
 /// Hears one ring of a clock and answers whether it should ring again.
 callback Bell(ring: int32): bool;
 
+/// Suggests the title of the next entry, or nothing once it has no more ideas.
+callback Suggest(): optional<string>;
+
 /// Counts the rings the bell it receives answers.
 callback Round(rings: int32, bell: Bell): int32;
 
@@ -287,6 +290,8 @@ interface Journal +cpp {
     chimedBy(ringer: Ringer): string;
     /// Counts the rings an optional bell answers, or answers -1 without one.
     maybe(rings: int32, bell: optional<Bell>): int32;
+    /// Returns a function with a new idea for each call, up to a number of ideas.
+    suggester(ideas: int32): Suggest;
     /// Passes a Dart ringer no bell, then one that answers even rings.
     listenedBy(ringer: Ringer): string;
     /// Hands the round callback a bell that skips the second ring.

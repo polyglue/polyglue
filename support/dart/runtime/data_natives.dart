@@ -16,8 +16,8 @@ typedef _RetainNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlue
 typedef _RetainDart = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
 typedef _CountNative = Void Function(Pointer<Uint64>, Pointer<Uint64>);
 typedef _CountDart = void Function(Pointer<Uint64>, Pointer<Uint64>);
-typedef _ReleaseNative = Uint32 Function(Pointer<PolyGlueToken>);
-typedef _ReleaseDart = int Function(Pointer<PolyGlueToken>);
+typedef _ReleaseNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _ReleaseDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
 typedef _FinalizeNative = Void Function(Pointer<Void>);
 
 // The native functions of shared buffers, looked up once per isolate from the app binary.

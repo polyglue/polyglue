@@ -85,6 +85,9 @@ def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
         "record Probe { constructor: int32; }",
         "record PolyGlueData { id: int32; }",
         "record PolyGlueWeakRef { id: int32; }",
+        'enum Mode { @javascript.name("fromRawValue") @typescript.name("fromRawValue") Raw = 0 }',
+        'flags Access { @javascript.name("combine") @typescript.name("combine") Join = 1 }',
+        'flags Access { @javascript.name("fromBits") @typescript.name("fromBits") Bits = 1 }',
         "record Box<T> { item: T; } specialize Box<int32> as PolyGlueStatus;",
     ],
 )

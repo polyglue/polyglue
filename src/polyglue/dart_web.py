@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterable
 from dataclasses import replace
 
@@ -13,6 +14,10 @@ from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.output_files import add_output_file
+
+
+# The libraries a web file needs only for some shapes of its types, with the names that prove it reads them.
+OPTIONAL_LIBRARIES = {"dart:js_interop": re.compile(r"\bJS[A-Z]\w*|\.to(?:JS|Dart)"), "dart:typed_data": re.compile(r"\b(?:Uint|Int|Float)\d+List\b"), "package:polyglue_support/value_lists.dart": re.compile(r"\bpolyglueList\.")}
 
 
 class DartWebProfile:
@@ -71,7 +76,16 @@ class DartWebProfile:
             template = callback_template if interface.callback else interface_template
             add_output_file(files, f"dart/lib/src/web/{self.profile.file(interface.c_name)}", template.render(interface=interface, profile=self.profile, web=self, plan=plan), self.profile.span)
 
-        return self.profile.type_names.files(files)
+        return self.profile.type_names.files({path: DartWebProfile.prune(contents.decode("utf-8")).encode("utf-8") for path, contents in files.items()})
+
+    # A conversion can do without the library its type names on native platforms, so an import nothing in the file reads is left out.
+    @staticmethod
+    def prune(text: str) -> str:
+        for library, names in OPTIONAL_LIBRARIES.items():
+            if names.search(text) is None:
+                text = re.sub(rf"^import '{re.escape(library)}'(?: as \w+)?;\n", "", text, flags=re.MULTILINE)
+
+        return re.sub(r"\n{3,}", "\n\n", text)
 
     # A web record or interface sits next to the other web declarations, while enums and flags are shared with the native package. A call-only interface lives in the library of its topmost call-only ancestor, and a declaration of another module lives in that module's package.
     def source(self, name: str) -> str:
@@ -154,16 +168,29 @@ class DartWebProfile:
     def binary(types: Iterable[NativeType]) -> bool:
         return any(leaf.value_kind == "POLYGLUE_VALUE_BYTES" or (leaf.array_element is not None and not DartWebProfile.sequence(leaf)) for native_type in types for leaf in DartWebProfile.leaves(native_type))
 
-    # The types an interface's operations name, with the arguments and result of each callback they take, which the interface file converts.
+    # The types an interface's operations name, with those of each callback they hold, which the interface file converts.
     def operation_types(self, interface: NativeInterface) -> list[NativeType]:
         types = [native_type for operation in (*interface.operations, *interface.statics) for native_type in (operation.result, *(argument.type for argument in operation.arguments))]
-        callbacks = [self.interfaces[native_type.interface] for native_type in types if native_type.callback]
-        return types + [native_type for callback in callbacks for native_type in self.operation_types(callback)]
+        return self.crossing(types)
 
-    # A pure-static interface whose statics take and return nothing never names a JavaScript type.
-    @staticmethod
-    def uses_js(interface: NativeInterface) -> bool:
-        return not interface.pure_static or any(operation.arguments or operation.result.c_name != "void" for operation in interface.statics)
+    # The types a file converts when values of the given types cross: the types themselves, then the arguments and result of each callback they hold, whose function the same file wraps.
+    def crossing(self, types: Iterable[NativeType]) -> list[NativeType]:
+        crossed = list(types)
+        entered: set[str] = set()
+
+        for native_type in crossed:
+            for leaf in DartWebProfile.leaves(native_type):
+                if leaf.callback and leaf.interface not in entered:
+                    entered.add(leaf.interface)
+                    operation = self.interfaces[leaf.interface].operations[0]
+                    crossed += [operation.result, *(argument.type for argument in operation.arguments)]
+
+        return crossed
+
+    # The declarations a record or variant names or converts, without its own file.
+    def record_imports(self, record: NativeRecord, types: Iterable[NativeType]) -> list[str]:
+        crossed = self.crossing(types)
+        return [uri for uri in [*self.imports(crossed), *self.external_imports(crossed)] if uri != self.source(record.type.c_name)]
 
     @staticmethod
     def static_function(interface: NativeInterface, operation: NativeOperation) -> str:
@@ -285,7 +312,8 @@ class DartWebProfile:
             return f"CancellationToken.received({value} as JSObject)"
 
         if native_type.optional_payload is not None:
-            return f"{value} == null ? null : {self.from_js(native_type.optional_payload, value, depth)}"
+            present = f"present{depth + 1}"
+            return f"switch ({value}) {{ final {present}? => {self.from_js(native_type.optional_payload, present, depth + 1)}, null => null }}"
 
         if native_type.result_arguments:
             success, failure = native_type.result_arguments

@@ -13,6 +13,10 @@ final class WebBridge {
   final JSObject _calls;
   final _clears = <String, JSFunction>{};
   final _observers = <StreamController<void>, JSObject>{};
+
+  // The native streams Dart reads and the Dart streams native code reads. Closing ends both.
+  final _readers = <WebStreamReader<Object?>>{};
+  final _iterators = <StreamIterator<Object?>>{};
   bool _open = true;
 
   /// The service registry of the JavaScript module, shared with every JavaScript caller of the same WASM instance.
@@ -43,8 +47,13 @@ final class WebBridge {
     late final StreamController<void> controller;
     controller = StreamController<void>(
       onListen: () {
-        _observers[controller] = call(services, 'observe', [service, (() => controller.add(null)).toJS]) as JSObject;
-        controller.add(null);
+        try {
+          _observers[controller] = call(services, 'observe', [service, (() => controller.add(null)).toJS]) as JSObject;
+          controller.add(null);
+        } catch (error, trace) {
+          controller.addError(error, trace);
+          unawaited(controller.close());
+        }
       },
       onCancel: () => _stopObserving(controller),
     );
@@ -59,7 +68,7 @@ final class WebBridge {
     }
   }
 
-  /// Clears the services that still hold what Dart set, ends its observations and refuses every later call in either direction, as closing a native isolate does. A service another language has replaced keeps that implementation.
+  /// Clears the services that still hold what Dart set, ends its observations and open streams and refuses every later call in either direction, as closing a native isolate does. A service another language has replaced keeps that implementation.
   void close() {
     for (final clear in _clears.values) {
       invoke(clear, []);
@@ -74,7 +83,23 @@ final class WebBridge {
     }
 
     _open = false;
+
+    for (final reader in _readers.toList()) {
+      reader.end(const PolyGlueError(PolyGlueStatus.closedContext, PolyGlueErrorDetails('', 'close', 'PolyGlue closed in Dart while the stream was open')));
+    }
+
+    // A step that waits for the next item ends when its iterator is cancelled, and it fails because Dart is closed.
+    for (final iterator in _iterators.toList()) {
+      unawaited(iterator.cancel());
+    }
+
+    _iterators.clear();
   }
+
+  /// Keeps a reader until its stream ends, so [close] can end it.
+  void track(WebStreamReader<Object?> reader) => _readers.add(reader);
+
+  void forget(WebStreamReader<Object?> reader) => _readers.remove(reader);
 
   /// Fails once Dart is closed. Every call Dart makes and every call that reaches a Dart implementation passes it first.
   void ensureOpen() {
@@ -174,8 +199,24 @@ final class WebBridge {
   /// Offers the stream a Dart implementation returns as a JavaScript AsyncIterable. Each step waits for one item, so the Dart stream pauses with its native reader, an early end cancels it, and a failure ends the native stream with its PolyGlue status.
   JSObject iterable<T>(Stream<T> stream, JSAny? Function(T item) convert) {
     final iterator = StreamIterator(stream);
-    JSPromise<JSAny?> pull() => serve(iterator.moveNext, (bool more) => <JSAny?>[more.toJS, more ? convert(iterator.current) : null].toJS);
-    JSPromise<JSAny?> stop() => _settled(iterator.cancel, (_) => null);
+    _iterators.add(iterator);
+
+    JSAny? answer(bool more) {
+      ensureOpen();
+
+      if (!more) {
+        _iterators.remove(iterator);
+      }
+
+      return <JSAny?>[more.toJS, more ? convert(iterator.current) : null].toJS;
+    }
+
+    JSPromise<JSAny?> pull() => serve(iterator.moveNext, answer);
+    JSPromise<JSAny?> stop() {
+      _iterators.remove(iterator);
+      return _settled(iterator.cancel, (_) => null);
+    }
+
     return _calls.callMethod<JSObject>('iterable'.toJS, pull.toJS, stop.toJS);
   }
 

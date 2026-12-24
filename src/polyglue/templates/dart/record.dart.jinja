@@ -35,21 +35,21 @@ import 'dart:js_interop';
 {% else %}
 import 'dart:ffi';
 {% endif %}
-{% if profile.uses_binary(record.fields | map(attribute="type")) %}
+{% if profile.uses_binary(record.fields | map(attribute="type")) or (web_mode and web.binary(web.crossing(record.fields | map(attribute="type")))) %}
 import 'dart:typed_data';
 {% endif %}
 
-{% for name in profile.model_imports(record.fields | map(attribute="type")) %}
-import '{{ web.source(name) if web_mode else profile.source(name) }}';
-{% endfor %}
-{% for uri in (web.external_imports(record.fields | map(attribute="type")) if web_mode else profile.host_imports(record.fields | map(attribute="type")) + profile.conversion_imports(record.fields | map(attribute="type"))) %}
+{% if web_mode %}
+{% for uri in web.record_imports(record, record.fields | map(attribute="type")) %}
 import '{{ uri }}';
 {% endfor %}
-{% if web_mode %}
-{% for referenced in profile.record_references(record) %}
-import '{{ web.source(referenced.c_name) }}';
-{% endfor %}
 {% else %}
+{% for name in profile.model_imports(record.fields | map(attribute="type")) %}
+import '{{ profile.source(name) }}';
+{% endfor %}
+{% for uri in profile.host_imports(record.fields | map(attribute="type")) + profile.conversion_imports(record.fields | map(attribute="type")) %}
+import '{{ uri }}';
+{% endfor %}
 {% for referenced in profile.record_references(record, named=true) if not profile.call_only(referenced) %}
 import '{{ profile.source(referenced.c_name) }}';
 {% endfor %}
@@ -66,7 +66,7 @@ import 'package:polyglue_support/dart_bridge.dart';
 {% if wrapped_fields %}
 import 'package:polyglue_support/field_value.dart' as polyglueFields;
 {% endif %}
-{% for name in (web.support_imports(record.fields | map(attribute="type")) if web_mode else profile.support_imports(record.fields | map(attribute="type")) + profile.value_result_imports(record.fields | map(attribute="type"))) %}
+{% for name in (web.support_imports(web.crossing(record.fields | map(attribute="type"))) if web_mode else profile.support_imports(record.fields | map(attribute="type")) + profile.value_result_imports(record.fields | map(attribute="type"))) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if (web.checks_scalars(record) if web_mode else profile.needs_scalar_codec(record.fields | map(attribute="type"))) %}

@@ -5,8 +5,8 @@ typedef _StartDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken
 typedef _StaticStartNative = Uint32 Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
 typedef _StaticStartDart = int Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
 typedef _MaterializeNative = Uint32 Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _TakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
-typedef _TakeDart = int Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
+typedef _TakeNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
+typedef _TakeDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
 
 extension DartAsyncCalls on DartBridge {
   Future<R> invokeAsync<R>(ProviderOwner owner, String startSymbol, String takeSymbol, int inputWidth, bool hasInputValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
@@ -78,7 +78,7 @@ extension DartAsyncCalls on DartBridge {
         details.value = nullptr;
 
         try {
-          final status = take(operation, reader.function, details);
+          final status = take(_attachment, operation, reader.function, details);
           reader.rethrowFailure();
 
           if (status != 0) {
@@ -100,7 +100,7 @@ extension DartAsyncCalls on DartBridge {
 
   void _releaseAsync(Pointer<PolyGlueToken> operation) {
     try {
-      PolyGlueError.check(_releaseOperation(operation));
+      PolyGlueError.check(_releaseOperation(releasing, operation));
     } finally {
       _free(operation.cast());
     }

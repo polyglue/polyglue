@@ -62,7 +62,7 @@ final class ProviderOwner implements _OpenReference {
     try {
       // A borrowed lease belongs to the native caller, which revokes it, so only the copy of its token is freed. A failed release keeps the finalizer attached.
       if (!_borrowed) {
-        PolyGlueError.check(_bridge._release(token));
+        PolyGlueError.check(_bridge._release(_bridge.releasing, token));
         _bridge._finalizer.detach(this);
       }
 

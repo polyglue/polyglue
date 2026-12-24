@@ -26,7 +26,9 @@ SUPPORT_LIBRARIES = {
     "result": {"Result"},
     "void_result": {"VoidResult"},
     "web_cancellation": {"CancellationSource", "CancellationToken"},
+    "web_bridge": {"WebBridge"},
     "web_data": {"PolyGlueData"},
+    "web_reference": {"WebReference"},
     "web_weak_ref": {"PolyGlueWeakOpen", "PolyGlueWeakRef"},
 }
 SDK_LIBRARIES = {

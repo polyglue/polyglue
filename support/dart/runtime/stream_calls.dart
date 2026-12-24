@@ -1,11 +1,9 @@
 part of 'dart_bridge.dart';
 
-typedef _StreamTakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
-typedef _StreamTakeDart = int Function(Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
-typedef _StreamCancelNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
-typedef _StreamCancelDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
-typedef _StreamTicketNative = Uint32 Function(Pointer<PolyGlueToken>);
-typedef _StreamTicketDart = int Function(Pointer<PolyGlueToken>);
+typedef _StreamTakeNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
+typedef _StreamTakeDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
+typedef _StreamTicketNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _StreamTicketDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
 
 const _streamItem = 1;
 const _streamEnd = 2;
@@ -66,7 +64,7 @@ final class _StreamSource implements _OpenReference {
     final token = _take();
 
     try {
-      PolyGlueError.check(_bridge._releaseStream(token));
+      PolyGlueError.check(_bridge._releaseStream(_bridge.releasing, token));
     } finally {
       _bridge._free(token.cast());
     }
@@ -147,7 +145,7 @@ final class _StreamPump<T> implements Finalizable {
     final reader = _ValueReader<T>(_bridge, _decode);
 
     try {
-      final status = _take(_subscription, event, reader.function, details);
+      final status = _take(_bridge._attachment, _subscription, event, reader.function, details);
 
       // An adapter that converts the item may close PolyGlue, which already ended this stream.
       if (_finished) {
@@ -277,7 +275,7 @@ final class _StreamPump<T> implements Finalizable {
     _retired.complete();
 
     try {
-      PolyGlueError.check(_bridge._releaseStream(subscription));
+      PolyGlueError.check(_bridge._releaseStream(_bridge.releasing, subscription));
     } finally {
       _bridge._free(subscription.cast());
     }

@@ -38,7 +38,9 @@ class SourceSyntax:
         return SYNTAXES.get(PurePosixPath(name).suffix)
 
 
-NATIVE = SourceSyntax(re.compile(r"(?P<prefix>(?:u8|[uUL])?R(?=\")|(?:u8|[uUL])(?=[\"'])|)(?P<hashes>)(?P<quote>\"|')"), line_comment=r"//(?:\\\n|[^\n])*", directive=re.compile(PREPROCESSOR, re.DOTALL), raw=frozenset({"R", "u8R", "uR", "UR", "LR"}), text_call=re.compile(r"NS_SWIFT(?:_ASYNC)?_NAME\((?:[^()]|\([^()]*\))*\)"))
+NATIVE = SourceSyntax(
+    re.compile(r"(?P<prefix>(?:u8|[uUL])?R(?=\")|(?:u8|[uUL])(?=[\"'])|)(?P<hashes>)(?P<quote>\"|')"), line_comment=r"//(?:\\\n|[^\n])*", directive=re.compile(PREPROCESSOR, re.DOTALL), raw=frozenset({"R", "u8R", "uR", "UR", "LR"}), text_call=re.compile(r"NS_SWIFT(?:_ASYNC)?_NAME\((?:[^()]|\([^()]*\))*\)")
+)
 SCRIPT = SourceSyntax(re.compile(r"(?P<prefix>)(?P<hashes>)(?P<quote>[\"'`])"), interpolation="${", regular_expressions=True, either_quote=True, imports=re.compile(r"import\s+[^\"';]+\s+from\s+(?P<mark>[\"'])(?P<path>[^\"']+)(?P=mark);"))
 SYNTAXES = {
     ".h": NATIVE,
@@ -55,7 +57,9 @@ SYNTAXES = {
     ),
     ".java": SourceSyntax(re.compile(rf"(?P<prefix>)(?P<hashes>){QUOTES}")),
     ".kt": SourceSyntax(re.compile(r"(?P<prefix>)(?P<hashes>)(?P<quote>\"\"\"|[\"'`])"), nested_comments=True, interpolation="${", raw_triple=True),
-    ".dart": SourceSyntax(re.compile(r"(?P<prefix>r?)(?P<hashes>)(?P<quote>\"\"\"|'''|\"|')"), nested_comments=True, interpolation="${", raw=frozenset({"r"}), either_quote=True, continuations=frozenset({"else", "catch", "finally", "on"}), imports=re.compile(r"(?:import|export)\s+(?P<mark>[\"'])(?P<path>[^\"']+)(?P=mark)[^;]*;")),
+    ".dart": SourceSyntax(
+        re.compile(r"(?P<prefix>r?)(?P<hashes>)(?P<quote>\"\"\"|'''|\"|')"), nested_comments=True, interpolation="${", raw=frozenset({"r"}), either_quote=True, continuations=frozenset({"else", "catch", "finally", "on"}), imports=re.compile(r"(?:import|export)\s+(?P<mark>[\"'])(?P<path>[^\"']+)(?P=mark)[^;]*;")
+    ),
     ".cs": SourceSyntax(re.compile(r"(?P<prefix>(?P<verbatim>\$?@\$?)|\$*)(?P<hashes>)(?P<quote>(?(verbatim)\"|(?:\"{3,}|\"|')))"), directive=re.compile(r"#[^\n]*"), interpolation="{", raw_triple=True, imports=re.compile(r"using\s+(?P<path>[\w.]+)\s*;")),
     ".mjs": SCRIPT,
     ".mts": SCRIPT,

@@ -481,6 +481,8 @@ Future<void> verifyJournal() async {
   check(journal.listenedBy(ringer) == '-1,2', 'A Dart implementation takes an absent and a present optional C++ bell');
   check(journal.maybe(3, null) == -1 && journal.maybe(3, (ring) => ring != 2) == 2, 'Dart passes an absent and a present optional bell');
   final pace = journal.pacer(2);
+  final suggest = journal.suggester(2);
+  check([suggest(), suggest(), suggest()].join(',') == 'idea 1,idea 2,null', 'Dart calls a native function once for each optional answer');
   check(pace(1) && !pace(2), 'Dart rings the bell C++ returns after the call');
   ServiceRegistry.set<Hearth>(DartCampHearth());
   check(journal.hearthLogs() == 5 && await ServiceRegistry.get<Hearth>().warm(4) == 12, 'A Dart camp hearth stored as a hearth keeps its logs and runs the async operation it inherits');

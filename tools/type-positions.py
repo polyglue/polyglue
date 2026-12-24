@@ -107,7 +107,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Write IDL modules that use every type alone in every position, so a check can prove that each generated file compiles on its own.")
     parser.add_argument("output", type=Path)
     parser.add_argument("--host", default="dart", help="The marker of the language that implements the interfaces the modules call back.")
+    parser.add_argument("--web", action="store_true", help="Declare the targets of Dart Web, whose files convert the values of a callback where a record holds it.")
     arguments = parser.parse_args()
+    targets = "targets:\n  wasm: {}\n  dart:\n    web: true\n" if arguments.web else ""
     written_modules = modules(arguments.host)
     shared = SHARED.lstrip().replace("{host}", arguments.host)
 
@@ -115,7 +117,7 @@ def main() -> int:
         folder = arguments.output / name
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "positions.idl").write_text(shared + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
-        (folder / "module.yaml").write_text(f"module:\n  name: {name.replace('-', '_')}\nsources: [positions.idl]\n", encoding="utf-8")
+        (folder / "module.yaml").write_text(f"module:\n  name: {name.replace('-', '_')}\nsources: [positions.idl]\n{targets}", encoding="utf-8")
 
     print(f"Wrote {sum(map(len, written_modules.values()))} positions in {len(written_modules)} modules")
     return 0

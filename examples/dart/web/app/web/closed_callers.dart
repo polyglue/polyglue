@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:journal/journal.dart' hide Object;
@@ -11,6 +12,15 @@ Future<void> closeDartAndRefuse() async {
   final weak = Journal.weaken(journal);
   final unread = journal.entries();
   final archive = Archive.create();
+  final photo = PolyGlueData.copyOf(Uint8List(3));
+  final changes = ServiceRegistry.observe<Clock>();
+
+  // This stream sends one tick and then waits, so only closing can end it.
+  final ticked = Completer<void>();
+  final ended = Completer<Object?>();
+  Object? failure;
+  clock.ticks(1).listen((_) => ticked.complete(), onError: (Object error) => failure = error, onDone: () => ended.complete(failure));
+  await ticked.future;
 
   for (final title in ['first', 'second']) {
     journal.add(Entry(title, BigInt.one, BigInt.one, 1, Uint8List(0), Tone.plain, Marks.starred));
@@ -28,6 +38,9 @@ Future<void> closeDartAndRefuse() async {
 
   check(await _refused(() => journal.browse(browse)) && browsed == 1, 'A call that reaches a Dart function after Dart closed fails before it runs: $browsed');
 
+  final reason = await ended.future.timeout(const Duration(seconds: 5), onTimeout: () => 'nothing');
+  check(reason is PolyGlueError && reason.status == PolyGlueStatus.closedContext, 'A stream that waits while Dart closes ends with $reason');
+
   final calls = <String, Object? Function()>{
     'A proxy': journal.stamp,
     'A service': clock.now,
@@ -36,6 +49,7 @@ Future<void> closeDartAndRefuse() async {
     'A new weak reference': () => Journal.weaken(journal),
     'An async call': archive.total,
     'An unread stream': () => unread.first,
+    'An unheard observation': () => changes.first,
     'A new service reference': () => ServiceRegistry.get<Clock>(),
   };
 
@@ -44,6 +58,7 @@ Future<void> closeDartAndRefuse() async {
   }
 
   weak.release();
+  photo.release();
   await PolyGlue.close();
 }
 

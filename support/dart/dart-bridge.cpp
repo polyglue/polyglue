@@ -63,7 +63,7 @@ class Finalized {
 }  // namespace polyglue::dart
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
-    return 11;
+    return 12;
 }
 
 // Each isolate attaches to the process runtime, so closing the attachment clears the services it set. The api is the function table of the Dart VM that runs the isolate.
@@ -113,6 +113,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_clos
         return polyglue::Status::InvalidArgument;
     }
 
+    // The observers of the slots this isolate set run on this thread and may call Dart.
+    const dart::Entry entry(attachment);
     const auto status = polyglue_attachment_close(attachment->scope(), nullptr);
 
     if (status != polyglue::Status::Ok && status != polyglue::Status::DrainPending) {
@@ -179,8 +181,14 @@ extern "C" POLYGLUE_DART_EXPORT std::size_t POLYGLUE_CALL polyglue_dart_token_si
     return sizeof(polyglue::abi::Token);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_release(const polyglue_token* owner) {
-    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_release(*owner, nullptr);
+// The last release runs the destructor of the implementation on this thread, which may call Dart. A reference can outlive the attachment of its isolate, and Dart then passes none.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_release(dart::Attachment* attachment, const polyglue_token* owner) {
+    if (owner == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const dart::Entry entry(attachment);
+    return polyglue_provider_release(*owner, nullptr);
 }
 
 // A NativeFinalizer calls this when the collector drops a Dart reference that was never released. It runs during garbage collection or isolate shutdown, where releasing the owner could run destructors that reach Dart, so the releaser thread releases it and frees its token. Nothing can receive the status there.
@@ -265,16 +273,22 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_asyn
     return dart::Watch::arm(attachment, operation, key, polyglue_async_watch);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_release(const polyglue_token* operation) {
-    return operation == nullptr ? polyglue::Status::InvalidArgument : polyglue_async_operation_release(*operation, nullptr);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_release(dart::Attachment* attachment, const polyglue_token* operation) {
+    if (operation == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const dart::Entry entry(attachment);
+    return polyglue_async_operation_release(*operation, nullptr);
 }
 
 // Subscribing consumes the source, so the source is released whether or not the subscription starts.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_subscribe(const dart::Attachment* attachment, const polyglue_token* source, polyglue_token* subscription) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_subscribe(dart::Attachment* attachment, const polyglue_token* source, polyglue_token* subscription) {
     if (attachment == nullptr || source == nullptr || subscription == nullptr) {
         return polyglue::Status::InvalidArgument;
     }
 
+    const dart::Entry entry(attachment);
     const auto status = polyglue_stream_subscribe(*source, subscription, nullptr);
     const auto released = polyglue_stream_release(*source, nullptr);
 
@@ -316,8 +330,14 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
     return polyglue_stream_cancel(*subscription, nullptr);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_release(const polyglue_token* ticket) {
-    return ticket == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_release(*ticket, nullptr);
+// Releasing a stream that has not ended stops its producer on this thread, which may call Dart.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_release(dart::Attachment* attachment, const polyglue_token* ticket) {
+    if (ticket == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const dart::Entry entry(attachment);
+    return polyglue_stream_release(*ticket, nullptr);
 }
 
 // Creates a stream that a Dart implementation produces. The attachment keeps the producer until Dart ends it, and the source goes to native code in the result words. The key is posted once when the reader leaves.
@@ -478,8 +498,14 @@ extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_data_copy_count
     polyglue_data_copy_count(copies, bytes);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_release(const polyglue_token* owner) {
-    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_release(*owner, nullptr);
+// The last release runs the deleter the app gave the buffer on this thread, which may call Dart.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_release(dart::Attachment* attachment, const polyglue_token* owner) {
+    if (owner == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const dart::Entry entry(attachment);
+    return polyglue_data_release(*owner, nullptr);
 }
 
 // A NativeFinalizer calls this when the collector drops a buffer reference Dart never released.

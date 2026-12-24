@@ -135,7 +135,7 @@ final class PolyGlueData implements Finalizable {
     }
 
     if (!_borrowed) {
-      PolyGlueError.check(_natives.release(handle));
+      PolyGlueError.check(_natives.release(PolyGlue.releasing, handle));
     }
 
     _finalizer.detach(this);

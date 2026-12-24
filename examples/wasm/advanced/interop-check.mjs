@@ -560,9 +560,20 @@ async function verifyClosedCallers(api) {
     const timer = api.Timer.shared();
     const unread = timer.members(crowd);
     const reading = timer.members(crowd)[Symbol.asyncIterator]();
+    const idle = async function* () {};
+    const slow = async function* () {
+        yield 1n;
+        await new Promise(() => {});
+    };
+    const waiting = keeper.relay({ values: slow, names: idle, labels: idle, pages: idle, photos: idle, proofs: idle, dogs: idle, aborted: () => false })[Symbol.asyncIterator]();
+    check((await waiting.next()).value === 1n, "The slow feed sends one value");
+    const pending = waiting.next().then(() => null, (error) => error);
+    await new Promise((resolve) => setTimeout(resolve, 20));
     const fuel = lantern.fuel();
     check(room.blank(4).size === 4 && weak.lock() !== null && (await timer.noticeLater(weak)).lock() !== null, "Every reference works while JavaScript is attached");
     api.PolyGlue.close();
+    const ended = await Promise.race([pending, new Promise((resolve) => setTimeout(resolve, 5000, "nothing"))]);
+    check(closedAttachment(ended), `A step that waits while JavaScript closes ends with ClosedAttachment: ${ended}`);
 
     const calls = {
         "A proxy": () => room.blank(4),

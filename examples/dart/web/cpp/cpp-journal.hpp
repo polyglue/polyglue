@@ -111,6 +111,12 @@ class CppJournal final : public Journal {
         return [limit](int32_t ring) { return ring < limit; };
     }
 
+    Suggest suggester(int32_t ideas) override {
+        return [ideas, next = 0]() mutable -> std::optional<std::string> {
+            return next < ideas ? std::optional("idea " + std::to_string(++next)) : std::nullopt;
+        };
+    }
+
     int32_t maybe(int32_t rings, std::optional<Bell> bell) override {
         if (!bell) {
             return -1;

@@ -34,9 +34,9 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     assert "dart:ffi" not in record + journal + reader + bindings
     assert "import '../journal_tone.dart';" in record
     assert "bridge.construct('Entry', [value.title.toJS, bridge.bigint(value.count), bridge.bigint(value.total), value.ratio.toJS, value.data.toJS, value.tone.rawValue.toJS, value.marks.bits.toJS, bridge.options({ 'note': switch (value.note) { final present1? => present1.toJS, null => null } })]);" in record
-    assert "note: bridge.field(value, 'note') == null ? null : (bridge.field(value, 'note') as JSString).toDart" in record
+    assert "note: switch (bridge.field(value, 'note')) { final present1? => (present1 as JSString).toDart, null => null }" in record
     assert "static Journal create(String owner) => polyglueWebStaticJournalCreate(owner);" in journal
-    assert "return result == null ? null : polyglueWebReadEntry(bridge, result as JSObject);" in journal
+    assert "return switch (result) { final present1? => polyglueWebReadEntry(bridge, present1 as JSObject), null => null };" in journal
     assert "'heard': ((JSAny? polyglueArgument1) {" in reader
     assert "bridge.fail(error);" in reader
     assert "WebBridge get polyglueModuleBridge => PolyGlue.bridge('journal');" in bindings
@@ -233,8 +233,27 @@ def test_web_buffers_cross_as_the_javascript_data_they_wrap(tmp_path):
     barrel = (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
 
     assert "bridge.call(webObject, 'tint', [polyglueArgument1.jsData]);" in editor
-    assert "PolyGlueData.wrap(result as JSObject)" in editor
+    assert "switch (result) { final present1? => PolyGlueData.wrap(present1 as JSObject), null => null }" in editor
     assert "export 'package:polyglue_support/polyglue_data.dart' if (dart.library.js_interop) 'package:polyglue_support/web_data.dart';" in barrel
+
+
+# A callback held by a record is wrapped where the record converts, so that file imports what the callback takes and calls it once for each answer.
+def test_a_record_that_holds_a_callback_converts_what_the_callback_takes(tmp_path):
+    source = "interface Node +cpp { name(): string; }\nrecord Row { id: int32; }\ncallback Next(node: Node, row: Row): optional<bytes>;\nrecord Walk { next: Next; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    walk = (tmp_path / "dart/dart/lib/src/web/demo_walk.dart").read_text(encoding="utf-8")
+
+    assert "import 'dart:typed_data';" in walk and "import 'demo_node.dart';" in walk and "import 'demo_row.dart';" in walk
+    assert walk.count("bridge.invoke(") == 1
+
+
+# A type of the module may be called like a class of the web support, which its files then read through a prefix.
+def test_a_web_type_may_share_the_name_of_a_support_class(tmp_path):
+    source = "record WebBridge { id: int32; }\ninterface Probe +cpp { static make(): Probe; take(bridge: WebBridge): void; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    record = (tmp_path / "dart/dart/lib/src/web/demo_web_bridge.dart").read_text(encoding="utf-8")
+
+    assert "JSObject polyglueWebWriteWebBridge(polyglueNames.WebBridge bridge, WebBridge value) {" in record
 
 
 def test_web_streams_read_the_async_iterable_a_call_returns(tmp_path):

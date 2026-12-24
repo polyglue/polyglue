@@ -131,6 +131,13 @@ class WasmProfile:
                 if operation.cpp_name in reserved_statics:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript static name: {operation.cpp_name}", span)
 
+        # The object of an enum or flags type holds its members next to its conversion functions.
+        for definition in plan.enums:
+            taken = {member.cpp_name for member in definition.members} & ({"combine", "fromBits"} if definition.flags else {"fromRawValue"})
+
+            if taken:
+                raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript member name: {min(taken)}", span)
+
         # A TypeScript object inherits the type of its constructor from Object, so no field can declare another one.
         if any(field.cpp_name == "constructor" for record in plan.records for field in record.fields):
             raise SemanticError("WASM_NAME_COLLISION", "WebAssembly bindings reserve the JavaScript member name: constructor", span)

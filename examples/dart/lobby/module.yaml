@@ -1,0 +1,3 @@
+module:
+  name: lobby
+sources: [lobby.idl]

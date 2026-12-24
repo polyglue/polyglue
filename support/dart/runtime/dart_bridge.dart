@@ -38,8 +38,8 @@ typedef _StaticDart = int Function(Pointer<DartAttachment>, Pointer<Uint64>, Poi
 typedef _BindNative = Uint32 Function(Pointer<DartAttachment>, Uint32, Pointer<PolyGlueToken>);
 typedef _BindDart = int Function(Pointer<DartAttachment>, int, Pointer<PolyGlueToken>);
 typedef _Exchange = int Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
-typedef _DiscardNative = Void Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _DiscardDart = void Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _DiscardNative = Void Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _DiscardDart = void Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
 typedef _DetailsReadNative = Uint32 Function(Pointer<Void>, Uint32, Pointer<PolyGlueBytesView>);
 typedef _DetailsReadDart = int Function(Pointer<Void>, int, Pointer<PolyGlueBytesView>);
 typedef _DetailsReportNative = Void Function(Pointer<Pointer<Void>>, Uint32, Pointer<Uint8>, Uint64, Pointer<Uint8>, Uint64, Pointer<Uint8>, Uint64);
@@ -53,7 +53,7 @@ final class DartBridge {
   // The isolate attaches once to the app binary, and every module of the app checks its contracts through the same attachment.
   DartBridge(DynamicLibrary library) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
-    if (abi() != 11) {
+    if (abi() != 12) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 
@@ -69,7 +69,7 @@ final class DartBridge {
     _releaseValues = library.lookupFunction<Void Function(Pointer<PolyGlueByteValues>), void Function(Pointer<PolyGlueByteValues>)>('polyglue_dart_values_release');
     _allocateValue = library.lookupFunction<Uint32 Function(Pointer<PolyGlueByteValues>, Uint32, Uint64, Pointer<PolyGlueBytesView>), int Function(Pointer<PolyGlueByteValues>, int, int, Pointer<PolyGlueBytesView>)>('polyglue_dart_values_allocate');
     _readValue = library.lookupFunction<Uint32 Function(Pointer<PolyGlueByteValues>, Uint32, Pointer<PolyGlueBytesView>), int Function(Pointer<PolyGlueByteValues>, int, Pointer<PolyGlueBytesView>)>('polyglue_dart_values_read');
-    _release = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_provider_release');
+    _release = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>)>('polyglue_dart_provider_release');
     final finalize = library.lookup<NativeFunction<Void Function(Pointer<Void>)>>('polyglue_dart_owner_finalize');
     _finalizer = _finalizers.putIfAbsent(finalize.address, () => NativeFinalizer(finalize));
     _retain = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_provider_retain');
@@ -140,11 +140,11 @@ final class DartBridge {
   final _openReferences = _OpenReferences();
   final _observations = <int, Pointer<PolyGlueToken>>{};
   late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_async_watch');
-  late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_async_release');
+  late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>)>('polyglue_dart_async_release');
   late final _subscribeStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_stream_subscribe');
   late final _requestStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint64), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_request');
   late final _watchStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_watch');
-  late final _cancelStream = _library.lookupFunction<_StreamCancelNative, _StreamCancelDart>('polyglue_dart_stream_cancel');
+  late final _cancelStream = _library.lookupFunction<_StreamTicketNative, _StreamTicketDart>('polyglue_dart_stream_cancel');
   late final _releaseStream = _library.lookupFunction<_StreamTicketNative, _StreamTicketDart>('polyglue_dart_stream_release');
   late final _createStream = _library.lookupFunction<_StreamCreateNative, _StreamCreateDart>('polyglue_dart_stream_create');
   late final _watchProducer = _library.lookupFunction<Uint32 Function(Pointer<_StreamProducer>, Uint32), int Function(Pointer<_StreamProducer>, int)>('polyglue_dart_stream_producer_watch');
@@ -166,7 +166,7 @@ final class DartBridge {
   late final void Function(Pointer<PolyGlueByteValues>) _releaseValues;
   late final int Function(Pointer<PolyGlueByteValues>, int, int, Pointer<PolyGlueBytesView>) _allocateValue;
   late final int Function(Pointer<PolyGlueByteValues>, int, Pointer<PolyGlueBytesView>) _readValue;
-  late final int Function(Pointer<PolyGlueToken>) _release;
+  late final int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>) _release;
   // Releases a reference the collector dropped before it was released, so an application never has to release one itself.
   late final NativeFinalizer _finalizer;
   late final NativeFinalizer _isolateEnd;
@@ -191,6 +191,9 @@ final class DartBridge {
     _ensureOpen();
     return _attachment;
   }
+
+  /// The attachment a release passes, which marks the call for native code that calls Dart from a destructor. A reference can outlive the attachment, and its release then passes none.
+  Pointer<DartAttachment> get releasing => _closed ? nullptr : _attachment;
 
   /// Checks that the app binary was compiled from the same IDL as a module's glue. Every module checks its own contract entry, and an importing module also checks each module it imports.
   void require(Map<String, List<int>> contracts) {
@@ -378,7 +381,7 @@ final class DartBridge {
           } catch (_) {
             // The owners Dart took over cleared their words, so native code releases the ones the failed conversion never reached.
             if (discard != null) {
-              _library.lookupFunction<_DiscardNative, _DiscardDart>(discard)(result, output._values);
+              _library.lookupFunction<_DiscardNative, _DiscardDart>(discard)(_attachment, result, output._values);
             }
 
             rethrow;
@@ -495,8 +498,8 @@ final class DartBridge {
   /// Stores a reference that already reaches native code in a service slot. The slot retains its own reference, so the caller keeps and releases its owner as before.
   void putService(String symbol, ProviderOwner owner) {
     _checkOwner(owner);
-    final put = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>(symbol);
-    PolyGlueError.check(owner._borrow((_, token) => put(token)));
+    final put = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>)>(symbol);
+    PolyGlueError.check(owner._borrow(put));
   }
 
   // Attaches a lazily created implementation through the offer function of its slot, which native code sets the first time it calls the empty slot.
@@ -530,8 +533,8 @@ final class DartBridge {
 
   void changeService(String symbol) {
     _ensureOpen();
-    final change = _library.lookupFunction<Uint32 Function(), int Function()>(symbol);
-    PolyGlueError.check(change());
+    final change = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>(symbol);
+    PolyGlueError.check(change(_attachment));
   }
 
   bool containsService(String symbol) {
@@ -650,7 +653,7 @@ final class DartBridge {
 
     if (status != 0) {
       if (!borrowed) {
-        _release(token);
+        _release(_attachment, token);
       }
 
       _free(token.cast());

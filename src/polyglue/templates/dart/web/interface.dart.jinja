@@ -25,9 +25,7 @@
 {% if part %}
 part of '{{ profile.file(root.c_name) }}';
 {% else %}
-{% if web.uses_js(library) %}
 import 'dart:js_interop';
-{% endif %}
 {% if web.binary(types) %}
 import 'dart:typed_data';
 {% endif %}
