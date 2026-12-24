@@ -4315,9 +4315,9 @@ flutter.yml covers Android, macOS and iOS (sections 2 and 18). Web depends on [K
 - **Status:** blocked
 - **Blocked from:** doing
 - **Blocked since:** 2026-12-22
-- **Blocker:** The stable Google Play XR image `system-images;android-34;google-xr;x86_64` needs a hardware GPU with Vulkan. On the hosted Linux runner the emulator stops at its `hasSufficientHwGpu` check with "FATAL: Could not detect GPU for Vulkan compatibility checks" and never boots (Kotlin run 50979596813, job Android XR, on becf3b1d). GitHub-hosted runners have no GPU, and paid or self-hosted runners are outside the CI policy.
-- **Unblock action:** Run the same Android XR matrix entry when a free hosted runner offers a Vulkan GPU or an emulator release boots the XR image with software rendering. The XR entry was taken out of kotlin.yml so the Android workflow stays green, and docs/test-matrix.md lists Android XR as not covered.
-- **Progress:** The Android instrumentation with CheckJNI was run on the XR image through a matrix entry of kotlin.yml, and the emulator could not boot without a GPU.
+- **Blocker:** The Android XR system images need the `android-googlexr-license` agreement, which the owner has not accepted on the development Mac. Its section 3.2 forbids using the image to develop applications for other platforms or another SDK, so accepting it is the owner's decision. Hosted CI cannot run the image either, because the emulator stops at its `hasSufficientHwGpu` check on runners without a GPU (Kotlin run 50979596813 on `becf3b1d`).
+- **Unblock action:** The owner accepts or declines the license. After acceptance, run the Android instrumentation with CheckJNI and the ordered pairs on the stable ARM64 image `system-images;android-34;android-xr-v3-playstore;arm64-v8a` on the Mac, which has a GPU.
+- **Progress:** 2026-12-23: A stable ARM64 image exists, so the development Mac can be tried without a hosted GPU runner. Nothing was run on it. An earlier attempt on a hosted Linux runner could not boot the x86_64 image.
 - **Type:** ci
 - **Priority:** low
 - **Complexity:** 4
