@@ -55,12 +55,12 @@ internal object AsyncLifecycleChecks {
         }
     }
 
-    // Counts the native objects once the collector released what nothing uses any more, so what an earlier check left cannot hide a leak.
+    // Counts the native objects once the collector released what nothing uses any more, so what an earlier check left cannot hide a leak. Before Android 15, System.gc() may only note the request, and the runtime call always collects.
     private suspend fun settled(): Map<String, Long> {
         var counted = Shelter.objects()
 
         repeat(5) {
-            System.gc()
+            Runtime.getRuntime().gc()
             delay(20)
             counted = Shelter.objects()
         }

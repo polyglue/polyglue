@@ -2,11 +2,12 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (0 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (232 tasks, 30 days) |
+| TODO (0 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (233 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| — | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
 | — | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
+| — | — | — | — | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 |
 | — | — | — | — | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 |
 | — | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
 | — | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
@@ -1467,7 +1468,7 @@ Freeze layouts, handle encoding, status values and table sizes after the represe
 - **Priority:** critical
 - **Complexity:** 8
 - **Finished:** 2026-12-23
-- **Progress:** Interop run 51438409247 passed every job on `c7199562`, with 221 results for each ordered pair. Linux and Windows collected 12376 results each, macOS 19890, the Android emulator 6630, the iOS simulator 6630, the tvOS, watchOS and visionOS simulators and Mac Catalyst 2652 each, Node 2634 and Chromium 6590. The Interop job requires 77734 of the 80386 results of the inventory and fails when one is missing. The other 2652 belong to Android XR, which stays with [KB-484](#kb-484).
+- **Progress:** Interop run 51438409247 passed every job on `c7199562`, with 221 results for each ordered pair. Linux and Windows collected 12376 results each, macOS 19890, the Android emulator 6630, the iOS simulator 6630, the tvOS, watchOS and visionOS simulators and Mac Catalyst 2652 each, Node 2634 and Chromium 6590. The Interop job requires 77734 of the 80386 results of the inventory and fails when one is missing. The other 2652 belong to Android XR and passed on a local emulator in [KB-484](#kb-484).
 
 #### Description
 
@@ -1565,7 +1566,7 @@ Source analysis validates every annotation against one catalog for every target:
 - **Priority:** critical
 - **Complexity:** 9
 - **Finished:** 2026-12-23
-- **Progress:** The ten line-by-line reviews are done, one per area, and confirmed more than 130 findings, each fixed with a test that failed before. The section 20 gates were checked on `3b881130`: the generator suite passes with exact 100% statement and branch coverage, all 17 workflows passed, the Interop job found every one of the 77734 results it requires, and the Support workflow recorded the performance baseline on Linux and on macOS with sanitizers. The gates record unavailable evidence as blocked, which applies to Android XR in [KB-484](#kb-484). No hardware camera evidence exists, because the owner decided that no test depends on a physical device, and the camera sample runs with fixed frames on every target.
+- **Progress:** The ten line-by-line reviews are done, one per area, and confirmed more than 130 findings, each fixed with a test that failed before. The section 20 gates were checked on `3b881130`: the generator suite passes with exact 100% statement and branch coverage, all 17 workflows passed, the Interop job found every one of the 77734 results it requires, and the Support workflow recorded the performance baseline on Linux and on macOS with sanitizers. Android XR ran on a local emulator in [KB-484](#kb-484), because hosted runners cannot boot it. No hardware camera evidence exists, because the owner decided that no test depends on a physical device, and the camera sample runs with fixed frames on every target.
 
 #### Description
 
@@ -4312,12 +4313,9 @@ flutter.yml covers Android, macOS and iOS (sections 2 and 18). Web depends on [K
 ### KB-484
 
 - **Title:** Build for Android XR
-- **Status:** blocked
-- **Blocked from:** doing
-- **Blocked since:** 2026-12-22
-- **Blocker:** The Android XR system images need the `android-googlexr-license` agreement, which the owner has not accepted on the development Mac. Its section 3.2 forbids using the image to develop applications for other platforms or another SDK, so accepting it is the owner's decision. Hosted CI cannot run the image either, because the emulator stops at its `hasSufficientHwGpu` check on runners without a GPU (Kotlin run 50979596813 on `becf3b1d`).
-- **Unblock action:** The owner accepts or declines the license. After acceptance, run the Android instrumentation with CheckJNI and the ordered pairs on the stable ARM64 image `system-images;android-34;android-xr-v3-playstore;arm64-v8a` on the Mac, which has a GPU.
-- **Progress:** 2026-12-23: A stable ARM64 image exists, so the development Mac can be tried without a hosted GPU runner. Nothing was run on it. An earlier attempt on a hosted Linux runner could not boot the x86_64 image.
+- **Status:** done
+- **Finished:** 2026-12-23
+- **Progress:** The Android instrumentation passed its 23 checks with CheckJNI, and the ordered pairs passed all 6630 results of C, C++, Java, Kotlin, Dart and Flutter, three times in a row on the Android XR emulator. The emulator ran the stable ARM64 image `system-images;android-34;android-xr-v3-playstore;arm64-v8a`, whose license the owner accepted, with the GPU of the development Mac. The run found that two checks collected garbage with `System.gc()`, which before Android 15 may only note the request, so they waited for releases that never came. They now call the runtime directly, and no generated code changed. The evidence is local, because the emulator needs a GPU that hosted runners do not have.
 - **Type:** ci
 - **Priority:** low
 - **Complexity:** 4
@@ -4328,7 +4326,7 @@ Section 2 lists Android XR.
 
 #### Acceptance criteria
 
-- [ ] The SDK build runs on an emulator or device, or is recorded as blocked.
+- [x] The SDK build runs on an emulator or device, or is recorded as blocked.
 
 #### Attachments
 

@@ -17,7 +17,8 @@ public object JvmHost {
             "join" -> if (java) JavaHost.join() else KotlinHost.join()
             "verify" -> if (java) JavaHost.verify(other) else KotlinHost.verify(other)
             "attach" -> if (java) JavaHost.attach() else KotlinHost.attach()
-            "collect" -> System.gc()
+            // Before Android 15, System.gc() may only note the request, and the runtime call always collects.
+            "collect" -> Runtime.getRuntime().gc()
             "detach" -> return detach()
             "meet" -> misses[host] = if (java) JavaHost.meet(other) else KotlinHost.meet(other)
             "miss" -> checkNotNull(misses.remove(host)) { "$host has not met the clerk of $other" }.run()
