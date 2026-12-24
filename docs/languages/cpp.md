@@ -69,7 +69,7 @@ Every C and C++ bundle also has a `polyglue-integration.cmake`. Include it and a
 ```cmake
 include("${POLYGLUE_INTEGRATION_FILE}")
 add_executable(integration-check integration-check.cpp counter.cpp)
-polyglue_attach_generated(integration-check)
+polyglue_attach(integration-check)
 ```
 
 The function is also named after the module, here `polyglue_attach_tally`. When a project uses several modules, include each integration file and call each module's own function. Attaching a module twice changes nothing. When you include several languages of one module, the function takes the ones that fit your target. See [The App Binary](../configuration.md#-the-app-binary). Two bundles whose support differs cannot join one build, and CMake stops with an error.

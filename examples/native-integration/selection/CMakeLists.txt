@@ -43,7 +43,7 @@ expect_languages(tally_native ${languages})
 # A static library of the C++ layer names its language, because a desktop target alone does not tell that it serves no other one.
 add_library(tally-core STATIC ../counter.cpp)
 set_target_properties(tally-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
-polyglue_attach_language(tally-core tally cpp)
+polyglue_select_language(tally-core tally cpp)
 expect_languages(tally-core cpp)
 
 # A desktop build also makes the extension module that Python imports.

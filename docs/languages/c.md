@@ -91,7 +91,7 @@ cmake --build build/app
 
 The runtime builds as a static library by default. Pass `-DPOLYGLUE_SHARED=ON` to build it as a shared library.
 
-The bundle also has a `polyglue-integration.cmake`. Instead of adding the support folder yourself, include that file and call `polyglue_attach_generated(app)`. The [C++ guide](cpp.md#-use-the-integration-file) shows it.
+The bundle also has a `polyglue-integration.cmake`. Instead of adding the support folder yourself, include that file and call `polyglue_attach(app)`. The [C++ guide](cpp.md#-use-the-integration-file) shows it.
 
 ## 💾 Contexts and Providers
 

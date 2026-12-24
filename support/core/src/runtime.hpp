@@ -131,6 +131,8 @@ class Runtime {
     Status findContext(detail::Token control, std::shared_ptr<Context>& context) const;
     Status findAdmission(detail::Token scope, std::shared_ptr<Context>& context) const;
     Status findAttachment(detail::Token token, std::shared_ptr<Attachment>& attachment) const;
+    // A host uses its attachment token after another thread may have closed and released that attachment, so a use of one that is gone fails as a closed one does.
+    Status findOpenAttachment(detail::Token token, std::shared_ptr<Attachment>& attachment) const;
     Status findStreamLocked(detail::Token token, TicketKind kind, std::shared_ptr<Stream>& stream) const;
     Status findDataLocked(detail::Token owner, DataTicket& ticket) const;
     static Status usable(const std::shared_ptr<Attachment>& holder) noexcept;

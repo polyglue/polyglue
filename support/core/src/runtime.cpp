@@ -66,17 +66,13 @@ Status Runtime::create(detail::Token scope, const abi::ProviderDescriptor& descr
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     std::shared_ptr<Attachment> attachment;
-    auto status = check(scope, TicketKind::attachment) == Status::Ok ? findAttachment(scope, attachment) : findAdmission(scope, context);
+    auto status = check(scope, TicketKind::attachment) == Status::Ok ? findOpenAttachment(scope, attachment) : findAdmission(scope, context);
 
     if (status != Status::Ok) {
         return status;
     }
 
     if (attachment) {
-        if (attachment->closing) {
-            return Status::ClosedAttachment;
-        }
-
         context = attachment->context;
     }
 
@@ -112,12 +108,7 @@ Status Runtime::referenceContext(detail::Token ticket, detail::Token& reference)
     auto status = findAdmission(ticket, context);
 
     if (status == Status::WrongHandleKind && check(ticket, TicketKind::attachment) == Status::Ok) {
-        status = findAttachment(ticket, attachment);
-
-        if (status == Status::Ok && attachment->closing) {
-            return Status::ClosedAttachment;
-        }
-
+        status = findOpenAttachment(ticket, attachment);
         context = status == Status::Ok ? attachment->context : nullptr;
     } else if (status == Status::WrongHandleKind && check(ticket, TicketKind::streamProducer) == Status::Ok) {
         // A producer offering references exports them in the stream's context.
@@ -392,14 +383,10 @@ Status Runtime::releaseAttachment(detail::Token token) {
 Status Runtime::hold(detail::Token token, detail::Token ticket) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Attachment> attachment;
-    const auto status = findAttachment(token, attachment);
+    const auto status = findOpenAttachment(token, attachment);
 
     if (status != Status::Ok) {
         return status;
-    }
-
-    if (attachment->closing) {
-        return Status::ClosedAttachment;
     }
 
     std::shared_ptr<Attachment>* holder = nullptr;
@@ -989,6 +976,16 @@ Status Runtime::findAttachment(detail::Token token, std::shared_ptr<Attachment>&
 
     attachment = entry->second;
     return Status::Ok;
+}
+
+Status Runtime::findOpenAttachment(detail::Token token, std::shared_ptr<Attachment>& attachment) const {
+    const auto status = findAttachment(token, attachment);
+
+    if (status == Status::Ok) {
+        return attachment->closing ? Status::ClosedAttachment : Status::Ok;
+    }
+
+    return status == Status::StaleHandle && contexts.contains(token.context) ? Status::ClosedAttachment : status;
 }
 
 Status Runtime::findAdmission(detail::Token scope, std::shared_ptr<Context>& context) const {

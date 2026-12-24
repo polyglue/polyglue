@@ -46,7 +46,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert (bundle / "python/polyglue_support/status.py").is_file()
     assert (bundle / "support/python/include/polyglue/python-provider.hpp").is_file()
     assert not (bundle / "support/python/runtime").exists()
-    assert "polyglue_attach_support(${target} COMPONENTS cpp python)" in integration
+    assert "polyglue_link_support(${target} COMPONENTS cpp python)" in integration
     assert '"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/atelier-python.cpp"' in integration
 
     # Records are frozen dataclasses, enums use SCREAMING_SNAKE_CASE members and flags reject unknown bits.
@@ -124,7 +124,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert 'return polyglue_native_binary.NativeBinary.module("atelier", POLYGLUE_CONTRACT)' in bindings
     assert 'NAME = "atelier_native"' in (bundle / "python/polyglue_support/binary.py").read_text(encoding="utf-8")
     assert 'PyMODINIT_FUNC PyInit_atelier_native() {\n    return ::polyglue::python::Modules::create("atelier_native");' in (bundle / "support/python/polyglue-binary.cpp").read_text(encoding="utf-8")
-    assert 'polyglue_attach_binary(${target} atelier_native "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/support/python/polyglue-binary.cpp")' in integration
+    assert 'polyglue_link_binary(${target} atelier_native "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/support/python/polyglue-binary.cpp")' in integration
     assert "polyglue::python::Unlocked::call(Module::runAtelierStudioCreate, call.arguments()" in extension
     assert "polyglue::python::Provider::bind(dispatcher, WordBridge::atelier_guest_python_table, atelier_guest_bind, &owner)" in extension
     assert '{"invoke_atelier_studio_create", Module::invokeAtelierStudioCreate, METH_VARARGS, nullptr},' in extension

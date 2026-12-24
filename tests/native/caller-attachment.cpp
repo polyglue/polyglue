@@ -178,15 +178,14 @@ class CallerAttachmentTest {
         hold(scope(caller), source);
         hold(scope(caller), subscription);
         CHECK(polyglue_stream_producer_watch(producer, &watch, nullptr) == Status::Ok);
-        CHECK(caller.close(0) == Status::Ok);
-
+        // The producer learns at the close that nobody reads any more.
         const auto before = demands;
+        CHECK(caller.close(0) == Status::Ok && demands == before + 1);
+
         CHECK(polyglue_stream_subscribe(source, &other, nullptr) == Status::ClosedAttachment);
         CHECK(polyglue_stream_request(subscription, 1, nullptr) == Status::ClosedAttachment);
         CHECK(polyglue_stream_take(subscription, &event, nullptr) == Status::ClosedAttachment);
-        CHECK(polyglue_stream_watch(subscription, &ready, nullptr) == Status::ClosedAttachment && demands == before);
-
-        // The producer learns that nobody reads any more.
+        CHECK(polyglue_stream_watch(subscription, &ready, nullptr) == Status::ClosedAttachment);
         CHECK(polyglue_stream_cancel(subscription, nullptr) == Status::Ok);
         CHECK(polyglue_stream_release(subscription, nullptr) == Status::Ok && polyglue_stream_release(source, nullptr) == Status::Ok);
         CHECK(polyglue_stream_release(producer, nullptr) == Status::Ok);
@@ -260,7 +259,7 @@ class CallerAttachmentTest {
         CHECK(polyglue_attachment_hold(scope(first), owner, nullptr) == Status::StaleHandle);
 
         CHECK(polyglue_attachment_close(attachment, nullptr) == Status::Ok && polyglue_attachment_release(attachment, nullptr) == Status::Ok);
-        CHECK(polyglue_attachment_hold(attachment, owner, nullptr) == Status::StaleHandle);
+        CHECK(polyglue_attachment_hold(attachment, owner, nullptr) == Status::ClosedAttachment);
         CHECK(polyglue_context_close(context, nullptr) == Status::Ok && polyglue_context_release(context, nullptr) == Status::Ok);
         CHECK(first.close(0) == Status::Ok && second.close(0) == Status::Ok);
     }

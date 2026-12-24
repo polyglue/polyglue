@@ -106,7 +106,7 @@ class HostAttachmentTest {
         // A use after the close attaches again, and nothing reaches the closed attachment.
         abi::Token reopened{};
         CHECK(host.scope(nullptr, reopened) == Status::Ok && reopened.ticket != scope.ticket);
-        CHECK(bind(scope, late) == Status::StaleHandle);
+        CHECK(bind(scope, late) == Status::ClosedAttachment);
         CHECK(bind(reopened, late) == Status::Ok && polyglue_provider_release(late, nullptr) == Status::Ok);
         CHECK(host.close(0) == Status::Ok);
     }

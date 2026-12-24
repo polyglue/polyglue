@@ -23,11 +23,11 @@ endif()
 # The bundle of each language brings only its own component, so an app with several languages finds each one in the tree that has it.
 set_property(GLOBAL APPEND PROPERTY POLYGLUE_COMPONENT_ROOTS "${polyglueSupportRoot}")
 
-function(polyglue_attach_support target)
+function(polyglue_link_support target)
     cmake_parse_arguments(PARSE_ARGV 1 polyglue "" "" "COMPONENTS")
 
     if(NOT TARGET ${target})
-        message(FATAL_ERROR "polyglue_attach_support: ${target} is not a target")
+        message(FATAL_ERROR "polyglue_link_support: ${target} is not a target")
     endif()
 
     get_target_property(mode ${target} POLYGLUE_CORE_MODE)
@@ -38,7 +38,7 @@ function(polyglue_attach_support target)
 
     # Embedded links the static core into the final image, so separate images keep isolated cores. Shared links the one shared core the consumer builds with POLYGLUE_SHARED. Borrowed links forwarders to the table of the core that owns the process, and an owner image of the same build links polyglue::owner.
     if(NOT mode MATCHES "^(embedded|shared|borrowed)$")
-        message(FATAL_ERROR "polyglue_attach_support: POLYGLUE_CORE_MODE ${mode} is not available. Use embedded, shared or borrowed")
+        message(FATAL_ERROR "polyglue_link_support: POLYGLUE_CORE_MODE ${mode} is not available. Use embedded, shared or borrowed")
     endif()
 
     get_property(root GLOBAL PROPERTY POLYGLUE_SUPPORT_ROOT)
@@ -57,7 +57,7 @@ function(polyglue_attach_support target)
     get_target_property(coreMode polyglue-runtime POLYGLUE_CORE_MODE)
 
     if(NOT mode STREQUAL coreMode)
-        message(FATAL_ERROR "polyglue_attach_support: ${target} asks for the ${mode} core, but this build already has the ${coreMode} core")
+        message(FATAL_ERROR "polyglue_link_support: ${target} asks for the ${mode} core, but this build already has the ${coreMode} core")
     endif()
 
     get_target_property(attached ${target} POLYGLUE_ATTACHED_COMPONENTS)
@@ -87,7 +87,7 @@ function(polyglue_attach_support target)
                 endforeach()
 
                 if(NOT componentFile)
-                    message(FATAL_ERROR "polyglue_attach_support: the ${component} component is not part of any included support tree")
+                    message(FATAL_ERROR "polyglue_link_support: the ${component} component is not part of any included support tree")
                 endif()
 
                 include("${componentFile}")
@@ -95,7 +95,7 @@ function(polyglue_attach_support target)
 
             target_link_libraries(${target} PRIVATE polyglue::${component})
         else()
-            message(FATAL_ERROR "polyglue_attach_support: unknown component ${component}")
+            message(FATAL_ERROR "polyglue_link_support: unknown component ${component}")
         endif()
 
         list(APPEND attached ${component})
@@ -158,15 +158,15 @@ function(polyglue_component_reason target component result)
 endfunction()
 
 # Attaches one included language of a module, whatever the target is. Repeating it changes nothing.
-function(polyglue_attach_language target module language)
+function(polyglue_select_language target module language)
     if(NOT TARGET ${target})
-        message(FATAL_ERROR "polyglue_attach_language: ${target} is not a target")
+        message(FATAL_ERROR "polyglue_select_language: ${target} is not a target")
     endif()
 
     get_property(languages GLOBAL PROPERTY POLYGLUE_LANGUAGES_${module})
 
     if(NOT language IN_LIST languages)
-        message(FATAL_ERROR "polyglue_attach_language: include the polyglue-integration.cmake of the ${language} bundle of ${module} first")
+        message(FATAL_ERROR "polyglue_select_language: include the polyglue-integration.cmake of the ${language} bundle of ${module} first")
     endif()
 
     get_target_property(attached ${target} POLYGLUE_ATTACHED_BUNDLES)
@@ -180,7 +180,7 @@ function(polyglue_attach_language target module language)
 endfunction()
 
 # Attaches the languages of one module that fit the target, among those the build includes.
-function(polyglue_attach_module target module)
+function(polyglue_link_module target module)
     if(NOT TARGET ${target})
         message(FATAL_ERROR "polyglue_attach_${module}: ${target} is not a target")
     endif()
@@ -215,7 +215,7 @@ function(polyglue_attach_module target module)
     get_target_property(before ${target} POLYGLUE_ATTACHED_BUNDLES)
 
     foreach(language IN LISTS fitting)
-        polyglue_attach_language(${target} ${module} ${language})
+        polyglue_select_language(${target} ${module} ${language})
     endforeach()
 
     get_target_property(after ${target} POLYGLUE_ATTACHED_BUNDLES)
@@ -226,11 +226,11 @@ function(polyglue_attach_module target module)
 endfunction()
 
 # Every module of an app compiles into one app binary, and the source that opens it is added once. A module generated for another app binary is a conflict.
-function(polyglue_attach_binary target binary source)
+function(polyglue_link_binary target binary source)
     get_target_property(known ${target} POLYGLUE_BINARY)
 
     if(known AND NOT known STREQUAL binary)
-        message(FATAL_ERROR "polyglue_attach_binary: ${target} is the app binary ${known}, and a module was generated for the app binary ${binary}")
+        message(FATAL_ERROR "polyglue_link_binary: ${target} is the app binary ${known}, and a module was generated for the app binary ${binary}")
     endif()
 
     if(NOT known)

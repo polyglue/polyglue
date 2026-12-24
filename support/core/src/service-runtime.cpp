@@ -322,14 +322,10 @@ Status Runtime::findCallable(detail::Token token, std::shared_ptr<Provider>& pro
 
 Status Runtime::findScope(detail::Token scope, std::shared_ptr<Context>& context, std::shared_ptr<Attachment>& attachment) const {
     if (check(scope, TicketKind::attachment) == Status::Ok) {
-        const auto status = findAttachment(scope, attachment);
+        const auto status = findOpenAttachment(scope, attachment);
 
         if (status != Status::Ok) {
             return status;
-        }
-
-        if (attachment->closing) {
-            return Status::ClosedAttachment;
         }
 
         context = attachment->context;

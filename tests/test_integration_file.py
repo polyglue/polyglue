@@ -37,13 +37,21 @@ def test_a_native_bundle_attaches_its_sources_and_only_the_support_it_needs(tmp_
     assert 'include("${CMAKE_CURRENT_LIST_DIR}/support/cmake/support-lib.cmake")' in cpp
     assert "polyglue_register_bundle(tally cpp COMPONENTS cpp)" in cpp
     assert "function(polyglue_bundle_cpp_tally target)" in cpp
-    assert "function(polyglue_attach_tally target)\n    polyglue_attach_module(${target} tally)\n" in cpp
-    assert "    polyglue_attach_support(${target} COMPONENTS cpp)" in cpp
+    assert "function(polyglue_attach_tally target)\n    polyglue_link_module(${target} tally)\n" in cpp
+    assert "    polyglue_link_support(${target} COMPONENTS cpp)" in cpp
     assert 'target_sources(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/tally.cpp")' in cpp
     assert "    polyglue_attach_tally(${target})" in cpp
     assert "COMPONENTS c)" in c
     assert "target_sources" not in c
     assert "-fobjc-arc" not in c
+
+
+# A module picks the end of polyglue_attach_<module>, so no helper may start like it. A module called support or binary would replace that helper.
+def test_no_module_name_replaces_a_function_of_the_support():
+    helpers = re.findall(r"^function\((\w+)", (ROOT / "support/cmake/support-lib.cmake").read_text(encoding="utf-8"), re.MULTILINE)
+
+    assert "polyglue_link_module" in helpers
+    assert not [name for name in helpers if name.startswith("polyglue_attach_")]
 
 
 def test_each_bridge_selects_its_component_and_swift_has_no_integration_file(tmp_path):

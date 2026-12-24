@@ -401,7 +401,7 @@ polyglue_attach_shop(shop_native)
 | A target made with `Python3_add_library(... MODULE ...)` | C, C++ and Python |
 | A target linked with `Python3::Python` | The languages of its platform and Python |
 
-CMake prints the languages it left out, each with the reason. When no included language fits, it stops with an error. To choose a language yourself, call `polyglue_attach_language(shop_native shop kotlin)` with the target, the module and the language.
+CMake prints the languages it left out, each with the reason. When no included language fits, it stops with an error. To choose a language yourself, call `polyglue_select_language(shop_native shop kotlin)` with the target, the module and the language.
 
 To generate one module of a project into a folder of your choice, pass `--module` with `--output`:
 
