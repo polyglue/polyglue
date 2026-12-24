@@ -678,6 +678,15 @@ class ObjcProfile:
         types = (*(argument.type for argument in operation.arguments), operation.result)
         return any(self.plan.adapts(native_type, "objc") for native_type in types)
 
+    # A call lends the object of an interface reference directly, while a resource with an adapter is converted first, like a value.
+    def lends(self, native_type: NativeType) -> bool:
+        return bool(native_type.interface) and native_type.external not in self.adapters
+
+    # The arguments whose conversion owns native storage or lent objects until the call returns.
+    def captured_arguments(self, operation: NativeOperation) -> list[NativeType]:
+        types = [argument.type for argument in operation.arguments]
+        return [native_type for native_type in types if native_type.owned_name and not (self.lends(native_type) or native_type.data_ref or native_type.weak_target)]
+
     # An adapter returns nil to reject a value, so a number, a boolean, an enum or a flags representation crosses it as an NSNumber.
     def adapter_type(self, representation: NativeType) -> str:
         return self.type(representation) if self.is_object(representation) else "NSNumber *"

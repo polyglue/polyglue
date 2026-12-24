@@ -65,5 +65,76 @@ export async function verifyInterop(api) {
   checkConversionFailure(api, () => service.remaining(leg, 400), "an argument that is not a Distance");
   checkConversionFailure(api, () => service.remaining(leg, distance(2000)), "a negative result");
   checkConversionFailure(api, () => service.measure(new TripOdometer(Distance, -100), distance(50)), "a negative odometer result");
+
+  // The app's types cross in lists, in a generic record, through a callback and in a stream.
+  const guide = api.RouteGuide.create();
+  const home = point(-23.5, -46.5);
+  const ends = guide.ends([home, point(-23, -46.5), point(-22.5, -46.5)]);
+  check(ends instanceof api.SpanGeoPoint && same(ends.start, -23.5, -46.5) && same(ends.end, -22.5, -46.5), "the ends of a route");
+  const reversed = guide.reversed(ends);
+  check(same(reversed.start, -22.5, -46.5) && same(reversed.end, -23.5, -46.5), "the ends the other way round");
+  const legs = guide.legs(distance(900), 200);
+  check(legs.length === 2 && sameDistance(legs[0], 700) && sameDistance(legs[1], 200), "a distance split into legs");
+  check(sameDistance(guide.total([distance(300), distance(150)]), 450), "the total of a list of distances");
+  const walked = guide.walk(home, (from, length) => point(from.latitude, from.longitude + length.meters / 100));
+  check(same(walked, -23.5, -43.5), "a walk the JavaScript callback moved east");
+  checkConversionFailure(api, () => guide.reversed(new api.SpanGeoPoint(home, point(-95, 0))), "a generic record that leaves the map");
+  checkConversionFailure(api, () => guide.legs(distance(900), 1000), "a list result with a negative distance");
+  checkConversionFailure(api, () => guide.total([distance(300), distance(-1)]), "a negative distance in a list");
+  checkConversionFailure(api, () => guide.walk(home, (from) => point(from.latitude, 200)), "a callback result outside the map");
+
+  let steps = 0;
+
+  for await (const reached of guide.trail(home, 20)) {
+    steps += 1;
+    check(same(reached, -23.5 + steps, -46.5), "a point of a stream");
+  }
+
+  check(steps === 20, "every point of a stream");
+  let ended = null;
+
+  try {
+    for await (const reached of guide.trail(point(88, 0), 5)) {
+      check(reached.latitude <= 90, "a point on the map");
+    }
+  } catch (error) {
+    ended = error;
+  }
+
+  check(ended instanceof api.PolyGlueError && ended.status === api.PolyGlueStatus.ConversionFailed, `a stream that leaves the map: received ${ended}`);
+
+  // A marker stays the same live object of its owner, so a tap from any side reaches the code of the side that made it.
+  const board = api.MarkerBoard.create();
+  const tower = board.place(board.landmark("Tower"));
+  const Marker = tower.constructor;
+  let taps = 0;
+  const flag = new Marker("Flag", () => (taps += 1));
+  const placed = board.place(flag);
+  check(placed instanceof Marker && placed.title === "Flag" && placed.tap() === 1 && taps === 1, "a tap through C++ reaches the JavaScript marker");
+  check(tower.title === "Tower" && tower.tap() === 1, "a tap of a C++ marker");
+  check(board.tapAll([flag, tower]) === 4, "a list of markers of both sides");
+  check(board.find("Tower").tap() === 3 && board.find("Bridge") === null, "a found marker");
+  const pin = board.pin(flag, home);
+  check(pin.marker.title === "Flag" && same(pin.point, -23.5, -46.5), "a pinned marker");
+  check(board.unpin(pin).tap() === 3, "a marker taken from its pin");
+  check((await board.last()).title === "Flag", "the last marker from an async call");
+  const titles = [];
+
+  for await (const marker of board.tour()) {
+    titles.push(marker.title);
+  }
+
+  check(titles.join() === "Tower,Flag", "the markers of a stream");
+  const picker = { pick: (markers) => markers[0], create: async (title) => new Marker(title, () => 1) };
+  check(board.pickWith(picker).tap() === 4, "the marker the JavaScript picker chose");
+  const dressed = board.dress((marker) => new Marker(`Big ${marker.title}`, () => marker.tap()));
+  check(dressed.title === "Big Flag" && dressed.tap() === 4, "the marker a JavaScript callback dressed");
+  check((await board.order(picker, "Bridge")).tap() === 1, "a marker the JavaScript picker made");
+  checkConversionFailure(api, () => board.place(new Marker("", () => 0)), "an argument without a title");
+  checkConversionFailure(api, () => board.place({ title: "Flag" }), "an argument that is not a Marker");
+  checkConversionFailure(api, () => board.landmark(""), "a result without a title");
+  checkConversionFailure(api, () => board.tapAll([flag, new Marker("", () => 0)]), "a list element without a title");
+  board.clear();
+  check(taps === 4, "a refused call taps nothing");
   console.log("JavaScript external types passed");
 }

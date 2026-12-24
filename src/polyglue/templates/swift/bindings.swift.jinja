@@ -7,7 +7,7 @@
 {% if type.external in plan.adapters and not type.owned_name %}try polyglueToNativeExternal_{{ type.external | join("_") }}({{ value }}){% elif type.record and type.c_name in adapted_types and not type.owned_name %}try polyglueToNative({{ value }}){% elif type.data_ref or type.weak_target %}{{ value }}.borrow(){% elif type.scoped_view %}polyglueView{{ index }}{% elif type.cancellation %}{{ value }}.borrow(){% elif type.interface and not nested %}polyglueLent{{ index }}.borrow(){% elif type.owned_name %}polyglueView{{ index }}{% elif type.temporal %}{{ value }}.{{ temporal_fields[type.temporal] }}{% elif type.uuid %}polyglue_uuid(bytes: {{ value }}.uuid){% elif type.record %}polyglueToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro from_c(type, value, retained=false) -%}
-{% if type.external in plan.adapters %}try polyglueFromNativeExternal_{{ type.external | join("_") }}({{ value }}){% else %}{{ from_c_value(type, value, retained) }}{% endif %}
+{% if type.external in plan.adapters %}try polyglueFromNativeExternal_{{ type.external | join("_") }}({% if type.interface %}{{ "retaining: " if retained else "taking: " }}{% endif %}{{ value }}){% else %}{{ from_c_value(type, value, retained) }}{% endif %}
 {%- endmacro %}
 {% macro from_c_value(type, value, retained=false) -%}
 {% if type.c_name in throwing_types or type.value_kind or (type.interface and (retained or type.interface in descendants) and not type.callback) or type.lifetime in ("retained", "stored") or (type.optional_payload and type.optional_payload.lifetime == "stored") or type.cancellation or (type.data_ref and retained) or (type.weak_target and retained) or type.scoped_view %}try {% endif -%}
@@ -50,7 +50,7 @@
         let polyglueLent{{ loop.index }} = try polyglue_swift_lend_{{ arg.type.interface }}(polyglueClosure{{ loop.index }})
         defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }
 {% elif arg.type.interface %}
-        let polyglueLent{{ loop.index }} = try polyglueLend(polyglueArg{{ loop.index }})
+        let polyglueLent{{ loop.index }} = try polyglueLend({{ representation(arg.type, "polyglueArg" ~ loop.index) }})
         defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }
 {% endif %}
 {% endfor %}
@@ -207,7 +207,7 @@ provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_na
         return submit(resultCookie, lent.borrow())
 {% elif op.result.interface %}
         // The lent reference stays alive until the caller has retained the result during submit.
-        let lent = try polyglueLend(value)
+        let lent = try polyglueLend({{ representation(op.result, "value") }})
         return submit(resultCookie, lent.borrow())
 {% elif op.result.stream %}
         // The caller adopts the source when submit succeeds, so a refused source is released here.
@@ -290,6 +290,15 @@ public typealias PolyGlueWeakRef<PolyGlueTarget> = PolyGlue.PolyGlueWeakRef<Poly
     return {{ to_c(representation, "representation") }}
 }
 {% endif %}
+{% if representation.interface %}
+{% for label in ["taking", "retaining"] %}
+
+{{ notes.available(representation) }}package func polyglueFromNativeExternal_{{ identity | join("_") }}({{ label }} value: polyglue_token) throws -> {{ mapping.type }} {
+    let representation: {{ representation | swift_type }} = {{ from_c(representation, "value", retained=label == "retaining") }}
+    return try PolyGlueSupport.ExternalConversion.run { try {{ mapping.adapter.type }}.{{ mapping.adapter.from_representation }}(representation) }
+}
+{% endfor %}
+{% else %}
 {% for native in [c_type(representation), representation.owned_name] if native %}
 
 {{ notes.available(representation) }}package func polyglueFromNativeExternal_{{ identity | join("_") }}(_ value: {{ native }}) throws -> {{ mapping.type }} {
@@ -297,6 +306,7 @@ public typealias PolyGlueWeakRef<PolyGlueTarget> = PolyGlue.PolyGlueWeakRef<Poly
     return try PolyGlueSupport.ExternalConversion.run { try {{ mapping.adapter.type }}.{{ mapping.adapter.from_representation }}(representation) }
 }
 {% endfor %}
+{% endif %}
 
 {% endfor %}
 {% for record in plan.records %}
@@ -392,7 +402,7 @@ public typealias PolyGlueWeakRef<PolyGlueTarget> = PolyGlue.PolyGlueWeakRef<Poly
 
 {{ notes.available(stream) }}package func polyglueOffer_{{ stream.stream }}(_ producer: polyglue_token, _ value: {{ element | swift_type }}) throws -> polyglue_status {
 {% if element.owned_name and not element.data_ref and not element.weak_target %}
-    {{ "try " if element.captures_list or element.captures_providers else "" }}{{ with_view(element, "value") }} { native in
+    {{ "try " if element.captures_list or element.captures_providers or element.c_name in adapted_types or element.external in plan.adapters else "" }}{{ with_view(element, "value") }} { native in
         {{ stream.stream }}_offer(producer, native)
     }
 {% else %}

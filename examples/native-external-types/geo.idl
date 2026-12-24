@@ -75,3 +75,65 @@ interface LocationService +cpp {
     walked(): Distance;
     measure(odometer: Odometer, walked: Distance): Distance;
 }
+
+// The start and the end of something, such as a route.
+record Span<T> {
+    start: T;
+    end: T;
+}
+
+// Receives the point reached and the distance walked, and returns the point to walk on from.
+callback Moved(point: GeoPoint, walked: Distance): GeoPoint;
+
+// Reads routes made of the app's own points and distances, in lists, in a generic record, in a callback and in a stream.
+interface RouteGuide +cpp {
+    static create(): RouteGuide;
+    ends(route: list<GeoPoint>): Span<GeoPoint>;
+    reversed(ends: Span<GeoPoint>): Span<GeoPoint>;
+    legs(total: Distance, last: float64): list<Distance>;
+    total(legs: list<Distance>): Distance;
+    walk(start: GeoPoint, moved: Moved): GeoPoint;
+    trail(start: GeoPoint, steps: int32): Stream<GeoPoint>;
+}
+
+// What another language can do with a marker of the map, which the app holds as its own Marker object. Marker is an external type over this interface, described in types/marker.yaml.
+interface MarkerHandle {
+    title(): string;
+    // Taps the marker and returns how often it was tapped.
+    tap(): int32;
+}
+
+// A marker pinned to a point of the map.
+record Pin {
+    marker: Marker;
+    point: GeoPoint;
+}
+
+// Picks markers for the board. The checks implement it in their own language.
+interface MarkerPicker {
+    pick(markers: list<Marker>): Marker;
+    async create(title: string): Marker;
+}
+
+// Receives a marker of the board and returns the one shown in its place.
+callback Dress(marker: Marker): Marker;
+
+// Holds the markers of the map. A marker of one language stays the same live object when another language taps it.
+interface MarkerBoard +cpp {
+    static create(): MarkerBoard;
+    place(marker: Marker): Marker;
+    // Makes a marker in C++, which counts its own taps.
+    landmark(title: string): Marker;
+    find(title: string): optional<Marker>;
+    tapAll(markers: list<Marker>): int32;
+    pin(marker: Marker, point: GeoPoint): Pin;
+    unpin(pin: Pin): Marker;
+    pickWith(picker: MarkerPicker): Marker;
+    // Shows the last marker the way the callback dresses it.
+    dress(dress: Dress): Marker;
+    // Orders a marker from the picker, which makes it in its own time.
+    async order(picker: MarkerPicker, title: string): Marker;
+    async last(): Marker;
+    tour(): Stream<Marker>;
+    clear(): void;
+}

@@ -2,7 +2,9 @@ import 'package:geo/geo.dart';
 import 'package:maps/dart_compass.dart';
 import 'package:maps/distance.dart';
 import 'package:maps/east_tracker.dart';
+import 'package:maps/first_marker_picker.dart';
 import 'package:maps/geo_point.dart';
+import 'package:maps/marker.dart';
 import 'package:maps/trip_odometer.dart';
 
 void check(bool condition, String message) {
@@ -62,4 +64,67 @@ Future<void> verifyGeo() async {
   checkConversionFailure(() => service.remaining(leg, const Distance(-1.0)), 'a negative argument');
   checkConversionFailure(() => service.remaining(leg, const Distance(2000.0)), 'a negative result');
   checkConversionFailure(() => service.measure(TripOdometer(-100.0), const Distance(50.0)), 'a negative odometer result');
+  await checkRoutes(const GeoPoint(-23.5, -46.5), const GeoPoint(-22.5, -46.5));
+  await checkMarkers(const GeoPoint(-23.5, -46.5));
+}
+
+// The app's types cross in lists, in a generic record, through a callback and in a stream.
+Future<void> checkRoutes(GeoPoint home, GeoPoint office) async {
+  final guide = RouteGuide.create();
+  final ends = guide.ends([home, const GeoPoint(-23.0, -46.5), office]);
+  check(ends.start == home && ends.end == office, 'the ends of a route');
+  final reversed = guide.reversed(ends);
+  check(reversed.start == office && reversed.end == home, 'the ends the other way round');
+  final legs = guide.legs(const Distance(900.0), 200.0);
+  check(legs.length == 2 && legs[0] == const Distance(700.0) && legs[1] == const Distance(200.0), 'a distance split into legs');
+  check(guide.total(const [Distance(300.0), Distance(150.0)]) == const Distance(450.0), 'the total of a list of distances');
+  final walked = guide.walk(home, (point, walked) => GeoPoint(point.latitude, point.longitude + walked.meters / 100.0));
+  check(walked == const GeoPoint(-23.5, -43.5), 'a walk the Dart callback moved east');
+  checkConversionFailure(() => guide.reversed(SpanGeoPoint(home, const GeoPoint(-95.0, 0.0))), 'a generic record that leaves the map');
+  checkConversionFailure(() => guide.legs(const Distance(900.0), 1000.0), 'a list result with a negative distance');
+  checkConversionFailure(() => guide.total(const [Distance(300.0), Distance(-1.0)]), 'a negative distance in a list');
+  checkConversionFailure(() => guide.walk(home, (point, walked) => GeoPoint(point.latitude, 200.0)), 'a callback result outside the map');
+
+  final points = await guide.trail(home, 20).toList();
+  check(points.length == 20 && points.last == const GeoPoint(-3.5, -46.5), 'the points of a stream');
+
+  try {
+    await guide.trail(const GeoPoint(88.0, 0.0), 5).drain<void>();
+  } on PolyGlueError catch (error) {
+    check(error.status == PolyGlueStatus.conversionFailed, 'a stream that leaves the map: ${error.status}');
+    return;
+  }
+
+  throw StateError('The check failed: a stream that leaves the map');
+}
+
+// A marker stays the same live object of its owner, so a tap from any side reaches the code of the side that made it.
+Future<void> checkMarkers(GeoPoint home) async {
+  final board = MarkerBoard.create();
+  var taps = 0;
+  final flag = Marker('Flag', () => ++taps);
+  final placed = board.place(flag);
+  check(placed.title == 'Flag' && placed.tap() == 1 && taps == 1, 'a tap through C++ reaches the Dart marker');
+
+  final tower = board.place(board.landmark('Tower'));
+  check(tower.title == 'Tower' && tower.tap() == 1, 'a tap of a C++ marker');
+  check(board.tapAll([flag, tower]) == 4, 'a list of markers of both sides');
+  check(board.find('Tower')?.tap() == 3 && board.find('Bridge') == null, 'a found marker');
+
+  final pin = board.pin(flag, home);
+  check(pin.marker.title == 'Flag' && pin.point == home, 'a pinned marker');
+  check(board.unpin(pin).tap() == 3, 'a marker taken from its pin');
+  check((await board.last()).title == 'Tower', 'the last marker from an async call');
+  final titles = [await for (final marker in board.tour()) marker.title];
+  check(titles.join(', ') == 'Flag, Tower', 'the markers of a stream');
+  check(board.pickWith(const FirstMarkerPicker()).tap() == 4, 'the marker the Dart picker chose');
+  final dressed = board.dress((marker) => Marker('Big ${marker.title}', marker.tap));
+  check(dressed.title == 'Big Tower' && dressed.tap() == 4, 'the marker a Dart callback dressed');
+  check((await board.order(const FirstMarkerPicker(), 'Bridge')).tap() == 1, 'a marker the Dart picker made');
+
+  checkConversionFailure(() => board.place(Marker('', () => 0)), 'an argument without a title');
+  checkConversionFailure(() => board.landmark(''), 'a result without a title');
+  checkConversionFailure(() => board.tapAll([flag, Marker('', () => 0)]), 'a list element without a title');
+  board.clear();
+  check(taps == 4, 'a refused call taps nothing');
 }

@@ -208,7 +208,11 @@ def render(node: TypeExpression, scope: SourceScope, environment: Mapping[str, B
             pending.append((binding.expression, binding.scope, binding.environment))
             continue
 
-        if current.builtin:
+        # An adapter gives an external type its own host type, so an instance that holds it differs from the one that holds the representation.
+        if current.external:
+            label = ".".join(current.external)
+            modules.add(current.external[:-1])
+        elif current.builtin:
             label = current.name[0]
         else:
             identity = current_scope.resolve(current.name, current.span)
@@ -247,7 +251,7 @@ def absolute(node: TypeExpression, scope: SourceScope, environment: Mapping[str,
     arguments = tuple(absolute(argument, scope, environment, declaration_scopes) for argument in node.arguments)
 
     if node.builtin:
-        return TypeExpression(node.name, True, arguments, node.span)
+        return TypeExpression(node.name, True, arguments, node.span, node.external)
 
     identity = scope.resolve(node.name, node.span)
     target = scope.symbols[identity]
@@ -255,7 +259,7 @@ def absolute(node: TypeExpression, scope: SourceScope, environment: Mapping[str,
     if isinstance(target.body, SpecializationBody):
         return absolute(target.body.target, declaration_scopes[identity], {}, declaration_scopes)
 
-    return TypeExpression(identity, False, arguments, node.span)
+    return TypeExpression(identity, False, arguments, node.span, node.external)
 
 
 def owner(name: str, usage: Usage, reach: Mapping[tuple[str, ...], frozenset[tuple[str, ...]] | set[tuple[str, ...]]]) -> GenericInstance:

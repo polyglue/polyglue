@@ -227,7 +227,7 @@ jobs:
           mkdir -p "$work"
           uv run --locked polyglue generate --target wasm --config examples/native-external-types/module.yaml --output "$work/bundle"
           # The generated module imports the app's classes and their adapters from modules the app keeps next to it.
-          cp examples/native-external-types/wasm/{distance,geo-point}.{mjs,d.mts} examples/native-external-types/wasm/{distance,geo-point}-adapter.mjs "$work/bundle/"
+          cp examples/native-external-types/wasm/{distance,geo-point,marker}.{mjs,d.mts} examples/native-external-types/wasm/{distance,geo-point,marker}-adapter.mjs "$work/bundle/"
           uv run --locked polyglue generate --target cpp --config examples/native-external-types/module.yaml --output "$work/cpp"
           emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_EXTERNAL_TYPES_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
@@ -312,7 +312,7 @@ jobs:
           cp -R examples/native-external-types/geo.idl examples/native-external-types/types examples/native-external-types/src examples/native-external-types/include "$app/"
           cp -R examples/native-external-types/dart/lib examples/native-external-types/dart/web examples/native-external-types/dart/pubspec.yaml examples/native-external-types/dart/pubspec.lock "$app/dart/"
           mv "$app/dart/web/module.yaml" "$app/module.yaml"
-          mv "$app/dart/web/distance.yaml" "$app/dart/web/geo-point.yaml" "$app/types/"
+          mv "$app/dart/web/distance.yaml" "$app/dart/web/geo-point.yaml" "$app/dart/web/marker.yaml" "$app/types/"
           uv run --locked polyglue generate --target dart --config "$app/module.yaml" --output "$work/bundle"
           uv run --locked polyglue generate --target wasm --config "$app/module.yaml" --output "$work/wasm"
           uv run --locked polyglue generate --target cpp --config "$app/module.yaml" --output "$work/cpp"

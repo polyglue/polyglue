@@ -1,0 +1,76 @@
+schema_version: 1
+name: Marker
+version: "1.0.0"
+representation: geo.MarkerHandle
+semantics: resource
+ownership: owned
+targets:
+  c:
+    expose_representation: true
+  cpp:
+    type: app::maps::Marker
+    includes: [app/maps/marker.hpp]
+    adapter:
+      type: app::maps::MarkerAdapter
+      includes: [app/maps/marker-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  kotlin:
+    type: app.maps.Marker
+    imports: [app.maps.Marker, app.maps.MarkerAdapter]
+    adapter:
+      type: app.maps.MarkerAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  java:
+    type: app.maps.Marker
+    imports: [app.maps.Marker, app.maps.JavaMarkerAdapter]
+    adapter:
+      type: app.maps.JavaMarkerAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  swift:
+    type: Maps.Marker
+    imports: [Maps]
+    adapter:
+      type: MarkerAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  objc:
+    type: MAPMarker
+    includes: [MAPMarker.h]
+    adapter:
+      type: MAPMarkerAdapter
+      includes: [MAPMarkerAdapter.h]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  dart:
+    type: Marker
+    imports: [package:maps/marker.dart]
+    adapter:
+      type: MarkerAdapter
+      imports: [package:maps/marker_adapter.dart]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  wasm:
+    type: Marker
+    imports: [./marker.mjs]
+    adapter:
+      type: MarkerAdapter
+      imports: [./marker-adapter.mjs]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  python:
+    type: Marker
+    imports: [maps.marker]
+    adapter:
+      type: MarkerAdapter
+      imports: [maps.marker_adapter]
+      to_representation: to_representation
+      from_representation: from_representation
+  csharp:
+    type: App.Maps.Marker
+    adapter:
+      type: App.Maps.MarkerAdapter
+      to_representation: ToRepresentation
+      from_representation: FromRepresentation

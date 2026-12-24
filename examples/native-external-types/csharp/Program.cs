@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using App.Maps;
 using Geo;
@@ -43,7 +44,108 @@ internal static class Program
         ExpectConversionFailure(() => service.Remaining(leg, new Distance(-1)), "a negative argument");
         ExpectConversionFailure(() => service.Remaining(leg, new Distance(2000)), "a negative result");
         ExpectConversionFailure(() => service.Measure(new TripOdometer(-100), new Distance(50)), "a negative odometer result");
+        await CheckRoutes(new GeoPoint(-23.5, -46.5), new GeoPoint(-22.5, -46.5));
+        await CheckMarkers(new GeoPoint(-23.5, -46.5));
         Console.WriteLine("C# external types passed");
+    }
+
+    // The app's types cross in lists, in a generic record, through a callback and in a stream.
+    private static async Task CheckRoutes(GeoPoint home, GeoPoint office)
+    {
+        var guide = RouteGuide.Create();
+        var ends = guide.Ends([home, new GeoPoint(-23, -46.5), office]);
+        Expect(ends, new SpanGeoPoint(home, office), "the ends of a route");
+        Expect(guide.Reversed(ends), new SpanGeoPoint(office, home), "the ends the other way round");
+        Expect(string.Join(", ", guide.Legs(new Distance(900), 200)), string.Join(", ", new Distance(700), new Distance(200)), "a distance split into legs");
+        Expect(guide.Total([new Distance(300), new Distance(150)]), new Distance(450), "the total of a list of distances");
+        Expect(guide.Walk(home, (point, walked) => new GeoPoint(point.Latitude, point.Longitude + walked.Meters / 100)), new GeoPoint(-23.5, -43.5), "a walk the C# callback moved east");
+        ExpectConversionFailure(() => guide.Reversed(new SpanGeoPoint(home, new GeoPoint(-95, 0))), "a generic record that leaves the map");
+        ExpectConversionFailure(() => guide.Legs(new Distance(900), 1000), "a list result with a negative distance");
+        ExpectConversionFailure(() => guide.Total([new Distance(300), new Distance(-1)]), "a negative distance in a list");
+        ExpectConversionFailure(() => guide.Walk(home, (point, walked) => new GeoPoint(point.Latitude, 200)), "a callback result outside the map");
+
+        var latitudes = new List<double>();
+
+        await foreach (var point in guide.Trail(home, 20))
+        {
+            latitudes.Add(point.Latitude);
+        }
+
+        Expect(latitudes.Count, 20, "the points of a stream");
+        Expect(latitudes[19], -3.5, "the last point of a stream");
+        Expect(await EndOfTrail(guide), PolyGlueStatus.ConversionFailed, "a stream that leaves the map");
+    }
+
+    // A marker stays the same live object of its owner, so a tap from any side reaches the code of the side that made it.
+    private static async Task CheckMarkers(GeoPoint home)
+    {
+        var board = MarkerBoard.Create();
+        var taps = 0;
+        var flag = new Marker("Flag", () => ++taps);
+        var placed = board.Place(flag);
+        Expect((placed.Title, placed.Tap(), taps), ("Flag", 1, 1), "a tap through C++ reaches the C# marker");
+
+        var tower = board.Place(board.Landmark("Tower"));
+        Expect(tower.Tap(), 1, "a tap of a C++ marker");
+        Expect(board.TapAll([flag, tower]), 4, "a list of markers of both sides");
+        Expect(board.Find("Tower")?.Tap(), 3, "a found marker");
+        Expect(board.Find("Bridge"), null, "no such marker");
+
+        var pin = board.Pin(flag, home);
+        Expect((pin.Marker.Title, pin.Point), ("Flag", home), "a pinned marker");
+        Expect(board.Unpin(pin).Tap(), 3, "a marker taken from its pin");
+        Expect((await board.LastAsync()).Title, "Tower", "the last marker from an async call");
+
+        var titles = new List<string>();
+
+        await foreach (var marker in board.Tour())
+        {
+            titles.Add(marker.Title);
+        }
+
+        Expect(string.Join(", ", titles), "Flag, Tower", "the markers of a stream");
+        Expect(board.PickWith(new LastMarkerPicker()).Tap(), 4, "the marker the C# picker chose");
+        var dressed = board.Dress(marker => new Marker($"Big {marker.Title}", marker.Tap));
+        Expect((dressed.Title, dressed.Tap()), ("Big Tower", 5), "the marker a C# callback dressed");
+        Expect((await board.OrderAsync(new LastMarkerPicker(), "Bridge")).Tap(), 1, "a marker the C# picker made");
+
+        ExpectConversionFailure(() => board.Place(new Marker("", () => 0)), "an argument without a title");
+        ExpectConversionFailure(() => board.Landmark(""), "a result without a title");
+        ExpectConversionFailure(() => board.TapAll([flag, new Marker("", () => 0)]), "a list element without a title");
+        Expect(await EndOfOrder(board), PolyGlueStatus.ConversionFailed, "a picker result without a title");
+        board.Clear();
+        Expect(taps, 3, "a refused call taps nothing");
+    }
+
+    private static async Task<PolyGlueStatus> EndOfTrail(RouteGuide guide)
+    {
+        try
+        {
+            await foreach (var point in guide.Trail(new GeoPoint(88, 0), 5))
+            {
+                Expect(point.Latitude <= 90, true, "a point on the map");
+            }
+        }
+        catch (PolyGlueException error)
+        {
+            return error.Status;
+        }
+
+        return PolyGlueStatus.Ok;
+    }
+
+    private static async Task<PolyGlueStatus> EndOfOrder(MarkerBoard board)
+    {
+        try
+        {
+            _ = await board.OrderAsync(new LastMarkerPicker(), "");
+        }
+        catch (PolyGlueException error)
+        {
+            return error.Status;
+        }
+
+        return PolyGlueStatus.Ok;
     }
 
     private static void Expect<T>(T actual, T expected, string what)

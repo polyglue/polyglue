@@ -7,3 +7,5 @@ from polyglue.type_expression import TypeExpression
 @dataclass(frozen=True, slots=True)
 class ExternalBody:
     representation: TypeExpression
+    # Without an adapter on any target, the external type is only another name of its representation.
+    adapted: bool

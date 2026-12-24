@@ -50,7 +50,7 @@ import '{{ uri }}';
 import '{{ web.source(referenced.c_name) }}';
 {% endfor %}
 {% else %}
-{% for referenced in profile.record_references(record) if not profile.call_only(referenced) %}
+{% for referenced in profile.record_references(record, named=true) if not profile.call_only(referenced) %}
 import '{{ profile.source(referenced.c_name) }}';
 {% endfor %}
 {% for source in profile.adapter_sources(profile.record_references(record)) %}

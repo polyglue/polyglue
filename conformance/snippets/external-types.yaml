@@ -1,46 +1,56 @@
 module: geo
 targets:
   dart: {implementations: dart/lib/distance.dart}
-external_types: [examples/native-external-types/types/distance.yaml]
+external_types: [examples/native-external-types/types/distance.yaml, examples/native-external-types/types/marker.yaml]
 hosts:
   cpp: [examples/native-external-types/include]
-  swift: [examples/native-external-types/swift/Maps, examples/native-external-types/swift/Adapters/DistanceAdapter.swift]
+  swift: [examples/native-external-types/swift/Maps, examples/native-external-types/swift/Adapters/DistanceAdapter.swift, examples/native-external-types/swift/Adapters/AppMarkerHandle.swift, examples/native-external-types/swift/Adapters/MarkerAdapter.swift]
   objc: [examples/native-external-types/objc]
-  kotlin: [examples/native-external-types/jvm/app/maps/Distance.kt, examples/native-external-types/jvm/app/maps/DistanceAdapter.kt]
-  java: [conformance/snippets/hosts/java/Distance.java, conformance/snippets/hosts/java/DistanceAdapter.java]
+  kotlin: [examples/native-external-types/jvm/app/maps/Distance.kt, examples/native-external-types/jvm/app/maps/DistanceAdapter.kt, examples/native-external-types/jvm/app/maps/Marker.kt, conformance/snippets/hosts/kotlin/AppMarkerHandle.kt, conformance/snippets/hosts/kotlin/MarkerAdapter.kt]
+  java: [conformance/snippets/hosts/java/Distance.java, conformance/snippets/hosts/java/DistanceAdapter.java, conformance/snippets/hosts/java/Marker.java, conformance/snippets/hosts/java/AppJavaMarkerHandle.java, conformance/snippets/hosts/java/JavaMarkerAdapter.java]
   dart: [examples/native-external-types/dart]
-  wasm: [examples/native-external-types/wasm/distance.mjs, examples/native-external-types/wasm/distance.d.mts, examples/native-external-types/wasm/distance-adapter.mjs]
+  wasm: [examples/native-external-types/wasm/distance.mjs, examples/native-external-types/wasm/distance.d.mts, examples/native-external-types/wasm/distance-adapter.mjs, examples/native-external-types/wasm/marker.mjs, examples/native-external-types/wasm/marker.d.mts, examples/native-external-types/wasm/marker-adapter.mjs]
   python: [examples/native-external-types/python]
-  csharp: [examples/native-external-types/csharp/Distance.cs, examples/native-external-types/csharp/DistanceAdapter.cs]
-provided: [Distance, DistanceAdapter, MAPDistance, MAPDistanceAdapter, app]
+  csharp: [examples/native-external-types/csharp/Distance.cs, examples/native-external-types/csharp/DistanceAdapter.cs, examples/native-external-types/csharp/Marker.cs, examples/native-external-types/csharp/AppMarkerHandle.cs, examples/native-external-types/csharp/MarkerAdapter.cs]
+provided: [Distance, DistanceAdapter, MAPDistance, MAPDistanceAdapter, Marker, MarkerAdapter, JavaMarkerAdapter, MAPMarker, MAPMarkerHandle, MAPMarkerAdapter, app]
 standalone:
-  cpp: [Keep Your Class, Write the Adapter]
-  ts: [Declare Your Class]
-  objc: [Declare Your Class, Declare the Adapter, Write the Adapter]
-  swift: [Keep Your Type, Describe the App Package]
+  cpp: [Keep Your Class, Write the Adapter, Keep Your Marker]
+  ts: [Declare Your Class, Declare Your Marker]
+  objc: [Declare Your Class, Declare the Adapter, Write the Adapter, Declare Your Marker]
+  swift: [Keep Your Type, Keep Your Marker, Describe the App Package]
 code:
   c:
-    variables: {service: polyglue_token}
+    variables: {service: polyglue_token, board: polyglue_token}
   swift: {variables: {bundle: String}}
   objc:
     source: |
       #import "MAPDistance.h"
+      #import "MAPMarker.h"
 
       NSError *error = nil;
   kotlin:
     source: |
       import app.maps.Distance
+      import app.maps.Marker
   java:
     source: |
       import app.maps.Distance;
+      import app.maps.Marker;
+      import java.util.List;
   dart:
     source: |
       import 'package:maps/distance.dart';
+      import 'package:maps/marker.dart';
   ts:
-    variables: {service: LocationService, leg: Leg}
+    variables: {service: LocationService, leg: Leg, board: MarkerBoard}
   python:
     source: |
       from maps.distance import Distance
+      from maps.marker import Marker
   csharp:
     source: |
       using App.Maps;
+excluded:
+  cpp:
+    Write the Handle: "The block is include/app/maps/marker-handle.hpp of the example, which every C++ snippet of this page already includes."
+    Write the Marker Adapter: "The block is include/app/maps/marker-adapter.hpp of the example, which every C++ snippet of this page already includes."

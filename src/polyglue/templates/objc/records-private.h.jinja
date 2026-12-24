@@ -44,7 +44,9 @@ namespace polyglue {
 class {{ notes.attribute(representation) }}{{ objc_external_converter(identity) }} {
    public:
     static {{ mapping.type }} *toObjc({{ representation.c_name }} value);
-{% if representation.owned_name %}
+{% if representation.interface %}
+    static {{ mapping.type }} *adopt({{ representation.c_name }} owner);
+{% elif representation.owned_name %}
     static {{ mapping.type }} *toObjc({{ representation.owned_name }} value);
 {% endif %}
     static {{ representation.c_name }} fromObjc({{ mapping.type }} *value{% if representation.owned_name %}, ObjcValues& capture{% endif %});
@@ -345,7 +347,7 @@ template <typename Value>
 {% if element.optional_payload %}
     {{ profile.parameter_type(element) }} payload = value == [NSNull null] ? nil : value;
     return {{ from_objc(element, "payload") }};
-{% elif element.interface %}
+{% elif profile.lends(element) %}
     capture.requireObject(value, [NSObject class]);
 {% if element.callback %}
 {% elif element.cpp_name in profile.call_only %}
@@ -692,12 +694,18 @@ struct {{ notes.attribute(stream) }}ObjcStreamWriter<{{ stream.stream }}_event> 
 
 namespace polyglue {
 
-{% for native in [representation.c_name, representation.owned_name] if native %}
+{% for native in [representation.c_name, none if representation.interface else representation.owned_name] if native %}
 {{ notes.attribute(representation) }}inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::toObjc({{ native }} value) {
     return host({{ boxed(representation, "value") }});
 }
 
 {% endfor %}
+{% if representation.interface %}
+{{ notes.attribute(representation) }}inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::adopt({{ representation.c_name }} owner) {
+    return host(ObjcInterface<{{ representation.interface }}_table>::adopt(owner));
+}
+
+{% endif %}
 {{ notes.attribute(representation) }}inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::host({{ profile.adapter_type(representation) }}representation) {
     {{ mapping.type }} *host = [{{ mapping.adapter.type }} {{ mapping.adapter.from_representation }}:representation error:nil];
 

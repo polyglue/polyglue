@@ -629,10 +629,19 @@ def cpp_spelling(native_type: NativeType) -> str:
 
 # An argument's word is its C name without the prefix of the module that names it. An interface reference crosses as a token, so its word comes from the interface's own C name.
 def argument_word(argument: NativeType, prefix: str) -> str:
+    # The host names an instance after the external type itself, such as SpanGeoPoint for Span<GeoPoint>.
+    if argument.external:
+        return NAME_WORDS.resolve(argument.external[-1], "snake_case")
+
     word = argument.interface or argument.c_name
 
     if word.startswith(f"{prefix}_"):
-        return word.removeprefix(f"{prefix}_")
+        word = word.removeprefix(f"{prefix}_")
+
+        for held in (inner for inner in NativePlan.nested(argument) if inner.external):
+            word = word.replace(payload_name(held, prefix), NAME_WORDS.resolve(held.external[-1], "snake_case"))
+
+        return word
 
     # A builtin such as DataRef keeps the snake_case of a C name, while lowercase names such as int32 keep their digits.
     return "_".join(part if part.islower() else NAME_WORDS.resolve(part, "snake_case") for part in argument.identity)
@@ -1162,8 +1171,10 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
             return lower_keyed(node, scope, types, prefix)
 
         sequence = node.name[0]
+        # An adapter converts one element at a time, so a list of an external type never packs its elements as numbers or text.
+        packed = bool(node.arguments) and not node.arguments[0].external
 
-        if sequence in {"array", "list"} and node.arguments[0].name in SCALAR_SEQUENCES:
+        if (packed or sequence == "array") and sequence in {"array", "list"} and node.arguments[0].name in SCALAR_SEQUENCES:
             element = lower_type(node.arguments[0], scope, types, prefix)
             name = element.identity[0]
             scalar_list = sequence == "list"
@@ -1171,16 +1182,16 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
             kind = f"POLYGLUE_{'LIST' if scalar_list else 'SCALAR'}_{ARRAY_KINDS[name]}"
             return NativeType((sequence, name), f"{prefix}_{sequence}_{name}", cpp_name, value_kind=kind, owned_name="polyglue_token", array_element=element, captures_list=scalar_list and element.boolean)
 
-        if node.name == ("list",) and node.arguments[0].name in VALUE_TYPES:
+        if packed and node.name == ("list",) and node.arguments[0].name in VALUE_TYPES:
             element = VALUE_TYPES[node.arguments[0].name]
             name = element.identity[0]
             kind = element.value_kind.replace("POLYGLUE_VALUE_", "POLYGLUE_LIST_")
             cpp_name = f"::std::vector<{element.cpp_name}>"
             return NativeType(("list", name), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="polyglue_token", list_element=element, captures_list=True)
 
-        if node.name == ("list",) and not node.arguments[0].builtin:
+        if packed and node.name == ("list",) and not node.arguments[0].builtin:
             argument = node.arguments[0]
-            element = lower_type(argument, scope, types, prefix) if argument.arguments or argument.external else types.get(scope.resolve(argument.name, argument.span))
+            element = lower_type(argument, scope, types, prefix) if argument.arguments else types.get(scope.resolve(argument.name, argument.span))
 
             if element is not None and element.nominal:
                 name = element.c_name.removeprefix(f"{prefix}_")
@@ -1274,7 +1285,7 @@ def lower_keyed(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 
 
 def owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType | None:
-    if argument.builtin and argument.name in {("optional",), ("list",), ("array",)}:
+    if argument.external or (argument.builtin and argument.name in {("optional",), ("list",), ("array",)}):
         return lower_type(argument, scope, types, prefix)
 
     if argument.name == ("Result",):
@@ -1288,11 +1299,13 @@ def owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tupl
         return BUFFER_TYPES[argument.name] if argument.name == ("DataRef",) else None
 
     # Every other element is a record, an interface reference or a callback, because enums and flags pack as numbers before this.
-    return lower_type(argument, scope, types, prefix) if argument.arguments or argument.external else types[scope.resolve(argument.name, argument.span)]
+    return lower_type(argument, scope, types, prefix) if argument.arguments else types[scope.resolve(argument.name, argument.span)]
 
 
 def instance_name(node: TypeExpression, scope: SourceScope, types: Mapping[tuple[str, ...], NativeType]) -> str:
-    if node.builtin:
+    if node.external:
+        label = ".".join(node.external)
+    elif node.builtin:
         label = node.name[0]
     else:
         identity = scope.resolve(node.name, node.span)

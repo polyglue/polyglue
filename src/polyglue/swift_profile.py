@@ -189,7 +189,7 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
 
     # An optional closure always escapes, so one that outlives the call is only marked Sendable: a retained one, one inside a value and one an async operation holds.
     if native_type.optional_payload is not None and native_type.optional_payload.callback:
-        closure = swift_closure((callbacks or {})[native_type.optional_payload.interface], call_only, external, callbacks)
+        closure = swift_closure((callbacks or {})[native_type.optional_payload.interface], call_only, external, callbacks, adapters)
         return f"(@Sendable {closure})?" if "retained" in (native_type.lifetime, native_type.optional_payload.lifetime) or native_type.optional_payload.lifetime == "stored" or escaping else f"({closure})?"
 
     if native_type.optional_payload is not None:
@@ -198,7 +198,7 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
 
     # A callback is a closure. A retained one and one passed to an async operation outlive the call that receives them, so only they are escaping and must be Sendable (section 13).
     if native_type.callback:
-        closure = swift_closure((callbacks or {})[native_type.interface], call_only, external, callbacks)
+        closure = swift_closure((callbacks or {})[native_type.interface], call_only, external, callbacks, adapters)
         # A closure inside a value is stored with it, so it is Sendable like the value that holds it, and so is the result of an async operation, which crosses the task that completes it.
         if native_type.lifetime == "stored" or sendable:
             return f"@Sendable {closure}"
@@ -210,7 +210,7 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
 
     # A stream is an owning sequence that is read once (section 13).
     if native_type.stream_element is not None:
-        return f"PolyGlueStream<{swift_type(native_type.stream_element, call_only, callbacks, external)}>"
+        return f"PolyGlueStream<{swift_type(native_type.stream_element, call_only, callbacks, external, adapters=adapters)}>"
 
     # A view borrows the caller's Data for the call, writing in place when it is mutable, and a DataRef owns shared native bytes (section 12.3).
     if native_type.buffer == "view":
@@ -292,6 +292,9 @@ def swift_instance_name(native_type: NativeType) -> str:
 
 
 def swift_argument_word(native_type: NativeType) -> str:
+    if native_type.external:
+        return native_type.external[-1]
+
     if native_type.generic:
         return swift_instance_name(native_type)
 
@@ -324,9 +327,9 @@ def swift_argument_word(native_type: NativeType) -> str:
     return SCALAR_NAMES[native_type.c_name]
 
 
-def swift_closure(invoke: NativeOperation, call_only: frozenset[str] = frozenset(), external: dict[tuple[str, ...], str] | None = None, callbacks: dict[str, NativeOperation] | None = None) -> str:
-    arguments = ", ".join(swift_type(argument.type, call_only, callbacks, external) for argument in invoke.arguments)
-    result = "Swift.Void" if invoke.result.c_name == "void" else swift_type(invoke.result, call_only, callbacks, external)
+def swift_closure(invoke: NativeOperation, call_only: frozenset[str] = frozenset(), external: dict[tuple[str, ...], str] | None = None, callbacks: dict[str, NativeOperation] | None = None, adapters: Mapping[tuple[str, ...], ExternalTarget] | None = None) -> str:
+    arguments = ", ".join(swift_type(argument.type, call_only, callbacks, external, adapters=adapters) for argument in invoke.arguments)
+    result = "Swift.Void" if invoke.result.c_name == "void" else swift_type(invoke.result, call_only, callbacks, external, adapters=adapters)
     return f"({arguments}) throws -> {result}"
 
 
@@ -334,11 +337,11 @@ def swift_callbacks(*plans: NativePlan) -> dict[str, NativeOperation]:
     return {interface.c_name: interface.operations[0] for plan in plans for interface in plan.interfaces if interface.callback}
 
 
-# The Swift modules whose types the callback closures of a module name, also through the callbacks those closures take.
-def swift_closure_modules(plan: NativePlan, callbacks: dict[str, NativeOperation], external: dict[tuple[str, ...], str]) -> set[str]:
+# The types that the callback closures of a module name, also through the callbacks those closures take.
+def swift_closure_types(plan: NativePlan, callbacks: dict[str, NativeOperation]) -> list[NativeType]:
     pending = [item.interface for item in plan.named_types if item.callback]
     seen: set[str] = set()
-    modules: set[str] = set()
+    named: list[NativeType] = []
 
     while pending:
         name = pending.pop()
@@ -350,13 +353,12 @@ def swift_closure_modules(plan: NativePlan, callbacks: dict[str, NativeOperation
         invoke = callbacks[name]
 
         for item in NativePlan.reached((invoke.result, *(argument.type for argument in invoke.arguments))):
-            if item.identity in external:
-                modules.add(external[item.identity])
+            named.append(item)
 
             if item.callback:
                 pending.append(item.interface)
 
-    return modules
+    return named
 
 
 def swift_key(native_type: NativeType, external: dict[tuple[str, ...], str] | None = None) -> str:

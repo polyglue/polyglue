@@ -366,7 +366,7 @@ class WasmProfile:
 
     # A returned interface reference is a proxy that the caller may release before the garbage collector does. A JavaScript implementation returns its own object, which needs no release.
     def js_result_type(self, native_type: NativeType, *, implemented: bool = False) -> str:
-        if native_type.interface:
+        if native_type.interface and native_type.external not in self.adapters:
             return f"{native_type.cpp_name} & {{ {'release?' if implemented else 'release'}(): void }}"
 
         return self.js_type(native_type)

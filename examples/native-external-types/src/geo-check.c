@@ -28,6 +28,32 @@ static void POLYGLUE_CALL located(void* user, polyglue_status status, geo_geo_po
     }
 }
 
+/* C taps a marker of the app through its interface, because it uses the representation of every external type. */
+static void check_markers(void) {
+    const polyglue_bytes_view title = {(const uint8_t*)"Tower", 5};
+    const polyglue_bytes_view untitled = {(const uint8_t*)"", 0};
+    polyglue_token board = {0};
+    CHECK(geo_marker_board_create(&board, NULL) == POLYGLUE_OK);
+
+    polyglue_token tower = {0};
+    CHECK(geo_marker_board_landmark(board, title, &tower, NULL) == POLYGLUE_OK);
+
+    int32_t taps = 0;
+    CHECK(geo_marker_handle_tap(tower, &taps, NULL) == POLYGLUE_OK && taps == 1);
+
+    polyglue_token placed = {0};
+    CHECK(geo_marker_board_place(board, tower, &placed, NULL) == POLYGLUE_OK);
+    CHECK(geo_marker_handle_tap(placed, &taps, NULL) == POLYGLUE_OK && taps == 2);
+
+    /* The adapter rejects a marker without a title. */
+    polyglue_token nameless = {0};
+    CHECK(geo_marker_board_landmark(board, untitled, &nameless, NULL) == POLYGLUE_CONVERSION_FAILED);
+
+    CHECK(polyglue_provider_release(placed, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(tower, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(board, NULL) == POLYGLUE_OK);
+}
+
 int main(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token service = POLYGLUE_TOKEN_INIT;
@@ -127,6 +153,7 @@ int main(void) {
     polyglue_error_details_destroy(details);
 
     CHECK(polyglue_provider_release(service, NULL) == POLYGLUE_OK);
+    check_markers();
     puts("geo external type check passed");
     return 0;
 }

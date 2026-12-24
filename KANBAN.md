@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (6 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (247 tasks, 30 days) |
+| TODO (6 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (248 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
 | **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
 | **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
@@ -16,6 +16,7 @@
 | — | — | — | — | — | **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
 | — | — | — | — | — | **[KB-571 · Accept the assembly name of the C# target](#kb-571)**<br>🟢 low · `feature` · 2/10 |
+| — | — | — | — | — | **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-569 · Generate defaults for dates, timestamps and durations](#kb-569)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-568 · Generate field defaults of type bytes](#kb-568)**<br>🟡 medium · `feature` · 4/10 |
 | — | — | — | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
@@ -6812,12 +6813,13 @@ Section 5.12 calls temporal defaults planned.
 ### KB-570
 
 - **Title:** Convert external types in every remaining position
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 9
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
-- **Progress:** App types convert in lists of numbers and text, generic records, callbacks and streams in a working copy. The checks of each language and Swift and Objective-C resources are the open part.
+- **Progress:** An adapter converts the app's type in lists, generic records, callbacks and streams, and a resource such as a map marker on every target with an adapter. The External types step of each workflow checks it. Constants, array elements, set and map keys, weak references and adapters on C keep a diagnostic, and section 5.13 gives the reason of each.
 
 #### Description
 
@@ -6825,8 +6827,8 @@ Section 5.13 lists the positions that fail with a diagnostic today: constants, g
 
 #### Acceptance criteria
 
-- [ ] Each position converts through the adapter of the app on every target that has one, with a check that runs.
-- [ ] A position that cannot be converted keeps a diagnostic, and the specification says why.
+- [x] Each position converts through the adapter of the app on every target that has one, with a check that runs.
+- [x] A position that cannot be converted keeps a diagnostic, and the specification says why.
 
 #### Attachments
 

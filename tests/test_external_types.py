@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -290,19 +291,95 @@ def test_a_cpp_adapter_converts_direct_arguments_and_results(tmp_path):
     assert header.index("struct GeoPointValue {") < header.index("#include <geo-point-adapter.hpp>") < header.index("class Locations {")
 
 
-@pytest.mark.parametrize(("use", "line", "where"), [("record Boxed {\n    box: Box<optional<GeoPoint>>;\n}\n", 16, "as a type argument of a generic record")])
-def test_a_cpp_adapter_rejects_other_positions_at_the_idl_location_before_any_write(tmp_path, use, line, where):
-    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
-    (tmp_path / "geo/geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
+TEXT_POINT = DESCRIPTOR.replace("geo.GeoPointValue", "string")
+NUMBER_POINT = DESCRIPTOR.replace("geo.GeoPointValue", "float64")
 
-    with pytest.raises(
-        SemanticError, match=f"uses external type geo.GeoPoint {where}. A cpp adapter converts an external type in operation arguments and results, records, variants and the containers they hold, but not in constants or generic records, so set targets.cpp.expose_representation in types/geo-point.yaml"
-    ) as raised:
+
+@pytest.mark.parametrize(
+    ("contents", "use", "line", "message"),
+    [
+        (NUMBER_POINT, "const Origin: GeoPoint = 1.0;\n", 14, "Module geo uses external type geo.GeoPoint as a constant. A constant has no caller that a failed cpp adapter could report to, so set targets.cpp.expose_representation in types/geo-point.yaml."),
+        (TEXT_POINT, "record Names {\n    first: GeoPoint;\n    all: set<GeoPoint>;\n}\n", 16, "External type geo.GeoPoint is the key of a set or map, and PolyGlue cannot see how the app's type compares. Set targets.cpp.expose_representation in its descriptor"),
+        (TEXT_POINT, "record Names {\n    counts: map<GeoPoint, int32>;\n}\n", 15, "External type geo.GeoPoint is the key of a set or map"),
+        (NUMBER_POINT, "record Numbers {\n    all: list<GeoPoint>;\n    packed: array<GeoPoint>;\n}\n", 16, "External type geo.GeoPoint is an element of an array, which packs its numbers in one block, while a list converts each element."),
+        (TEXT_POINT, "record Unique<T> {\n    all: set<T>;\n}\n\nrecord Names {\n    names: Unique<GeoPoint>;\n}\n", 19, "External type geo.GeoPoint is the key of a set or map"),
+    ],
+)
+def test_a_position_no_adapter_converts_fails_at_the_idl_location_before_any_write(tmp_path, contents, use, line, message):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": contents})
+    (tmp_path / "geo/geo.idl").write_text(IDL + use, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=re.escape(message)) as raised:
         Compiler.from_file(config).generate("cpp", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
     assert raised.value.span.source_name.endswith("geo.idl") and raised.value.span.line == line
     assert not (tmp_path / "out").exists()
+
+
+def test_a_weak_reference_to_a_resource_with_an_adapter_is_rejected(tmp_path):
+    resource = descriptor(**{"name: GeoPoint": "name: TrackerHandle", "geo.GeoPointValue": "geo.Tracker", "semantics: value": "semantics: resource", "ownership: value": "ownership: owned"}).replace(CPP_TARGET, EXPOSED_CPP)
+    config = write_module(tmp_path / "geo", {"types/tracker.yaml": resource})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\ninterface Hikes {\n    watch(tracker: WeakRef<TrackerHandle>): void;\n}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="External type geo.TrackerHandle is the target of a weak reference, which owns no object an adapter could convert. Set targets.kotlin.expose_representation") as raised:
+        Compiler.from_file(config).generate("kotlin", tmp_path / "out")
+
+    assert raised.value.code == "NATIVE_UNSUPPORTED"
+
+
+BOXES = "\nrecord Boxes {\n    host: Box<GeoPoint>;\n    plain: Box<GeoPointValue>;\n    lists: Box<list<GeoPoint>>;\n}\n"
+
+
+def test_a_generic_record_of_an_external_type_is_an_instance_of_its_own(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "geo/geo.idl").write_text(IDL + BOXES, encoding="utf-8")
+    Compiler.from_file(config).generate("cpp", tmp_path / "cpp")
+    Compiler.from_file(config).generate("kotlin", tmp_path / "kotlin")
+    header = read_header(tmp_path / "cpp/geo.hpp")
+    boxes = (tmp_path / "kotlin/kotlin/geo/Boxes.kt").read_text(encoding="utf-8")
+
+    assert "struct Box<::app::maps::GeoPoint> {" in header and "struct Box<::geo::GeoPointValue> {" in header and "struct Box<::std::vector<::app::maps::GeoPoint>> {" in header
+    assert "val `host`: BoxGeoPoint," in boxes and "val `plain`: BoxGeoPointValue," in boxes and "val `lists`: BoxListGeoPoint," in boxes
+    assert "val `value`: com.app.maps.GeoPoint" in (tmp_path / "kotlin/kotlin/geo/BoxGeoPoint.kt").read_text(encoding="utf-8")
+
+    # Swift, Kotlin and C name the instance after the external type itself, not after its representation.
+    swift = write_module(tmp_path / "swift", {"types/geo-point.yaml": DESCRIPTOR + SWIFT_TARGET}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n")
+    (tmp_path / "swift/geo.idl").write_text(IDL + BOXES, encoding="utf-8")
+    Compiler.from_file(swift).generate("swift", tmp_path / "swift-out")
+    assert "public struct BoxGeoPoint: Swift.Sendable {" in (tmp_path / "swift-out/geo.swift").read_text(encoding="utf-8")
+
+    manifest = json.loads((tmp_path / "cpp/polyglue-manifest.json").read_text(encoding="utf-8"))
+    assert "geo.GeoPoint" in json.dumps(manifest)
+
+
+# Without a cpp adapter both instances are the template instance of the representation, which C++ cannot specialize twice.
+def test_cpp_rejects_two_instances_that_are_one_template_instance(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR.replace(CPP_TARGET, EXPOSED_CPP)})
+    (tmp_path / "geo/geo.idl").write_text(IDL + BOXES, encoding="utf-8")
+    Compiler.from_file(config).generate("kotlin", tmp_path / "kotlin")
+
+    with pytest.raises(SemanticError, match="geo.Box<geo.GeoPoint> and geo.Box<geo.GeoPointValue> are the same C\\+\\+ type") as raised:
+        Compiler.from_file(config).generate("cpp", tmp_path / "out")
+
+    assert raised.value.code == "NATIVE_NAME_COLLISION" and not (tmp_path / "out").exists()
+
+
+# A module sees only the instances its own closure can include together.
+def test_cpp_ignores_the_generic_instances_of_an_unrelated_module(tmp_path):
+    write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR.replace(CPP_TARGET, EXPOSED_CPP)}, targets="targets:\n  cpp: {include_prefix: geo}\n  kotlin: {}\n")
+    (tmp_path / "geo/geo.idl").write_text(IDL, encoding="utf-8")
+
+    for name, use in (("host", "GeoPoint"), ("plain", "GeoPointValue")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "main.idl").write_text(f"import geo.Box;\nimport geo.{use};\n\nrecord Held {{\n    box: Box<{use}>;\n}}\n", encoding="utf-8")
+        (tmp_path / name / "module.yaml").write_text(f"module: {{name: {name}}}\nsources: [main.idl]\ndependencies:\n  geo: {{path: ../geo/module.yaml}}\ntargets:\n  cpp: {{include_prefix: {name}}}\n  kotlin: {{}}\n", encoding="utf-8")
+
+    project = tmp_path / "project.yaml"
+    project.write_text("project: {name: app}\nmodules: [geo/module.yaml, host/module.yaml, plain/module.yaml]\n", encoding="utf-8")
+    Compiler.from_file(project).generate("cpp", tmp_path / "out", module=("host",))
+
+    assert "Box<::geo::GeoPointValue> box" in read_header(tmp_path / "out/include/host/host.hpp")
 
 
 def test_a_cpp_adapter_converts_record_fields_and_variant_cases_without_derived_equality(tmp_path):
@@ -369,49 +446,34 @@ def test_a_cpp_adapter_converts_stream_elements_with_a_codec_of_their_own(tmp_pa
     assert "struct StreamGeoGeoPointCodec {" in header and "struct StreamGeoGeoPointValueCodec {" in header
 
 
-@pytest.mark.parametrize("use", ["interface Gauges +cpp {\n    static create(): Gauges;\n    last(): Celsius;\n    read(): list<Celsius>;\n}\n", "callback Read(values: list<Celsius>): void;\n"])
-def test_a_cpp_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path, use):
+def test_a_cpp_adapter_converts_each_element_of_a_list_of_numbers(tmp_path):
     config = write_module(tmp_path / "geo", {"types/celsius.yaml": CELSIUS})
-    (tmp_path / "geo/geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\ninterface Gauges +cpp {\n    static create(): Gauges;\n    read(): list<Celsius>;\n    plain(): list<float64>;\n}\n\ncallback Read(values: list<Celsius>): void;\n", encoding="utf-8")
+    Compiler.from_file(config).generate("cpp", tmp_path / "out")
+    header = read_header(tmp_path / "out/geo.hpp")
 
-    with pytest.raises(SemanticError, match="an element of a list of numbers or text") as raised:
-        Compiler.from_file(config).generate("cpp", tmp_path / "out")
-
-    assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
-    assert "list<Celsius>" in (IDL + "\n" + use).splitlines()[raised.value.span.line - 1]
-
-
-def test_a_kotlin_adapter_converts_neither_callbacks_nor_stream_elements(tmp_path):
-    exposed_cpp = DESCRIPTOR.replace(CPP_TARGET, "  cpp: {expose_representation: true}\n")
-
-    for name, use, reason in (
-        ("callback", "callback Located(point: GeoPoint): void;\n", "but not in callbacks, constants or generic records, so set targets.kotlin."),
-        ("stream", "interface Route {\n    start(): GeoPoint;\n    points(): Stream<GeoPoint>;\n}\n", "is an element of a stream, which no kotlin adapter converts. Set targets.kotlin."),
-    ):
-        config = write_module(tmp_path / name, {"types/geo-point.yaml": exposed_cpp})
-        (tmp_path / name / "geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
-
-        with pytest.raises(SemanticError, match=reason) as raised:
-            Compiler.from_file(config).generate("kotlin", tmp_path / "out")
-
-        # The error names the use no adapter converts, not an earlier use of the same type.
-        lines = (IDL + "\n" + use).splitlines()
-        assert raised.value.code == "NATIVE_UNSUPPORTED" and lines[raised.value.span.line - 1] == next(line for line in lines if "Stream<" in line or "Located" in line)
+    assert "typedef struct geo_list_external_geo_celsius {\n    const double *items;" in read_header(tmp_path / "out/geo.h")
+    assert "virtual ::std::vector<::app::maps::GeoPoint> read() = 0;" in header and "virtual ::std::vector<double> plain() = 0;" in header
 
 
-def test_every_target_follows_the_cpp_adapter_and_a_c_adapter_is_not_generated(tmp_path):
-    exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
-    config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
-    (tmp_path / "field/geo.idl").write_text(IDL + "\nrecord Boxed {\n    box: Box<GeoPoint>;\n}\n", encoding="utf-8")
+def test_a_kotlin_adapter_converts_callbacks_streams_and_lists_of_numbers(tmp_path):
+    exposed_cpp = {name: contents.replace(CPP_TARGET, EXPOSED_CPP) for name, contents in {"types/geo-point.yaml": DESCRIPTOR, "types/celsius.yaml": CELSIUS}.items()}
+    config = write_module(tmp_path / "geo", exposed_cpp)
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): GeoPoint;\n\ninterface Route {\n    watch(located: Located): void;\n    points(): Stream<GeoPoint>;\n    heat(): list<Celsius>;\n}\n", encoding="utf-8")
+    Compiler.from_file(config).generate("kotlin", tmp_path / "out")
+    route = (tmp_path / "out/kotlin/geo/Route.kt").read_text(encoding="utf-8").replace("`", "")
+    located = (tmp_path / "out/kotlin/geo/Located.kt").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
-        Compiler.from_file(config).generate("kotlin", tmp_path / "out")
+    assert "fun points(): kotlinx.coroutines.flow.Flow<com.app.maps.GeoPoint>" in route and "fun heat(): kotlin.collections.List<com.app.maps.GeoPoint>" in route
+    assert "(`point`: com.app.maps.GeoPoint) -> com.app.maps.GeoPoint" in located
 
+
+def test_a_c_adapter_is_rejected_because_c_uses_the_representation(tmp_path):
     adapted_c = DESCRIPTOR + "  c:\n    type: app_geo_point\n    adapter: {type: app_geo_point, to_representation: to_value, from_representation: from_value}\n"
     config = write_module(tmp_path / "adapted", {"types/geo-point.yaml": adapted_c}, targets="targets:\n  c: {}\n  cpp: {}\n  kotlin: {}\n")
     (tmp_path / "adapted/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A c adapter is not generated, so set targets.c.expose_representation") as raised:
+    with pytest.raises(SemanticError, match="Module geo uses external type geo.GeoPoint. C uses the representation and generates no adapter, so set targets.c.expose_representation in types/geo-point.yaml.") as raised:
         Compiler.from_file(config).generate("c", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
@@ -489,16 +551,38 @@ def test_a_swift_adapter_converts_a_representation_that_owns_text(tmp_path):
     assert "try polyglueToNative((try polyglueRepresentation_geo_Label(value.label)), in: arena)" in source
 
 
-@pytest.mark.parametrize("target", ["swift", "objc"])
-def test_a_resource_reaches_swift_and_objc_as_its_interface(tmp_path, target):
-    resource = descriptor(**{"name: GeoPoint": "name: TrackerHandle", "geo.GeoPointValue": "geo.Tracker", "semantics: value": "semantics: resource", "ownership: value": "ownership: owned"}) + SWIFT_TARGET + OBJC_TARGET
-    config = write_module(tmp_path / "geo", {"types/tracker.yaml": resource}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n  objc: {}\n")
-    (tmp_path / "geo/geo.idl").write_text(IDL + "\ninterface Hikes {\n    follow(tracker: TrackerHandle): void;\n}\n", encoding="utf-8")
+RESOURCE = {"name: GeoPoint": "name: TrackerHandle", "geo.GeoPointValue": "geo.Tracker", "semantics: value": "semantics: resource", "ownership: value": "ownership: owned"}
+HIKES = "\nrecord Hike {\n    tracker: TrackerHandle;\n}\n\ninterface Hikes {\n    follow(tracker: TrackerHandle): TrackerHandle;\n    async later(tracker: TrackerHandle): TrackerHandle;\n    all(hike: Hike): list<TrackerHandle>;\n}\n"
 
-    with pytest.raises(SemanticError, match=f"External type geo.TrackerHandle is a resource, whose reference no {target} adapter converts. Set targets.{target}.expose_representation") as raised:
-        Compiler.from_file(config).generate(target, tmp_path / "out")
 
-    assert raised.value.code == "NATIVE_UNSUPPORTED"
+def generate_resource(root: Path, target: str) -> Path:
+    config = write_module(root / "geo", {"types/tracker.yaml": descriptor(**RESOURCE) + SWIFT_TARGET + OBJC_TARGET}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n  objc: {}\n")
+    (root / "geo/geo.idl").write_text(IDL + HIKES, encoding="utf-8")
+    Compiler.from_file(config).generate(target, root / "out")
+    return root / "out"
+
+
+# Native code gives a result away and lends an argument, so the conversion that reads each one names its ownership.
+def test_a_resource_reaches_swift_as_its_host_type(tmp_path):
+    source = (generate_resource(tmp_path, "swift") / "geo.swift").read_text(encoding="utf-8")
+
+    assert "func follow(tracker: Maps.GeoPoint) throws -> Maps.GeoPoint" in source
+    assert "let polyglueLent1 = try polyglueLend(polyglueRepresentation_geo_TrackerHandle(polyglueArg1))" in source
+    assert "package func polyglueFromNativeExternal_geo_TrackerHandle(taking value: polyglue_token) throws -> Maps.GeoPoint {" in source
+    assert "package func polyglueFromNativeExternal_geo_TrackerHandle(retaining value: polyglue_token) throws -> Maps.GeoPoint {" in source
+    assert "return try polyglueFromNativeExternal_geo_TrackerHandle(taking: result)" in source
+    assert "follow(tracker: try polyglueFromNativeExternal_geo_TrackerHandle(retaining: arg1))" in source
+
+
+def test_a_resource_reaches_objc_as_its_host_class(tmp_path):
+    output = generate_resource(tmp_path, "objc") / "objc"
+    conversions = (output / "records-private.h").read_text(encoding="utf-8")
+    hikes = (output / "geo-hikes.mm").read_text(encoding="utf-8")
+
+    assert "- (nullable APPGeoPoint *)follow:(APPGeoPoint *)" in read_header(output / "geo-hikes.h")
+    assert "return host(ObjcInterface<geo_tracker_table>::adopt(owner));" in conversions and "return host(polyglue::ObjcInterface<geo_tracker_table>::retain(value));" in conversions
+    assert "return capture.lend(polyglue::ObjcInterface<geo_tracker_table>::lend(representation, nullptr));" in conversions
+    assert "::adopt(result) : nil;" in hikes and "::adopt(*result);" in hikes and "capture.requireObject(value, [APPGeoPoint class]);" in conversions
 
 
 OBJC_TARGET = "  objc:\n    type: APPGeoPoint\n    includes: [APPGeoPoint.h]\n    adapter: {type: APPGeoPointAdapter, includes: [APPGeoPointAdapter.h], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
@@ -709,17 +793,6 @@ def test_csharp_overloads_on_an_optional_host_type_collide(tmp_path):
 
     with pytest.raises(SemanticError, match="C# overloads of Trails.Trail have the same parameter types"):
         Compiler.from_file(config).generate("csharp", tmp_path / "out")
-
-
-def test_a_kotlin_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path):
-    celsius = CELSIUS.replace(CPP_TARGET, "  cpp: {expose_representation: true}\n")
-    config = write_module(tmp_path / "geo", {"types/celsius.yaml": celsius})
-    (tmp_path / "geo/geo.idl").write_text(IDL + "\ninterface Gauges {\n    read(): list<Celsius>;\n}\n", encoding="utf-8")
-
-    with pytest.raises(SemanticError, match="External type geo.Celsius is an element of a list of numbers or text") as raised:
-        Compiler.from_file(config).generate("kotlin", tmp_path / "out")
-
-    assert raised.value.code == "NATIVE_UNSUPPORTED"
 
 
 def test_an_interface_cannot_inherit_from_an_external_resource(tmp_path):

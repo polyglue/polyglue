@@ -1,5 +1,5 @@
 {% from "objc/nominal-cast.jinja" import nominal_cast %}
-{% from "objc/value-conversions.jinja" import from_objc, to_objc %}
+{% from "objc/value-conversions.jinja" import adopt_objc, from_objc, to_objc %}
 {% macro invoke(operation, profile, captured_args, receiver=true) %}
 {% set object_result = profile.returns_object(operation.result) %}
 {% set failure = "nil" if object_result else "NO" %}
@@ -28,7 +28,7 @@ if (!polyglue::ObjcBridge::check(status, error)) {
 }
 {% endif %}
 {% for arg in operation.arguments %}
-{% if arg.type.interface %}
+{% if profile.lends(arg.type) %}
 
 PolyGlueObjcProvider *lent{{ loop.index }} __attribute__((objc_precise_lifetime)) = polyglue::{{ "ObjcCallback" if arg.type.callback else "ObjcInterface" }}<{{ arg.type.interface }}_table>::lend(arg{{ loop.index }}, error);
 
@@ -61,7 +61,7 @@ polyglue::ObjcValues capture(::polyglue::Status::InvalidArgument);
 {% endif %}
 {% set parts = namespace(items=(["owner"] if receiver else [])) %}
 {% for arg in operation.arguments %}
-{% set parts.items = parts.items + [("lentOwner" ~ loop.index) if arg.type.interface else (from_objc(arg.type, "arg" ~ loop.index) | string)] %}
+{% set parts.items = parts.items + [("lentOwner" ~ loop.index) if profile.lends(arg.type) else (from_objc(arg.type, "arg" ~ loop.index) | string)] %}
 {% endfor %}
 {% if object_result %}
 {% set parts.items = parts.items + ["&result"] %}
@@ -87,7 +87,7 @@ if (!polyglue::ObjcBridge::check(invoked, details, error)) {
 
 return polyglue::ObjcCallback<{{ operation.result.interface }}_table>::adopt(result);
 {% elif operation.result.interface %}
-return polyglue::ObjcBridge::check(invoked, details, error) ? polyglue::ObjcInterface<{{ operation.result.interface }}_table>::adopt(result) : nil;
+return polyglue::ObjcBridge::check(invoked, details, error) ? {{ adopt_objc(operation.result, "result") }} : nil;
 {% elif operation.result.owned_name %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
 
@@ -118,7 +118,7 @@ return polyglue::ObjcBridge::check(invoked, details, error);
 {% endif %}
 {% endmacro %}
 {% macro call_body(operation, profile, receiver) %}
-{% set captured_args = operation.arguments | rejectattr("type.interface") | rejectattr("type.data_ref") | rejectattr("type.weak_target") | selectattr("type.owned_name") | list %}
+{% set captured_args = profile.captured_arguments(operation) %}
 {% if captured_args or (operation.result.owned_name and not operation.result.interface) or operation.result.variant or profile.converts_externally(operation) %}
     try {
         @try {

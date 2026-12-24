@@ -39,7 +39,7 @@
         // The caller retains the shared bytes or weak ticket it keeps during submit, so the Swift reference is lent.
         return submit(resultCookie, value.borrow())
 {% elif invoke.result.owned_name %}
-        return {% if invoke.result.captures_list or invoke.result.captures_providers %}try {% endif %}{{ with_view(invoke.result, "value") }} { native in
+        return {% if invoke.result.captures_list or invoke.result.captures_providers or invoke.result.c_name in adapted_types or invoke.result.external in plan.adapters %}try {% endif %}{{ with_view(invoke.result, "value") }} { native in
             submit(resultCookie, native)
         }
 {% else %}

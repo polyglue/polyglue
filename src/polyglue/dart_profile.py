@@ -357,11 +357,11 @@ class DartProfile:
         operations = (*interface.operations, *interface.statics)
         return [operation.result for operation in operations] + [argument.type for operation in operations for argument in operation.arguments]
 
-    # The interfaces whose references an interface's operations pass, directly or in their optionals, streams, lists and maps. The interfaces an adapter library declares itself are left out.
-    def referenced_interfaces(self, interface: NativeInterface) -> list[NativeInterface]:
+    # The interfaces whose references an interface's operations pass, directly or in their optionals, streams, lists and maps. The interfaces an adapter library declares itself are left out, and a declaration names the app's own type in place of an adapted resource.
+    def referenced_interfaces(self, interface: NativeInterface, *, named: bool = False) -> list[NativeInterface]:
         payloads = (item for native_type in DartProfile.operation_types(interface) for item in DartProfile.nested_types(native_type))
         declared = {member.c_name for member in self.adapter_members(interface)}
-        names = {payload.interface for payload in payloads if payload.interface and payload.interface not in declared}
+        names = {payload.interface for payload in payloads if payload.interface and payload.interface not in declared and not (named and payload.external in self.adapters)}
         return [self.interfaces[name] for name in sorted(names)]
 
     # A derived interface's proxy and Dart implementation handle its own operations first, then each ancestor's from the direct base to the root, so one index names every operation the interface reaches.
@@ -454,7 +454,7 @@ class DartProfile:
 
     # The libraries that declare the interfaces an interface's operations name. A call-only class lives in the adapter library of its hierarchy.
     def declaration_sources(self, interface: NativeInterface) -> list[str]:
-        referenced = self.referenced_interfaces(interface)
+        referenced = self.referenced_interfaces(interface, named=True)
         implementable = [self.source(other.c_name) for other in referenced if not self.call_only(other)]
         return implementable + self.adapter_sources([other for other in referenced if self.call_only(other)])
 
@@ -509,9 +509,9 @@ class DartProfile:
         results = [item for native_type in types for item in DartProfile.nested_types(native_type) if item.result_arguments]
         return sorted({"void_result" if item.result_arguments[0].c_name == "void" else "result" for item in results})
 
-    # The interfaces a record holds directly or in its optionals, lists and maps, whose adapters convert them.
-    def record_references(self, record: NativeRecord) -> list[NativeInterface]:
-        names = {item.interface for field in record.fields for item in DartProfile.nested_types(field.type) if item.interface}
+    # The interfaces a record holds directly or in its optionals, lists and maps, whose adapters convert them. Its declaration names the app's own type in place of an adapted resource.
+    def record_references(self, record: NativeRecord, *, named: bool = False) -> list[NativeInterface]:
+        names = {item.interface for field in record.fields for item in DartProfile.nested_types(field.type) if item.interface and not (named and item.external in self.adapters)}
         return [self.interfaces[name] for name in sorted(names)]
 
     # The generated models a declaration names. An adapted external type is the app's own type, so its representation is imported only where values convert.

@@ -18,7 +18,7 @@
         // A callback lent to the operation stays alive until the operation completes.
         defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }
 {% elif arg.type.interface %}
-        let polyglueLent{{ loop.index }} = try polyglueLend(polyglueArg{{ loop.index }})
+        let polyglueLent{{ loop.index }} = try polyglueLend({{ representation(arg.type, "polyglueArg" ~ loop.index) }})
         // A reference lent to the operation stays alive until the operation completes.
         defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }
 {% endif %}

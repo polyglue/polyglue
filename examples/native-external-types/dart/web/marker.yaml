@@ -1,0 +1,25 @@
+schema_version: 1
+name: Marker
+version: "1.0.0"
+representation: geo.MarkerHandle
+semantics: resource
+ownership: owned
+targets:
+  cpp:
+    type: app::maps::Marker
+    includes: [app/maps/marker.hpp]
+    adapter:
+      type: app::maps::MarkerAdapter
+      includes: [app/maps/marker-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  dart:
+    type: Marker
+    imports: [package:maps/marker.dart]
+    adapter:
+      type: MarkerAdapter
+      imports: [package:maps/marker_adapter.dart]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  wasm:
+    expose_representation: true

@@ -28,7 +28,7 @@ def bind_external_types(externals: Mapping[tuple[str, ...], ExternalType], symbo
     for identity, external in externals.items():
         representation = check_representation(identity, external, symbols)
         metadata = SyntaxMetadata((), (), external.document.span("name"))
-        bound[identity] = Declaration(external.name, DeclarationKind.EXTERNAL, True, metadata, ExternalBody(representation))
+        bound[identity] = Declaration(external.name, DeclarationKind.EXTERNAL, True, metadata, ExternalBody(representation, any(mapping.adapter is not None for mapping in external.targets.values())))
 
     return MappingProxyType(bound)
 

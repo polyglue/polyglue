@@ -50,7 +50,7 @@
                         return polyglue::ObjcBridge::providerFailure(error, details, "{{ label }}");
                     }
 {{ write_back(operation) }}
-{% if operation.result.interface %}
+{% if profile.lends(operation.result) %}
                     // The lent owner stays alive until the caller has retained the result during submit.
                     PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::{{ "ObjcCallback" if operation.result.callback else "ObjcInterface" }}<{{ operation.result.interface }}_table>::lend(value, &error);
 
@@ -192,7 +192,7 @@
                             return;
                         }
 
-{% if result.interface %}
+{% if profile.lends(result) %}
                         NSError *lendError = nil;
                         PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::{{ "ObjcCallback" if result.callback else "ObjcInterface" }}<{{ result.interface }}_table>::lend(result, &lendError);
                         ::polyglue::abi::Token owner{};

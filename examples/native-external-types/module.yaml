@@ -4,6 +4,7 @@ sources: [geo.idl]
 external_types:
   - types/geo-point.yaml
   - types/distance.yaml
+  - types/marker.yaml
 targets:
   c: {}
   cpp: {}

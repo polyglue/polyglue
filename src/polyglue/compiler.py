@@ -18,6 +18,7 @@ from polyglue.flutter_profile import FlutterProfile
 from polyglue.formatting import Formatting
 from polyglue.generated_output import publish_native, reusable_manifest
 from polyglue.generation_inputs import GenerationInputs
+from polyglue.generic_instance import GenericInstance
 from polyglue.header_unit import HeaderUnit
 from polyglue.header_units import HeaderUnits
 from polyglue.implementation_validation import LANGUAGE_NAMES
@@ -52,7 +53,7 @@ from polyglue.swift_profile import (
     swift_call_label,
     swift_callbacks,
     swift_closure,
-    swift_closure_modules,
+    swift_closure_types,
     swift_constant_names,
     swift_descendants,
     swift_identifier,
@@ -74,14 +75,6 @@ FLUTTER_SUPPORT = {"flutter-support/pubspec.yaml": "flutter-pubspec.yaml.jinja",
 FLUTTER_ANDROID_SUPPORT = {"flutter-support/android/build.gradle.kts": "flutter-android.gradle.kts.jinja", "flutter-support/android/src/main/kotlin/polyglue/support/flutter/PolyGluePlugin.kt": "flutter-plugin.kt.jinja"}
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
-# The targets whose adapters convert values but no reference to an interface.
-VALUE_ADAPTERS = frozenset({"swift", "objc"})
-# The targets that convert an external type through the adapter its descriptor names, and the positions where they do. C has no adapter and uses the representation.
-ADAPTER_TARGETS = frozenset({"cpp", "kotlin", "java", "swift", "objc", "dart", "wasm", "python", "csharp"})
-CONVERTED_POSITIONS = frozenset({"operation", "field", "nested"})
-# The targets whose adapters also convert the arguments and results of callbacks.
-CALLBACK_ADAPTERS = frozenset({"cpp"})
-POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside a container", "generic": "as a type argument of a generic record"}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 # The targets that generate an npm package.
 ESM_TARGETS = frozenset({"javascript", "typescript"})
@@ -249,7 +242,7 @@ class Compiler:
                 name = ".".join((*manifest.name, external.name))
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web calls the generated JavaScript module, where external type {name} has a wasm adapter. Set targets.wasm.expose_representation in {external.descriptor}, and the Dart adapter converts the representation", span)
 
-    # A target carries an external type through its adapter only where it generates the conversion, and everywhere as the representation the descriptor exposes on it.
+    # C uses the representation, and a constant holds its value before any caller exists that a failed adapter could report to. Every target that holds C++ implementation code converts with the C++ adapter as well.
     @staticmethod
     def check_external_uses(analysis: SourceAnalysis, manifest: SourceManifest, target: str) -> None:
         reachable = {manifest.name}.union(*(scope.reachable for scope in analysis.scopes if scope.header.name == manifest.name))
@@ -257,41 +250,51 @@ class Compiler:
         for (module, identity, position), span in sorted(analysis.external_uses.items()):
             external = analysis.external_types[identity]
 
-            # The element of a container is also recorded in the position of its container.
-            if position not in POSITION_NAMES:
-                continue
-
-            # Every target that holds C++ implementation code converts with the C++ adapter, so its positions apply to each of them.
             for language in sorted({target, "cpp"} & external.targets.keys()):
-                converted = language in ADAPTER_TARGETS and (position in CONVERTED_POSITIONS or (position == "callback" and language in CALLBACK_ADAPTERS))
+                if module not in reachable or external.targets[language].adapter is None or (language != "c" and position != "constant"):
+                    continue
 
-                if module in reachable and external.targets[language].adapter is not None and not converted:
-                    others = "constants or generic records" if language in CALLBACK_ADAPTERS else "callbacks, constants or generic records"
-                    limit = f"converts an external type in operation arguments and results, records, variants and the containers they hold, but not in {others}" if language in ADAPTER_TARGETS else "is not generated"
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"Module {'.'.join(module)} uses external type {'.'.join(identity)} {POSITION_NAMES[position]}. A {language} adapter {limit}, so set targets.{language}.expose_representation in {external.descriptor} to use its representation on {language}.", span)
+                use, reason = ("", "C uses the representation and generates no adapter") if language == "c" else (" as a constant", f"A constant has no caller that a failed {language} adapter could report to")
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Module {'.'.join(module)} uses external type {'.'.join(identity)}{use}. {reason}, so set targets.{language}.expose_representation in {external.descriptor}.", span)
 
-    # Lists of numbers or text, set keys and weak references hold their elements in forms no adapter converts, and only the C++ adapter converts the elements of a stream.
+    # Two instances of a generic record that differ only in an external type are one C++ template instance where C++ uses the representation, or where two external types share the app's type.
     @staticmethod
-    def check_adapted_types(analysis: SourceAnalysis, plan: NativePlan, manifest: SourceManifest, target: str) -> None:
-        for native_type in plan.held_types:
-            elements = (native_type.array_element, native_type.list_element, native_type.set_key, native_type.weak_target)
-            element = next((item for item in elements if item is not None and (item.external in plan.cpp_adapters or item.external in plan.adapters)), None)
-            streamed = native_type.stream_element
-            reference = target in VALUE_ADAPTERS and native_type.external in plan.adapters and native_type.interface
+    def check_cpp_instances(analysis: SourceAnalysis, manifest: SourceManifest) -> None:
+        reachable = {manifest.name}.union(*(scope.reachable for scope in analysis.scopes if scope.header.name == manifest.name))
+        adapted = {identity: external.targets["cpp"].type for identity, external in analysis.external_types.items() if "cpp" in external.targets and external.targets["cpp"].adapter is not None}
+        spelled: dict[tuple[tuple[str, ...], tuple[str, ...]], GenericInstance] = {}
 
-            if element is not None:
-                external, holder, reason = element.external, "element", "an element of a list of numbers or text, a set key or a weak reference target"
-            elif target != "cpp" and streamed is not None and streamed.external in plan.adapters:
-                external, holder, reason = streamed.external, "stream", f"an element of a stream, which no {target} adapter converts"
-            elif reference:
-                external, holder, reason = native_type.external, "operation", f"a resource, whose reference no {target} adapter converts"
-            else:
+        for instance in analysis.instances.values():
+            if instance.owner not in reachable:
                 continue
 
-            language = target if external in plan.adapters else "cpp"
-            uses = {position: span for (module, identity, position), span in sorted(analysis.external_uses.items()) if module == manifest.name and identity == external}
-            span = uses.get(holder, next(iter(uses.values())))
-            raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. Set targets.{language}.expose_representation in its descriptor to use the representation there.", span)
+            first = spelled.setdefault((instance.definition, instance.cpp_arguments(adapted)), instance)
+
+            if first is not instance:
+                name = ".".join(instance.definition)
+                raise SemanticError("NATIVE_NAME_COLLISION", f"{name}<{', '.join(first.argument_names)}> and {name}<{', '.join(instance.argument_names)}> are the same C++ type. Use one of them, or give each external type a cpp adapter with a type of its own", instance.span)
+
+    # PolyGlue cannot see how the app's type compares, so it converts no key of a set or map. A weak reference owns nothing, while an adapter needs the object it converts. An array packs its numbers in one block.
+    @staticmethod
+    def check_adapted_types(analysis: SourceAnalysis, plan: NativePlan, target: str) -> None:
+        for native_type in NativePlan.reached(plan.held_types):
+            element = native_type.set_key or native_type.weak_target or native_type.array_element
+
+            if element is None or not (element.external in plan.cpp_adapters or element.external in plan.adapters):
+                continue
+
+            if native_type.set_key:
+                reason = "the key of a set or map, and PolyGlue cannot see how the app's type compares"
+            elif native_type.weak_target:
+                reason = "the target of a weak reference, which owns no object an adapter could convert"
+            else:
+                reason = "an element of an array, which packs its numbers in one block, while a list converts each element"
+
+            language = target if element.external in plan.adapters else "cpp"
+            uses = {position: span for (_, identity, position), span in sorted(analysis.external_uses.items()) if identity == element.external}
+            # A generic record that uses its parameter as a key names the external type only as a type argument.
+            span = uses.get("key", next(iter(uses.values())))
+            raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(element.external)} is {reason}. Set targets.{language}.expose_representation in its descriptor to use the representation there.", span)
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | EsmPackage | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         if target == "flutter":
@@ -314,6 +317,9 @@ class Compiler:
 
         self.check_external_uses(analysis, manifest, target)
 
+        if target == "cpp":
+            self.check_cpp_instances(analysis, manifest)
+
         header = self.native_header(manifest, target)
 
         if hides_standard_header(header):
@@ -329,7 +335,7 @@ class Compiler:
         if target != "swift" and header in {"polyglue", "sys"}:
             raise SemanticError("NATIVE_NAME", f"Module {header} writes its declaration headers to the folder {header}, which holds other headers on the include path. Rename the module or set targets.{target}.include_prefix.", span)
 
-        self.check_adapted_types(analysis, plan, manifest, target)
+        self.check_adapted_types(analysis, plan, target)
 
         cache: dict[tuple[str, ...], NativeDependency] = {}
 
@@ -740,9 +746,12 @@ class Compiler:
             reached = NativeDependency.reached(dependencies)
             callbacks = swift_callbacks(plan, *(dependency.plan for dependency in reached))
             external = {identity: dependency.namespace for dependency in reached for identity in dependency.plan.declared_identities}
-            swift_imports = {dependency.namespace for dependency in dependencies} | swift_closure_modules(plan, callbacks, external)
+            closure_types = swift_closure_types(plan, callbacks)
+            swift_imports = {dependency.namespace for dependency in dependencies} | {external[item.identity] for item in closure_types if item.identity in external}
+            # An imported callback can name the host type of an external type this module never names itself.
+            named_adapters = {identity: mapping for source in (*(dependency.plan for dependency in reached), plan) for identity, mapping in source.adapters.items()}
             validate_swift_modules((plan, *(dependency.plan for dependency in reached)), swift_imports, self.config_span())
-            environment.globals.update(callbacks=callbacks, swift_closure=lambda invoke: swift_closure(invoke, call_only, external, callbacks))
+            environment.globals.update(callbacks=callbacks, swift_closure=lambda invoke: swift_closure(invoke, call_only, external, callbacks, named_adapters))
             environment.filters["swift_parameter"] = swift_parameter
             environment.filters.update(
                 swift_default=lambda field, members: swift_default(field, members, lambda native_type: swift_type(native_type, external=external)),
@@ -750,7 +759,7 @@ class Compiler:
                 swift_label=swift_label,
                 swift_argument=swift_argument,
                 swift_call_label=swift_call_label,
-                swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable, adapters=plan.adapters),
+                swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable, adapters=named_adapters),
             )
             adapted_types = plan.adapted_types("swift")
             # The module that owns an external type converts it for the modules that import it, so only the owner compiles with the adapter.
@@ -758,7 +767,8 @@ class Compiler:
             converted_adapters = {identity: mapping for identity, mapping in plan.adapters.items() if identity not in imported_adapters}
             # The modules that declare the host types and adapters of the Swift mappings, which the generated file imports.
             adapter_references = [reference for mapping in converted_adapters.values() for reference in mapping.adapter.references]
-            adapter_imports = sorted({reference for mapping in plan.adapters.values() for reference in mapping.references}.union(adapter_references))
+            host_types = {**plan.adapters, **{item.external: named_adapters[item.external] for item in closure_types if item.external in named_adapters}}
+            adapter_imports = sorted({reference for mapping in host_types.values() for reference in mapping.references}.union(adapter_references))
             environment.globals.update(adapted_types=adapted_types, converted_adapters=converted_adapters, external_representations=plan.external_representations, adapter_imports=adapter_imports)
             throwing_types = swift_throwing_types(plan).union(adapted_types, *(swift_throwing_types(dependency.plan) for dependency in dependencies))
             arena_values = swift_arena_values(plan)

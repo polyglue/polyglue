@@ -8,10 +8,20 @@
 
 #include "geo.hpp"
 #include "memory-location-service.hpp"
+#include "memory-marker-board.hpp"
+#include "memory-route-guide.hpp"
 #include "planned-odometer.hpp"
 
 std::shared_ptr<geo::LocationService> geo::LocationService::create() {
     return LocationService::wrap(std::make_shared<app::maps::MemoryLocationService>());
+}
+
+std::shared_ptr<geo::RouteGuide> geo::RouteGuide::create() {
+    return std::make_shared<app::maps::MemoryRouteGuide>();
+}
+
+std::shared_ptr<geo::MarkerBoard> geo::MarkerBoard::create() {
+    return MarkerBoard::wrap(std::make_shared<app::maps::MemoryMarkerBoard>());
 }
 
 std::vector<geo::Trip> geo::TripPlanner::plan(double meters) {

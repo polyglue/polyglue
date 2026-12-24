@@ -48,7 +48,91 @@ enum GeoCheck {
         try expectConversionFailure("a negative argument") { _ = try service.remaining(leg: leg, walked: Distance(meters: -1.0)) }
         try expectConversionFailure("a negative result") { _ = try service.remaining(leg: leg, walked: Distance(meters: 2000.0)) }
         try expectConversionFailure("a negative odometer result") { _ = try service.measure(odometer: TripOdometer(start: -100.0), walked: Distance(meters: 50.0)) }
+        try await checkRoutes(home: GeoPoint(latitude: -23.5, longitude: -46.5), office: GeoPoint(latitude: -22.5, longitude: -46.5))
+        try await checkMarkers(home: GeoPoint(latitude: -23.5, longitude: -46.5))
         print("Swift external types passed")
+    }
+
+    // The app's types cross in lists, in a generic record, through a callback and in a stream.
+    private static func checkRoutes(home: GeoPoint, office: GeoPoint) async throws {
+        let guide = try RouteGuide.create()
+        let ends = try guide.ends(route: [home, GeoPoint(latitude: -23.0, longitude: -46.5), office])
+        try expect(ends.start == home && ends.end == office, "the ends of a route")
+        let reversed = try guide.reversed(ends: ends)
+        try expect(reversed.start == office && reversed.end == home, "the ends the other way round")
+        try expect(try guide.legs(total: Distance(meters: 900.0), last: 200.0) == [Distance(meters: 700.0), Distance(meters: 200.0)], "a distance split into legs")
+        try expect(try guide.total(legs: [Distance(meters: 300.0), Distance(meters: 150.0)]) == Distance(meters: 450.0), "the total of a list of distances")
+        let walked = try guide.walk(start: home) { point, walked in GeoPoint(latitude: point.latitude, longitude: point.longitude + walked.meters / 100.0) }
+        try expect(walked == GeoPoint(latitude: -23.5, longitude: -43.5), "a walk the Swift callback moved east")
+        try expectConversionFailure("a generic record that leaves the map") { _ = try guide.reversed(ends: SpanGeoPoint(start: home, end: GeoPoint(latitude: -95.0, longitude: 0.0))) }
+        try expectConversionFailure("a list result with a negative distance") { _ = try guide.legs(total: Distance(meters: 900.0), last: 1000.0) }
+        try expectConversionFailure("a negative distance in a list") { _ = try guide.total(legs: [Distance(meters: 300.0), Distance(meters: -1.0)]) }
+        try expectConversionFailure("a callback result outside the map") { _ = try guide.walk(start: home) { point, _ in GeoPoint(latitude: point.latitude, longitude: 200.0) } }
+
+        var points: [GeoPoint] = []
+
+        for try await point in try guide.trail(start: home, steps: 20) {
+            points.append(point)
+        }
+
+        try expect(points.count == 20 && points.last == GeoPoint(latitude: -3.5, longitude: -46.5), "the points of a stream")
+
+        do {
+            for try await point in try guide.trail(start: GeoPoint(latitude: 88.0, longitude: 0.0), steps: 5) {
+                try expect(point.latitude <= 90.0, "a point on the map")
+            }
+        } catch let error as PolyGlueRuntimeError {
+            try expect(error.status == .conversionFailed, "a stream that leaves the map")
+            return
+        }
+
+        throw CheckFailure(what: "a stream that leaves the map did not fail")
+    }
+
+    // A marker stays the same live object of its owner, so a tap from any side reaches the code of the side that made it.
+    private static func checkMarkers(home: GeoPoint) async throws {
+        let board = try MarkerBoard.create()
+        let taps = TapCounter()
+        let flag = Marker(title: "Flag") { taps.count() }
+        let placed = try board.place(marker: flag)
+        try expect(try placed.title == "Flag" && placed.tap() == 1 && taps.total == 1, "a tap through C++ reaches the Swift marker")
+
+        let tower = try board.place(marker: board.landmark(title: "Tower"))
+        try expect(try tower.title == "Tower" && tower.tap() == 1, "a tap of a C++ marker")
+        try expect(try board.tapAll(markers: [flag, tower]) == 4, "a list of markers of both sides")
+        try expect(try board.find(title: "Tower")?.tap() == 3 && board.find(title: "Bridge") == nil, "a found marker")
+
+        let pin = try board.pin(marker: flag, point: home)
+        try expect(pin.marker.title == "Flag" && pin.point == home, "a pinned marker")
+        try expect(try board.unpin(pin: pin).tap() == 3, "a marker taken from its pin")
+        let last = try await board.last()
+        try expect(last.title == "Tower", "the last marker from an async call")
+        var titles: [Swift.String] = []
+
+        for try await marker in try board.tour() {
+            titles.append(marker.title)
+        }
+
+        try expect(titles == ["Flag", "Tower"], "the markers of a stream")
+        try expect(try board.pickWith(picker: LastMarkerPicker()).tap() == 4, "the marker the Swift picker chose")
+        let dressed = try board.dress { marker in Marker(title: "Big \(marker.title)") { try marker.tap() } }
+        try expect(try dressed.title == "Big Tower" && dressed.tap() == 5, "the marker a Swift callback dressed")
+        let bridge = try await board.order(picker: LastMarkerPicker(), title: "Bridge")
+        try expect(try bridge.tap() == 1, "a marker the Swift picker made")
+
+        let untitled = Marker(title: "") { 0 }
+        try expectConversionFailure("an argument without a title") { _ = try board.place(marker: untitled) }
+        try expectConversionFailure("a result without a title") { _ = try board.landmark(title: "") }
+        try expectConversionFailure("a list element without a title") { _ = try board.tapAll(markers: [flag, untitled]) }
+        do {
+            _ = try await board.order(picker: LastMarkerPicker(), title: "")
+            throw CheckFailure(what: "a picker result without a title did not fail")
+        } catch let error as PolyGlueRuntimeError {
+            try expect(error.status == .conversionFailed, "a picker result without a title")
+        }
+
+        try board.clear()
+        try expect(taps.total == 3, "a refused call taps nothing")
     }
 
     private static func expect(_ condition: Swift.Bool, _ what: Swift.String) throws {

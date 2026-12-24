@@ -2,7 +2,7 @@
 {% from "objc/interface-method.jinja" import async_method, method, send, start_method %}
 {% from "objc/invoke.jinja" import call_body %}
 {% from "objc/provider-entry.jinja" import async_entry, sync_entry %}
-{% from "objc/value-conversions.jinja" import from_objc, to_objc %}
+{% from "objc/value-conversions.jinja" import adopt_objc, from_objc, to_objc %}
 {% macro note_key(operation) -%}
 {%- set owner = namespace(name=interface.c_name) -%}
 {%- for ancestor in interface.ancestors if operation in ancestor.operations -%}
@@ -134,14 +134,14 @@ struct {{ notes.attribute(interface.c_name) }}ObjcAsync<{{ async_table }}> {
             if (polyglue::ObjcBridge::check(status, published, &error)) {
 {% if result.callback %}
                 value = polyglue::ObjcCallback<{{ result.interface }}_table>::adopt(*result);
-{% elif result.interface %}
-                value = polyglue::ObjcInterface<{{ result.interface }}_table>::adopt(*result);
+{% elif profile.lends(result) %}
+                value = {{ adopt_objc(result, "*result") }};
 {% elif result.weak_target %}
                 value = polyglue::ObjcWeak::adopt(*result, polyglue::ObjcWeak::opener<{{ result.weak_target.interface }}_table>());
 {% elif result.stream %}
                 value = {{ to_objc(result, "*result", profile) }};
 {% else %}
-{% if result.owned_name %}
+{% if result.owned_name and not result.interface %}
 {% set release = "polyglue_value_clear" if result.value_kind else "polyglue_data_clear" if result.data_ref else result.owned_name ~ "_clear" %}
                 const std::unique_ptr<{{ result.owned_name | cpp_abi }}, decltype(&{{ release }})> owned(result, {{ release }});
 {% endif %}
@@ -153,7 +153,7 @@ struct {{ notes.attribute(interface.c_name) }}ObjcAsync<{{ async_table }}> {
 {% elif result.nominal %}
                         value = {{ nominal_cast(result, "*result", profile.type(result)) }};
 {% elif profile.is_object(result) %}
-                        value = {{ to_objc(result, "*result", profile) }};
+                        value = {{ adopt_objc(result, "*result") if result.interface else to_objc(result, "*result", profile) }};
 {% else %}
                         value = *result;
 {% endif %}

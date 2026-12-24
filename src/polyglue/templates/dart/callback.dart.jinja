@@ -15,7 +15,10 @@ import 'package:polyglue_support/{{ name }}.dart';
 {% for name in profile.model_imports(types) %}
 import '{{ web.source(name) if web_mode else profile.source(name) }}';
 {% endfor %}
-{% for other in profile.referenced_interfaces(interface) %}
+{% for uri in profile.host_imports(types) %}
+import '{{ uri }}';
+{% endfor %}
+{% for other in profile.referenced_interfaces(interface, named=true) %}
 import '{{ web.source(other.c_name) if web_mode else profile.source(other.c_name) }}';
 {% endfor %}
 
