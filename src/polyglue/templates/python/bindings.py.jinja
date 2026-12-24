@@ -319,7 +319,7 @@ def polyglue_read_{{ packed.c_name }}(data: bytes | None{% if profile.exchanges(
 {{ notes.doc(constant.c_name) }}{% if note and note.deprecated %}# Deprecated: {{ note.deprecated }}
 {% endif %}{{ constant.cpp_name }}: polyglue_typing.Final[{{ profile.type_hint(constant.type) }}] = {{ profile.default(constant) }}
 {% endfor %}
-{% if profile.retains_callbacks(plan) %}
+{% if profile.retains_references(plan) %}
 
 
 def polyglue_retained(token: polyglue_reference.Token) -> polyglue_reference.Token:
@@ -518,9 +518,9 @@ def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_na
 
 
 def polyglue_receive_{{ interface.c_name }}(token: polyglue_reference.Token, owned: bool) -> {{ interface.cpp_name }}:
-    # A received reference becomes the most derived interface its provider advertises, from this module or one that imports it, so isinstance reaches it.
+    # A received reference becomes the most derived interface its provider advertises, from this module or one that imports it, so isinstance reaches it. An implementation keeps a reference of its own to one a call lends, so it may store what it receives.
     proxy = polyglue_binding.Binding.proxy({{ interface.cpp_name }}, {{ profile.proxy(interface) }}, token)
-    return proxy(token, owned)
+    return proxy(token if owned else polyglue_retained(token), True)
 
 
 # A caller lends a reference for one call: a native reference lends its own token, and a Python implementation is bound as the most derived interface it implements and released after the call.

@@ -287,7 +287,7 @@ summary = Studio.summarize(Order(canvas="sea", count=MAX_CANVASES))
 
 ## 🔌 References Inside Values
 
-A record, a variant case, an optional or a `Result` can hold interface references. A caller lends the references it passes for the call, and keeps the ones it receives until the collector frees them. A Python implementation can read the references it receives during the call, and it hands over the ones it returns.
+A record, a variant case, an optional or a `Result` can hold interface references. A caller lends the references it passes for the call, and keeps the ones it receives until the collector frees them. A Python implementation may keep the references it receives, and it hands over the ones it returns.
 
 🐍 **Python · Put Tools on a Shelf**
 
@@ -744,7 +744,7 @@ async def main() -> None:
 
 ### 🔧 Interfaces in Callbacks
 
-A callback takes and returns interface references. A Python function reads a reference it receives only during the call, like an implementation, and a call after that raises `STALE_HANDLE`. This code comes from [examples/python](../../examples/python).
+A callback takes and returns interface references. A Python function may keep a reference it receives after the call, like an implementation. This code comes from [examples/python](../../examples/python).
 
 📄 **IDL · Describe Callbacks That Pass Tools**
 

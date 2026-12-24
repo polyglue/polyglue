@@ -609,11 +609,12 @@ class PythonProfile:
     def stored_callbacks(plan: NativePlan) -> set[str]:
         return {native_type.interface for native_type in plan.named_types if native_type.callback and native_type.lifetime == "stored"}
 
-    # An implementation that receives a retained callback, or reads one inside a value, retains its reference through one helper of the package.
+    # An implementation retains each interface reference it receives, and each callback inside a value, through one helper of the package.
     @staticmethod
-    def retains_callbacks(plan: NativePlan) -> bool:
-        provided = [operation for interface in plan.interfaces if interface.implementable_in("python") for operation in PythonProfile.operations(interface)]
-        return any(argument.type.callback and argument.type.lifetime == "retained" for operation in provided for argument in operation.arguments) or bool(PythonProfile.stored_callbacks(plan))
+    def retains_references(plan: NativePlan) -> bool:
+        referenced = any(not interface.callback and not interface.pure_static for interface in plan.interfaces)
+        kept = any(argument.type.lifetime == "retained" for interface in plan.interfaces if interface.callback for argument in interface.operations[0].arguments)
+        return referenced or kept or bool(PythonProfile.stored_callbacks(plan))
 
     # The operations a provider of an interface answers: its own, then those it inherits, nearest base first.
     @staticmethod

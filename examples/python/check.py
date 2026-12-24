@@ -519,14 +519,14 @@ class AtelierChecks:
         easel.escape(lambda done, total: True)
         Check.require(easel.late() == PolyGlueStatus.STALE_HANDLE, "A scoped function kept past its call is stale")
         Check.rejects(lambda: easel.render(1, 42), "A value that is not callable is not a callback")
-        borrowed: list[Tool] = []
+        kept: list[Tool] = []
 
         def borrow(tool: Tool) -> str:
-            borrowed.append(tool)
+            kept.append(tool)
             return tool.name()
 
         Check.require(easel.lend(borrow) == "ruler", "A Python function reads the C++ tool it receives during the call")
-        Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: borrowed[0].name(), "A tool lent to a Python function is stale after the call")
+        Check.require(kept[0].name() == "ruler", "A Python function keeps a tool it received after the call")
         Check.require(easel.forge(lambda name: PythonPencil()) == "pencil", "C++ names the Python tool a Python function returns")
         Check.require(easel.survey(4, lambda count, progress: sum(1 for done in range(1, count + 1) if progress(done, count))) == 3, "A Python function receives a C++ progress callback and calls it")
         Check.require(easel.brand(lambda prefix: lambda title: prefix + title) == "#a#b", "C++ calls the caption a Python function returns")
