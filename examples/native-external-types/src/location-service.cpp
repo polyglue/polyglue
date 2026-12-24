@@ -2,6 +2,7 @@
 #include <memory>
 #include <polyglue/async-completion.hpp>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,10 @@ std::vector<geo::Trip> geo::TripPlanner::plan(double meters) {
 
 void geo::TripPlanner::start(double meters, polyglue::Completion<Trip> completion) {
     (void)completion.complete(Trip{app::maps::Distance(meters), std::make_shared<app::maps::PlannedOdometer>()});
+}
+
+std::string geo::TripPlanner::heading() {
+    return polyglue::ServiceRegistry::get<geo::Compass>()->heading();
 }
 
 std::int32_t geo::TripPlanner::odometers() {

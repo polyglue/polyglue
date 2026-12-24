@@ -4,9 +4,12 @@ import 'dart:js_interop';
 {% for source in web.service_sources(plan) %}
 import '{{ source }}';
 {% endfor %}
+{% set created = services | selectattr("implementation") | list %}
+{% if created %}
+import 'package:polyglue_support/external_conversion.dart';
+{% endif %}
 import 'package:polyglue_support/web_bridge.dart';
 import 'package:polyglue_support/web_polyglue.dart';
-{% set created = services | selectattr("implementation") | list %}
 {% if created %}
 import '{{ web.profile.implementations.library }}' as polyglue_implementations;
 {% endif %}
@@ -21,7 +24,7 @@ WebBridge get polyglueModuleBridge {
     if (!_polyglueCreatorsDeclared) {
         _polyglueCreatorsDeclared = true;
 {% for interface in created %}
-        bridge.declareCreator('{{ interface.identity }}', () => ServiceRegistry.set<{{ interface.cpp_name }}>(polyglue_implementations.{{ interface.implementation }}()));
+        bridge.declareCreator('{{ interface.identity }}', () => ServiceRegistry.set<{{ interface.cpp_name }}>(representationValue(polyglue_implementations.{{ interface.implementation }}())));
 {% endfor %}
     }
 

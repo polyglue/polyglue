@@ -18,3 +18,7 @@ void services::ServicesCore::playMedia(std::string url) {
 std::string services::ServicesCore::deviceName() {
     return polyglue::ServiceRegistry::get<services::DeviceName>()->name();
 }
+
+std::string services::ServicesCore::statusTitle() {
+    return polyglue::ServiceRegistry::get<services::StatusBar>()->title();
+}

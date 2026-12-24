@@ -79,7 +79,20 @@ final class DartSorter implements Sorter {
 }
 
 void checkTime() {
-  check(Voucher('spring') == Voucher('spring', day: FieldValue(PolyGlueDate(2028, 2, 29)), opens: FieldValue(PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.from(-1))), lasts: FieldValue(PolyGlueDuration.fromDuration(const Duration(minutes: 90))), stamp: FieldValue(Uint8List.fromList([0, 127, 255])), expires: FieldValue(PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('253402300799999999'))), grace: FieldValue(PolyGlueDuration.fromNanoseconds(-(BigInt.one << 63))), seal: FieldValue(Uint8List.fromList([1, 2]))), 'A voucher takes the exact defaults of its dates, times and bytes');
+  check(
+    Voucher('spring') ==
+        Voucher(
+          'spring',
+          day: FieldValue(PolyGlueDate(2028, 2, 29)),
+          opens: FieldValue(PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.from(-1))),
+          lasts: FieldValue(PolyGlueDuration.fromDuration(const Duration(minutes: 90))),
+          stamp: FieldValue(Uint8List.fromList([0, 127, 255])),
+          expires: FieldValue(PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('253402300799999999'))),
+          grace: FieldValue(PolyGlueDuration.fromNanoseconds(-(BigInt.one << 63))),
+          seal: FieldValue(Uint8List.fromList([1, 2])),
+        ),
+    'A voucher takes the exact defaults of its dates, times and bytes',
+  );
   check(PolyGlueDate.fromDaysSinceEpoch(PolyGlueDate.minDays).toString() == '0001-01-01', 'The first date is 0001-01-01');
   check(PolyGlueDate.fromDaysSinceEpoch(PolyGlueDate.maxDays).toString() == '9999-12-31', 'The last date is 9999-12-31');
   check(PolyGlueDate(1970, 1, 1).daysSinceEpoch == 0 && PolyGlueDate(1969, 12, 31).daysSinceEpoch == -1, 'Dates count days from 1970-01-01');

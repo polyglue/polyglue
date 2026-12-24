@@ -2,6 +2,8 @@ import 'package:geo/geo.dart';
 
 import 'geo_point.dart';
 
+export 'dart_compass.dart';
+
 /// Converts between the app's GeoPoint and the GeoPointValue that crosses languages, and rejects a point outside the map in both directions.
 final class GeoPointAdapter {
   const GeoPointAdapter._();

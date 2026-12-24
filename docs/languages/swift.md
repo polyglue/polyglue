@@ -204,6 +204,47 @@ The class needs an `init()` without arguments, conforms to the interface and is 
 
 The generated `Package.swift` adds a C target, `<Module>Implementations`, that declares the named classes while the app loads. SwiftPM and Xcode link it for you. Without SwiftPM, compile `implementations/<module>-implementations.c` and link its object file directly, not from a static library, because the linker drops unused objects from libraries. [examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) shows the command. [Create an implementation on first use](../cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
 
+## 🧵 Create on the Main Actor
+
+A class that belongs to the user interface must be created on the main thread. Add `@swift.main_actor` below the class name, and PolyGlue creates the class there, even when a worker thread asks for it first.
+
+📄 **IDL · Name a Main Actor Class**
+
+```text
+@swift.implementation("SwiftStatusBar")
+@swift.main_actor
+interface StatusBar {
+    title(): string;
+}
+```
+
+🍎 **Swift · Implement the Status Bar**
+
+```swift
+import Services
+
+@MainActor
+final class SwiftStatusBar: StatusBar {
+    private let text: String
+
+    init() {
+        text = "Ready"
+    }
+
+    nonisolated func title() throws -> String {
+        text
+    }
+}
+```
+
+🟦 **C++ · Ask for the Status Bar From Any Thread**
+
+```cpp
+auto title = polyglue::ServiceRegistry::get<services::StatusBar>()->title();
+```
+
+Only the creation moves to the main thread. A synchronous operation still runs on the caller's thread, so it is `nonisolated` and reads only data that is safe to share. The first caller waits until the main thread created the class. Never make the main thread wait for that caller, for example with a semaphore, because both would wait forever.
+
 ## 🗂️ Observe a Service
 
 Read a service's data through its methods. The implementation owns that data and protects it with its own lock, such as a `Mutex`. After the data changes, tell the observers.

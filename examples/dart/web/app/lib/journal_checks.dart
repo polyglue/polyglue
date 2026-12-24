@@ -355,7 +355,20 @@ Future<void> verifyJournal() async {
   check(indexed.length == 2 && indexed['trip']!.containsAll([BigInt.from(4), BigInt.one]) && indexed['loud']!.contains(BigInt.parse('-9223372036854775808')), 'Sets and maps cross as JavaScript Set and Map values');
   final start = PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-62135596800000000'));
   final length = PolyGlueDuration.fromNanoseconds(BigInt.parse('9223372036854775807') - BigInt.from(60000000000));
-  check(Voucher('spring') == Voucher('spring', day: FieldValue(PolyGlueDate(2028, 2, 29)), opens: FieldValue(PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.from(-1))), lasts: FieldValue(PolyGlueDuration.fromDuration(const Duration(minutes: 90))), stamp: FieldValue(Uint8List.fromList([0, 127, 255])), expires: FieldValue(PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('253402300799999999'))), grace: FieldValue(PolyGlueDuration.fromNanoseconds(-(BigInt.one << 63))), seal: FieldValue(Uint8List.fromList([1, 2]))), 'A voucher takes the exact defaults of its dates, times and bytes');
+  check(
+    Voucher('spring') ==
+        Voucher(
+          'spring',
+          day: FieldValue(PolyGlueDate(2028, 2, 29)),
+          opens: FieldValue(PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.from(-1))),
+          lasts: FieldValue(PolyGlueDuration.fromDuration(const Duration(minutes: 90))),
+          stamp: FieldValue(Uint8List.fromList([0, 127, 255])),
+          expires: FieldValue(PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('253402300799999999'))),
+          grace: FieldValue(PolyGlueDuration.fromNanoseconds(-(BigInt.one << 63))),
+          seal: FieldValue(Uint8List.fromList([1, 2])),
+        ),
+    'A voucher takes the exact defaults of its dates, times and bytes',
+  );
   final id = PolyGlueUuid.parse('FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFE');
   final visit = journal.postpone(Visit(id, PolyGlueDate(2024, 2, 28), start, length, {'museum', 'park'}, [7], rating: 3, photo: Uint8List.fromList([1, 2])));
   check(visit.day == PolyGlueDate(2024, 2, 29) && visit.start.microsecondsSinceEpoch == BigInt.parse('-62135596799000000') && visit.length.nanoseconds == BigInt.parse('9223372036854775807'), 'Dates, timestamps and durations cross exactly');

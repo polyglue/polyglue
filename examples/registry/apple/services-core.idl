@@ -8,4 +8,14 @@ interface ServicesCore +cpp {
 
     /// Reads the device name service from C++. The first read creates the class the IDL names.
     static deviceName(): string;
+
+    /// Reads the title of the status bar from C++. The first read creates the class the IDL names on the main actor.
+    static statusTitle(): string;
+}
+
+/// The status bar of the app. Swift creates it on the main actor the first time any layer asks for it.
+@swift.implementation("SwiftStatusBar")
+@swift.main_actor
+interface StatusBar {
+    title(): string;
 }

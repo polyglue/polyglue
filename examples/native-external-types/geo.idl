@@ -50,6 +50,14 @@ interface TripPlanner +cpp {
     static odometers(): int32;
     // Sends a courier over a length in meters and returns the operation, phase and message C++ received when it fails.
     static send(courier: Courier, meters: float64): string;
+    // Reads the heading of the compass service. In a Dart app, the first read creates the class the IDL names.
+    static heading(): string;
+}
+
+// The compass of the device. Dart creates it the first time any layer asks for it.
+@dart.implementation("DartCompass")
+interface Compass {
+    heading(): string;
 }
 
 // Tracks where the user is. GeoPoint is an external type, described in types/geo-point.yaml.

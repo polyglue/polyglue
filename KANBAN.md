@@ -2,21 +2,22 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (13 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (241 tasks, 30 days) |
+| TODO (12 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (242 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
-| **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 |
-| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
-| **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-571 · Accept the assembly name of the C# target](#kb-571)**<br>🟢 low · `feature` · 2/10 |
-| **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-569 · Generate defaults for dates, timestamps and durations](#kb-569)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-568 · Generate field defaults of type bytes](#kb-568)**<br>🟡 medium · `feature` · 4/10 |
-| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
-| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 |
-| **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 |
+| **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 |
+| **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
+| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-571 · Accept the assembly name of the C# target](#kb-571)**<br>🟢 low · `feature` · 2/10 |
+| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-569 · Generate defaults for dates, timestamps and durations](#kb-569)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 | — | — | — | — | **[KB-568 · Generate field defaults of type bytes](#kb-568)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
+| — | — | — | — | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 |
+| — | — | — | — | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 |
 | — | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
 | — | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
@@ -7077,11 +7078,13 @@ Section 13.6 calls the async setter, the admission generations and the lossless 
 ### KB-582
 
 - **Title:** Create Swift implementations on the main actor
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 4
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** A Swift class the IDL names is created on the main actor with the annotation, proved by C++ asking from a worker thread. Dart Web creates a named class in Chromium, which found and fixed a generated file the analyzer rejected.
 
 #### Description
 
@@ -7089,8 +7092,8 @@ Section 14.8 records that `@swift.main_actor` is not lowered for a creation, and
 
 #### Acceptance criteria
 
-- [ ] A class marked with the annotation is created on the main actor, also when the first call comes from another thread, with a check that runs.
-- [ ] A workflow creates a named implementation in Dart Web.
+- [x] A class marked with the annotation is created on the main actor, also when the first call comes from another thread, with a check that runs.
+- [x] A workflow creates a named implementation in Dart Web.
 
 #### Attachments
 

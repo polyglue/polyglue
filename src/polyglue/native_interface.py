@@ -21,6 +21,8 @@ class NativeInterface:
     implementation: str = ""
     # The Dart class the web glue declares, because Dart Web runs on the WebAssembly instance the web glue serves.
     web_implementation: str = ""
+    # The named Swift implementation is created on the main actor.
+    main_actor: bool = False
     # Dart Web implements the interface through the generated JavaScript bundle.
     web_host: bool = False
 

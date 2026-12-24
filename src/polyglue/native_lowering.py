@@ -51,6 +51,7 @@ REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
+MAIN_ACTOR = frozenset({("swift", "main_actor")})
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
 CREATOR_TARGETS = {"kotlin": "kotlin", "java": "java", "objc": "objc", "swift": "swift", "csharp": "csharp", "python": "python", "dart": "dart", "wasm": "javascript"}
 VOID = NativeType(("void",), "void", "void")
@@ -172,7 +173,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     specializations = []
 
     for identity, (declaration, scope) in sorted(entries.items()):
-        check_metadata(declaration.metadata, target)
+        check_metadata(declaration.metadata, target, MAIN_ACTOR if creates_on_main_actor(declaration, target) else frozenset())
 
         # A field default holds the evaluated value of the constant it names, so a private constant has nothing to generate.
         if isinstance(declaration.body, ConstantBody) and not declaration.public:
@@ -885,7 +886,7 @@ def lower_interface(
 
     graph.add(interface_node(identity, c_interface, cpp_name, operations, "callback" if callback else "interface", base))
     web_host = dart_web and target == "wasm"
-    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base, statics=tuple(statics), implementations=implementations, implementation=implementation or "", web_implementation=web_implementation, web_host=web_host)
+    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base, statics=tuple(statics), implementations=implementations, implementation=implementation or "", web_implementation=web_implementation, web_host=web_host, main_actor=creates_on_main_actor(declaration, target))
 
 
 # The static operations of an interface form a hidden statics contract, so a static call reuses the ordinary call path through one statics provider.
@@ -1335,6 +1336,12 @@ def web_creation(declaration: Declaration, target: str, dart_web: bool) -> str:
         raise SemanticError("IMPLEMENTATION_CONFLICT", f"{declaration.name} names implementations in Dart and JavaScript, which share one web binary because targets.dart.web is true. Keep one of them", annotations["javascript"].span, (annotations["dart"].span,))
 
     return annotation_string(annotations["dart"]) if target == "wasm" and "dart" in annotations else ""
+
+
+# On an interface that names its Swift class, the annotation says where that class is created. Anywhere else it stays rejected.
+def creates_on_main_actor(declaration: Declaration, target: str) -> bool:
+    names = {annotation.name for annotation in declaration.metadata.annotations}
+    return target == "swift" and MAIN_ACTOR <= names and ("swift", "implementation") in names
 
 
 def annotation_value(metadata: SyntaxMetadata, name: tuple[str, ...]) -> str | None:

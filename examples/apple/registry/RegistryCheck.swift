@@ -11,6 +11,7 @@ enum RegistryCheck {
 
         try useCppTranslator()
         try createSwiftDeviceName()
+        try await createStatusBarFromWorker()
         try await shareSwiftPlayer()
         try await closeSwift()
         print("Swift service slots passed")
@@ -38,6 +39,16 @@ enum RegistryCheck {
         let after = SwiftDeviceName.created.load(ordering: .relaxed)
         precondition(before == 0 && after == 1)
         precondition(first == "Swift device 1" && second == first && fromSwift == first)
+    }
+
+    // A worker thread asks through C++ first, and the class is still created on the main thread, which is free because this function awaits.
+    @MainActor
+    private static func createStatusBarFromWorker() async throws {
+        try await onWorker {
+            precondition(!Thread.isMainThread)
+            let title = try ServicesCore.statusTitle()
+            precondition(title == "Created on the main thread")
+        }
     }
 
     @MainActor

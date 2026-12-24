@@ -55,11 +55,12 @@ A name that is a keyword in a language, such as `delete` in C and C++, needs a n
 | --- | --- | --- |
 | `@platform.apple(ios: "17.0", macos: "14.0")` | Types and operations | Sets the minimum Apple system versions in Swift and Objective-C. The keys are `ios`, `macos`, `tvos`, `watchos`, `visionos` and `catalyst`. See [Apple Availability](languages/swift.md#-apple-availability). |
 | `@swift.label("to")` | Parameters | Sets the Swift argument label of one parameter. `_` removes it. See [Custom Names in Swift](languages/swift.md#-custom-names). |
+| `@swift.main_actor` | Interfaces with `@swift.implementation` | Creates the named Swift class on the main actor. See [Create on the Main Actor](languages/swift.md#-create-on-the-main-actor). |
 | `@objc.selector("load:completion:")` | Operations | Sets the whole Objective-C selector, including the error and completion parts. See [Names in Objective-C](languages/objective-c.md#-names). |
 
 ## 🚧 Annotations Generation Rejects
 
-The IDL checks `@thread("main")` on interfaces, operations and callbacks and `@swift.main_actor` on interfaces and operations, but no target generates them yet. A module that uses one fails generation with `NATIVE_UNSUPPORTED`, so the annotation is never ignored in silence.
+The IDL checks `@thread("main")` on interfaces, operations and callbacks, but no target generates it yet. Swift generates `@swift.main_actor` only on an interface that also has `@swift.implementation`, and not on operations or other interfaces. A module that uses one fails generation with `NATIVE_UNSUPPORTED`, so the annotation is never ignored in silence.
 
 ## 🚨 Mistakes PolyGlue Reports
 

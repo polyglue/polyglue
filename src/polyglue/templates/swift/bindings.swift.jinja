@@ -640,9 +640,9 @@ extension ServiceRegistry {
 {% if interface.implementation %}
 
     /// Creates {{ interface.implementation }} and sets it, the first time a call from any language finds the slot empty. The generated implementations file calls it, so the application never does.
-    public static func create(_ type: (any {{ interface.cpp_name }}).Type, details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?, _ make: () throws -> any {{ interface.cpp_name }} & Swift.Sendable) -> polyglue_status {
+    public static func create(_ type: (any {{ interface.cpp_name }}).Type, details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?, _ make: {{ "@MainActor " if interface.main_actor }}() throws -> any {{ interface.cpp_name }} & Swift.Sendable) -> polyglue_status {
         do {
-            try set(type, make())
+            try set(type, {% if interface.main_actor %}PolyGlueSupport.MainThread.create(make){% else %}make(){% endif %})
             return POLYGLUE_OK
         } catch {
             let status = (error as? PolyGlueRuntimeError).map { polyglue_status($0.code) } ?? POLYGLUE_PROVIDER_FAILED

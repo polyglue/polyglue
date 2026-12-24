@@ -55,6 +55,10 @@ def test_swift_and_objc_bindings_create_the_named_class_on_first_use(tmp_path):
     plain = generate(tmp_path / "plain", "interface Clock { now(): int64; }\n", "swift")
     assert not (plain / "implementations").exists() and "Implementations" not in text(plain, "Package.swift")
 
+    bar = generate(tmp_path / "bar", '@swift.implementation("AppBar")\n@swift.main_actor\ninterface Bar { title(): string; }\n', "swift")
+    assert "_ make: @MainActor () throws -> any Bar & Swift.Sendable) -> polyglue_status {" in text(bar, "shop.swift") and "try set(type, PolyGlueSupport.MainThread.create(make))" in text(bar, "shop.swift")
+    assert "MainThread.create" not in text(swift, "shop.swift")
+
     objc = generate(tmp_path / "objc", '@objc.implementation("APPClock")\ninterface Clock { now(): int64; }\n', "objc")
     glue = text(objc, "shop-clock.mm")
     assert 'ObjcCreators::declare(shop_clock_service_key(), "APPClock", create);' in glue and "const ShopClockCreator declaredShopClock;" in glue
@@ -115,7 +119,7 @@ def test_javascript_and_dart_bindings_create_the_named_class_on_first_use(tmp_pa
     web = web_module(tmp_path / "web", source.replace(" async later(by: int64): int64;", ""), "  dart: {implementations: app/lib/services.dart, web: true}\n  wasm: {}\n")
     web.generate("dart", tmp_path / "web/dart")
     registry = (tmp_path / "web/dart/dart/lib/src/web/service_registry.dart").read_text(encoding="utf-8")
-    assert "        bridge.declareCreator('shop.Clock', () => ServiceRegistry.set<Clock>(polyglue_implementations.DartClock()));" in registry
+    assert "        bridge.declareCreator('shop.Clock', () => ServiceRegistry.set<Clock>(representationValue(polyglue_implementations.DartClock())));" in registry
     web.generate("wasm", tmp_path / "web/wasm")
     assert '::polyglue::abi::serviceLanguageDart, "DartClock"};' in text(tmp_path / "web/wasm", "shop-wasm.cpp")
 
@@ -195,6 +199,14 @@ def test_named_implementations_are_validated_against_their_language_and_interfac
         generate(tmp_path, source, "cpp")
 
     assert raised.value.code == code
+
+
+@pytest.mark.parametrize("source", ["@swift.main_actor\ninterface Bar { title(): string; }", '@swift.implementation("AppBar")\ninterface Bar { @swift.main_actor title(): string; }'])
+def test_the_main_actor_is_rejected_where_no_named_class_is_created(tmp_path, source):
+    with pytest.raises(SemanticError, match="@swift.main_actor is not implemented here for the swift target") as raised:
+        generate(tmp_path, source, "swift")
+
+    assert raised.value.code == "NATIVE_UNSUPPORTED"
 
 
 def test_an_interface_that_adds_only_static_operations_to_its_base_can_name_an_implementation(tmp_path):

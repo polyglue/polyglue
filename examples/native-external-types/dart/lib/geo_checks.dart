@@ -1,4 +1,5 @@
 import 'package:geo/geo.dart';
+import 'package:maps/dart_compass.dart';
 import 'package:maps/distance.dart';
 import 'package:maps/east_tracker.dart';
 import 'package:maps/geo_point.dart';
@@ -23,6 +24,9 @@ void checkConversionFailure(void Function() call, String message) {
 
 // Dart calls the C++ location service with the app's own GeoPoint, which each side converts through its adapter, and lets C++ call a Dart tracker the same way.
 Future<void> verifyGeo() async {
+  check(DartCompass.created == 0 && TripPlanner.heading() == 'Heading 1', 'C++ reads the compass first, which creates the class the IDL names');
+  check(ServiceRegistry.get<Compass>().heading() == 'Heading 1' && DartCompass.created == 1, 'Dart reaches the same compass');
+
   final service = LocationService.create();
   check(service.current() == const GeoPoint(-23.5, -46.6), 'the current point');
   const north = GeoPoint(-22.5, -46.6);
