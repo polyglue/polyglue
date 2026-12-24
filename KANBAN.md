@@ -2,16 +2,18 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (0 tasks) | DOING (2 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (230 tasks, 30 days) |
+| TODO (0 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (232 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| — | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
-| — | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
 | — | — | — | — | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 |
 | — | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
 | — | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 |
+| — | — | — | — | — | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 |
 | — | — | — | — | — | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 |
 | — | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
@@ -1509,11 +1511,12 @@ The Support workflow's Linux jobs generate every C and C++ example and run its f
 ### KB-376
 
 - **Title:** Pass every baseline workflow in hosted CI on the candidate revision
-- **Status:** doing
+- **Status:** done
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** All 17 workflows passed on `c7199562`, and `tools/evidence-report.py` found a record for every job: 47 on a host, 5 on Apple simulators, 3 on the Android emulator and 3 in a browser, with the watchOS checks running on a simulator. The revision that completes the performance baseline is the new candidate and needs its own run. No push may follow it until its macOS jobs end.
+- **Finished:** 2026-12-23
+- **Progress:** All 17 workflows passed on `3b881130`, and `tools/evidence-report.py` found a record for every job: 47 on a host, 5 on Apple simulators, 3 on the Android emulator and 3 in a browser. No job used a physical device. GitHub had no macOS runner for several jobs at first, and they passed when they ran again on the same revision. The commit that closes this card changes only this board.
 
 #### Description
 
@@ -1521,7 +1524,7 @@ Run every target workflow on its real host platforms for the candidate revision 
 
 #### Acceptance criteria
 
-- [ ] Each baseline job generates, compiles and tests on the exact revision.
+- [x] Each baseline job generates, compiles and tests on the exact revision.
 - [x] Device, simulator, emulator, browser and build-only evidence are reported separately.
 
 #### Attachments
@@ -1557,11 +1560,12 @@ Source analysis validates every annotation against one catalog for every target:
 ### KB-378
 
 - **Title:** Complete the final reviews and stabilization
-- **Status:** doing
+- **Status:** done
 - **Type:** test
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** 2026-12-23: The ten line-by-line reviews are done, one per area, and confirmed more than 130 findings, each fixed with a test that failed before. All 17 workflows passed on `c7199562`. Checking the section 20 gates one by one found that the performance baseline of section 17.11 did not record throughput, queue depth, what each case retains or a concurrent close. `tests/bench/bridge-bench.cpp` now records them, and it passes on macOS as a release build, with AddressSanitizer and UndefinedBehaviorSanitizer and with ThreadSanitizer, and with GCC on Linux. Next: the hosted run of that revision.
+- **Finished:** 2026-12-23
+- **Progress:** The ten line-by-line reviews are done, one per area, and confirmed more than 130 findings, each fixed with a test that failed before. The section 20 gates were checked on `3b881130`: the generator suite passes with exact 100% statement and branch coverage, all 17 workflows passed, the Interop job found every one of the 77734 results it requires, and the Support workflow recorded the performance baseline on Linux and on macOS with sanitizers. The gates record unavailable evidence as blocked, which applies to Android XR in [KB-484](#kb-484). No hardware camera evidence exists, because the owner decided that no test depends on a physical device, and the camera sample runs with fixed frames on every target.
 
 #### Description
 
@@ -1570,7 +1574,7 @@ Complete at least ten distinct full reviews of the implementation against the sp
 #### Acceptance criteria
 
 - [x] Ten review reports exist with confirmed findings fixed and regression tests added.
-- [ ] Every gate in section 20 is proven on the exact final revision.
+- [x] Every gate in section 20 is proven on the exact final revision.
 
 #### Attachments
 
