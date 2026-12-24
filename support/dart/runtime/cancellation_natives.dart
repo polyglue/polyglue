@@ -2,6 +2,8 @@ part of 'cancellation.dart';
 
 typedef _HandleNative = Uint32 Function(Pointer<PolyGlueToken>);
 typedef _HandleDart = int Function(Pointer<PolyGlueToken>);
+typedef _RequestNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _RequestDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
 typedef _DeriveNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
 typedef _DeriveDart = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
 typedef _RequestedNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<Uint8>);
@@ -15,7 +17,7 @@ final class _CancellationNatives {
       free = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('polyglue_dart_free'),
       createSource = library.lookupFunction<_HandleNative, _HandleDart>('polyglue_dart_cancel_source_create'),
       sourceToken = library.lookupFunction<_DeriveNative, _DeriveDart>('polyglue_dart_cancel_source_token'),
-      requestSource = library.lookupFunction<_HandleNative, _HandleDart>('polyglue_dart_cancel_source_request'),
+      requestSource = library.lookupFunction<_RequestNative, _RequestDart>('polyglue_dart_cancel_source_request'),
       releaseSource = library.lookupFunction<_HandleNative, _HandleDart>('polyglue_dart_cancel_source_release'),
       sourceFinalizer = NativeFinalizer(library.lookup<NativeFunction<_FinalizeNative>>('polyglue_dart_cancel_source_finalize')),
       requested = library.lookupFunction<_RequestedNative, _RequestedDart>('polyglue_dart_cancel_token_requested'),
@@ -29,7 +31,7 @@ final class _CancellationNatives {
   final void Function(Pointer<Void>) free;
   final _HandleDart createSource;
   final _DeriveDart sourceToken;
-  final _HandleDart requestSource;
+  final _RequestDart requestSource;
   final _HandleDart releaseSource;
   final NativeFinalizer sourceFinalizer;
   final _RequestedDart requested;

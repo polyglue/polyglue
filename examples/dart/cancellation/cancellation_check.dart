@@ -84,6 +84,12 @@ Future<void> main() async {
       kept.release();
     }
 
+    // Cancelling runs the native observers on this thread, and one of them calls the Dart nurse before cancel returns.
+    final alarm = CancellationSource();
+    clinic.warn(nurse, alarm.token());
+    alarm.cancel();
+    check(clinic.warned() == 'triaged bob', 'Native code calls Dart while Dart cancels');
+
     token.release();
     source.release();
     print('Dart cancellation passed');

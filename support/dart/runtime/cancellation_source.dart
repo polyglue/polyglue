@@ -23,9 +23,9 @@ final class CancellationSource implements Finalizable {
     return CancellationToken._(_natives, _natives.create((token) => _natives.sourceToken(source, token)));
   }
 
-  /// Requests cancellation once. Later calls change nothing.
+  /// Requests cancellation once. Later calls change nothing. Native observers run before this returns, and they may call Dart.
   void cancel() {
-    PolyGlueError.check(_natives.requestSource(_borrow()));
+    PolyGlueError.check(_natives.requestSource(PolyGlue.attachment, _borrow()));
   }
 
   /// Releases the source at once without cancelling. A second call does nothing, and a later use throws [PolyGlueStatus.staleHandle].

@@ -53,7 +53,7 @@ final class DartBridge {
   // The isolate attaches once to the app binary, and every module of the app checks its contracts through the same attachment.
   DartBridge(DynamicLibrary library) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
-    if (abi() != 10) {
+    if (abi() != 11) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 

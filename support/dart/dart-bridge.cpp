@@ -63,7 +63,7 @@ class Finalized {
 }  // namespace polyglue::dart
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
-    return 10;
+    return 11;
 }
 
 // Each isolate attaches to the process runtime, so closing the attachment clears the services it set. The api is the function table of the Dart VM that runs the isolate.
@@ -360,8 +360,14 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_canc
     return source == nullptr || token == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_token(*source, token, nullptr);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_request(const polyglue_token* source) {
-    return source == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_request(*source, nullptr);
+// The request notifies the observers on this thread, which may call Dart before it returns.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_request(dart::Attachment* attachment, const polyglue_token* source) {
+    if (attachment == nullptr || source == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const dart::Entry entry(attachment);
+    return polyglue_cancel_source_request(*source, nullptr);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_release(const polyglue_token* source) {

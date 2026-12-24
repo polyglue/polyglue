@@ -9,6 +9,10 @@ interface Clinic +cpp {
     consult(nurse: Nurse): string;
     /// Does the same through an async operation of the nurse, from a C++ worker thread.
     async page(nurse: Nurse): string;
+    /// Calls the nurse at the moment the token is cancelled.
+    warn(nurse: Nurse, cancellation: CancellationToken): void;
+    /// Ends the warning and returns what the nurse answered to it.
+    warned(): string;
 }
 
 /// A Dart nurse receives the tokens C++ passes and keeps them to observe cancellation after the call.
