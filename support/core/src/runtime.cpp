@@ -293,6 +293,7 @@ Status Runtime::closeAttachment(detail::Token token) {
     std::vector<std::shared_ptr<ServiceObserver>> signaled;
     std::vector<Notification> released;
     std::vector<std::shared_ptr<AsyncWork>> revoked;
+    std::vector<std::shared_ptr<Stream>> unread;
 
     {
         const std::lock_guard lock(storedMutex);
@@ -306,6 +307,7 @@ Status Runtime::closeAttachment(detail::Token token) {
         services.reserveHost(*attachment, displaced, signaled, released);
         displaced.reserve(displaced.capacity() + pendingTransfers(token.context, attachment.get()));
         revoked.reserve(countPrepared(*attachment));
+        unread.reserve(countSubscriptions(*attachment));
 
         if (!attachment->closing) {
             attachment->context->traced(abi::traceAttachmentClosing, attachment->correlation);
@@ -315,12 +317,20 @@ Status Runtime::closeAttachment(detail::Token token) {
         services.removeHost(*attachment, displaced, signaled, released);
         revokeTransfers(token.context, attachment.get(), displaced);
         revokePrepared(*attachment, revoked);
+        collectSubscriptions(*attachment, unread);
     }
 
     // Services the attachment hosts, the transfers it sends or receives and the operations prepared for it release their providers, observations and arguments outside the runtime lock.
     displaced.clear();
     released.clear();
     revoked.clear();
+
+    // Every stream the host was reading ends. Its producer learns that nobody reads, and a reader that waits wakes and finds the attachment closed.
+    for (const auto& stream : unread) {
+        stream->close();
+    }
+
+    unread.clear();
     signal(signaled);
     return attachment->drained() ? Status::Ok : Status::DrainPending;
 }

@@ -159,6 +159,8 @@ class Runtime {
     void dispatchCancellation(CancellationObserver& observer);
     void dispatchStop(AsyncOperation& operation);
     static std::size_t countPrepared(const Attachment& host);
+    std::size_t countSubscriptions(const Attachment& host) const;
+    void collectSubscriptions(const Attachment& host, std::vector<std::shared_ptr<Stream>>& subscriptions) const;
     static void revokePrepared(const Attachment& host, std::vector<std::shared_ptr<AsyncWork>>& revoked);
     Status findAsyncBinding(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider, const abi::AbiHeader*& table) const;
     static Status validateContract(const Provider& provider, abi::ContractId contract, std::uint32_t tableSize);

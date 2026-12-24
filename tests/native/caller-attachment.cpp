@@ -35,6 +35,10 @@ class CallerAttachmentTest {
         ++demands;
     }
 
+    static void POLYGLUE_CALL count(void* calls) noexcept {
+        ++*static_cast<int*>(calls);
+    }
+
     static void POLYGLUE_CALL ignore(void*) noexcept {}
 
     static std::uint8_t POLYGLUE_CALL anyThread(void*) noexcept {
@@ -188,6 +192,50 @@ class CallerAttachmentTest {
         CHECK(polyglue_stream_release(producer, nullptr) == Status::Ok);
     }
 
+    // A reader that already waits when its host closes wakes with the reason, and the producer learns that nobody reads.
+    static void testCloseEndsWaitingReaders() {
+        detail::HostAttachment caller(anyThread);
+        detail::HostAttachment other(anyThread);
+        abi::Token context{};
+        abi::Token producers[2]{};
+        abi::Token subscriptions[2]{};
+        abi::StreamEvent event{};
+        CHECK(polyglue_runtime_context(&context, nullptr) == Status::Ok);
+
+        for (std::size_t index = 0; index < 2; ++index) {
+            abi::Token source{};
+            CHECK(polyglue_stream_create(context, 4, &producers[index], &source, nullptr) == Status::Ok);
+            CHECK(polyglue_stream_subscribe(source, &subscriptions[index], nullptr) == Status::Ok);
+            CHECK(polyglue_stream_release(source, nullptr) == Status::Ok);
+            hold(scope(index == 0 ? caller : other), subscriptions[index]);
+            CHECK(polyglue_stream_request(subscriptions[index], 1, nullptr) == Status::Ok);
+        }
+
+        int woken = 0;
+        int kept = 0;
+        int cancelled = 0;
+        abi::Notification ready{&woken, count, ignore};
+        abi::Notification open{&kept, count, ignore};
+        abi::Notification stopped{&cancelled, count, ignore};
+        CHECK(polyglue_stream_watch(subscriptions[0], &ready, nullptr) == Status::Ok);
+        CHECK(polyglue_stream_watch(subscriptions[1], &open, nullptr) == Status::Ok);
+        CHECK(polyglue_stream_producer_cancel_watch(producers[0], &stopped, nullptr) == Status::Ok);
+        CHECK(woken == 0 && kept == 0 && cancelled == 0);
+
+        CHECK(caller.close(0) == Status::Ok);
+        CHECK(woken == 1 && cancelled == 1 && kept == 0);
+        CHECK(polyglue_stream_take(subscriptions[0], &event, nullptr) == Status::ClosedAttachment);
+        CHECK(polyglue_stream_take(subscriptions[1], &event, nullptr) == Status::NotReady);
+        CHECK(polyglue_stream_cancel(subscriptions[0], nullptr) == Status::Ok);
+
+        for (std::size_t index = 0; index < 2; ++index) {
+            CHECK(polyglue_stream_release(subscriptions[index], nullptr) == Status::Ok);
+            CHECK(polyglue_stream_release(producers[index], nullptr) == Status::Ok);
+        }
+
+        CHECK(other.close(0) == Status::Ok);
+    }
+
     static void testForeignAttachmentNeverHolds() {
         detail::HostAttachment first(anyThread);
         detail::HostAttachment second(anyThread);
@@ -287,6 +335,7 @@ int main() {
     using polyglue::test::CallerAttachmentTest;
     CallerAttachmentTest::testClosedCallerReachesNoProvider();
     CallerAttachmentTest::testClosedCallerDemandsNoItems();
+    CallerAttachmentTest::testCloseEndsWaitingReaders();
     CallerAttachmentTest::testForeignAttachmentNeverHolds();
     CallerAttachmentTest::testNativeCodeClosesAlone();
     CallerAttachmentTest::testCloseRacesCalls();

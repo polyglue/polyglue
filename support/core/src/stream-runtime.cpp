@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "runtime.hpp"
 
 namespace polyglue {
@@ -79,9 +81,10 @@ Status Runtime::findStream(detail::Token token, TicketKind kind, std::shared_ptr
     return findStreamLocked(token, kind, stream);
 }
 
-// A cancel only ends the subscription, so a host that closed can still send it.
+// A cancel only ends the subscription, so a host that closed can still send it, and the close already ended the stream.
 Status Runtime::cancelStream(detail::Token subscription) {
     std::shared_ptr<Stream> stream;
+    auto closed = false;
 
     {
         const std::lock_guard lock(storedMutex);
@@ -93,9 +96,11 @@ Status Runtime::cancelStream(detail::Token subscription) {
         }
 
         stream = ticket->stream;
+        closed = usable(ticket->holder) != Status::Ok;
     }
 
-    return stream->cancel();
+    const auto status = stream->cancel();
+    return closed ? Status::Ok : status;
 }
 
 Status Runtime::releaseStream(detail::Token ticket) {
@@ -161,6 +166,19 @@ Status Runtime::findStreamTicket(detail::Token token, TicketKind kind, const Str
 
     ticket = &entry->second;
     return Status::Ok;
+}
+
+std::size_t Runtime::countSubscriptions(const Attachment& host) const {
+    return static_cast<std::size_t>(std::count_if(streams.begin(), streams.end(), [&host](const auto& entry) { return entry.second.reads(host); }));
+}
+
+// Collects the streams the host reads. The caller reserved the space and ends them outside the runtime lock.
+void Runtime::collectSubscriptions(const Attachment& host, std::vector<std::shared_ptr<Stream>>& subscriptions) const {
+    for (const auto& [ticket, entry] : streams) {
+        if (entry.reads(host)) {
+            subscriptions.push_back(entry.stream);
+        }
+    }
 }
 
 }  // namespace polyglue
