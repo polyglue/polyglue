@@ -16,7 +16,7 @@ class ServiceExit {
         check(polyglue_runtime_context(&context, nullptr) == Status::Ok);
 
         for (const auto* name : {called, published}) {
-            check(polyglue_service_declare_function(key(name), abi::serviceLanguageSwift, text("app.Implementation"), refuse, nullptr) == Status::Ok);
+            check(polyglue_service_declare_function(key(name), abi::serviceLanguageSwift, text("app.Implementation"), refuse, nullptr, nullptr) == Status::Ok);
         }
 
         return EXIT_SUCCESS;

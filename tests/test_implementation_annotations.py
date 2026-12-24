@@ -56,8 +56,9 @@ def test_swift_and_objc_bindings_create_the_named_class_on_first_use(tmp_path):
     assert not (plain / "implementations").exists() and "Implementations" not in text(plain, "Package.swift")
 
     bar = generate(tmp_path / "bar", '@swift.implementation("AppBar")\n@swift.main_actor\ninterface Bar { title(): string; }\n', "swift")
-    assert "_ make: @MainActor () throws -> any Bar & Swift.Sendable) -> polyglue_status {" in text(bar, "shop.swift") and "try set(type, PolyGlueSupport.MainThread.create(make))" in text(bar, "shop.swift")
-    assert "MainThread.create" not in text(swift, "shop.swift")
+    assert "_ make: @MainActor () throws -> any Bar & Swift.Sendable) -> polyglue_status {" in text(bar, "shop.swift") and "try set(type, MainActor.assumeIsolated(make))" in text(bar, "shop.swift")
+    assert "shop_bar_create_swift, shop_on_main_thread, NULL);" in text(bar, "shop-implementations.c")
+    assert "assumeIsolated" not in text(swift, "shop.swift") and "shop_clock_create_swift, NULL, NULL);" in text(swift, "shop-implementations.c") and "main_thread" not in text(swift, "shop-implementations.c")
 
     objc = generate(tmp_path / "objc", '@objc.implementation("APPClock")\ninterface Clock { now(): int64; }\n', "objc")
     glue = text(objc, "shop-clock.mm")

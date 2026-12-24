@@ -510,7 +510,7 @@ class FaultSweep {
         for (auto fired = true; fired; ++creationPoint) {
             const auto name = "fault_sweep_creation_" + std::to_string(creationPoint);
             const abi::ServiceKey service{{reinterpret_cast<const std::uint8_t*>(name.data()), name.size()}, contract, sizeof(table)};
-            CHECK(polyglue_service_declare_function(service, abi::serviceLanguageSwift, {reinterpret_cast<const std::uint8_t*>("app.Implementation"), 18}, failCreation, nullptr) == Status::Ok);
+            CHECK(polyglue_service_declare_function(service, abi::serviceLanguageSwift, {reinterpret_cast<const std::uint8_t*>("app.Implementation"), 18}, failCreation, nullptr, nullptr) == Status::Ok);
             abi::Token reference{};
             abi::ProviderCall call{};
             CHECK(polyglue_service_get(service, &reference, nullptr) == Status::Ok);

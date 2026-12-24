@@ -50,7 +50,7 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
-# The targets whose generated code creates an implementation named in the IDL.
+# The annotation of an interface whose named class is created on the main actor.
 MAIN_ACTOR = frozenset({("swift", "main_actor")})
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
 CREATOR_TARGETS = {"kotlin": "kotlin", "java": "java", "objc": "objc", "swift": "swift", "csharp": "csharp", "python": "python", "dart": "dart", "wasm": "javascript"}

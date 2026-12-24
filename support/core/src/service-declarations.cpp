@@ -11,7 +11,7 @@ ServiceDeclarations& ServiceDeclarations::instance() {
     return *declarations;
 }
 
-Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t language, std::string implementation, abi::ServiceFunction function) {
+Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t language, std::string implementation, abi::ServiceFunction function, abi::ServiceDispatch dispatch) {
     if (!knownLanguage(language) || implementation.empty()) {
         return Status::InvalidArgument;
     }
@@ -31,7 +31,7 @@ Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t languag
         }
     }
 
-    service.declarations.push_back(Declaration{language, std::move(implementation), function});
+    service.declarations.push_back(Declaration{language, std::move(implementation), function, dispatch});
     return Status::Ok;
 }
 
@@ -45,7 +45,41 @@ Status ServiceDeclarations::bind(std::uint32_t language, void* host, abi::Servic
     return Status::Ok;
 }
 
+// The move happens before the creation starts. A caller on the thread of the dispatch then creates the service itself, instead of waiting for a creation that waits for its thread.
 Status ServiceDeclarations::create(const ServiceKey& key, bool& created, std::string& message) {
+    const auto dispatch = pendingDispatch(key.identity);
+
+    if (dispatch == nullptr) {
+        return createHere(key, created, message);
+    }
+
+    Dispatched call{*this, key, created, message};
+    dispatch(Dispatched::run, &call);
+
+    if (call.failure != nullptr) {
+        std::rethrow_exception(call.failure);
+    }
+
+    return call.status;
+}
+
+void ServiceDeclarations::Dispatched::run(void* data) noexcept {
+    auto& call = *static_cast<Dispatched*>(data);
+
+    try {
+        call.status = call.declarations.createHere(call.key, call.created, call.message);
+    } catch (...) {
+        call.failure = std::current_exception();
+    }
+}
+
+abi::ServiceDispatch ServiceDeclarations::pendingDispatch(const std::string& identity) {
+    const std::lock_guard lock(storedMutex);
+    const auto found = services.find(identity);
+    return found == services.end() || found->second.declarations.empty() || found->second.phase != Phase::notStarted ? nullptr : found->second.declarations.front().dispatch;
+}
+
+Status ServiceDeclarations::createHere(const ServiceKey& key, bool& created, std::string& message) {
     created = false;
     std::unique_lock lock(storedMutex);
     const auto found = services.find(key.identity);

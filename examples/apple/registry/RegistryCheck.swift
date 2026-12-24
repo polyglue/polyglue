@@ -12,6 +12,7 @@ enum RegistryCheck {
         try useCppTranslator()
         try createSwiftDeviceName()
         try await createStatusBarFromWorker()
+        try await createBadgeFromBothThreads()
         try await shareSwiftPlayer()
         try await closeSwift()
         print("Swift service slots passed")
@@ -49,6 +50,22 @@ enum RegistryCheck {
             let title = try ServicesCore.statusTitle()
             precondition(title == "Created on the main thread")
         }
+    }
+
+    // A worker asks first and waits for the main thread, which asks for the same badge before it is free again. The main thread creates the badge itself, so neither waits for the other.
+    @MainActor
+    private static func createBadgeFromBothThreads() async throws {
+        let worker = Task.detached { try ServicesCore.badgeLabel() }
+        let label = try labelWhileWorkerWaits()
+        let fromWorker = try await worker.value
+        precondition(label == "Badge 1" && fromWorker == label && SwiftBadge.created.load(ordering: .relaxed) == 1)
+    }
+
+    // The main thread stays busy until the worker reached the empty slot.
+    @MainActor
+    private static func labelWhileWorkerWaits() throws -> String {
+        Thread.sleep(forTimeInterval: 0.3)
+        return try ServicesCore.badgeLabel()
     }
 
     @MainActor

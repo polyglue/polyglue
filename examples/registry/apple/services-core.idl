@@ -11,6 +11,9 @@ interface ServicesCore +cpp {
 
     /// Reads the title of the status bar from C++. The first read creates the class the IDL names on the main actor.
     static statusTitle(): string;
+
+    /// Reads the label of the badge from C++, while the main thread may ask for it at the same time.
+    static badgeLabel(): string;
 }
 
 /// The status bar of the app. Swift creates it on the main actor the first time any layer asks for it.
@@ -18,4 +21,11 @@ interface ServicesCore +cpp {
 @swift.main_actor
 interface StatusBar {
     title(): string;
+}
+
+/// The badge of the app icon. Swift creates it on the main actor, whichever thread asks first.
+@swift.implementation("SwiftBadge")
+@swift.main_actor
+interface Badge {
+    label(): string;
 }

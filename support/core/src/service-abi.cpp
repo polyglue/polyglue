@@ -121,10 +121,10 @@ polyglue::abi::Status polyglue::CoreFunctions::serviceObservationClose(polyglue:
 }
 
 polyglue::abi::Status polyglue::CoreFunctions::serviceDeclare(polyglue::abi::ServiceKey key, uint32_t language, polyglue::abi::BytesView implementation) {
-    return polyglue::CoreFunctions::serviceDeclareFunction(key, language, implementation, nullptr);
+    return polyglue::CoreFunctions::serviceDeclareFunction(key, language, implementation, nullptr, nullptr);
 }
 
-polyglue::abi::Status polyglue::CoreFunctions::serviceDeclareFunction(polyglue::abi::ServiceKey key, uint32_t language, polyglue::abi::BytesView implementation, polyglue::abi::ServiceFunction create) {
+polyglue::abi::Status polyglue::CoreFunctions::serviceDeclareFunction(polyglue::abi::ServiceKey key, uint32_t language, polyglue::abi::BytesView implementation, polyglue::abi::ServiceFunction create, polyglue::abi::ServiceDispatch dispatch) {
     if (implementation.data == nullptr || implementation.size == 0 || implementation.size > polyglue::abi::maxServiceIdentityBytes) {
         return polyglue::Status::InvalidArgument;
     }
@@ -138,7 +138,7 @@ polyglue::abi::Status polyglue::CoreFunctions::serviceDeclareFunction(polyglue::
 
     try {
         std::string name(reinterpret_cast<const char*>(implementation.data), static_cast<std::size_t>(implementation.size));
-        return polyglue::ServiceDeclarations::instance().declare(service, language, std::move(name), create);
+        return polyglue::ServiceDeclarations::instance().declare(service, language, std::move(name), create, dispatch);
     } catch (const std::bad_alloc&) {
         return polyglue::Status::ResourceExhausted;
     } catch (...) {

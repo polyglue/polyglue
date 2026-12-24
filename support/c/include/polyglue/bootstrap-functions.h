@@ -46,7 +46,7 @@
     STATUS(polyglue_service_observe, serviceObserve, (polyglue_token scope, polyglue_service_key key, polyglue_notification* notification, polyglue_token* observation), (scope, key, notification, observation)) \
     STATUS(polyglue_service_observation_close, serviceObservationClose, (polyglue_token observation), (observation)) \
     STATUS(polyglue_service_declare, serviceDeclare, (polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation), (key, language, implementation)) \
-    STATUS(polyglue_service_declare_function, serviceDeclareFunction, (polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_service_function create), (key, language, implementation, create)) \
+    STATUS(polyglue_service_declare_function, serviceDeclareFunction, (polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_service_function create, polyglue_service_dispatch dispatch), (key, language, implementation, create, dispatch)) \
     STATUS(polyglue_service_bind_creator, serviceBindCreator, (uint32_t language, void* host, polyglue_service_creator create), (language, host, create)) \
     STATUS(polyglue_service_reset_creation, serviceResetCreation, (polyglue_service_key key), (key)) \
     STATUS(polyglue_context_attach, contextAttach, (polyglue_token scope, const polyglue_executor* owner, polyglue_entry entry, polyglue_token* attachment), (scope, owner, entry, attachment)) \

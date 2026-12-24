@@ -21,7 +21,7 @@ namespace polyglue::python {
 class Creators {
    public:
     static void declare(abi::ServiceKey key, std::string_view implementation, abi::ServiceFunction create) noexcept {
-        polyglue_service_declare_function(key, abi::serviceLanguagePython, {reinterpret_cast<const std::uint8_t*>(implementation.data()), implementation.size()}, create, nullptr);
+        polyglue_service_declare_function(key, abi::serviceLanguagePython, {reinterpret_cast<const std::uint8_t*>(implementation.data()), implementation.size()}, create, nullptr, nullptr);
     }
 
     // The implementation is a module path and a class, and the interface class lives in the generated bindings module of its package.

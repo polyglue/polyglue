@@ -22,3 +22,7 @@ std::string services::ServicesCore::deviceName() {
 std::string services::ServicesCore::statusTitle() {
     return polyglue::ServiceRegistry::get<services::StatusBar>()->title();
 }
+
+std::string services::ServicesCore::badgeLabel() {
+    return polyglue::ServiceRegistry::get<services::Badge>()->label();
+}

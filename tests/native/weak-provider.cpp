@@ -126,8 +126,8 @@ class WeakProviderTest {
         const std::string implementation = "app.Implementation";
         const abi::BytesView text = {reinterpret_cast<const std::uint8_t*>(implementation.data()), implementation.size()};
         abi::Token weak{};
-        require(polyglue_service_declare_function(key("weak.Created"), abi::serviceLanguageSwift, text, createService, nullptr) == Status::Ok);
-        require(polyglue_service_declare_function(key("weak.Failing"), abi::serviceLanguageSwift, text, failService, nullptr) == Status::Ok);
+        require(polyglue_service_declare_function(key("weak.Created"), abi::serviceLanguageSwift, text, createService, nullptr, nullptr) == Status::Ok);
+        require(polyglue_service_declare_function(key("weak.Failing"), abi::serviceLanguageSwift, text, failService, nullptr, nullptr) == Status::Ok);
 
         const auto created = service("weak.Created");
         require(polyglue_provider_weaken(created, &weak, nullptr) == Status::Ok);

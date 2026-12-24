@@ -36,6 +36,7 @@ class ServiceCreation {
         waitsForABoundCreator();
         rejectsTwoDeclaringLanguages();
         createsThroughALinkedFunction();
+        createsOnTheThreadOfTheDispatch();
         createsAgainAfterAReset();
         retriesACreatorThatWasNotReady();
     }
@@ -52,6 +53,7 @@ class ServiceCreation {
     static constexpr auto conflicting = "creation.Conflicting";
     static constexpr auto silent = "creation.Silent";
     static constexpr auto linked = "creation.Linked";
+    static constexpr auto owned = "creation.Owned";
     static constexpr auto recreated = "creation.Recreated";
     static constexpr auto waiting = "creation.Waiting";
 
@@ -82,6 +84,24 @@ class ServiceCreation {
     // A creator linked into the binary, as Swift and Objective-C generate, reaches its service without a host.
     static abi::Status POLYGLUE_CALL createLinked(abi::ErrorDetails** details) {
         return active->created(linked, details);
+    }
+
+    static abi::Status POLYGLUE_CALL createOwned(abi::ErrorDetails** details) {
+        check(std::this_thread::get_id() == active->owner);
+        return active->created(owned, details);
+    }
+
+    // Hands the call to the owner thread, as the main queue does, and waits until it ran.
+    static void POLYGLUE_CALL dispatchToOwner(abi::Notify run, void* data) {
+        if (std::this_thread::get_id() == active->owner) {
+            run(data);
+            return;
+        }
+
+        active->queuedData = data;
+        active->queued.store(run);
+        active->queued.notify_one();
+        active->queued.wait(run);
     }
 
     static abi::Status POLYGLUE_CALL createOther(abi::ErrorDetails**) {
@@ -291,10 +311,29 @@ class ServiceCreation {
     void createsThroughALinkedFunction() {
         active = this;
         creations.store(0);
-        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createLinked, nullptr) == Status::Ok);
-        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createLinked, nullptr) == Status::Ok);
-        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createOther, nullptr) == Status::InvalidState);
+        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createLinked, nullptr, nullptr) == Status::Ok);
+        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createLinked, nullptr, nullptr) == Status::Ok);
+        check(polyglue_service_declare_function(key(linked), abi::serviceLanguageSwift, text("app.Implementation"), createOther, nullptr, nullptr) == Status::InvalidState);
         check(call(linked) == Status::Ok && call(linked) == Status::Ok && creations.load() == 1);
+    }
+
+    // A worker asks first, and the owner thread asks before it runs the call the worker queued. The owner creates the service itself, so neither thread waits for the other.
+    void createsOnTheThreadOfTheDispatch() {
+        active = this;
+        creations.store(0);
+        owner = std::this_thread::get_id();
+        check(polyglue_service_declare_function(key(owned), abi::serviceLanguageSwift, text("app.Implementation"), createOwned, dispatchToOwner, nullptr) == Status::Ok);
+        std::atomic<abi::Status> answered{Status::InternalError};
+        // clang-format off
+        std::thread worker([this, &answered] { answered.store(call(owned)); });
+        // clang-format on
+        queued.wait(nullptr);
+        check(call(owned) == Status::Ok && creations.load() == 1);
+        queued.load()(queuedData);
+        queued.store(nullptr);
+        queued.notify_one();
+        worker.join();
+        check(answered.load() == Status::Ok && creations.load() == 1);
     }
 
     // A host that leaves, such as a Dart isolate that ends, clears what it set and resets the creation, so the next call creates the implementation again on a host that is still running.
@@ -319,6 +358,9 @@ class ServiceCreation {
     }
 
     static inline ServiceCreation* active = nullptr;
+    std::thread::id owner;
+    std::atomic<abi::Notify> queued{nullptr};
+    void* queuedData = nullptr;
     bool waitingReady = false;
     const Table table{{abi::abiVersion, sizeof(Table)}};
     std::atomic<int> creations{0};

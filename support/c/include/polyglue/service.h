@@ -63,8 +63,11 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare(polyglue_ser
 /* A creator linked into the app binary, such as the one Swift and Objective-C generate, builds the implementation of its one service and sets it in its slot. It runs outside every runtime lock, on the thread whose call found the slot empty. */
 typedef polyglue_status(POLYGLUE_CALL* polyglue_service_function)(polyglue_error_details** details);
 
-/* The generated glue of a language whose creator is linked into the app binary declares each implementation with that creator, so no host binds one. */
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare_function(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_service_function create, polyglue_error_details** details);
+/* Runs one call on the thread that must create an implementation and returns after it ran, such as the main thread for a Swift class of the main actor. */
+typedef void(POLYGLUE_CALL* polyglue_service_dispatch)(polyglue_notify run, void* data);
+
+/* The generated glue of a language whose creator is linked into the app binary declares each implementation with that creator, so no host binds one. The creation moves to the thread of the dispatch before it starts, so a call from that thread never waits for it. Without a dispatch it runs on the thread whose call found the slot empty. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare_function(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_service_function create, polyglue_service_dispatch dispatch, polyglue_error_details** details);
 
 /* A host binds the creator of its language once, so the first call through an empty slot of a declared service creates the implementation. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_bind_creator(uint32_t language, void* host, polyglue_service_creator create, polyglue_error_details** details);
@@ -82,6 +85,7 @@ using ServiceKey = polyglue_service_key;
 using ServiceLanguage = polyglue_service_language;
 using ServiceCreator = polyglue_service_creator;
 using ServiceFunction = polyglue_service_function;
+using ServiceDispatch = polyglue_service_dispatch;
 inline constexpr auto maxServiceIdentityBytes = POLYGLUE_MAX_SERVICE_IDENTITY_BYTES;
 inline constexpr auto serviceLanguageKotlin = POLYGLUE_SERVICE_LANGUAGE_KOTLIN;
 inline constexpr auto serviceLanguageJava = POLYGLUE_SERVICE_LANGUAGE_JAVA;

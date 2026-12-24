@@ -400,7 +400,7 @@ struct CallbacksCheck {
         let unread = try counter.members(crowd: crowd)
         var reading = try counter.members(crowd: crowd).makeAsyncIterator()
         let first = try await reading.next()
-        expect(first != nil && attached(try receipt.total()) == 9 && attached(try pacer(1, 3)) == true && attached(try weak.lock()) != nil, "Every reference works while Swift is attached")
+        expect(first != nil && attached(try receipt.total()) == 9 && attached(try pacer(1, 3)) == true && (try? weak.lock()) != nil, "Every reference works while Swift is attached")
         await refused(.missingService, "An empty service answers") { try service.fire(done: 1) }
 
         try ServiceRegistry.close(timeoutMilliseconds: 5_000)

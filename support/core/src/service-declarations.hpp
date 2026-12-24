@@ -6,6 +6,7 @@
 
 #include <condition_variable>
 #include <cstdint>
+#include <exception>
 #include <mutex>
 #include <polyglue/status.hpp>
 #include <string>
@@ -23,7 +24,7 @@ class ServiceDeclarations {
    public:
     static ServiceDeclarations& instance();
 
-    Status declare(const ServiceKey& key, std::uint32_t language, std::string implementation, abi::ServiceFunction function);
+    Status declare(const ServiceKey& key, std::uint32_t language, std::string implementation, abi::ServiceFunction function, abi::ServiceDispatch dispatch);
     Status bind(std::uint32_t language, void* host, abi::ServiceCreator create);
 
     // Runs the creator of a declared service whose slot is empty. Created reports whether a creator ran and returned Ok, so the caller can check that it filled the slot. A failure fills message with what happened and what to do.
@@ -48,6 +49,8 @@ class ServiceDeclarations {
         std::string implementation;
         // A creator linked into the app binary, which replaces the creator a host binds for the language.
         abi::ServiceFunction function = nullptr;
+        // Moves the creation to the thread the implementation must be created on. Null creates it on the calling thread.
+        abi::ServiceDispatch dispatch = nullptr;
     };
 
     struct Service {
@@ -72,11 +75,26 @@ class ServiceDeclarations {
         ~Creation();
     };
 
+    // One creation that moves to the thread its declaration names. No exception crosses the dispatch, so it carries the exception back.
+    struct Dispatched {
+        ServiceDeclarations& declarations;
+        const ServiceKey& key;
+        bool& created;
+        std::string& message;
+        Status status = Status::InternalError;
+        std::exception_ptr failure{};
+
+        static void POLYGLUE_CALL run(void* data) noexcept;
+    };
+
     struct Creator {
         void* host = nullptr;
         abi::ServiceCreator create = nullptr;
     };
 
+    // The dispatch of a service that waits for its first call, or null when the calling thread goes on by itself.
+    abi::ServiceDispatch pendingDispatch(const std::string& identity);
+    Status createHere(const ServiceKey& key, bool& created, std::string& message);
     static bool knownLanguage(std::uint32_t language) noexcept;
     static std::string languageName(std::uint32_t language);
     static std::string unboundAdvice(std::uint32_t language);

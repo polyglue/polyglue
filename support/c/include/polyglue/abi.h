@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define POLYGLUE_ABI_VERSION 3u
+#define POLYGLUE_ABI_VERSION 4u
 
 /* The status of every call. C and C++ share this fixed-width type, so a function has the same type in both languages, even when one calls the other through a pointer. */
 typedef uint32_t polyglue_status;

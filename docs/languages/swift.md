@@ -243,7 +243,7 @@ final class SwiftStatusBar: StatusBar {
 auto title = polyglue::ServiceRegistry::get<services::StatusBar>()->title();
 ```
 
-Only the creation moves to the main thread. A synchronous operation still runs on the caller's thread, so it is `nonisolated` and reads only data that is safe to share. The first caller waits until the main thread created the class. Never make the main thread wait for that caller, for example with a semaphore, because both would wait forever.
+Only the creation moves to the main thread. A synchronous operation still runs on the caller's thread, so it is `nonisolated` and reads only data that is safe to share. The first caller waits until the main thread created the class. The main thread may ask for the same service meanwhile, and then it creates the class itself. Never make the main thread wait for that caller, for example with a semaphore, because both would wait forever.
 
 ## 🗂️ Observe a Service
 
