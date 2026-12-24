@@ -7,8 +7,6 @@ from polyglue.source_syntax import SourceSyntax
 from polyglue.source_token import SourceToken
 
 NEWLINE = SourceToken("newline", "\n")
-# The words that continue the statement a closing brace ends.
-CONTINUATIONS = frozenset({"else", "catch", "finally"})
 # What a brace follows when it opens a value or a function literal instead of a block.
 VALUE_MARKS = frozenset({"=", ",", "(", "[", "{", ":", "]", "@", "^", "?"})
 Line = list[SourceToken]
@@ -139,10 +137,9 @@ class SourceLayout:
 
         return margins
 
-    @staticmethod
-    def continues(code: Line) -> bool:
+    def continues(self, code: Line) -> bool:
         word = code[1] if code[0].text == "@" and len(code) > 1 else code[0]
-        return word.text in CONTINUATIONS
+        return word.text in self.syntax.continuations
 
     # Whether the line ends with the brace of a block that follows its header after a space.
     @staticmethod

@@ -62,6 +62,13 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
     unused = [warning for unit, scope in zip(units, scopes, strict=True) if unit.header.name in selected_roots for warning in ImportUsage.unused(unit, scope)]
     warnings = tuple(sorted(unused, key=lambda warning: (warning.span.source_name, warning.span.start_offset, warning.code, warning.message)))
     units, external_uses = resolve_external_types(units, scopes, frozenset(external.name for external in externals.values()))
+
+    # A declaration reached by its name must be the rewritten one, such as the target of an alias or a field of a generic record.
+    if external_uses:
+        symbols = index_symbols(units, max_declarations=limits.max_declarations, chains=chains)
+        bound = MappingProxyType({**bound, **symbols})
+        scopes = tuple(SourceScope.from_graph(unit.header, bound, selected_graph) for unit in units)
+
     validate_annotations(units)
     static_interfaces = validate_interface_inheritance(units, scopes)
 

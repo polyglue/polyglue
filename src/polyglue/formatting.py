@@ -42,7 +42,8 @@ class Formatting:
         return next((option for option, targets in OPTION_TARGETS.items() if target not in targets and getattr(self, option)), None)
 
     def apply(self, name: str, contents: bytes, span: SourceSpan) -> bytes:
-        if self == Formatting():
+        # An empty source, such as the __init__.py of a Python package, stays empty.
+        if self == Formatting() or not contents:
             return contents
 
         suffix = PurePosixPath(name).suffix

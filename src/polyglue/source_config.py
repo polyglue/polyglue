@@ -597,7 +597,7 @@ def formatting_settings(document: ConfigDocument, block: dict[str, ConfigValue],
         if key == "brace_style" and value not in BRACE_STYLES:
             raise document.error("CONFIG_VALUE", f"{path} must be same_line or next_line", path)
 
-        if key == "quotes" and value not in QUOTE_MARKS:
+        if key == "quotes" and value not in tuple(QUOTE_MARKS):
             raise document.error("CONFIG_VALUE", f"{path} must be single or double", path)
 
         if key in {"final_newline", "sort_imports"} and not isinstance(value, bool):

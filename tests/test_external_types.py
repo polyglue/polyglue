@@ -353,6 +353,25 @@ def test_a_generic_record_of_an_external_type_is_an_instance_of_its_own(tmp_path
     assert "geo.GeoPoint" in json.dumps(manifest)
 
 
+# An alias, a field of a generic record and a container around either name the instance of the external type, so each reads the declaration after the type was resolved.
+@pytest.mark.parametrize(
+    "source",
+    [
+        "specialize Box<GeoPoint> as Pin;\ninterface Pins +cpp { pin(value: Pin): Pin; }\n",
+        "specialize Box<GeoPoint> as Pin;\nrecord Pins { first: optional<Pin>; all: list<Pin>; }\n",
+        "record Outer<T> { inner: Box<GeoPoint>; item: T; }\nrecord Pins { outer: Outer<int32>; }\n",
+    ],
+)
+def test_an_alias_and_a_generic_field_reach_the_instance_of_an_external_type(tmp_path, source):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "geo/geo.idl").write_text(f"{IDL}\n{source}", encoding="utf-8")
+    Compiler.from_file(config).generate("cpp", tmp_path / "cpp")
+    Compiler.from_file(config).generate("kotlin", tmp_path / "kotlin")
+
+    assert "struct Box<::app::maps::GeoPoint> {" in read_header(tmp_path / "cpp/geo.hpp")
+    assert "val `value`: com.app.maps.GeoPoint" in (tmp_path / "kotlin/kotlin/geo/BoxGeoPoint.kt").read_text(encoding="utf-8")
+
+
 # Without a cpp adapter both instances are the template instance of the representation, which C++ cannot specialize twice.
 def test_cpp_rejects_two_instances_that_are_one_template_instance(tmp_path):
     config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR.replace(CPP_TARGET, EXPOSED_CPP)})
@@ -806,7 +825,7 @@ def test_an_interface_cannot_inherit_from_an_external_resource(tmp_path):
     assert raised.value.code == "INVALID_BASE_TYPE"
 
 
-@pytest.mark.parametrize(("use", "code"), [("GeoPoint<int32>", "TYPE_ARITY"), ("array<GeoPoint>", "INVALID_ARRAY_ELEMENT"), ("Box<GeoPoint<int32>>", "TYPE_ARITY")])
+@pytest.mark.parametrize(("use", "code"), [("GeoPoint<int32>", "TYPE_ARITY"), ("array<GeoPoint>", "INVALID_ARRAY_ELEMENT"), ("Box<GeoPoint<int32>>", "TYPE_ARITY"), ("map", "TYPE_ARITY"), ("set", "TYPE_ARITY")])
 def test_an_external_type_is_checked_like_its_representation(tmp_path, use, code):
     config = write_module(tmp_path / "geo", {"types/geo-point.yaml": EXPOSED})
     (tmp_path / "geo/geo.idl").write_text(IDL + f"\nrecord Visit {{\n    point: {use};\n}}\n", encoding="utf-8")

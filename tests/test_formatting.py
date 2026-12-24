@@ -94,6 +94,7 @@ def test_formatting_keeps_alignment_below_one_step_and_blank_lines():
         ("{max_blank_lines: 3}", "formatting.max_blank_lines must be an integer from 0 to 2"),
         ("{max_blank_lines: one}", "formatting.max_blank_lines must be an integer from 0 to 2"),
         ("{quotes: smart}", "formatting.quotes must be single or double"),
+        ("{quotes: [single]}", "formatting.quotes must be single or double"),
         ("{sort_imports: path}", "formatting.sort_imports must be true or false"),
         ("{quotes: single}", "formatting.quotes cannot apply to the cpp target. Set it under targets.<target>.formatting of the targets that honor it: dart, flutter, wasm, javascript, typescript, python"),
         ("{sort_imports: true}", "formatting.sort_imports cannot apply to the cpp target"),
@@ -198,7 +199,8 @@ def layout(name: str, text: str, **options: int | str | bool) -> str:
         ("a.swift", 'let a = #"f(1, "x", \\#(g("}", 2)))"#\nlet b = """\nf(1, {\n\n\n"""\n/* a /* b, */\n\n\n{ */\n#if DEBUG && canImport(A, B)\n#endif\n'),
         ("a.kt", 'val a = "${f("}", 2)}, {"\nval b = """a, \\\n\n\n {""""\nval `c, d` = \'"\'\n'),
         ("a.dart", "var a = r'\\';\nvar b = '${f('}', {1: 2})}, {';\nvar c = \"\"\"a,\n\n\n'{\"\"\";\n"),
-        ("a.cs", 'var a = @"a, ""b"", \\";\nvar b = $"{{ {F("}", 2)}, {{";\nvar c = $$"""a, {{F(1, "x")}} {\n\n\n""";\nvar d = $@"{F(1)}\n\n\n";\n'),
+        ("a.cs", 'var a = @"a, ""b"", \\";\nvar b = $"{{ {F("}", 2)}, {{";\nvar c = $$"""a, {{F(1, "x")}} {\n\n\n""";\nvar d = $@"{F(1)}\n\n\n";\nvar e = @"""a, "" b\n\n\n";\nvar f = @$"""{F(1)}, "" b";\n'),
+        ("a.h", "+ (void)f:(int)a NS_SWIFT_NAME(init(first:second:));\n- (void)g NS_SWIFT_ASYNC_NAME(getter:g(self:));\n"),
         ("a.mjs", "const a = `f(1, ${g(`}`, { b: 2 })}, {\n\n\n`;\nconst c = /[/\"],{2,3}\\//g.test(d) / 2;\nreturn /'/;\n"),
         ("a.py", 'a = f\'{g("}", {1: 2})}, {{\'\nb = rb\'\\\', \'\nc = """a,\n\n\n("""\n'),
         ("a.java", "/* a, /* {\n\n\n*/ int b;\n"),
@@ -290,6 +292,19 @@ def test_braces_follow_the_style_and_values_keep_theirs():
     # A directive ends with its line, and a comment would swallow the brace.
     alone = "#if A\n{\n// note\n{\n}\n}\nf()  \n{\n}\n"
     assert layout("a.cpp", alone, brace_style="same_line") == alone.replace("f()  \n{", "f() {")
+
+
+def test_a_dart_handler_of_one_type_follows_the_brace_style():
+    same = "try {\n  f();\n} on StateError catch (e) {\n  g();\n}\n"
+    split = "try\n{\n  f();\n}\non StateError catch (e)\n{\n  g();\n}\n"
+    assert layout("a.dart", same, brace_style="next_line") == split
+    assert layout("a.dart", split, brace_style="same_line") == same
+
+
+# Python needs an empty __init__.py to stay empty, so a final newline is added only to a source with text.
+def test_an_empty_source_stays_empty():
+    assert layout("__init__.py", "", final_newline=True) == ""
+    assert layout("a.py", "a = 1", final_newline=True) == "a = 1\n"
 
 
 def test_imports_are_sorted_inside_a_block_only():

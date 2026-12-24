@@ -53,6 +53,9 @@ class SourceScanner:
         if literal := syntax.literal.match(self.text, position):
             return SourceToken("literal", self.text[position : self.literal_end(literal)])
 
+        if syntax.text_call is not None and (call := syntax.text_call.match(self.text, position)):
+            return SourceToken("literal", call[0])
+
         if plain := PLAIN.match(self.text, position):
             return SourceToken(str(plain.lastgroup), plain[0])
 

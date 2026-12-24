@@ -59,7 +59,7 @@ class ExternalRewriter:
         inner = ("nested" if node.builtin else "generic") if position in {"operation", "field", "nested"} else position
         arguments = tuple(self.type(argument, inner) for argument in node.arguments)
 
-        if node.builtin and node.name[-1] in KEY_HOLDERS:
+        if node.builtin and node.arguments and node.name[-1] in KEY_HOLDERS:
             self.key(node.arguments[0])
 
         current = replace(node, arguments=arguments) if any(new is not old for new, old in zip(arguments, node.arguments, strict=True)) else node
