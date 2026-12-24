@@ -516,7 +516,7 @@ def test_objc_converts_external_types_through_its_adapter_and_catches_a_failed_c
     calls = (output / "objc/geo-trails.mm").read_text(encoding="utf-8")
 
     assert "- (BOOL)trail:(NSArray<APPGeoPoint *> *)points result:(APPGeoPoint * _Nullable * _Nonnull)result" in header
-    assert "@class APPGeoPoint;" in visit and "initWithPoint:(APPGeoPoint *)field1" in visit
+    assert "@class APPGeoPoint;" in visit and "initWithPoint:(APPGeoPoint *)point" in visit
     assert "#import <APPGeoPoint.h>\n#import <APPGeoPointAdapter.h>\n" in conversions
     assert "APPGeoPoint *host = [APPGeoPointAdapter fromRepresentation:representation error:nil];" in conversions and "return host(polyglue::ObjcConversion<geo_geo_point_value>::toObjc(value));" in conversions
     assert "GeoGeoPointValue *representation = [APPGeoPointAdapter toRepresentation:value error:nil];" in conversions

@@ -30,9 +30,9 @@ __attribute__((objc_subclassing_restricted))
 {% endfor %}
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
-{{ initializer(record, profile) }} NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init({% for field in record.fields %}{{ field.cpp_name }}:{% endfor %}));
+{{ initializer(record, profile, profile.parameter_names(record.fields)) }} NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init({% for field in record.fields %}{{ field.cpp_name }}:{% endfor %}));
 {% if record.omittable_fields %}
-{{ factory(record, profile) }} NS_SWIFT_NAME(make({% for field in record.fields if not field.omittable %}{{ field.cpp_name }}:{% endfor %}configure:));
+{{ factory(record, profile, profile.parameter_names(record.fields | rejectattr("omittable") | list, ("configure",))) }} NS_SWIFT_NAME(make({% for field in record.fields if not field.omittable %}{{ field.cpp_name }}:{% endfor %}configure:));
 {% endif %}
 @end
 

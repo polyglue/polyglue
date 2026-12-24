@@ -285,6 +285,12 @@ jobs:
           done
           swiftc -typecheck -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/named/objc" -Xcc "-I$work/named/support/objc/include" -Xcc "-I$work/named/support/c/include" examples/apple/objc/swift-names/NamedCheck.swift
           swiftc -typecheck -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/plain/objc" -Xcc "-I$work/plain/support/objc/include" -Xcc "-I$work/plain/support/c/include" examples/apple/objc/swift-names/PlainCheck.swift
+      - name: Signature inventory
+        run: |
+          work="$PWD/build/objc-signatures"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target objc --config conformance/signatures/module.yaml --output "$work/objc"
+          uv run --locked python tools/signatures.py objc "$work/objc/objc/atlas-objc.h" --include "$work/objc/objc" --include "$work/objc/support/objc/include" --include "$work/objc/support/c/include"
       - name: Generated headers compile on their own
         run: |
           uv run --locked python tools/check-headers.py $(ls -d build/objc*/objc | grep -v objc-external-types) build/objc-greetings/subscriptions-objc build/objc-modules/pantry-objc build/objc-accounts/domain-objc build/objc-swift-names/named

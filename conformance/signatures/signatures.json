@@ -1,6 +1,6 @@
 {
   "module": "atlas",
-  "about": "Hand-written from PROJECT.md sections 5.3, 7.2, 7.7, 7.8, 7.9 and 7.10 for atlas.idl, never from generator output. Each deviation names the generated declaration that differs from the specification and the card that fixes it.",
+  "about": "Hand-written from PROJECT.md sections 5.3, 7.2, 7.7, 7.8, 7.9, 7.10 and 14 and the language guides for atlas.idl, never from generator output. Each deviation names the generated declaration that differs from the specification and the card that fixes it.",
   "c": {
     "groups": {
       "functions": [
@@ -180,5 +180,226 @@
     },
     "ordered": []
   },
-  "deviations": []
+  "objc": {
+    "prefix": "Atlas",
+    "groups": {
+      "AtlasSurvey": [
+        "+ (AtlasSurvey * _Nullable)create:(NSString * _Nonnull)name error:(NSError * _Nullable * _Nullable)error",
+        "+ (PolyGlueObjcAsyncCall * _Nonnull)startMark:(int32_t)state free:(BOOL)free operation:(NSString * _Nonnull)operation completion:(void (^ _Nonnull)(int32_t, NSError * _Nullable))completion",
+        "+ (instancetype _Nonnull)new NS_UNAVAILABLE",
+        "+ (void)mark:(int32_t)state free:(BOOL)free operation:(NSString * _Nonnull)operation completion:(void (^ _Nonnull)(int32_t, NSError * _Nullable))completion",
+        "- (BOOL)add:(AtlasPlace * _Nonnull)place note:(NSString * _Nullable)note result:(int64_t * _Nonnull)result error:(NSError * _Nullable * _Nullable)error",
+        "- (BOOL)locate:(int32_t)row column:(int32_t)column result:(int32_t * _Nonnull)result error:(NSError * _Nullable * _Nullable)error",
+        "- (BOOL)tally:(int32_t)status result:(int32_t)resultValue details:(int32_t)details result:(int32_t * _Nonnull)result error:(NSError * _Nullable * _Nullable)error",
+        "- (BOOL)visit:(AtlasVisit _Nonnull)visitor limit:(int32_t)limit result:(int32_t * _Nonnull)result error:(NSError * _Nullable * _Nullable)error",
+        "- (NSArray<AtlasPlace *> * _Nullable)places:(AtlasTerrain)terrain limit:(int32_t)limit error:(NSError * _Nullable * _Nullable)error",
+        "- (NSString * _Nullable)name:(NSString * _Nonnull)prefix suffix:(NSString * _Nonnull)suffix error:(NSError * _Nullable * _Nullable)error",
+        "- (PolyGlueObjcAsyncCall * _Nonnull)startDistance:(AtlasPlace * _Nonnull)from to:(AtlasPlace * _Nonnull)to completion:(void (^ _Nonnull)(double, NSError * _Nullable))completion",
+        "- (instancetype _Nonnull)init NS_UNAVAILABLE",
+        "- (void)distance:(AtlasPlace * _Nonnull)from to:(AtlasPlace * _Nonnull)to completion:(void (^ _Nonnull)(double, NSError * _Nullable))completion",
+        "@interface AtlasSurvey : NSObject"
+      ],
+      "AtlasPlace": [
+        "+ (instancetype _Nonnull)new NS_UNAVAILABLE",
+        "- (instancetype _Nonnull)init NS_UNAVAILABLE",
+        "- (instancetype _Nonnull)initWithName:(NSString * _Nonnull)name row:(int32_t)row column:(int32_t)column terrain:(AtlasTerrain)terrain",
+        "@interface AtlasPlace : NSObject",
+        "@property (nonatomic, readonly) AtlasTerrain terrain",
+        "@property (nonatomic, readonly) int32_t column",
+        "@property (nonatomic, readonly) int32_t row",
+        "@property (nonatomic, readonly, copy) NSString * _Nonnull name"
+      ],
+      "AtlasTerrain": [
+        "AtlasTerrainLand = 0",
+        "AtlasTerrainWater = 1",
+        "enum AtlasTerrain : int32_t"
+      ],
+      "AtlasVisit": [
+        "typedef BOOL (^)(AtlasPlace * _Nonnull, BOOL * _Nonnull, NSError * _Nullable * _Nullable)"
+      ],
+      "AtlasSurveyService": [
+        "+ (AtlasSurvey * _Nullable)getWithError:(NSError * _Nullable * _Nullable)error",
+        "+ (BOOL)clearWithError:(NSError * _Nullable * _Nullable)error",
+        "+ (BOOL)containsWithError:(NSError * _Nullable * _Nullable)error",
+        "+ (BOOL)notifyWithError:(NSError * _Nullable * _Nullable)error",
+        "+ (PolyGlueObjcServiceObservation * _Nullable)observeOnQueue:(dispatch_queue_t _Nonnull)queue handler:(void (^ _Nonnull)(void))handler error:(NSError * _Nullable * _Nullable)error",
+        "+ (instancetype _Nonnull)new NS_UNAVAILABLE",
+        "- (instancetype _Nonnull)init NS_UNAVAILABLE",
+        "@interface AtlasSurveyService : NSObject"
+      ]
+    }
+  },
+  "kotlin": {
+    "package": "sample.atlas.kotlin",
+    "groups": {
+      "Survey": [
+        "fun add(place: Place, note: String?): Long",
+        "fun locate(row: Int, column: Int): Int",
+        "fun name(prefix: String, suffix: String): String",
+        "fun places(terrain: Terrain, limit: Int): List<Place>",
+        "fun release(): Unit",
+        "fun tally(status: Int, result: Int, details: Int): Int",
+        "fun visit(visitor: Visit, limit: Int): Int",
+        "interface Survey",
+        "suspend fun distance(from: Place, to: Place): Double"
+      ],
+      "Survey$Companion": [
+        "companion object Survey.Companion",
+        "fun create(name: String): Survey",
+        "suspend fun mark(state: Int, free: Boolean, operation: String): Int"
+      ],
+      "SurveyWeakRef": [
+        "fun Survey.toWeakRef(): PolyGlueWeakRef<Survey>"
+      ],
+      "SurveyRegistry": [
+        "fun ServiceRegistry.clear(type: KClass<Survey>): Unit",
+        "fun ServiceRegistry.contains(type: KClass<Survey>): Boolean",
+        "fun ServiceRegistry.get(type: KClass<Survey>): Survey",
+        "fun ServiceRegistry.notify(type: KClass<Survey>): Unit",
+        "fun ServiceRegistry.observe(type: KClass<Survey>): Flow<Unit>"
+      ],
+      "Place": [
+        "constructor(name: String, row: Int, column: Int, terrain: Terrain)",
+        "data class Place",
+        "val column: Int",
+        "val name: String",
+        "val row: Int",
+        "val terrain: Terrain"
+      ],
+      "Terrain": [
+        "enum class Terrain",
+        "enum entry LAND",
+        "enum entry WATER",
+        "val rawValue: Int"
+      ],
+      "Terrain$Companion": [
+        "companion object Terrain.Companion",
+        "fun fromRawValue(value: Int): Terrain"
+      ],
+      "VisitKt": [
+        "typealias Visit = Function1<Place, Boolean>"
+      ]
+    }
+  },
+  "dart": {
+    "groups": {
+      "Survey": [
+        "BigInt add(Place place, String? note)",
+        "Future<double> distance(Place from, Place to)",
+        "List<Place> places(Terrain terrain, int limit)",
+        "String name(String prefix, String suffix)",
+        "int locate(int row, int column)",
+        "int tally(int status, int result, int details)",
+        "int visit(Visit visitor, int limit)",
+        "static Future<int> mark(int state, bool free, String operation)",
+        "static PolyGlueWeakRef<Survey> weaken(Survey value)",
+        "static Survey create(String name)",
+        "void release()"
+      ],
+      "Place": [
+        "Place(String name, int row, int column, Terrain terrain)",
+        "final String name",
+        "final Terrain terrain",
+        "final int column",
+        "final int row"
+      ],
+      "Terrain": [
+        "final int rawValue",
+        "land",
+        "static Terrain fromRawValue(int polyglueValue)",
+        "water"
+      ],
+      "Visit": [
+        "typedef Visit = bool Function(Place place)"
+      ],
+      "ServiceRegistry": [
+        "static Stream<void> observe<T extends Object>()",
+        "static T get<T extends Object>()",
+        "static bool contains<T extends Object>()",
+        "static void clear<T extends Object>()",
+        "static void notify<T extends Object>()",
+        "static void set<T extends Object>(T implementation)"
+      ]
+    }
+  },
+  "python": {
+    "groups": {
+      "Survey": [
+        "async def distance(self, start: Place, to: Place) -> float",
+        "class Survey",
+        "def add(self, place: Place, note: str | None) -> int",
+        "def locate(self, row: int, column: int) -> int",
+        "def name(self, prefix: str, suffix: str) -> str",
+        "def places(self, terrain: Terrain, limit: int) -> collections.abc.Sequence[Place]",
+        "def release(self) -> None",
+        "def tally(self, status: int, result: int, details: int) -> int",
+        "def visit(self, visitor: Visit, limit: int) -> int",
+        "staticmethod async def mark(state: int, free: bool, operation: str) -> int",
+        "staticmethod def create(name: str) -> Survey",
+        "staticmethod def weaken(value: Survey) -> PolyGlueWeakRef[Survey]"
+      ],
+      "Place": [
+        "frozen dataclass Place(name: str, row: int, column: int, terrain: Terrain)"
+      ],
+      "Terrain": [
+        "LAND = 0",
+        "WATER = 1",
+        "enum Terrain"
+      ],
+      "Visit": [
+        "type Visit = collections.abc.Callable[[Place], bool]"
+      ]
+    }
+  },
+  "csharp": {
+    "namespace": "Atlas",
+    "groups": {
+      "Survey": [
+        "IReadOnlyList<Place> Places(Terrain terrain, int limit)",
+        "Task<double> DistanceAsync(Place from, Place to, CancellationToken cancellationToken = default)",
+        "class Survey : IDisposable",
+        "int Locate(int row, int column)",
+        "int Tally(int status, int result, int details)",
+        "int Visit(Visit visitor, int limit)",
+        "long Add(Place place, string? note)",
+        "static PolyGlueWeakRef<Survey> Weaken(Survey value)",
+        "static Survey Create(string name)",
+        "static Task<int> MarkAsync(int state, bool free, string operation, CancellationToken cancellationToken = default)",
+        "string Name(string prefix, string suffix)",
+        "void Dispose()"
+      ],
+      "Place": [
+        "Place(string name, int row, int column, Terrain terrain)",
+        "Terrain Terrain { get; }",
+        "int Column { get; }",
+        "int Row { get; }",
+        "sealed record Place",
+        "string Name { get; }"
+      ],
+      "Terrain": [
+        "Land = 0",
+        "Water = 1",
+        "enum Terrain : int"
+      ],
+      "Visit": [
+        "delegate bool Visit(Place place)"
+      ]
+    }
+  },
+  "deviations": [
+    {
+      "target": "dart",
+      "group": "Terrain",
+      "expected": "land",
+      "actual": "Land",
+      "card": "KB-588"
+    },
+    {
+      "target": "dart",
+      "group": "Terrain",
+      "expected": "water",
+      "actual": "Water",
+      "card": "KB-588"
+    }
+  ]
 }

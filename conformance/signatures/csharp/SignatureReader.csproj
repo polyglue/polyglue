@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The generated bundle whose public types the reader lists. -->
+    <PolyGlueBundle Condition="'$(PolyGlueBundle)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-signatures/csharp</PolyGlueBundle>
+  </PropertyGroup>
+
+  <Import Project="$(PolyGlueBundle)/polyglue-integration.props" />
+
+</Project>

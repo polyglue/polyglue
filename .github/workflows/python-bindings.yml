@@ -117,6 +117,12 @@ jobs:
           export PYTHONPATH="$work/python/python${separator}$work/build/modules"
           "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/native-faults/python/vault_faults.py | grep -F "Generated Python glue fault sweep passed"
           "${{ steps.consumer.outputs.python-path }}" -B examples/native-faults/python/vault_bench.py build/evidence/bench-python.json | grep -F "Generated Python glue benchmark recorded"
+      - name: Signature inventory
+        run: |
+          work="$(pwd -W 2>/dev/null || pwd)/build/python-signatures"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target python --config conformance/signatures/module.yaml --output "$work/python"
+          "${{ steps.consumer.outputs.python-path }}" -B tools/signatures.py python "$work/python/python"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: |

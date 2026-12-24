@@ -9,4 +9,10 @@ targets:
     module: Atlas
   java:
     package: sample.atlas
+  kotlin:
+    model_source: kotlin
+  objc: {}
+  dart: {}
+  python: {}
+  csharp: {}
   wasm: {}

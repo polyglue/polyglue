@@ -31,6 +31,11 @@ __pycache__/
 /examples/native-external-types/jvm/.gradle/
 /examples/native-external-types/jvm/.kotlin/
 /examples/native-external-types/jvm/build/
+/conformance/signatures/csharp/bin/
+/conformance/signatures/csharp/obj/
+/conformance/signatures/kotlin/.gradle/
+/conformance/signatures/kotlin/.kotlin/
+/conformance/signatures/kotlin/build/
 /conformance/pairs/jvm/.gradle/
 /conformance/pairs/jvm/.kotlin/
 /conformance/pairs/jvm/build/

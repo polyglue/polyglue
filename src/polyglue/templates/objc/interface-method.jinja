@@ -1,6 +1,6 @@
 {% from "objc/value-conversions.jinja" import to_objc %}
 {% macro method(operation, profile, kind="-", named=false) -%}
-{%- set names = profile.parameter_names(operation) -%}
+{%- set names = profile.parameter_names(operation.arguments) -%}
 {%- set parts = profile.selector_parts(operation) -%}
 {%- set values = profile.returns_value(operation) -%}
 {{ kind }} ({% if profile.returns_object(operation.result) %}nullable {{ profile.type(operation.result) }}{% else %}BOOL{% endif %})
@@ -30,7 +30,7 @@
 {%- endmacro %}
 
 {% macro async_method(operation, profile, kind="-", named=false) -%}
-{%- set names = profile.parameter_names(operation) -%}
+{%- set names = profile.parameter_names(operation.arguments) -%}
 {%- set parts = profile.selector_parts(operation) -%}
 {{ kind }} (void)
 {%- for arg in operation.arguments -%}
@@ -51,7 +51,7 @@ provider(
 {%- endmacro %}
 
 {% macro start_method(operation, profile, kind="-", named=false) -%}
-{%- set names = profile.parameter_names(operation) -%}
+{%- set names = profile.parameter_names(operation.arguments) -%}
 {{ kind }} (PolyGlueObjcAsyncCall *)start{{ operation.cpp_name[0] | upper }}{{ operation.cpp_name[1:] }}
 {%- for arg in operation.arguments -%}
 {{ "" if loop.first else " " ~ arg.cpp_name }}:({{ profile.parameter_type(arg.type) }}){{ names[loop.index0] if named else "arg" ~ loop.index }}

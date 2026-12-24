@@ -89,6 +89,16 @@ jobs:
             dart pub get --offline --directory "$module/bundle/dart"
           done
           dart analyze --fatal-infos "$work"
+      - name: Signature inventory
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          work="$PWD/build/dart-signatures"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target dart --config conformance/signatures/module.yaml --output "$work/bundle"
+          dart pub get --offline --directory "$work/bundle/dart"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          uv run --locked python tools/signatures.py dart "$work/bundle/dart"
       - name: Media player service
         shell: bash
         run: |

@@ -169,6 +169,8 @@ jobs:
             examples/accounts/kotlin/gradle.lockfile
             examples/native-external-types/jvm/*.gradle.kts
             examples/native-external-types/jvm/gradle.lockfile
+            conformance/signatures/kotlin/*.gradle.kts
+            conformance/signatures/kotlin/gradle.lockfile
             .github/workflows/kotlin.yml
       - run: uv sync --locked
       - name: Execute Kotlin and C++ interop on the JVM with CheckJNI
@@ -222,6 +224,14 @@ jobs:
           printf '%s\n' "$result"
           printf '%s\n' "$result" | grep -Fq 'Kotlin external types passed'
           printf '%s\n' "$result" | grep -Fq 'Java external types passed'
+      - name: Signature inventory
+        run: |
+          root=$(pwd -W 2>/dev/null || pwd)
+          work="$root/build/signatures-kotlin"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target kotlin --config conformance/signatures/module.yaml --output "$work/kotlin"
+          examples/jvm/gradlew --no-daemon --project-dir conformance/signatures/kotlin -PpolyglueKotlinBundle="$work/kotlin" installDist
+          uv run --locked python tools/signatures.py kotlin "$root/conformance/signatures/kotlin/build/install/signatures-kotlin/lib/*"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version"

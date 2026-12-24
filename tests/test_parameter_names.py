@@ -7,6 +7,12 @@ from polyglue.compiler import Compiler
 SOURCE = """
 callback Visit(owner: int32, done: int32): bool;
 
+record Mark {
+    id: int32;
+    configure: string;
+    limit: int32 = 5;
+}
+
 interface Counter +cpp {
     tally(status: int32, statusValue: int32, result: int32): int32;
     locate(row: int32, column: int32): int32;
@@ -48,7 +54,10 @@ def test_objc_declarations_use_idl_parameter_names_and_rename_only_collisions(tm
     bundle = generate(tmp_path, "objc")
     counter = (bundle / "objc/demo-counter.h").read_text(encoding="utf-8")
     visit = (bundle / "objc/demo-visit.h").read_text(encoding="utf-8")
+    mark = (bundle / "objc/demo-mark.h").read_text(encoding="utf-8")
 
     assert "- (BOOL)note:(NSString *)errorValue errorValue:(NSString *)errorValueValue error:(NSError * _Nullable * _Nullable)error" in counter
     assert "- (BOOL)tally:(int32_t)status statusValue:(int32_t)statusValue result:(int32_t)resultValue result:(int32_t *)result error:" in counter
     assert "typedef BOOL (^DemoVisit)(int32_t owner, int32_t done, BOOL * result, NSError * _Nullable * _Nullable error)" in visit
+    assert "- (instancetype)initWithId:(int32_t)idValue configure:(NSString *)configure limit:(int32_t)limit NS_DESIGNATED_INITIALIZER" in mark
+    assert "+ (instancetype)makeWithId:(int32_t)idValue configure:(NSString *)configureValue configure:(void (NS_NOESCAPE ^ _Nullable)(DemoMarkOptions *))configure" in mark

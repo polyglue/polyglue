@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 
 from jinja2 import Environment
 
@@ -602,15 +603,15 @@ class ObjcProfile:
     def requires_objects(self, operation: NativeOperation) -> bool:
         return any(self.is_object(argument.type) and argument.type.optional_payload is None for argument in operation.arguments)
 
-    # A declaration names each parameter after the IDL, and a name Objective-C or the declaration already uses takes a Value suffix until it is unique. A definition keeps its private argN names, which its body uses.
+    # A declaration names each parameter after the IDL, and a name Objective-C or the declaration already uses takes a Value suffix until it is unique. A definition keeps its private names, which its body uses.
     @staticmethod
-    def parameter_names(operation: NativeOperation) -> tuple[str, ...]:
+    def parameter_names(parameters: Sequence[NativeField], added: tuple[str, ...] = ()) -> tuple[str, ...]:
         names: list[str] = []
 
-        for argument in operation.arguments:
-            name = argument.cpp_name
+        for parameter in parameters:
+            name = parameter.cpp_name
 
-            while name in OBJC_PARAMETER_NAMES or name in OBJC_MACROS or name in names:
+            while name in OBJC_PARAMETER_NAMES or name in OBJC_MACROS or name in added or name in names:
                 name += "Value"
 
             names.append(name)
@@ -620,7 +621,7 @@ class ObjcProfile:
     # A callback block mirrors a generated method: an object result is nil on failure, and any other result is written through a pointer while the block returns NO on failure.
     def callback_block(self, callback: NativeInterface, name: str = "", named: bool = False) -> str:
         invoke = callback.operations[0]
-        local_names = self.parameter_names(invoke) if named else tuple(f"arg{index}" for index in range(1, len(invoke.arguments) + 1))
+        local_names = self.parameter_names(invoke.arguments) if named else tuple(f"arg{index}" for index in range(1, len(invoke.arguments) + 1))
         parameters = [f"{self.parameter_type(argument.type)} {local}" for argument, local in zip(invoke.arguments, local_names, strict=True)]
         error = "NSError * _Nullable * _Nullable error"
 

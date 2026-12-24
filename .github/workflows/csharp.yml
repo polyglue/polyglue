@@ -119,6 +119,13 @@ jobs:
           dotnet build examples/native-faults/csharp/VaultChecks.csproj --configuration Release
           dotnet examples/native-faults/csharp/bin/Release/net11.0/VaultChecks.dll sweep | grep -F "Generated C# glue fault sweep passed"
           dotnet examples/native-faults/csharp/bin/Release/net11.0/VaultChecks.dll bench "$(pwd -W 2>/dev/null || pwd)/build/evidence/bench-csharp.json" | grep -F "Generated C# glue benchmark recorded"
+      - name: Signature inventory
+        run: |
+          work="$PWD/build/csharp-signatures"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target csharp --config conformance/signatures/module.yaml --output "$work/csharp"
+          dotnet build conformance/signatures/csharp/SignatureReader.csproj --configuration Release
+          uv run --locked python tools/signatures.py csharp conformance/signatures/csharp/bin/Release/net11.0/SignatureReader.dll
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "dotnet=dotnet --version"

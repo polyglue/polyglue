@@ -61,7 +61,7 @@ The pipeline is: module YAML → source discovery → parsing → source analysi
 - tools/watchdog.py: runs a check under a time limit and prints the native stacks of a hung process before it fails, which dart.yml uses for every Dart check.
 - conformance/ and tools/conformance.py: the conformance case inventory derived from the profile and the evidence harness. See PROJECT.md section 17.4.
 - conformance/pairs/: one partner and one consumer per language, which interop.yml runs for every ordered pair.
-- conformance/signatures/ and tools/signatures.py: the hand-written public signature inventory and the tool that compares it with compiled C, C++, Swift, JVM and JavaScript artifacts. See PROJECT.md section 17.3.
+- conformance/signatures/ and tools/signatures.py: the hand-written public signature inventory and the tool that compares it with the compiled or analyzed C, C++, Objective-C, Swift, Java, Kotlin, Dart, Python, C# and JavaScript artifacts. See PROJECT.md section 17.3.
 - extras/images/: logo, language and platform images and the README overview image.
 - build/ and dist/: ignored outputs.
 

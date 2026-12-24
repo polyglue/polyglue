@@ -20,7 +20,7 @@ interface Survey +cpp {
     add(place: Place, note: optional<string>): int64;
     places(terrain: Terrain, limit: int32): list<Place>;
     visit(visitor: Visit, limit: int32): int32;
-    async distance(from: Place, to: Place): float64;
+    async distance(@python.name("start") from: Place, to: Place): float64;
     tally(status: int32, result: int32, details: int32): int32;
     static async mark(state: int32, free: bool, operation: string): int32;
 }
