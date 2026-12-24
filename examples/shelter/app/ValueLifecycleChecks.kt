@@ -3,7 +3,11 @@ package polyglue.example
 import polyglue.example.shelter.Album
 import polyglue.example.shelter.Search
 import polyglue.example.shelter.Shelter
+import polyglue.example.shelter.Voucher
 import polyglue.support.kotlin.PolyGlueResult
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 
 // Changes the containers and arrays a record, a variant case and a result were made from, which keep their own copy at any depth and compare it by content.
 internal object ValueLifecycleChecks {
@@ -30,6 +34,9 @@ internal object ValueLifecycleChecks {
 
         val (_, sheets, cover) = album.copy(cover = null)
         check(sheets.size == 1 && cover == null && album.toString().contains("cover=[1, 2]")) { "A record with arrays offers what a data class does" }
+
+        val defaults = Voucher("spring", LocalDate.of(2028, 2, 29), Instant.ofEpochSecond(-1, 999_999_000), Duration.ofMinutes(90), byteArrayOf(0, 127, -1), Instant.parse("9999-12-31T23:59:59.999999Z"), Duration.ofNanos(Long.MIN_VALUE), byteArrayOf(1, 2))
+        check(Voucher("spring") == defaults) { "A voucher takes the exact defaults of its dates, times and bytes" }
     }
 
     private fun album(): Album = Album(mapOf("rex" to byteArrayOf(1, 2)), listOf(listOf(byteArrayOf(1, 2))), byteArrayOf(1, 2))

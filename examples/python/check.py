@@ -89,6 +89,7 @@ from atelier.api import (
     TeaKettle,
     Tool,
     Toolbox,
+    Voucher,
 )
 from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
@@ -1046,6 +1047,9 @@ class AtelierChecks:
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
     def times() -> None:
+        defaults = Voucher(code="spring", day=datetime.date(2028, 2, 29), opens=PolyGlueTimestamp(-1), lasts=PolyGlueDuration(5_400_000_000_000), stamp=b"\x00\x7f\xff", expires=PolyGlueTimestamp(253_402_300_799_999_999), grace=PolyGlueDuration(-(1 << 63)), seal=b"\x01\x02")
+        Check.require(Voucher(code="spring") == defaults, "A voucher takes the exact defaults of its dates, times and bytes")
+
         booking_id = uuid.UUID("0123abcd-4567-89ef-0123-456789abcdef")
         start = PolyGlueTimestamp.from_datetime(datetime.datetime(2026, 12, 7, 9, 30, tzinfo=datetime.timezone(datetime.timedelta(hours=-3))))
         booking = Booking(id=booking_id, day=datetime.date(2024, 2, 28), start=start, length=PolyGlueDuration(1_500), reminder=None)

@@ -1,12 +1,14 @@
 import json
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
 from struct import unpack
 
 from polyglue.collection_value import CollectionValue
 from polyglue.native_field import NativeField
 from polyglue.native_type import NativeType
 from polyglue.swift_profile import swift_identifier, swift_type
+from polyglue.temporal_literal import EPOCH
 
 WASM_ARRAY_TYPES = {"bool": "Uint8Array", "float32": "Float32Array", "float64": "Float64Array", "int64": "BigInt64Array", "uint64": "BigUint64Array"} | {f"{name}{width}": f"{prefix}{width}Array" for name, prefix in (("int", "Int"), ("uint", "Uint")) for width in (8, 16, 32)}
 KOTLIN_ARRAY_ELEMENTS = {"bool": "Boolean", "float32": "Float", "float64": "Double"} | {f"{prefix}int{width}": unsigned + name for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))}
@@ -28,6 +30,15 @@ def cpp_default(field: NativeField, spelling: Callable[[NativeType], str]) -> st
         assert element is not None
         items = ", ".join(cpp_default(replace(field, type=element, default=value), spelling) for value in payload)
         return f"{spelling(native_type)}{{{items}}}"
+
+    if native_type.temporal:
+        assert isinstance(payload, int)
+        number = int64_literal(payload)
+        return {"date": f"::std::chrono::year_month_day{{::std::chrono::sys_days{{::std::chrono::days{{{payload}}}}}}}", "timestamp": f"::polyglue::Timestamp{{::std::chrono::microseconds{{{number}}}}}", "duration": f"::std::chrono::nanoseconds{{{number}}}"}[native_type.temporal]
+
+    if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        assert isinstance(payload, bytes)
+        return f"{spelling(native_type)}{{{', '.join(f'0x{byte:02x}' for byte in payload)}}}"
 
     if isinstance(payload, bytes):
         escaped = "".join(f"\\x{byte:02x}" for byte in payload)
@@ -61,9 +72,14 @@ def scalar_default(field: NativeField) -> str:
         return f"UINT64_C({payload})"
 
     if native_type.c_name == "int64_t":
-        return "INT64_MIN" if payload == -(1 << 63) else f"INT64_C({payload})"
+        return int64_literal(payload)
 
     return str(payload)
+
+
+# The C literal of the smallest int64 has no positive counterpart to negate, so the limit is named.
+def int64_literal(value: int) -> str:
+    return "INT64_MIN" if value == -(1 << 63) else f"INT64_C({value})"
 
 
 def swift_default(field: NativeField, members: dict[tuple[str, int], str], spelling: Callable[[NativeType], str]) -> str:
@@ -79,6 +95,14 @@ def swift_default(field: NativeField, members: dict[tuple[str, int], str], spell
         assert element is not None
         values = ", ".join(swift_default(replace(field, type=element, default=value), members, spelling) for value in payload)
         return f"{swift_type(native_type)}([{values}])"
+
+    if native_type.temporal:
+        label = {"date": "uncheckedEpochDays", "timestamp": "microseconds", "duration": "nanoseconds"}[native_type.temporal]
+        return f"{swift_type(native_type)}({label}: {payload})"
+
+    if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        assert isinstance(payload, bytes)
+        return f"Foundation.Data([{', '.join(f'0x{byte:02x}' for byte in payload)}])"
 
     if isinstance(payload, bytes):
         escaped = "".join(f"\\u{{{ord(character):x}}}" for character in payload.decode("utf-8"))
@@ -113,6 +137,10 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str], spel
 
         name = KOTLIN_ARRAY_ELEMENTS[element.identity[0]]
         return f"kotlin.{name[0].lower() + name[1:]}ArrayOf({values})"
+
+    if native_type.temporal:
+        word = "kotlin.Long.MIN_VALUE" if payload == -(1 << 63) else f"{payload}L"
+        return f"polyglue.support.kotlin.decode{native_type.temporal.capitalize()}({word})"
 
     # A Kotlin byte is signed, so each byte above 127 is written as its two's complement value.
     if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
@@ -175,6 +203,10 @@ def java_default(field: NativeField, members: dict[tuple[str, int], str], spelli
 
         return f"new {JAVA_ARRAY_TYPES.get(element.c_name, element.cpp_name)}[] {{{values}}}"
 
+    if native_type.temporal:
+        word = "java.lang.Long.MIN_VALUE" if payload == -(1 << 63) else f"{payload}L"
+        return f"polyglue.support.TimeValues.decode{native_type.temporal.capitalize()}({word})"
+
     if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
         assert isinstance(payload, bytes)
         values = ", ".join(f"(byte) {byte}" for byte in payload)
@@ -232,6 +264,15 @@ def python_default(field: NativeField, members: dict[tuple[str, int], str], spel
         items = [python_default(replace(field, type=element, default=value), members, spelling) for value in payload]
         return f"({items[0]},)" if len(items) == 1 else f"({', '.join(items)})"
 
+    if native_type.temporal:
+        assert isinstance(payload, int)
+
+        if native_type.temporal == "date":
+            day = date.fromordinal(payload + EPOCH)
+            return f"polyglue_datetime.date({day.year}, {day.month}, {day.day})"
+
+        return f"polyglue_{native_type.temporal}.PolyGlue{native_type.temporal.capitalize()}({payload})"
+
     # Generated Python writes double-quoted literals. Every byte is escaped, and JSON escapes are valid Python string escapes.
     if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
         assert isinstance(payload, bytes)
@@ -272,6 +313,13 @@ def wasm_default(field: NativeField) -> str:
         entries = (str(int(value.payload)) if element.boolean else wasm_default(replace(field, type=element, default=value)) for value in payload)
         return f"new globalThis.{WASM_ARRAY_TYPES[element.identity[0]]}([{', '.join(entries)}])"
 
+    if native_type.temporal:
+        return f"PolyGlueDate.fromEpochDays({payload})" if native_type.temporal == "date" else f"{payload}n"
+
+    if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        assert isinstance(payload, bytes)
+        return f"globalThis.Uint8Array.of({', '.join(str(byte) for byte in payload)})"
+
     if isinstance(payload, bytes):
         return json.dumps(payload.decode("utf-8"))
 
@@ -302,6 +350,9 @@ def dart_default(field: NativeField, members: dict[tuple[str, int], str], native
 
         array_type = "Int64List" if native_int64 and element.c_name == "int64_t" else DART_ARRAY_TYPES[element.identity[0]]
         return f"{array_type}.of([{items}])" if array_type.startswith("List<") else f"{array_type}.fromList([{items}])"
+
+    if native_type.temporal:
+        return {"date": f"PolyGlueDate.fromDaysSinceEpoch({payload})", "timestamp": f"PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('{payload}'))", "duration": f"PolyGlueDuration.fromNanoseconds(BigInt.parse('{payload}'))"}[native_type.temporal]
 
     if isinstance(payload, bytes) and native_type.value_kind == "POLYGLUE_VALUE_BYTES":
         return f"Uint8List.fromList([{', '.join(str(byte) for byte in payload)}])"
@@ -347,6 +398,16 @@ def objc_default(field: NativeField, prefix: str) -> str:
 
         items = ", ".join(scalar_default(replace(field, type=element, default=value)) for value in payload)
         return f"polyglue::ObjcConversion<{native_type.c_name}>::toObjc({native_type.c_name}{{std::array<{element.c_name}, {len(payload)}>{{{items}}}.data(), {len(payload)}}})"
+
+    if native_type.temporal:
+        assert isinstance(payload, int)
+        number = int64_literal(payload)
+        return {"date": f"(PolyGlueDate *_Nonnull)[PolyGlueDate dateWithDaysSinceEpoch:{number}]", "timestamp": f"[PolyGlueTimestamp timestampWithMicrosecondsSinceEpoch:{number}]", "duration": f"[PolyGlueDuration durationWithNanoseconds:{number}]"}[native_type.temporal]
+
+    if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        assert isinstance(payload, bytes)
+        escaped = "".join(f"\\x{byte:02x}" for byte in payload)
+        return f'[NSData dataWithBytes:"{escaped}" length:{len(payload)}]'
 
     if isinstance(payload, bytes):
         escaped = "".join(f"\\x{byte:02x}" for byte in payload)

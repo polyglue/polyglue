@@ -1,9 +1,10 @@
-"""Report the CI evidence of one revision, with every evidence kind apart, and fail when a workflow or a job has no passed result."""
+"""Report the CI evidence of one revision, with every evidence kind, sanitizer, conformance case and copy count apart, and fail when a workflow or a job has no passed result."""
 
 import argparse
 import json
 import subprocess
 import tempfile
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -79,6 +80,17 @@ def render(workflows: list[WorkflowEvidence]) -> str:
     for kind in KINDS:
         rows = [f"  {workflow.name} · {record['job']} · {record['runner']['os']} {record['runner']['arch']}" for workflow in workflows for record in workflow.records if kind in record["kinds"]]
         lines.append(f"{kind}: {len(rows) or 'no evidence'}")
+        lines.extend(rows)
+
+    records = [(f"  {workflow.name} · {record['job']}", record) for workflow in workflows for record in workflow.records]
+    sanitized = [f"{label} · {', '.join(record['sanitizers'])}" for label, record in records if record["sanitizers"]]
+    cases = {case for _, record in records for case in record["cases"]}
+    executed = [f"{label} · {record['runner']['os']} · {len(record['cases'])} cases" for label, record in records if record["cases"]]
+    counted = Counter((count["platform"], count["shared"], count["explicit"]) for _, record in records for count in record["copy_counts"])
+    copies = [f"  {platform} · {pairs} pairs · {shared} copies when shared, {explicit} when copied" for (platform, shared, explicit), pairs in sorted(counted.items())]
+
+    for title, amount, rows in (("sanitizers", len(sanitized), sanitized), ("conformance cases", len(cases), executed), ("copy counts", sum(counted.values()), copies)):
+        lines.append(f"{title}: {amount or 'no evidence'}")
         lines.extend(rows)
 
     return "\n".join(lines)

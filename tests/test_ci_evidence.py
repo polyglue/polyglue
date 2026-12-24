@@ -21,6 +21,13 @@ def test_evidence_records_the_revision_runner_toolchains_manifests_and_reports(t
     report = tmp_path / "build/consumer/junit.xml"
     report.parent.mkdir(parents=True)
     report.write_text("<testsuite/>\n", encoding="utf-8")
+    cache = tmp_path / "build/consumer/CMakeCache.txt"
+    cache.write_text("CMAKE_CXX_FLAGS:STRING=-g -fsanitize=address,undefined -fno-omit-frame-pointer\nCMAKE_C_FLAGS:STRING=-fsanitize=address\nOTHER:STRING=-fsanitize=memory\n", encoding="utf-8")
+    results = tmp_path / "build/results/linux.json"
+    results.parent.mkdir()
+    pair = {"platform": "linux", "consumer": "swift", "provider": "cpp"}
+    collected = [{"case": "buffers.data-ref.copy-count", "disposition": "passed", **pair}, {"case": "async.async.error", "disposition": "passed", **pair}, {"case": "async.async.cancellation", "disposition": "failed", **pair}]
+    results.write_text(json.dumps(collected), encoding="utf-8")
     monkeypatch.setenv("GITHUB_SHA", "abc123")
     monkeypatch.setenv("GITHUB_WORKFLOW", "CXX")
     monkeypatch.setenv("GITHUB_JOB", "test")
@@ -39,6 +46,9 @@ def test_evidence_records_the_revision_runner_toolchains_manifests_and_reports(t
     assert document["toolchains"]["missing"].startswith("unavailable: ")
     assert document["manifests"] == [{"path": "build/bundle/polyglue-manifest.json", "sha256": hashlib.sha256(manifest.read_bytes()).hexdigest()}]
     assert document["reports"] == ["build/consumer/junit.xml"]
+    assert document["sanitizers"] == ["address", "undefined"]
+    assert document["cases"] == ["async.async.error", "buffers.data-ref.copy-count"]
+    assert document["copy_counts"] == [{**pair, "shared": 0, "explicit": 1}]
 
 
 def test_evidence_without_ci_variables_reads_the_checkout_revision(tmp_path, monkeypatch):
@@ -68,4 +78,5 @@ def test_command_line_deduplicates_kinds_and_writes_the_document(tmp_path, monke
     document = json.loads((tmp_path / "out/evidence.json").read_text(encoding="utf-8"))
     assert document["kinds"] == ["simulator", "host"]
     assert document["manifests"] == [] and document["reports"] == []
+    assert document["sanitizers"] == [] and document["cases"] == [] and document["copy_counts"] == []
     assert capsys.readouterr().out.strip() == "out/evidence.json"

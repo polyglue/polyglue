@@ -82,6 +82,7 @@ import polyglue.example.ledger.Vault;
 import polyglue.example.ledger.Verdict;
 import polyglue.example.ledger.Visitor;
 import polyglue.example.ledger.Volunteer;
+import polyglue.example.ledger.Voucher;
 import polyglue.example.ledger.Walk;
 import polyglue.example.pantry.Diet;
 import polyglue.example.pantry.Item;
@@ -220,6 +221,9 @@ public final class LedgerChecks {
 
     // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.
     private static void verifyAgenda() {
+        Voucher defaults = new Voucher("spring", LocalDate.of(2028, 2, 29), Instant.ofEpochSecond(-1, 999_999_000), Duration.ofMinutes(90), new byte[] {0, 127, -1}, Instant.parse("9999-12-31T23:59:59.999999Z"), Duration.ofNanos(Long.MIN_VALUE), new byte[] {1, 2});
+        check(new Voucher("spring").equals(defaults), "A voucher takes the exact defaults of its dates, times and bytes");
+
         Statistics statistics = Statistics.create();
         UUID low = UUID.fromString("00000000-0000-4000-8000-0000000000ff");
         UUID high = UUID.fromString("ff000000-0000-4000-8000-000000000001");

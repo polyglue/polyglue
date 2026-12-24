@@ -15,6 +15,8 @@ from polyglue.source_span import SourceSpan
 # A manifest entry is a path and a digest, about 128 bytes, so every declaration the limits allow has room for 32 generated files.
 MAX_MANIFEST_BYTES = DEFAULT_LIMITS.max_declarations * 32 * 128
 SHA256 = re.compile(r"[a-f0-9]{64}")
+# The source folders a build compiles as a whole, with the extension it collects, so a retired file left there would still be compiled. Every other target lists its files or loads them by name.
+COMPILED_FOLDERS = {"kotlin": (("kotlin/", ".kt"), ("support/kotlin/", ".kt"), ("support/jvm/", ".java")), "java": (("java/", ".java"), ("support/java/", ".java"), ("support/jvm/", ".java")), "csharp": (("csharp/", ".cs"), ("support/csharp/", ".cs"))}
 
 
 def publish_native(output: Path, module: tuple[str, ...], target: str, files: dict[str, bytes], metadata: dict[str, object], *, overwrite_owned: bool, cleanup_retired: bool) -> None:
@@ -69,6 +71,7 @@ def publish(root: Path, backup: Path, identity: dict, manifest: dict, files: dic
     if has_current:
         current, raw, intact = existing(root, identity, overwrite_owned, replaced=set(files))
         retired, preserved = retire(root, current, files, cleanup_retired)
+        check_retired(root, identity["target"], retired, cleanup_retired)
         expected = serialize(dict(manifest, retired=retired))
 
         if intact and raw == expected:
@@ -120,6 +123,18 @@ def retire(root: Path, current: dict, files: dict[str, bytes], cleanup: bool) ->
         preserved[name] = contents
 
     return retired, preserved
+
+
+# Nothing is written before this check, so the previous bundle stays complete until the retired file is gone.
+def check_retired(root: Path, target: str, retired: dict[str, str], cleanup: bool) -> None:
+    compiled = [name for name in retired if any(name.startswith(folder) and name.endswith(extension) for folder, extension in COMPILED_FOLDERS.get(target, ()))]
+
+    if not compiled:
+        return
+
+    action = "It was edited, so move your changes to a file of your own and delete it" if cleanup else "Use --cleanup-retired to delete retired files"
+    others = f" and {len(compiled) - 1} more" if len(compiled) > 1 else ""
+    raise output_error("OUTPUT_RETIRED", root / compiled[0], f"The IDL no longer produces {compiled[0]}{others}, and the {target} build would still compile it. {action}")
 
 
 def serialize(manifest: dict) -> bytes:

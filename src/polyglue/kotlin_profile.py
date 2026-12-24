@@ -1,3 +1,4 @@
+import re
 from collections.abc import Mapping
 from copy import copy
 from dataclasses import replace
@@ -26,6 +27,8 @@ MAX_JVM_PARAMETER_SLOTS = 240
 # How a Kotlin binding reads a callback by its lifetime, while scoped and one-shot callbacks are leases.
 CALLBACK_READS = {"retained": "retain", "returned": "adopt"}
 JAVA_TIME_SDK = 26
+# The packages every Kotlin file imports, at the start of a qualified name.
+HIDDEN_KOTLIN = re.compile(r"(?<![\w.])kotlin\.(?:collections\.)?")
 TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.time.Instant", "Timestamp"), "duration": ("java.time.Duration", "Duration")}
 
 
@@ -229,7 +232,7 @@ class KotlinProfile:
     # The default of a record field. A property named kotlin hides the package in the defaults of the class, which then use the names every file imports.
     def default(self, field: NativeField, fields: tuple[NativeField, ...], members: dict[tuple[str, int], str]) -> str:
         value = kotlin_default(field, members, self.spelling)
-        return value.replace("kotlin.collections.", "").replace("kotlin.", "") if any(item.cpp_name == "kotlin" for item in fields) else value
+        return HIDDEN_KOTLIN.sub("", value) if any(item.cpp_name == "kotlin" for item in fields) else value
 
     # The bases another module declares, whose inherited operations a derived proxy of this module calls through this module's glue.
     def foreign_ancestors(self, plan: NativePlan) -> list[NativeInterface]:

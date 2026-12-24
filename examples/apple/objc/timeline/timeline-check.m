@@ -85,6 +85,13 @@ static void checkDates(TimelineTimeline *timeline) {
     CHECK([[date(2024, 2, 29) description] isEqualToString:@"2024-02-29"]);
     CHECK([[PolyGlueDate dateWithDateComponents:date(1600, 2, 29).dateComponents] isEqual:date(1600, 2, 29)]);
 
+    const uint8_t stamp[] = {0, 127, 255};
+    const uint8_t seal[] = {1, 2};
+    TimelineVoucher *voucher = [TimelineVoucher makeWithCode:@"spring" configure:nil];
+    CHECK([voucher.day isEqual:date(2028, 2, 29)] && voucher.opens.microsecondsSinceEpoch == -1 && voucher.lasts.nanoseconds == 5400000000000);
+    CHECK([voucher.stamp isEqualToData:[NSData dataWithBytes:stamp length:3]] && [voucher.seal isEqualToData:[NSData dataWithBytes:seal length:2]]);
+    CHECK(voucher.expires.microsecondsSinceEpoch == 253402300799999999 && voucher.grace.nanoseconds == INT64_MIN);
+
     CHECK([[timeline nextDay:date(1969, 12, 31) error:&error] isEqual:date(1970, 1, 1)]);
     CHECK([[timeline nextDay:date(2024, 2, 28) error:&error] isEqual:date(2024, 2, 29)]);
     CHECK([[timeline nextDay:date(1, 1, 1) error:&error] isEqual:date(1, 1, 2)]);

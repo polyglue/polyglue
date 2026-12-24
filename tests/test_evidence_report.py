@@ -9,8 +9,8 @@ report = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(report)
 
 
-def record(job, kinds, revision="abc123"):
-    return {"revision": revision, "job": job, "kinds": kinds, "runner": {"os": "Linux", "arch": "X64"}}
+def record(job, kinds, revision="abc123", **results):
+    return {"revision": revision, "job": job, "kinds": kinds, "runner": {"os": "Linux", "arch": "X64"}, "sanitizers": [], "cases": [], "copy_counts": [], **results}
 
 
 class RecordedRuns(report.GitHubRuns):
@@ -60,7 +60,21 @@ def test_report_lists_each_kind_apart_and_passes_with_every_record(tmp_path, cap
     assert "emulator: 1\n  WASM · android · Linux X64\n" in output
     assert "browser: 1\n  WASM · test · Linux X64\n" in output
     assert "device: no evidence\n" in output
+    assert "sanitizers: no evidence\nconformance cases: no evidence\ncopy counts: no evidence\n" in output
     assert "Every workflow passed on abc123." in output
+
+
+def test_report_prints_the_sanitizers_cases_and_copy_counts_of_every_job(tmp_path, capsys):
+    count = {"platform": "linux", "consumer": "swift", "provider": "cpp", "shared": 0, "explicit": 1}
+    records = [record("pairs", ["host"], cases=["a.b.c", "a.b.d"], copy_counts=[count, {**count, "consumer": "c"}]), record("sanitizers", ["host"], sanitizers=["address", "undefined"], cases=["a.b.c"])]
+    runs = RecordedRuns({"Interop": passed_run()}, [{"conclusion": "success"}] * 2, records)
+
+    assert report.main(workflows(tmp_path, "Interop"), runs) == 0
+
+    output = capsys.readouterr().out
+    assert "sanitizers: 1\n  Interop · sanitizers · address, undefined\n" in output
+    assert "conformance cases: 2\n  Interop · pairs · Linux · 2 cases\n  Interop · sanitizers · Linux · 1 cases\n" in output
+    assert "copy counts: 2\n  linux · 2 pairs · 0 copies when shared, 1 when copied\n" in output
 
 
 def test_report_fails_without_a_passed_run_of_every_pushed_workflow(tmp_path, capsys):

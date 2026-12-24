@@ -1,5 +1,4 @@
 import json
-from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -56,7 +55,7 @@ def test_the_manifest_records_inputs_identities_and_capabilities_with_relative_p
 
     assert document["declared_targets"] == ["c", "cpp"]
     assert len(document["input_fingerprint"]) == 64 and len(document["public_api"]) == 64
-    assert document["abi"] == sha256((root / "polyglue-abi.json").read_bytes()).hexdigest()
+    assert len(document["abi"]) == 64
     assert document["support"]["files"] == sum(1 for name in document["files"] if name.startswith("support/"))
     assert document["generic_owners"] == {
         "demo.Box<int32>": {"definition": "demo.Box", "owner": "demo", "arguments": ["int32"], "c_name": "demo_box_int32", "specializations": {"IntBox": "public"}},
@@ -175,38 +174,38 @@ def test_a_dependency_rename_invalidates_the_importing_plan(tmp_path, monkeypatc
 
 
 def test_retired_files_stay_owned_until_an_explicit_cleanup_and_can_return(tmp_path):
-    config = module(tmp_path / "module", "record First { id: uint64; } record Second { id: uint64; }", "{kotlin: {}}")
+    config = module(tmp_path / "module", "record First { id: uint64; } record Second { id: uint64; }", "{c: {}}")
     root = tmp_path / "out"
     source = tmp_path / "module/main.idl"
-    kotlin = root / "kotlin/demo"
+    headers = root / "demo"
     compiler = Compiler.from_file(config)
-    compiler.generate("kotlin", root)
+    compiler.generate("c", root)
     source.write_text("record Second { id: uint64; }", encoding="utf-8")
-    compiler.generate("kotlin", root)
-    retired = "kotlin/demo/First.kt"
+    compiler.generate("c", root)
+    retired = "demo/first.h"
 
-    assert (kotlin / "First.kt").is_file() and retired in manifest(root)["retired"]
+    assert (headers / "first.h").is_file() and retired in manifest(root)["retired"]
 
-    compiler.generate("kotlin", root)
+    compiler.generate("c", root)
     assert retired in manifest(root)["retired"]
 
     source.write_text("record First { id: uint64; } record Second { id: uint64; }", encoding="utf-8")
-    compiler.generate("kotlin", root)
+    compiler.generate("c", root)
     assert retired in manifest(root)["files"] and manifest(root)["retired"] == {}
 
     source.write_text("record Second { id: uint64; }", encoding="utf-8")
-    compiler.generate("kotlin", root)
-    (kotlin / "First.kt").unlink()
-    compiler.generate("kotlin", root, cleanup_retired=True)
+    compiler.generate("c", root)
+    (headers / "first.h").unlink()
+    compiler.generate("c", root, cleanup_retired=True)
     assert manifest(root)["retired"] == {}
 
     source.write_text("record First { id: uint64; } record Second { id: uint64; }", encoding="utf-8")
-    compiler.generate("kotlin", root)
+    compiler.generate("c", root)
     source.write_text("record Second { id: uint64; }", encoding="utf-8")
-    compiler.generate("kotlin", root)
+    compiler.generate("c", root)
 
     assert main(["generate", "--config", str(config), "--output", str(root), "--cleanup-retired"]) == 0
-    assert not (kotlin / "First.kt").exists() and manifest(root)["retired"] == {}
+    assert not (headers / "first.h").exists() and manifest(root)["retired"] == {}
 
 
 def test_an_inconsistent_retired_inventory_is_never_trusted(tmp_path):

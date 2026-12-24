@@ -193,7 +193,8 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
     [
         ("", "NATIVE_EMPTY"),
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
-        ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
+        ("record Value { tags: set<string> = []; }", "NATIVE_UNSUPPORTED"),
+        ('record Value { days: list<date> = ["2026-01-01"]; }', "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "ANNOTATION_UNKNOWN"),
         ("interface Service { load(tokens: list<CancellationToken>): void; }", "NATIVE_UNSUPPORTED"),
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),

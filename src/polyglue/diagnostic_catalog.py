@@ -2,6 +2,7 @@ from polyglue.diagnostic import Diagnostic
 from polyglue.diagnostic_severity import DiagnosticSeverity
 
 ERROR = DiagnosticSeverity.ERROR
+WARNING = DiagnosticSeverity.WARNING
 
 # Every diagnostic the generator emits is declared here once, with its severity and the action that resolves it.
 DIAGNOSTICS = (
@@ -60,9 +61,10 @@ DIAGNOSTICS = (
     Diagnostic("INVALID_ARRAY_ELEMENT", ERROR, "An array uses an element type arrays do not support", "Use a scalar element type or a list."),
     Diagnostic("INVALID_BASE_TYPE", ERROR, "A base declaration is not an interface", "Inherit only from interfaces."),
     Diagnostic("INVALID_KEY_TYPE", ERROR, "A set or map uses a key type that is not allowed", "Use a scalar, string, enum or uuid key."),
-    Diagnostic("INVALID_LITERAL_TYPE", ERROR, "A literal does not match the declared type, or the type has no literal form", "Write a literal of the declared type. Types such as date, uuid and records accept only `null` in an optional value."),
+    Diagnostic("INVALID_LITERAL_TYPE", ERROR, "A literal does not match the declared type, or the type has no literal form", "Write a literal of the declared type. Types such as uuid and records accept only `null` in an optional value."),
     Diagnostic("INVALID_STATIC_BASE", ERROR, "An interface with only static operations is used as a base", "Inherit from an interface with instance operations."),
     Diagnostic("INVALID_STATIC_VALUE", ERROR, "An interface with only static operations is used as a value", "Pass an interface with instance operations."),
+    Diagnostic("INVALID_TEMPORAL_LITERAL", ERROR, "The text of a date, timestamp or duration literal is malformed or outside its range", "Write a date such as `2026-12-24`, a UTC time such as `2026-12-24T09:30:00Z` or a duration such as `PT1H30M`."),
     Diagnostic("INVALID_TYPE_REFERENCE", ERROR, "A type reference names something that is not a type", "Reference a record, enum, flags, variant, interface or callback."),
     Diagnostic("INVALID_VALUE_POSITION", ERROR, "A type is used where values of it cannot appear", "Move the type to a supported position."),
     Diagnostic("INVALID_VALUE_REFERENCE", ERROR, "A value reference names something that is not a value", "Reference a constant or an enum member."),
@@ -87,6 +89,7 @@ DIAGNOSTICS = (
     Diagnostic("OUTPUT_INVENTORY", ERROR, "The planned or recorded output inventory is invalid", "Rename declarations whose file names clash by case, are too long or use a reserved name, or remove a damaged output directory and generate again."),
     Diagnostic("OUTPUT_MODIFIED", ERROR, "A generated file was edited after generation", "Revert the edit or pass --overwrite-owned."),
     Diagnostic("OUTPUT_PATH", ERROR, "The output path is unsafe, or two bundles share a folder", "Give every target of every module its own folder, without symlinks or traversal."),
+    Diagnostic("OUTPUT_RETIRED", ERROR, "The build would still compile a generated file the IDL no longer produces", "Run generate again with --cleanup-retired. Move your changes out of an edited file and delete it."),
     Diagnostic("OUTPUT_UNOWNED", ERROR, "The output directory holds files PolyGlue did not generate", "Choose an empty or PolyGlue-owned output directory."),
     Diagnostic("OUTPUT_WRITE", ERROR, "Writing the generated output failed", "Check permissions and free space, then generate again."),
     Diagnostic("PLATFORM_AVAILABILITY", ERROR, "A declaration claims wider Apple availability than the declarations it uses", "Raise the declaration's minimum version or omit the platform to take the needed one."),
@@ -125,6 +128,7 @@ DIAGNOSTICS = (
     Diagnostic("UNKNOWN_IMPLEMENTATION", ERROR, "An interface names an unknown implementation language", "Use +c, +cpp, +swift, +objc, +kotlin, +java, +dart, +js, +python or +csharp."),
     Diagnostic("UNKNOWN_MODULE", ERROR, "A module name is not known", "Check the module name and the dependencies."),
     Diagnostic("UNKNOWN_SYMBOL", ERROR, "A name refers to no declaration", "Check the spelling and the imports."),
+    Diagnostic("UNUSED_IMPORT", WARNING, "A file imports a name it never uses", "Remove the import."),
     Diagnostic("WASM_BRIDGE_LIMIT", ERROR, "A value crossing the WASM bridge has more than 256 scalar fields", "Split the record or pass part of it separately."),
     Diagnostic("WASM_EXTERNAL_IMPORT", ERROR, "The `wasm` mapping of an external type does not name its host type and adapter as exports of one ES module each", "Name an exported identifier in `type` and one ES module in `imports`."),
     Diagnostic("WASM_NAME_COLLISION", ERROR, "Two generated JS names collide", "Rename one declaration or give it an explicit target name."),

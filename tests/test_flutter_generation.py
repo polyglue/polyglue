@@ -40,7 +40,7 @@ def test_a_flutter_plugin_exports_the_dart_package_and_bundles_the_app_binary(tm
     output = tmp_path / "shop/generated/flutter"
     manifest = json.loads(read(output / "polyglue-manifest.json"))
     assert sorted(manifest["files"]) == ["flutter-support/hook/build.dart", "flutter-support/linux/CMakeLists.txt", "flutter-support/pubspec.yaml", "flutter/lib/app_shop_flutter.dart", "flutter/pubspec.yaml"]
-    assert manifest["abi"] is None
+    assert len(manifest["abi"]) == 64
     assert read(output / "flutter/lib/app_shop_flutter.dart").endswith("export 'package:app_shop/app_shop.dart';\n")
     pubspec = read(output / "flutter/pubspec.yaml")
     assert "name: app_shop_flutter\npublish_to: none\nversion: 1.2.3\n" in pubspec

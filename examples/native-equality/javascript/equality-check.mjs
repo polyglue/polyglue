@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 
 const bundle = await import(pathToFileURL(process.argv[2]).href);
-const { Access, Fault, Measures, Moment, Outcomes, PairInt32Float64, Point, PolyGlueDate, Scene, Shape, Tone } = bundle;
+const { Access, Fault, Measures, Moment, Outcomes, PairInt32Float64, Point, PolyGlueDate, Scene, Shape, Tone, Voucher } = bundle;
 
 function measures(changes = {}) {
     const value = { weights: [NaN, 2.5], samples: new Float32Array([NaN, -0]), scores: new Map(Object.entries({ x: NaN, y: 1 })), ...changes };
@@ -39,4 +39,6 @@ assert.ok(!scene({ outcomes: outcomes({ done: { ok: false, error: new Fault(1) }
 assert.ok(Shape.equals(Shape.Circle(NaN), Shape.Circle(NaN)), "variants compare by content");
 assert.ok(!Shape.equals(Shape.Circle(0), Shape.Circle(-0)), "variant payloads keep the sign of zero");
 assert.equal(Shape.hashCode(Shape.Polygon([new Point(1, 2)])), Shape.hashCode(Shape.Polygon([new Point(1, 2)])), "equal variants hash alike");
+const defaults = { day: new PolyGlueDate(2028, 2, 29), opens: -1n, lasts: 5_400_000_000_000n, stamp: new Uint8Array([0, 127, 255]), expires: 253_402_300_799_999_999n, grace: -(2n ** 63n), seal: new Uint8Array([1, 2]) };
+assert.ok(new Voucher("spring").equals(new Voucher("spring", defaults)), "A voucher takes the exact defaults of its dates, times and bytes");
 console.log("JS record equality passed");

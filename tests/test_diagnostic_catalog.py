@@ -13,7 +13,7 @@ from polyglue.source_config import analyze_source_config
 from polyglue.source_span import SourceSpan
 
 ROOT = Path(__file__).resolve().parents[1]
-RAISING_CALLS = {"SemanticError", "output_error", "config_error", "error"}
+RAISING_CALLS = {"SemanticError", "SourceWarning", "output_error", "config_error", "error"}
 
 
 def raised_codes() -> set[str]:
@@ -45,7 +45,8 @@ def test_catalog_codes_are_unique_sorted_and_carry_guidance():
 
     assert codes == sorted(set(codes))
     assert all(re.fullmatch(r"[A-Z][A-Z0-9_]+", code) for code in codes)
-    assert all(entry.severity is DiagnosticSeverity.ERROR and entry.summary and entry.guidance.endswith(".") for entry in DIAGNOSTICS)
+    assert [entry.code for entry in DIAGNOSTICS if entry.severity is DiagnosticSeverity.WARNING] == ["UNUSED_IMPORT"]
+    assert all(entry.summary and entry.guidance.endswith(".") for entry in DIAGNOSTICS)
     assert {f"{target}_BRIDGE_LIMIT" for target in ("DART", "KOTLIN", "WASM")} <= set(CATALOG)
 
 

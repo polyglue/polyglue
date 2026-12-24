@@ -23,7 +23,8 @@
 {%- endmacro %}
 {% macro initialize(field) -%}
 {% set name = field.cpp_name %}
-{% if profile.wraps_default(field) %}{{ name }} = switch (polyglueFields.resolveFieldValue({{ name }}, {{ default_name(field) }})) { final polyglueValue => {{ profile.validate(field.type, "polyglueValue") }} }
+{% if profile.wraps_default(field) and (field.type.optional_payload or field.type).value_kind == "POLYGLUE_VALUE_BYTES" %}_{{ name }} = switch (polyglueFields.resolveFieldValue({{ name }}, {{ default_name(field) }})) { final polyglueValue => {% if field.type.optional_payload %}polyglueValue == null ? null : {% endif %}Uint8List.fromList(polyglueValue) }
+{%- elif profile.wraps_default(field) %}{{ name }} = switch (polyglueFields.resolveFieldValue({{ name }}, {{ default_name(field) }})) { final polyglueValue => {{ profile.validate(field.type, "polyglueValue") }} }
 {%- elif field.type.value_kind == "POLYGLUE_VALUE_BYTES" %}_{{ name }} = Uint8List.fromList({{ name }})
 {%- elif field.type.optional_payload and field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES" %}_{{ name }} = {{ name }} == null ? null : Uint8List.fromList({{ name }})
 {%- else %}{{ name }} = {{ profile.validate(field.type, name) }}
@@ -56,7 +57,7 @@ import '{{ profile.source(referenced.c_name) }}';
 import '{{ source }}';
 {% endfor %}
 {% endif %}
-{% if required_fields | selectattr('type.value_kind', 'equalto', 'POLYGLUE_VALUE_BYTES') | list %}
+{% if record.fields | selectattr('type.value_kind', 'equalto', 'POLYGLUE_VALUE_BYTES') | list %}
 import 'package:polyglue_support/byte_equality.dart';
 {% endif %}
 {% if record.type.owned_name and not web_mode %}
@@ -92,7 +93,7 @@ import 'package:polyglue_support/web_bridge.dart';
 {% endif %}
 
 {{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}final class {{ record.type.cpp_name }} {
-    {{ record.type.cpp_name }}({% for field in required_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if named_fields %}{{ ", " if required_fields }}{{ "{" }}{% for field in named_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}{% endif %}){% for field in record.fields if not (field.type.record or field.type.nominal or field.type.interface or field.type.temporal) %}{{ " : " if loop.first else ", " }}{{ initialize(field) }}{% endfor %};
+    {{ record.type.cpp_name }}({% for field in required_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if named_fields %}{{ ", " if required_fields }}{{ "{" }}{% for field in named_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}{% endif %}){% for field in record.fields if field in wrapped_fields or not (field.type.record or field.type.nominal or field.type.interface or field.type.temporal) %}{{ " : " if loop.first else ", " }}{{ initialize(field) }}{% endfor %};
 
 {% for field in wrapped_fields %}
     static final {{ profile.type(field.type.optional_payload or field.type) }} {{ default_name(field) }} = {{ field | dart_default(members) }};

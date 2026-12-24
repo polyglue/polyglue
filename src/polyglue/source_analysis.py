@@ -10,6 +10,7 @@ from polyglue.scalar_value import ScalarValue
 from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
 from polyglue.source_unit import SourceUnit
+from polyglue.source_warning import SourceWarning
 from polyglue.value_reference import ValueReference
 
 
@@ -27,3 +28,5 @@ class SourceAnalysis:
     external_uses: Mapping[tuple[tuple[str, ...], tuple[str, ...], str], SourceSpan]
     # The external types of every module, by identity.
     external_types: Mapping[tuple[str, ...], ExternalType]
+    # The warnings of the selected modules, sorted by location and code.
+    warnings: tuple[SourceWarning, ...]

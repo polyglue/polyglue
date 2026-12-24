@@ -12,9 +12,14 @@ from polyglue.native_type import NativeType
 from polyglue.scalar_value import ScalarValue
 
 
-def contract_words(plan: NativePlan) -> tuple[int, ...]:
+# The ABI of a module is the same for every target, because names, packages and languages never enter it.
+def module_abi(plan: NativePlan) -> bytes:
     declarations = tuple((fingerprint.identity, fingerprint.abi) for fingerprint in plan.fingerprints)
-    digest = canonical_digest("abi.module", (plan.module, declarations))
+    return canonical_digest("abi.module", (plan.module, declarations))
+
+
+def contract_words(plan: NativePlan) -> tuple[int, ...]:
+    digest = module_abi(plan)
     return tuple(int.from_bytes(digest[index : index + 8], "little") for index in range(0, len(digest), 8))
 
 

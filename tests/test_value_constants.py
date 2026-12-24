@@ -90,11 +90,7 @@ def test_optional_and_bytes_constants_become_managed_values(tmp_path):
 
 @pytest.mark.parametrize(
     ("source", "target", "message"),
-    [
-        ("const Blob: bytes = [256]; interface Service { run(): void; }", "cpp", "outside \\[0, 255\\]"),
-        ('const Blob: bytes = "ab"; interface Service { run(): void; }', "cpp", "Invalid literal for bytes"),
-        ("record Value { data: bytes = [1]; } interface Service { run(): void; }", "cpp", "Expected a scalar record default or explicit null"),
-    ],
+    [("const Blob: bytes = [256]; interface Service { run(): void; }", "cpp", "outside \\[0, 255\\]"), ('const Blob: bytes = "ab"; interface Service { run(): void; }', "cpp", "Invalid literal for bytes"), ("record Value { data: bytes = [256]; } interface Service { run(): void; }", "cpp", "outside \\[0, 255\\]")],
 )
 def test_invalid_bytes_literals_and_managed_targets_are_rejected(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
@@ -102,7 +98,7 @@ def test_invalid_bytes_literals_and_managed_targets_are_rejected(tmp_path, sourc
 
 
 def test_null_defaults_of_types_without_literal_values_stay_absent(tmp_path):
-    plan = Compiler.from_file(project(tmp_path / "defaults", "record Visit { when: optional<date> = null; packet: optional<bytes> = null; } interface Service { visit(value: Visit): void; }")).validate("cpp")
+    plan = Compiler.from_file(project(tmp_path / "defaults", "record Visit { when: optional<date> = null; packet: optional<bytes> = null; id: optional<uuid> = null; } interface Service { visit(value: Visit): void; }")).validate("cpp")
     record = next(record for record in plan.records if record.type.cpp_name == "Visit")
 
-    assert [(field.default.optional, field.default.payload) for field in record.fields] == [(True, None), (True, None)]
+    assert [(field.default.optional, field.default.payload) for field in record.fields] == [(True, None)] * 3

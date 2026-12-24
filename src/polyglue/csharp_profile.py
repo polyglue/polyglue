@@ -1,6 +1,7 @@
 import json
 from collections.abc import Mapping
 from dataclasses import replace
+from datetime import date
 from itertools import count
 
 from jinja2 import Environment
@@ -22,6 +23,7 @@ from polyglue.native_type import NativeType
 from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
+from polyglue.temporal_literal import EPOCH
 
 TEMPORAL_TYPES = {"date": "global::System.DateOnly", "timestamp": "global::PolyGlue.PolyGlueTimestamp", "duration": "global::PolyGlue.PolyGlueDuration"}
 INTEGER_BITS = {"sbyte": 8, "short": 16, "int": 32, "long": 64}
@@ -692,6 +694,15 @@ class CsharpProfile:
             element = native_type.array_element or native_type.list_element
             assert element is not None
             return "[" + ", ".join(self.value(element, item) for item in payload) + "]"
+
+        if native_type.temporal:
+            assert isinstance(payload, int)
+
+            if native_type.temporal == "date":
+                day = date.fromordinal(payload + EPOCH)
+                return f"new global::System.DateOnly({day.year}, {day.month}, {day.day})"
+
+            return f"new {TEMPORAL_TYPES[native_type.temporal]}({'long.MinValue' if payload == -(1 << 63) else f'{payload}L'})"
 
         if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
             assert isinstance(payload, bytes)

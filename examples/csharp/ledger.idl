@@ -1,4 +1,4 @@
-import rates.{Rate, Quote, Converter, RateSource, Feed, Tally, Board};
+import rates.{Rate, Quote, RateSource, Feed, Tally, Board};
 
 /// Whether an entry adds money or takes it away.
 enum Kind {
@@ -654,3 +654,15 @@ const Seed: bytes = [80, 71, 255];
 const Weights: array<uint8> = [1, 255];
 const DefaultKind: Kind = Kind.Expense;
 const NoLimit: optional<int16> = null;
+
+/// A voucher whose fields declare exact dates, times, durations and bytes as defaults.
+record Voucher {
+    code: string;
+    day: date = "2028-02-29";
+    opens: timestamp = "1969-12-31T23:59:59.999999Z";
+    lasts: duration = "PT1H30M";
+    stamp: bytes = [0, 127, 255];
+    expires: optional<timestamp> = "9999-12-31T23:59:59.999999Z";
+    grace: optional<duration> = "-PT2562047H47M16.854775808S";
+    seal: optional<bytes> = [1, 2];
+}

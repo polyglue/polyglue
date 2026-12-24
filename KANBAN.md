@@ -2,27 +2,33 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (19 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (235 tasks, 30 days) |
+| TODO (13 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (241 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
-| **[KB-568 · Generate field defaults of type bytes](#kb-568)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-571 · Accept the assembly name of the C# target](#kb-571)**<br>🟢 low · `feature` · 2/10 |
-| **[KB-569 · Generate defaults for dates, timestamps and durations](#kb-569)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
-| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 |
-| **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 |
-| **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
-| **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 |
-| **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 | — | — | — | — | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 |
-| **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 |
-| **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
+| **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 |
+| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
+| **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-571 · Accept the assembly name of the C# target](#kb-571)**<br>🟢 low · `feature` · 2/10 |
+| **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-569 · Generate defaults for dates, timestamps and durations](#kb-569)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-568 · Generate field defaults of type bytes](#kb-568)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-566 · Limit the owned, temporary and queued bytes of a context](#kb-566)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 | — | — | — | — | **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 |
+| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 |
+| **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 |
+| — | — | — | — | — | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 |
+| — | — | — | — | — | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 |
+| — | — | — | — | — | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 |
+| — | — | — | — | — | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 |
+| — | — | — | — | — | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 |
+| — | — | — | — | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
+| — | — | — | — | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
+| — | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 |
@@ -6753,11 +6759,13 @@ PROJECT.md names capabilities that no acceptance gate of 0.0.1 needs and that no
 ### KB-568
 
 - **Title:** Generate field defaults of type bytes
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 4
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** Every language with field defaults writes the exact bytes, and the shared Voucher record proves it in a check of C++, Swift, Objective-C, Kotlin, Java, Dart Native, Dart Web, JavaScript, Python and C#. The Dart run found and fixed a missing import of the byte comparison.
 
 #### Description
 
@@ -6765,7 +6773,7 @@ Section 5.4 accepts a default for a record field, and a `bytes` default is not r
 
 #### Acceptance criteria
 
-- [ ] A `bytes` field default compiles and has its exact value in every language, with a check that runs.
+- [x] A `bytes` field default compiles and has its exact value in every language, with a check that runs.
 
 #### Attachments
 
@@ -6774,11 +6782,13 @@ Section 5.4 accepts a default for a record field, and a `bytes` default is not r
 ### KB-569
 
 - **Title:** Generate defaults for dates, timestamps and durations
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** Date, timestamp and duration literals are parsed with exact integers and rejected with INVALID_TEMPORAL_LITERAL outside their range. The same Voucher checks prove the values, with a leap day, a negative instant and the smallest duration.
 
 #### Description
 
@@ -6786,8 +6796,8 @@ Section 5.12 calls temporal defaults planned.
 
 #### Acceptance criteria
 
-- [ ] A temporal field default compiles and has its exact value in every language, with a check that runs.
-- [ ] A default outside the range of its type fails analysis with a diagnostic.
+- [x] A temporal field default compiles and has its exact value in every language, with a check that runs.
+- [x] A default outside the range of its type fails analysis with a diagnostic.
 
 #### Attachments
 
@@ -6953,11 +6963,13 @@ Section 8.3 records that the generated Swift support needs macOS 15 and iOS 18.
 ### KB-577
 
 - **Title:** Fail when a build still finds a retired file
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 3
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** A retired source in a folder the Kotlin, Java or C# build compiles fails with OUTPUT_RETIRED before anything is written, and the message names the file.
 
 #### Description
 
@@ -6965,7 +6977,7 @@ Section 10.4 calls this check planned.
 
 #### Acceptance criteria
 
-- [ ] A generation that leaves a retired file inside the source glob of the generated build fragment fails with a diagnostic that names the file.
+- [x] A generation that leaves a retired file inside the source glob of the generated build fragment fails with a diagnostic that names the file.
 
 #### Attachments
 
@@ -6974,11 +6986,13 @@ Section 10.4 calls this check planned.
 ### KB-578
 
 - **Title:** Report warnings
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 4
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** UNUSED_IMPORT is the first warning, printed as text or JSON by every command that reads the IDL, and --warnings-as-errors stops on it. It found one unused import in the C# example.
 
 #### Description
 
@@ -6986,8 +7000,8 @@ Section 10.8 defines severities, and every current code is an error.
 
 #### Acceptance criteria
 
-- [ ] At least one real warning exists, does not fail a command and appears in the text and JSON output.
-- [ ] An option turns warnings into errors.
+- [x] At least one real warning exists, does not fail a command and appears in the text and JSON output.
+- [x] An option turns warnings into errors.
 
 #### Attachments
 
@@ -7017,11 +7031,13 @@ Section 11.3 calls caller attachment checks and the attachments of the WASM, C a
 ### KB-580
 
 - **Title:** Record public API digests in the manifest
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** The manifest of every target records the ABI digest of its module and the public API digest of its own names, package and parameter names. Tests rename declarations, parameters and packages and compare all targets, and golden recursive and generic values protect the encoding.
 
 #### Description
 
@@ -7029,9 +7045,9 @@ Section 11.8 calls the digests of the managed target names, their place in the m
 
 #### Acceptance criteria
 
-- [ ] The manifest records the ABI and public API digests of every target.
-- [ ] A renamed public declaration changes the public digest and keeps the ABI digest.
-- [ ] Golden recursive and generic cases protect the encoding.
+- [x] The manifest records the ABI and public API digests of every target.
+- [x] A renamed public declaration changes the public digest and keeps the ABI digest.
+- [x] Golden recursive and generic cases protect the encoding.
 
 #### Attachments
 
@@ -7168,11 +7184,13 @@ Section 18.1 calls running the documented snippets planned.
 ### KB-587
 
 - **Title:** Record case IDs, sanitizers and copy counts in the evidence
-- **Status:** todo
+- **Status:** done
 - **Type:** ci
 - **Priority:** low
 - **Complexity:** 3
+- **Finished:** 2026-12-24
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** Every evidence record names the sanitizers read from the CMake caches, the passed conformance cases and the copy counts of each pair, and the report prints them.
 
 #### Description
 
@@ -7180,7 +7198,7 @@ Section 18.3 calls this planned.
 
 #### Acceptance criteria
 
-- [ ] The evidence record of a job names its case IDs, its sanitizers and its copy counts, and the report prints them.
+- [x] The evidence record of a job names its case IDs, its sanitizers and its copy counts, and the report prints them.
 
 #### Attachments
 

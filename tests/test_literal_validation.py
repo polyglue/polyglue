@@ -58,7 +58,7 @@ record Item<T> { item: T = 1; count: int32 = Count; enabled: bool = true; maybe:
         ("record R { x: uint16 = -1; }", "INTEGER_RANGE", "-1"),
         ("const C: array<bool> = [1];", "INVALID_LITERAL_TYPE", "1"),
         ("const C: set<string> = [false];", "INVALID_LITERAL_TYPE", "false"),
-        ('const C: date = "2026-01-01";', "INVALID_LITERAL_TYPE", '"2026-01-01"'),
+        ('const C: date = "2026-13-01";', "INVALID_TEMPORAL_LITERAL", '"2026-13-01"'),
         ("private const C: Result<int32, string> = [1, true];", "INVALID_LITERAL_TYPE", "[1, true]"),
         ("record User { id: int32; } private const C: User = 5;", "INVALID_LITERAL_TYPE", "5"),
         ("record User { id: int32; } record Page { users: list<User> = [null]; }", "INVALID_LITERAL_TYPE", "null"),

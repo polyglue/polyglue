@@ -559,13 +559,9 @@ def with_defaults(analysis: SourceAnalysis, fields: tuple[NativeField, ...], bod
         if payload.array_element is not None or payload.list_element is not None:
             value = analysis.collection_values[literal.span]
 
-        # A bytes literal is evaluated for constants. Record fields do not render bytes defaults yet.
-        if payload.value_kind == "POLYGLUE_VALUE_BYTES" and literal.kind != LiteralKind.NULL:
-            value = None
-
         if value is None:
             if literal.kind != LiteralKind.NULL:
-                raise unsupported("Expected a scalar record default or explicit null", literal.span)
+                raise unsupported("Expected a scalar, date, time, text or bytes default, a list of scalars, text or bytes, or explicit null", literal.span)
 
             assert field.type.optional_payload is not None
             value = ScalarValue(field.type.optional_payload.identity, True, None)

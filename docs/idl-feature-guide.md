@@ -817,6 +817,108 @@ var same = home == gift;
 
 Java and C# have no default arguments, so a record with defaults gets a second constructor that takes only the fields without a default. A Python record with defaults takes its fields by keyword. C++, Swift, Objective-C, TypeScript and C# compare with the PolyGlue rule, where all NaN values are equal and `+0` differs from `-0`, and the other languages use their own record equality. In C++, Swift and TypeScript, a record that holds an interface, a callback, a `DataRef`, a weak reference, a stream or a cancellation token gets no generated equality, and in C# it keeps the equality of the compiler, which compares that object by identity.
 
+### 📆 Defaults of Dates, Times and Bytes
+
+A date, time, duration or `bytes` field can have a default too. Dates and times are written as text in the ISO 8601 format, and bytes as a list of numbers.
+
+| Type | How to write it | Limits |
+| --- | --- | --- |
+| `date` | `"2026-12-24"` | A real calendar day from year 1 to 9999 |
+| `timestamp` | `"2026-12-24T09:30:00Z"` or `"2026-12-24T09:30:00.250Z"` | Always UTC with a final `Z`, and at most six decimals |
+| `duration` | `"PT1H30M"`, `"PT0.25S"` or `"-PT5S"` | Hours, minutes and seconds only, with at most nine decimals |
+| `bytes` | `[1, 2, 3]` | Numbers from 0 to 255 |
+
+The generator checks each value, so a day such as `"2027-02-29"` fails with `INVALID_TEMPORAL_LITERAL` before any code is written.
+
+📄 **IDL · Describe a Campaign With Defaults**
+
+```idl
+/// A price campaign of the shop.
+record Campaign {
+    code: string;
+    startsOn: date = "2026-12-24";
+    opensAt: timestamp = "2026-12-24T09:30:00Z";
+    lasts: duration = "PT1H30M";
+    badge: bytes = [1, 2, 3];
+}
+```
+
+⚙️ **C · Set Every Field**
+
+```c
+static const uint8_t badge[] = {1, 2, 3};
+const shop_campaign campaign = {{(const uint8_t *)"SPRING", 6}, INT64_C(20811), INT64_C(1798104600000000), INT64_C(5400000000000), {badge, 3}};
+```
+
+C has no default values, so you write the days, the microseconds and the nanoseconds yourself.
+
+🟦 **C++ · Create a Campaign With the Defaults**
+
+```cpp
+const shop::Campaign campaign{"SPRING"};
+const std::chrono::nanoseconds length = campaign.lasts;
+```
+
+🍎 **Swift · Create a Campaign and Change One Default**
+
+```swift
+let campaign = Campaign(code: "SPRING")
+let longer = Campaign(code: "SPRING", lasts: PolyGlueDuration(nanoseconds: 7_200_000_000_000))
+```
+
+🅾️ **Objective-C · Create a Campaign and Change One Default**
+
+```objc
+ShopCampaign *campaign = [ShopCampaign makeWithCode:@"SPRING" configure:nil];
+ShopCampaign *longer = [ShopCampaign makeWithCode:@"SPRING" configure:^(ShopCampaignOptions *fields) {
+    fields.lasts = [PolyGlueDuration durationWithNanoseconds:7200000000000];
+}];
+```
+
+🤖 **Kotlin · Create a Campaign and Change One Default**
+
+```kotlin
+val campaign = Campaign("SPRING")
+val longer = campaign.copy(lasts = Duration.ofHours(2))
+```
+
+☕ **Java · Create a Campaign With the Defaults**
+
+```java
+Campaign campaign = new Campaign("SPRING");
+Duration length = campaign.lasts();
+```
+
+🎯 **Dart · Create a Campaign and Change One Default**
+
+```dart
+final campaign = Campaign('SPRING');
+final longer = Campaign('SPRING', lasts: FieldValue(PolyGlueDuration.fromDuration(const Duration(hours: 2))));
+```
+
+Dart builds these defaults when the record is created, so a value you pass goes inside `FieldValue`.
+
+🟨 **TypeScript · Create a Campaign and Change One Default**
+
+```ts
+const campaign = new Campaign("SPRING");
+const longer = new Campaign("SPRING", { lasts: 7_200_000_000_000n });
+```
+
+🐍 **Python · Create a Campaign and Change One Default**
+
+```python
+campaign = Campaign(code="SPRING")
+longer = Campaign(code="SPRING", lasts=PolyGlueDuration(7_200_000_000_000))
+```
+
+🟪 **C# · Create a Campaign With the Defaults**
+
+```csharp
+var campaign = new Campaign("SPRING");
+var length = campaign.Lasts;
+```
+
 ## 🔌 Service Slots
 
 Each interface with instance operations has one app-wide service slot. One language puts an object in it with `set`, and every language gets the same object with `get`. Use a slot when the object comes from a language other than C++, or when tests need to swap it. [Share Services Between Layers](cross-layer-calls.md) covers slots in depth.

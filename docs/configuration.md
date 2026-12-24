@@ -55,6 +55,7 @@ polyglue generate --config greetings/module.yaml
 | `polyglue generate --config module.yaml --target cpp --output build/cpp` | Writes one target to another folder |
 | `polyglue generate --config polyglue.yaml --module shop --target kotlin --output build/kotlin` | Writes one module of a project to another folder |
 | `polyglue generate --config module.yaml --cleanup-retired` | Writes the code and deletes files the IDL no longer produces, unless you edited them |
+| `polyglue generate --config module.yaml --warnings-as-errors` | Fails when the IDL has a warning, such as an unused import, before it writes any file |
 | `polyglue config --config module.yaml` | Prints every effective setting and where it came from: the file and line that set it, or `default` |
 | `polyglue schema` | Prints the schema of every setting as JSON: path, scope, type, allowed values, default and merge rule |
 
@@ -66,7 +67,7 @@ PolyGlue owns the files it writes. If you edit a generated file, the next `gener
 
 `generate` records an input fingerprint in `polyglue-manifest.json`. It covers the IDL files, the settings, every template it loaded, the support files and the generator version, and the IDL files, settings, external type descriptors and folders of every module you depend on, directly or through another module. For Dart and Flutter, it covers every module in the project. When nothing changed and the generated files are intact, `generate` leaves the output untouched. A target with a formatter is always generated again, because PolyGlue cannot see the files the formatter reads, and identical files still stay untouched.
 
-When a new IDL no longer produces a file, PolyGlue keeps the old file as retired and lists it under `retired` in the manifest. Pass `--cleanup-retired` to `generate` to delete retired files. A retired file you edited is never deleted. When the IDL produces that file again, `generate` stops and needs `--overwrite-owned` to replace your edits.
+When a new IDL no longer produces a file, PolyGlue keeps the old file as retired and lists it under `retired` in the manifest. Pass `--cleanup-retired` to `generate` to delete retired files. A retired file you edited is never deleted. Kotlin, Java and C# builds compile whole folders, so `generate` stops with `OUTPUT_RETIRED` and writes nothing while a retired source is still in one of them. When the IDL produces that file again, `generate` stops and needs `--overwrite-owned` to replace your edits.
 
 ## 📥 Module Settings
 

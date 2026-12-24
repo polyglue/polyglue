@@ -5,6 +5,14 @@ from polyglue.compiler import Compiler
 from polyglue.native_contract import contract_words
 from polyglue.native_plan import NativePlan
 
+GOLDEN = {
+    "demo.Greeter": "a3ad3153133dafc6b3e63cc7bd880201fec7a0733f4f343f3b89702243c8200d",
+    "demo.Registry": "f25f7c2c7599cea393784eccfe3207c3f92bf9764ac6a6386d621c11aa1d4fe4",
+    "demo.User": "4a89361e80b9309d4a12ebd4e0eb71aec452cf2868704aae0f39499fd96e5568",
+    "demo.demo.Page<demo.Page<int32>>": "c1229af9458bf4134bf5c104740cc541209c27dc917a7093d47c4a96dd00a7cd",
+    "demo.demo.Page<demo.User>": "13463287bdc6cc6706e2bbf3bb72af1af15772cae2bcca69c7ec81fbcccb834c",
+    "demo.demo.Page<int32>": "03e40d537d0fea0b7533a7fc12a4596e402828e3dce8acf8de064baf4c2e97f2",
+}
 DECLARATIONS = ("enum State { Open = 1, Closed = 2 }", "record Item { state: State; count: int32 = 3; label: optional<string>; }", "interface Store { save(item: Item): optional<Item>; async load(): list<State>; }")
 
 
@@ -71,3 +79,20 @@ def test_mutually_recursive_interfaces_have_distinct_order_independent_digests(t
 
     assert reordered == original
     assert len({values[2] for values in original.values()}) == 3
+
+
+# Golden values protect the encoding itself: a change of any of them breaks every consumer that recorded a digest.
+def test_golden_digests_of_recursive_and_generic_declarations(tmp_path):
+    declarations = (
+        "record Page<T> { items: list<T>; next: optional<string>; }",
+        "record User { name: string; }",
+        "specialize Page<User> as UserPage;",
+        "specialize Page<Page<int32>> as Nested;",
+        "interface Greeter { peer(): Registry; page(): Page<User>; nested(): Page<Page<int32>>; }",
+        "interface Registry { wrap(greeter: Greeter): Greeter; }",
+    )
+    original = digests(plan(tmp_path / "original", declarations))
+    reordered = digests(plan(tmp_path / "reordered", (" ".join(reversed(declarations)),)))
+
+    assert reordered == original
+    assert {name: values[2] for name, values in original.items()} == GOLDEN

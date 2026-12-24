@@ -42,6 +42,9 @@ struct EqualityCheck {
         try require(scene(outcomes: makeOutcomes(check: .success(0))) != scene(), "an enum error result compares its success")
         try require(scene(outcomes: makeOutcomes(check: .failure(.cool))) != scene(), "an enum error result compares its branch")
         try require(scene(outcomes: makeOutcomes(done: .failure(Fault(code: 1)))) != scene(), "a void result compares its branch")
+        let voucher = Voucher(code: "spring")
+        let defaults = try Voucher(code: "spring", day: PolyGlueDate(year: 2028, month: 2, day: 29), opens: PolyGlueTimestamp(microseconds: -1), lasts: PolyGlueDuration(.seconds(5400)), stamp: Foundation.Data([0, 127, 255]), expires: PolyGlueTimestamp(microseconds: 253_402_300_799_999_999), grace: PolyGlueDuration(nanoseconds: .min), seal: Foundation.Data([1, 2]))
+        require(voucher == defaults, "A voucher takes the exact defaults of its dates, times and bytes")
         print("Swift record equality passed")
     }
 }

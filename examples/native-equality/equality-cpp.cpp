@@ -1,7 +1,10 @@
+#include <chrono>
 #include <concepts>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <vector>
 
 #include "shapes.hpp"
 
@@ -83,6 +86,13 @@ class EqualityCheck {
         changed = scene();
         changed.blob.push_back(3);
         require(changed != scene());
+
+        const shapes::Voucher voucher{"spring"};
+        const std::chrono::year_month_day leapDay{std::chrono::year{2028}, std::chrono::month{2}, std::chrono::day{29}};
+        const polyglue::Timestamp lastInstant{std::chrono::sys_days{std::chrono::year{9999} / 12 / 31} + std::chrono::days{1} - std::chrono::microseconds{1}};
+        require(voucher.day == leapDay && voucher.opens == polyglue::Timestamp{std::chrono::microseconds{-1}} && voucher.lasts == std::chrono::minutes{90});
+        require(voucher.stamp == std::vector<std::uint8_t>{0, 127, 255} && voucher.seal == std::vector<std::uint8_t>{1, 2});
+        require(voucher.expires == lastInstant && voucher.grace == std::chrono::nanoseconds::min());
 
         std::puts("C++ record equality passed");
     }

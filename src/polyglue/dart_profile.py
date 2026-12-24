@@ -593,7 +593,7 @@ class DartProfile:
 
     def wraps_default(self, field: NativeField) -> bool:
         native_type = field.type.optional_payload or field.type
-        return field.default is not None and field.default.payload is not None and (not self.compile_time(native_type) or native_type.array_element is not None or native_type.list_element is not None)
+        return field.default is not None and field.default.payload is not None and (not self.compile_time(native_type) or bool(native_type.temporal) or native_type.value_kind == "POLYGLUE_VALUE_BYTES" or native_type.array_element is not None or native_type.list_element is not None)
 
     def type(self, native_type: NativeType) -> str:
         if native_type.external in self.adapters:

@@ -18,6 +18,7 @@ from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
 from polyglue.source_type_key import SpecializationKeys, source_type_key
 from polyglue.source_unit import SourceUnit
+from polyglue.temporal_literal import TEMPORAL_TYPES, parse_temporal_literal
 from polyglue.type_expression import TypeExpression
 from polyglue.value_reference import ValueReference
 
@@ -75,7 +76,7 @@ def resolve_value_type(expected: TypeExpression, scope: SourceScope, parameters:
     optional = expected.builtin and expected.name == ("optional",)
     node = expected.arguments[0] if optional else expected
     if node.builtin:
-        return (node.name, optional) if node.name[0] in SCALAR_TYPES or node.name == ("bytes",) or (closed and node.name in COLLECTION_TYPES) else None
+        return (node.name, optional) if node.name[0] in SCALAR_TYPES or node.name[0] in TEMPORAL_TYPES or node.name == ("bytes",) or (closed and node.name in COLLECTION_TYPES) else None
     if node.name in parameters:
         return None
     identity = scope.resolve(node.name, node.span)
@@ -102,6 +103,9 @@ def evaluate(value_type: ValueType, literal: LiteralExpression, reference: Value
     # A bytes literal is a sequence of uint8 values.
     if identity == ("bytes",):
         return ScalarValue(identity, optional, bytes(parse_scalar_literal("uint8", child) for child in literal.children))
+
+    if len(identity) == 1 and identity[0] in TEMPORAL_TYPES:
+        return ScalarValue(identity, optional, parse_temporal_literal(identity[0], literal))
 
     if len(identity) == 1:
         return ScalarValue(identity, optional, parse_scalar_literal(identity[0], literal))

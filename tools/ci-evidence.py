@@ -1,15 +1,21 @@
-"""Record the evidence of one CI job: revision, runner, evidence kinds, toolchains, generated manifests and test reports."""
+"""Record the evidence of one CI job: revision, runner, evidence kinds, toolchains, sanitizers, conformance cases, copy counts, generated manifests and test reports."""
 
 import argparse
 import hashlib
 import json
 import os
 import platform
+import re
 import shlex
 import subprocess
 from pathlib import Path
 
 KINDS = ("host", "build-only", "simulator", "emulator", "browser", "device")
+# CMake keeps the flags a build was configured with, so the sanitizers come from the build itself and not from the workflow text.
+SANITIZER_FLAGS = re.compile(r"^CMAKE_(?:C|CXX)_FLAGS:\w+=.*?-fsanitize=([\w,-]+)", re.MULTILINE)
+# A pair passes this case only when a shared buffer reaches the other language with no copy and an explicit copy makes exactly one.
+COPY_COUNT_CASE = "buffers.data-ref.copy-count"
+COPY_COUNTS = {"shared": 0, "explicit": 1}
 
 
 class EvidenceRecorder:
@@ -19,6 +25,7 @@ class EvidenceRecorder:
         self.tools = tools
 
     def record(self, output: Path) -> Path:
+        results = self.passed_results()
         document = {
             "revision": self.revision(),
             "workflow": os.environ.get("GITHUB_WORKFLOW", "local"),
@@ -26,6 +33,9 @@ class EvidenceRecorder:
             "runner": {"os": os.environ.get("RUNNER_OS", platform.system()), "arch": os.environ.get("RUNNER_ARCH", platform.machine())},
             "kinds": list(self.kinds),
             "toolchains": {name: self.version(command) for name, command in sorted(self.tools.items())},
+            "sanitizers": self.sanitizers(),
+            "cases": sorted({result["case"] for result in results}),
+            "copy_counts": [{"platform": result["platform"], "consumer": result["consumer"], "provider": result["provider"], **COPY_COUNTS} for result in results if result["case"] == COPY_COUNT_CASE],
             "manifests": self.manifests(),
             "reports": self.reports(),
         }
@@ -57,6 +67,18 @@ class EvidenceRecorder:
             return f"failed with exit {completed.returncode}: {first}"
 
         return first
+
+    def sanitizers(self) -> list[str]:
+        build = self.root / "build"
+        caches = sorted(build.rglob("CMakeCache.txt")) if build.is_dir() else []
+        flags = [found for path in caches for found in SANITIZER_FLAGS.findall(path.read_text(encoding="utf-8", errors="replace"))]
+        return sorted({name for names in flags for name in names.split(",")})
+
+    # The results tools/conformance.py collected from the programs this job ran.
+    def passed_results(self) -> list[dict[str, str]]:
+        paths = sorted((self.root / "build/results").glob("*.json"))
+        results = [result for path in paths for result in json.loads(path.read_text(encoding="utf-8"))]
+        return [result for result in results if result["disposition"] == "passed"]
 
     def manifests(self) -> list[dict[str, str]]:
         build = self.root / "build"

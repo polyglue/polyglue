@@ -1,6 +1,6 @@
 # 🩺 Diagnostics
 
-Every problem PolyGlue reports has a stable code. The command line prints `file:line:column: CODE: message`. With `--json`, it prints one JSON object with these keys: `code`, `severity`, `message`, `guidance`, `module`, `target`, `span` and `related`. `module` and `target` are `null` when the problem is not tied to one generation job.
+Every problem PolyGlue reports has a stable code. The command line prints `file:line:column: CODE: message` on standard error. An error stops the command, and a warning does not: it prints `file:line:column: warning: CODE: message` and the command goes on. Pass `--warnings-as-errors` to `analyze-sources`, `validate` or `generate` to stop at a warning too, before any file is written. With `--json`, it prints one JSON object per line with these keys: `code`, `severity`, `message`, `guidance`, `module`, `target`, `span` and `related`. `module` and `target` are `null` when the problem is not tied to one generation job.
 
 | Code | Severity | Meaning | What to do |
 | --- | --- | --- | --- |
@@ -59,9 +59,10 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `INVALID_ARRAY_ELEMENT` | error | An array uses an element type arrays do not support. | Use a scalar element type or a list. |
 | `INVALID_BASE_TYPE` | error | A base declaration is not an interface. | Inherit only from interfaces. |
 | `INVALID_KEY_TYPE` | error | A set or map uses a key type that is not allowed. | Use a scalar, string, enum or uuid key. |
-| `INVALID_LITERAL_TYPE` | error | A literal does not match the declared type, or the type has no literal form. | Write a literal of the declared type. Types such as date, uuid and records accept only `null` in an optional value. |
+| `INVALID_LITERAL_TYPE` | error | A literal does not match the declared type, or the type has no literal form. | Write a literal of the declared type. Types such as uuid and records accept only `null` in an optional value. |
 | `INVALID_STATIC_BASE` | error | An interface with only static operations is used as a base. | Inherit from an interface with instance operations. |
 | `INVALID_STATIC_VALUE` | error | An interface with only static operations is used as a value. | Pass an interface with instance operations. |
+| `INVALID_TEMPORAL_LITERAL` | error | The text of a date, timestamp or duration literal is malformed or outside its range. | Write a date such as `2026-12-24`, a UTC time such as `2026-12-24T09:30:00Z` or a duration such as `PT1H30M`. |
 | `INVALID_TYPE_REFERENCE` | error | A type reference names something that is not a type. | Reference a record, enum, flags, variant, interface or callback. |
 | `INVALID_VALUE_POSITION` | error | A type is used where values of it cannot appear. | Move the type to a supported position. |
 | `INVALID_VALUE_REFERENCE` | error | A value reference names something that is not a value. | Reference a constant or an enum member. |
@@ -86,6 +87,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `OUTPUT_INVENTORY` | error | The planned or recorded output inventory is invalid. | Rename declarations whose file names clash by case, are too long or use a reserved name, or remove a damaged output directory and generate again. |
 | `OUTPUT_MODIFIED` | error | A generated file was edited after generation. | Revert the edit or pass --overwrite-owned. |
 | `OUTPUT_PATH` | error | The output path is unsafe, or two bundles share a folder. | Give every target of every module its own folder, without symlinks or traversal. |
+| `OUTPUT_RETIRED` | error | The build would still compile a generated file the IDL no longer produces. | Run generate again with --cleanup-retired. Move your changes out of an edited file and delete it. |
 | `OUTPUT_UNOWNED` | error | The output directory holds files PolyGlue did not generate. | Choose an empty or PolyGlue-owned output directory. |
 | `OUTPUT_WRITE` | error | Writing the generated output failed. | Check permissions and free space, then generate again. |
 | `PLATFORM_AVAILABILITY` | error | A declaration claims wider Apple availability than the declarations it uses. | Raise the declaration's minimum version or omit the platform to take the needed one. |
@@ -124,6 +126,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `UNKNOWN_IMPLEMENTATION` | error | An interface names an unknown implementation language. | Use +c, +cpp, +swift, +objc, +kotlin, +java, +dart, +js, +python or +csharp. |
 | `UNKNOWN_MODULE` | error | A module name is not known. | Check the module name and the dependencies. |
 | `UNKNOWN_SYMBOL` | error | A name refers to no declaration. | Check the spelling and the imports. |
+| `UNUSED_IMPORT` | warning | A file imports a name it never uses. | Remove the import. |
 | `WASM_BRIDGE_LIMIT` | error | A value crossing the WASM bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |
 | `WASM_EXTERNAL_IMPORT` | error | The `wasm` mapping of an external type does not name its host type and adapter as exports of one ES module each. | Name an exported identifier in `type` and one ES module in `imports`. |
 | `WASM_NAME_COLLISION` | error | Two generated JS names collide. | Rename one declaration or give it an explicit target name. |

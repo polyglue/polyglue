@@ -108,6 +108,9 @@ public static class Program
     // A calendar day, an exact instant, an exact duration and a uuid cross both ways, alone and inside a set.
     private static void VerifyTime()
     {
+        var defaults = new Voucher("spring", new DateOnly(2028, 2, 29), new PolyGlueTimestamp(-1), PolyGlueDuration.FromTimeSpan(TimeSpan.FromMinutes(90)), [0, 127, 255], new PolyGlueTimestamp(253_402_300_799_999_999), new PolyGlueDuration(long.MinValue), [1, 2]);
+        Expect.True(new Voucher("spring") == defaults, "A voucher takes the exact defaults of its dates, times and bytes");
+
         var id = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
         var posted = PolyGlueTimestamp.FromDateTimeOffset(new DateTimeOffset(2024, 2, 28, 12, 0, 0, TimeSpan.Zero));
         var moved = Ledger.Postpone(new Payment(id, new DateOnly(2024, 2, 28), posted, new PolyGlueDuration(1_500), null, new HashSet<Guid>()));

@@ -134,19 +134,25 @@ def test_kotlin_regeneration_retires_files_it_no_longer_emits_without_losing_edi
     edited.write_text("edited", encoding="utf-8")
     source.write_text("record Second { id: uint64; }", encoding="utf-8")
 
-    compiler.generate("kotlin", root)
-    manifest = json.loads((root / "polyglue-manifest.json").read_text(encoding="utf-8"))
+    manifest = (root / "polyglue-manifest.json").read_bytes()
+
+    # Gradle compiles the whole folder, so nothing is written while a retired file is still in it.
+    with pytest.raises(SemanticError, match=r"First\.kt and 1 more.*--cleanup-retired") as raised:
+        compiler.generate("kotlin", root)
+
+    assert raised.value.code == "OUTPUT_RETIRED" and raised.value.span.source_name == edited.as_posix()
+
+    with pytest.raises(SemanticError, match=r"First\.kt, .*It was edited"):
+        compiler.generate("kotlin", root, cleanup_retired=True)
 
     assert edited.read_text(encoding="utf-8") == "edited"
-    assert (kotlin / "Kept.kt").is_file() and (kotlin / "Second.kt").is_file()
-    assert set(manifest["retired"]) == {"demo/first.h", "demo/kept.h", "kotlin/demo/First.kt", "kotlin/demo/Kept.kt"}
+    assert (kotlin / "Kept.kt").is_file() and (root / "polyglue-manifest.json").read_bytes() == manifest
 
+    edited.unlink()
     compiler.generate("kotlin", root, cleanup_retired=True)
-    manifest = json.loads((root / "polyglue-manifest.json").read_text(encoding="utf-8"))
 
-    assert edited.read_text(encoding="utf-8") == "edited"
-    assert not (kotlin / "Kept.kt").exists()
-    assert set(manifest["retired"]) == {"kotlin/demo/First.kt"}
+    assert {path.name for path in kotlin.glob("*.kt")} & {"First.kt", "Kept.kt", "Second.kt"} == {"Second.kt"}
+    assert json.loads((root / "polyglue-manifest.json").read_text(encoding="utf-8"))["retired"] == {}
 
 
 def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path):

@@ -1,6 +1,5 @@
 from dataclasses import replace
 from functools import partial
-from hashlib import sha256
 from importlib.metadata import version
 from os.path import relpath
 from pathlib import Path, PurePosixPath
@@ -26,6 +25,7 @@ from polyglue.java_profile import JavaProfile
 from polyglue.kotlin_profile import KotlinProfile
 from polyglue.language_names import valid_dart_package, valid_java_package, valid_kotlin_package, valid_swift_module
 from polyglue.native_constants import c_scalar, c_string, cpp_scalar
+from polyglue.native_contract import module_abi
 from polyglue.native_defaults import cpp_default, swift_default
 from polyglue.native_dependency import NativeDependency
 from polyglue.native_lowering import lower_native
@@ -35,7 +35,7 @@ from polyglue.note_renderer import NoteRenderer
 from polyglue.objc_profile import ObjcProfile
 from polyglue.output_inventory import MANIFEST, OutputInventory
 from polyglue.planning_environment import PlanningEnvironment
-from polyglue.public_api import PublicApi
+from polyglue.public_api import NAMED_ARGUMENTS, PublicApi
 from polyglue.python_profile import PythonProfile
 from polyglue.real_path import real_path
 from polyglue.semantic_error import SemanticError
@@ -43,6 +43,7 @@ from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_config import load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
+from polyglue.source_warning import SourceWarning
 from polyglue.support_resources import load_native_support
 from polyglue.swift_parameters import swift_parameter, swift_parameters
 from polyglue.swift_profile import (
@@ -108,6 +109,11 @@ class Compiler:
     def modules(self) -> tuple[tuple[str, ...], ...]:
         _, _, selected = load_source_config(self.config)
         return selected
+
+    # The warnings of the chosen modules, sorted by location and code.
+    def warnings(self, modules: tuple[tuple[str, ...], ...]) -> tuple[SourceWarning, ...]:
+        analysis, _, _ = load_source_config(self.config)
+        return tuple(warning for warning in analysis.warnings if warning.module in modules)
 
     # Validation plans the complete output inventory without loading or rendering templates, so unportable paths fail before anything is written.
     def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
@@ -557,8 +563,8 @@ class Compiler:
             "input_fingerprint": inputs.fingerprint(templates),
             "templates": templates,
             "support": {"files": len(support), "sha256": inputs.support},
-            "public_api": PublicApi.digest(plan),
-            "abi": sha256(files["polyglue-abi.json"]).hexdigest() if "polyglue-abi.json" in files else None,
+            "public_api": PublicApi.digest(plan, target, public_package(target, plan, profile, manifest), manifest.naming[target].labels if target in NAMED_ARGUMENTS else ""),
+            "abi": module_abi(plan).hex(),
             "generic_owners": owners,
             "capabilities": PublicApi.capabilities(plan),
             "external_types": {external.name: external.manifest_entry() for external in manifest.external_types},
@@ -818,6 +824,23 @@ class Compiler:
 # Java owns the records, enums, flags and variants of a module that declares both JVM targets, unless its YAML gives them to Kotlin (section 9.5).
 def shares_models(manifest: SourceManifest) -> bool:
     return "kotlin" in manifest.targets and manifest.kotlin_model_source == "java"
+
+
+# The effective names a consumer imports a module with. The C names already carry their prefix, and the WebAssembly bundle is imported by its file.
+def public_package(target: str, plan: NativePlan, profile: CsharpProfile | DartProfile | EsmPackage | FlutterProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, manifest: SourceManifest) -> tuple[str, ...]:
+    if isinstance(profile, CsharpProfile):
+        return (profile.namespace, manifest.csharp_assembly or "")
+
+    if isinstance(profile, ObjcProfile):
+        return (profile.module, profile.prefix)
+
+    if isinstance(profile, EsmPackage):
+        return (profile.name,)
+
+    if isinstance(profile, DartProfile | FlutterProfile | KotlinProfile | PythonProfile):
+        return (profile.package,)
+
+    return {"cpp": (plan.namespace,), "swift": (swift_module_name(manifest),)}.get(target, ())
 
 
 # A module name can be a word the target language refuses as the name of a package or a module, which only a setting of that target can replace.

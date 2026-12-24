@@ -8,6 +8,7 @@ from polyglue.record_body import RecordBody
 from polyglue.scalar_literal import DIRECT_KEY_TYPES, SCALAR_TYPES, parse_scalar_literal, require_kind
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
+from polyglue.temporal_literal import TEMPORAL_TYPES, parse_temporal_literal
 from polyglue.type_expression import TypeExpression
 
 
@@ -41,6 +42,8 @@ def validate_literal(expected: TypeExpression, literal: LiteralExpression) -> No
 
         if name in SCALAR_TYPES:
             parse_scalar_literal(name, literal)
+        elif name in TEMPORAL_TYPES:
+            parse_temporal_literal(name, literal)
         elif name == "bytes":
             require_kind(literal, name, (LiteralKind.SEQUENCE,))
             for child in literal.children:

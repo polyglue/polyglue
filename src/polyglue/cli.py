@@ -10,9 +10,14 @@ from polyglue.config_document import ConfigValue
 from polyglue.config_report import ConfigReport
 from polyglue.config_schema import schema_document
 from polyglue.config_yaml import read_config_yaml
+from polyglue.diagnostic import Diagnostic
+from polyglue.diagnostic_catalog import diagnostic
+from polyglue.diagnostic_severity import DiagnosticSeverity
 from polyglue.semantic_error import SemanticError
 from polyglue.source_config import analyze_source_config, load_source_config, manifest_path
 from polyglue.source_span import SourceSpan
+from polyglue.source_warning import SourceWarning
+from polyglue.warnings_as_errors import WarningsAsErrors
 
 
 def command_parser() -> argparse.ArgumentParser:
@@ -35,6 +40,9 @@ def command_parser() -> argparse.ArgumentParser:
         command.add_argument("--module", help="Dotted name of one module of a project to process. Defaults to every selected module")
         command.add_argument("--json", action="store_true", help="Emit a JSON result or diagnostic")
 
+    for command in (analyze, validate, generate):
+        command.add_argument("--warnings-as-errors", action="store_true", help="Fail when the IDL has a warning, before any file is written")
+
     generate.add_argument("--output", type=Path, help="Output directory. Defaults to targets.<target>.output or generated/<target> beside the module YAML")
     generate.add_argument("--overwrite-owned", action="store_true")
     generate.add_argument("--cleanup-retired", action="store_true", help="Delete retired generated files whose content still matches the manifest")
@@ -55,11 +63,13 @@ def main(argv: list[str] | None = None) -> int:
             message = "\n".join(f"{scope}: {row['key']} = {json.dumps(row['value'])} ({row['origin']})" for scope, rows in counts.items() for row in rows)
         elif options.command == "analyze-sources":
             result = analyze_source_config(options.config)
+            report_warnings(result.warnings, options)
             counts = {"source_files": len(result.units), "declarations": len(result.symbols)}
             message = f"Analyzed {len(result.units)} source files and {len(result.symbols)} declarations."
         else:
             compiler = Compiler.from_file(options.config)
             jobs = generation_jobs(compiler, options)
+            report_warnings(compiler.warnings(tuple(module for module, _ in jobs)), options)
 
             # Every selected plan is validated before any output is written.
             for module, targets in jobs:
@@ -85,8 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     except SemanticError as error:
         if options.json:
             related = sorted((asdict(span) for span in error.related), key=lambda span: (span["source_name"], span["start_offset"], span["end_offset"]))
-            diagnostic = {"code": error.code, "severity": error.diagnostic.severity.value, "message": str(error), "guidance": error.diagnostic.guidance, "module": scope["module"], "target": scope["target"], "span": asdict(error.span), "related": related}
-            print(json.dumps(diagnostic, sort_keys=True), file=sys.stderr)
+            print_record(error.diagnostic, error.diagnostic.severity, str(error), scope, error.span, related)
         else:
             span = error.span
             print(f"{span.source_name}:{span.line}:{span.column}: {error.code}: {error}", file=sys.stderr)
@@ -95,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{related.source_name}:{related.line}:{related.column}: related location", file=sys.stderr)
 
         return 1
+    except WarningsAsErrors:
+        return 1
 
     if options.json:
         print(json.dumps(counts))
@@ -102,6 +113,26 @@ def main(argv: list[str] | None = None) -> int:
         print(message)
 
     return 0
+
+
+# Warnings go to standard error beside the errors, so standard output keeps only the result.
+def report_warnings(warnings: tuple[SourceWarning, ...], options: argparse.Namespace) -> None:
+    severity = DiagnosticSeverity.ERROR if options.warnings_as_errors else DiagnosticSeverity.WARNING
+
+    for warning in warnings:
+        if options.json:
+            print_record(diagnostic(warning.code), severity, warning.message, {"module": ".".join(warning.module), "target": None}, warning.span, [])
+        else:
+            label = "" if options.warnings_as_errors else "warning: "
+            print(f"{warning.span.source_name}:{warning.span.line}:{warning.span.column}: {label}{warning.code}: {warning.message}", file=sys.stderr)
+
+    if warnings and options.warnings_as_errors:
+        raise WarningsAsErrors
+
+
+def print_record(entry: Diagnostic, severity: DiagnosticSeverity, message: str, scope: dict[str, str | None], span: SourceSpan, related: list[dict[str, object]]) -> None:
+    record = {"code": entry.code, "severity": severity.value, "message": message, "guidance": entry.guidance, "module": scope["module"], "target": scope["target"], "span": asdict(span), "related": related}
+    print(json.dumps(record, sort_keys=True), file=sys.stderr)
 
 
 def generation_jobs(compiler: Compiler, options: argparse.Namespace) -> tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]:

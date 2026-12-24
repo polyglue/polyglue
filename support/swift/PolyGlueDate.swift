@@ -13,6 +13,12 @@ public struct PolyGlueDate: Swift.Sendable, Swift.Hashable, Swift.Comparable {
         self.epochDays = epochDays
     }
 
+    // Generated code gives a declared default its day, which the generator already checked. Any other caller takes the throwing initializer, because a day outside the range stops the program here.
+    public init(uncheckedEpochDays: Swift.Int64) {
+        precondition(uncheckedEpochDays >= Self.minimumEpochDays && uncheckedEpochDays <= Self.maximumEpochDays, "The day is outside the years 1 to 9999")
+        self.epochDays = uncheckedEpochDays
+    }
+
     // The proleptic Gregorian calendar maps the components to days through 400-year eras, so leap years such as 1900 and 2000 follow the calendar rules.
     public init(year: Swift.Int, month: Swift.Int, day: Swift.Int) throws {
         guard year >= 1, year <= 9999, month >= 1, month <= 12, day >= 1, day <= Self.daysIn(month: month, year: year) else {
