@@ -1,0 +1,106 @@
+module: demo
+targets:
+  kotlin: {package: com.example.demo}
+  java: {package: com.example.demo}
+idl: |
+  enum Refusal { Closed = 1, Full = 2 }
+  record HttpResponse { status: int32; body: string; }
+  record Visit { name: string; minutes: int32; }
+  record Meeting { title: string; }
+  record Proof { photo: DataRef; caption: string; }
+  interface Reminder +cpp +kotlin { remind(at: timestamp): void; }
+  interface Resident { name(): string; }
+  interface Dog : Resident { bark(times: int32): string; }
+code:
+  cpp: &cpp
+    variables: {storedRemembered: "polyglue::WeakRef<demo::Resident>"}
+  kotlin:
+    source: |
+      import java.nio.file.Path
+      import java.time.Duration
+      import java.time.Instant
+      import java.time.LocalDate
+      import java.time.temporal.ChronoUnit
+
+      fun KotlinPup(): Dog = TODO()
+
+      fun KotlinDog(name: String): Dog = TODO()
+    variables:
+      scope: CoroutineScope
+      files: Files
+      catalog: Catalog
+      stats: Stats
+      canvas: Canvas
+      shelter: Shelter
+      photos: PhotoLoader
+      clinic: Clinic
+      signIn: SignIn
+      planner: Planner
+      calendar: Calendar
+      processor: ImageProcessor
+      layout: FrameLayout
+      pixels: ByteArray
+sections:
+  "🔌 Create and Call C++ Objects":
+    idl_files: [examples/greetings/greetings.idl, examples/subscriptions/subscriptions.idl]
+    code:
+      kotlin:
+        source: |
+          class KotlinGreetingListener : GreetingListener {
+              override fun onGreeting(greeting: Greeting) {}
+          }
+
+          class KotlinReader : Reader {
+              override fun read(topic: String) {}
+          }
+  "🗂️ Provide a Service":
+    idl: "interface PhotoLoader +kotlin { async load(path: string): bytes; }"
+  "♻️ Release a C++ Object Now": &shelter
+    module: demo
+    idl_files: [examples/shelter/shelter.idl]
+  "📋 Arrays and Lists": &supplied
+    idl_files: [examples/shelter/shelter.idl]
+  "⏳ Async Operations":
+    idl: "interface PhotoLoader { async load(id: int32): string; }"
+  "🧾 Results": *supplied
+  "🔀 Variants":
+    idl_files: [examples/schedule/schedule.idl]
+  "📞 Callbacks":
+    idl_files: [examples/meter/meter.idl]
+  "🐕 Interfaces in Callbacks": *supplied
+  "↩️ Returned Callbacks": *supplied
+  "❔ Optional Callbacks": *supplied
+  "🪆 Callbacks That Take Callbacks": *supplied
+  "🧺 Callbacks in Values": *supplied
+  "🔁 Callbacks in Async Operations": *supplied
+  "📥 Modules That Import Other Modules":
+    module: kitchen
+    modules:
+      pantry: {config: examples/linked-modules/pantry/module.yaml}
+  "☕ Share Models With Java":
+    module: shop
+    targets:
+      java: {package: polyglue.example.shop}
+  "🧬 Inheritance":
+    modules:
+      pantry: {config: examples/linked-modules/pantry/module.yaml}
+      kitchen: {config: examples/linked-modules/kitchen/module.yaml}
+    idl_files: [examples/shelter/shelter.idl]
+    code:
+      kotlin:
+        source: |
+          class KotlinTareScale : TareScale {
+              override fun weigh(item: Item): Int = 0
+              override fun tare(): Int = 0
+          }
+  "🛑 Cancellation Tokens": *shelter
+  "🌊 Streams": *supplied
+  "🪶 Weak References": *supplied
+  "🧱 Buffers":
+    idl_files: [examples/camera/camera.idl]
+    idl: |
+      interface Clinic +cpp { static create(): Clinic; async develop(photo: DataRef): DataRef; }
+excluded:
+  kotlin:
+    Point Gradle at the Native Build: The block is a Gradle build script of an Android app, which the kotlin workflow builds in examples/android.
+    Add the Same Kind of Item: The block needs the Java and the Kotlin bindings of one module in one build, which the kotlin workflow compiles in examples/paired.

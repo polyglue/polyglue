@@ -112,7 +112,7 @@ Mark an interface `+cpp` and declare a `static` operation, and C++ declares it i
 🟦 **C++ · Define the Greeter Factory**
 
 ```cpp
-std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::string prefix) {
+std::shared_ptr<app::demo::Greeter> app::demo::Greeter::create(std::string prefix) {
     return std::make_shared<CppGreeter>(std::move(prefix));
 }
 ```
@@ -139,28 +139,28 @@ interface HttpClient +cpp {
 🟦 **C++ · Implement the HTTP Client With Create and Shared**
 
 ```cpp
-#include "shop.hpp"
+#include "demo.hpp"
 
 #include <memory>
 #include <string>
 
 namespace app {
 
-class CppHttpClient final : public shop::HttpClient::Provider {
+class CppHttpClient final : public app::demo::HttpClient::Provider {
    public:
-    void fetch(std::string url, polyglue::Completion<shop::HttpResponse> completion) override {
+    void fetch(std::string url, polyglue::Completion<app::demo::HttpResponse> completion) override {
         // Hand the request to your HTTP stack and complete when the response arrives, from any thread.
-        (void)completion.complete(shop::HttpResponse{200, "Hello from " + url});
+        (void)completion.complete(app::demo::HttpResponse{200, "Hello from " + url});
     }
 };
 
 }  // namespace app
 
-std::shared_ptr<shop::HttpClient> shop::HttpClient::create() {
+std::shared_ptr<app::demo::HttpClient> app::demo::HttpClient::create() {
     return HttpClient::wrap(std::make_shared<app::CppHttpClient>());
 }
 
-std::shared_ptr<shop::HttpClient> shop::HttpClient::shared() {
+std::shared_ptr<app::demo::HttpClient> app::demo::HttpClient::shared() {
     static const auto instance = HttpClient::wrap(std::make_shared<app::CppHttpClient>());
     return instance;
 }
@@ -171,7 +171,7 @@ std::shared_ptr<shop::HttpClient> shop::HttpClient::shared() {
 🟦 **C++ · Fetch a Page With the Shared Client**
 
 ```cpp
-auto client = shop::HttpClient::shared();
+auto client = app::demo::HttpClient::shared();
 const auto response = client->fetch("https://example.com").get();
 ```
 
@@ -325,13 +325,17 @@ record Branch {
     name: string;
     children: list<Branch>;
 }
+
+interface Garden {
+    graft(tree: Branch): Branch;
+}
 ```
 
 🟦 **C++ · Graft a Small Tree and Get a Copy Back**
 
 ```cpp
-const garden::Branch root{"r", {{"m", {{"a", {}}, {"b", {}}}}}};
-const garden::Branch copy = garden->graft(root);
+const app::demo::Branch root{"r", {{"m", {{"a", {}}, {"b", {}}}}}};
+const app::demo::Branch copy = garden->graft(root);
 ```
 
 ### 🔀 Variants
@@ -364,10 +368,12 @@ variant Lead {
 }
 ```
 
+`Scout` is your C++ class that implements `Agent`.
+
 🟦 **C++ · Make a Board Lead**
 
 ```cpp
-agents::Lead lead{agents::Lead::Board{{{"desk", std::make_shared<Agent>("Jo")}}}};
+app::demo::Lead lead{app::demo::Lead::Board{{{"desk", std::make_shared<Scout>("Jo")}}}};
 ```
 
 ### 📅 Date and Time
@@ -413,8 +419,8 @@ const Retries: optional<int32> = 3;
 🟦 **C++ · Read the Retries and the Signature**
 
 ```cpp
-static_assert(*settings::RETRIES == 3);
-const std::vector<std::uint8_t>& signature = settings::SIGNATURE;
+static_assert(*app::demo::RETRIES == 3);
+const std::vector<std::uint8_t>& signature = app::demo::SIGNATURE;
 ```
 
 ### ⏳ Async Operations
@@ -509,7 +515,7 @@ interface Weather +cpp {
 🟦 **C++ · Define the Forecast**
 
 ```cpp
-void weather::Weather::forecast(std::string city, std::int32_t days, polyglue::Completion<std::string> completion) {
+void app::demo::Weather::forecast(std::string city, std::int32_t days, polyglue::Completion<std::string> completion) {
     if (days <= 0) {
         (void)completion.fail(polyglue::Status::InvalidArgument, "days must be positive");
         return;
@@ -522,10 +528,10 @@ void weather::Weather::forecast(std::string city, std::int32_t days, polyglue::C
 🟦 **C++ · Ask for a Forecast and Wait for It**
 
 ```cpp
-std::string forecast = weather::Weather::forecast("Lisbon", 3).get();
+std::string forecast = app::demo::Weather::forecast("Lisbon", 3).get();
 ```
 
-Compile the generated `weather.cpp` with your code, as for any static operation.
+Compile the generated `demo.cpp` with your code, as for any static operation.
 
 ### 🛑 Cancellation
 
@@ -643,8 +649,8 @@ interface Doorbell {
 🟦 **C++ · Keep Only the Housemates That Still Answer**
 
 ```cpp
-std::vector<polyglue::WeakRef<Housemate>> gather(std::vector<polyglue::WeakRef<Housemate>> housemates) override {
-    std::vector<polyglue::WeakRef<Housemate>> present;
+std::vector<polyglue::WeakRef<app::demo::Housemate>> gather(std::vector<polyglue::WeakRef<app::demo::Housemate>> housemates) override {
+    std::vector<polyglue::WeakRef<app::demo::Housemate>> present;
 
     for (auto& housemate : housemates) {
         if (housemate.lock()) {
@@ -710,7 +716,7 @@ interface Foreman : Worker {
 🟦 **C++ · Provide a Foreman**
 
 ```cpp
-class CppForeman final : public app::crew::Foreman::Provider {
+class CppForeman final : public app::demo::Foreman::Provider {
    public:
     void run(int32_t n, polyglue::Completion<int32_t> completion) override {
         (void)completion.complete(n * 3);
@@ -729,13 +735,13 @@ class CppForeman final : public app::crew::Foreman::Provider {
 🟦 **C++ · Run a Foreman as a Worker and Cast It Back**
 
 ```cpp
-auto foreman = app::crew::Foreman::wrap(std::make_shared<CppForeman>());
-std::shared_ptr<app::crew::Worker> worker = foreman;
+auto foreman = app::demo::Foreman::wrap(std::make_shared<CppForeman>());
+std::shared_ptr<app::demo::Worker> worker = foreman;
 int32_t done = worker->run(4).get();
-auto again = app::crew::Foreman::cast(worker);
+auto again = app::demo::Foreman::cast(worker);
 ```
 
-A provider stored in the slot of a base binds as its most derived interface, so `Foreman::cast(polyglue::ServiceRegistry::get<app::crew::Worker>())` finds a stored `CppForeman`. [crew-cpp.cpp](../../examples/native-async-interfaces/crew-cpp.cpp) checks a foreman and a night shift whose base is synchronous.
+A provider stored in the slot of a base binds as its most derived interface, so `Foreman::cast(polyglue::ServiceRegistry::get<app::demo::Worker>())` finds a stored `CppForeman`. [crew-cpp.cpp](../../examples/native-async-interfaces/crew-cpp.cpp) checks a foreman and a night shift whose base is synchronous.
 
 ### 🔁 Overloads
 
@@ -772,7 +778,7 @@ interface Dog : Animal {
 🟦 **C++ · Implement Both Names of a Dog**
 
 ```cpp
-class Rex final : public zoo::Dog {
+class Rex final : public app::demo::Dog {
    public:
     std::string name() override { return "Rex"; }
     std::string name(bool formal) override { return formal ? "Sir Rex" : name(); }
@@ -834,7 +840,7 @@ interface Downloader {
 🟦 **C++ · Report Progress From a Worker Thread**
 
 ```cpp
-void count(int64_t size, transfers::Progress progress, polyglue::Completion<int64_t> completion) override {
+void count(int64_t size, app::demo::Progress progress, polyglue::Completion<int64_t> completion) override {
     workers.emplace_back([size, progress = std::move(progress), completion = std::move(completion)]() mutable {
         int64_t done = 0;
 
@@ -864,7 +870,7 @@ interface Downloader {
 🟦 **C++ · Complete With a Progress Callback**
 
 ```cpp
-void pacing(int64_t step, polyglue::Completion<transfers::Progress> completion) override { (void)completion.complete(pacer(step)); }
+void pacing(int64_t step, polyglue::Completion<app::demo::Progress> completion) override { (void)completion.complete(pacer(step)); }
 ```
 
 🟦 **C++ · Keep the Progress Callback**
@@ -898,16 +904,16 @@ interface Downloader {
 🟦 **C++ · Hand a Receipt to the Callback**
 
 ```cpp
-bool audit(int64_t total, transfers::Inspect inspect) override { return inspect(std::make_shared<Receipt>(total)); }
+bool audit(int64_t total, app::demo::Inspect inspect) override { return inspect(std::make_shared<CppReceipt>(total)); }
 
-int64_t settle(int64_t total, transfers::Issue issue) override { return issue(total)->total(); }
+int64_t settle(int64_t total, app::demo::Issue issue) override { return issue(total)->total(); }
 ```
 
 🟦 **C++ · Inspect and Issue Receipts**
 
 ```cpp
-const auto audited = downloader->audit(5, [](std::shared_ptr<transfers::Receipt> receipt) { return receipt->total() == 5; });
-const auto settled = downloader->settle(7, [](int64_t total) { return std::make_shared<Receipt>(total * 2); });
+const auto audited = downloader->audit(5, [](std::shared_ptr<app::demo::Receipt> receipt) { return receipt->total() == 5; });
+const auto settled = downloader->settle(7, [](int64_t total) { return std::make_shared<CppReceipt>(total * 2); });
 ```
 
 An operation can return a callback. The caller owns it, so it works after the call and in every copy.
@@ -925,7 +931,7 @@ interface Downloader {
 🟦 **C++ · Return a Pacer**
 
 ```cpp
-transfers::Progress pacer(int64_t step) override {
+app::demo::Progress pacer(int64_t step) override {
     return [step](int64_t done, int64_t total) { return done + step <= total; };
 }
 ```
@@ -951,7 +957,7 @@ interface Downloader {
 🟦 **C++ · Report Progress Only When There Is a Callback**
 
 ```cpp
-int64_t maybe(int64_t size, std::optional<transfers::Progress> progress) override {
+int64_t maybe(int64_t size, std::optional<app::demo::Progress> progress) override {
     if (!progress) {
         return -1;
     }
@@ -992,11 +998,11 @@ interface Downloader {
 🟦 **C++ · Hand the Survey a Progress Lambda**
 
 ```cpp
-int64_t survey(int64_t size, transfers::Survey survey) override {
+int64_t survey(int64_t size, app::demo::Survey survey) override {
     return survey(size, [](int64_t done, int64_t total) { return done < total; });
 }
 
-std::string brand(transfers::Brand brand) override {
+std::string brand(app::demo::Brand brand) override {
     const auto label = brand("#");
     return label("a") + label("b");
 }
@@ -1005,7 +1011,7 @@ std::string brand(transfers::Brand brand) override {
 🟦 **C++ · Pass a Survey and a Brand**
 
 ```cpp
-const auto accepted = downloader->survey(4, [](int64_t size, transfers::Progress progress) {
+const auto accepted = downloader->survey(4, [](int64_t size, app::demo::Progress progress) {
     int64_t done = 0;
 
     while (done < size && progress(done + 1, size)) {
@@ -1048,15 +1054,15 @@ interface Downloader {
 🟦 **C++ · Keep a Task and Return Callbacks in Values**
 
 ```cpp
-int64_t start(transfers::Task task) override {
+int64_t start(app::demo::Task task) override {
     const auto first = task.progress(1, 2) ? 1 : 0;
     const auto later = task.later && (*task.later)(1, 2) ? 1 : 0;
     storedTask = std::move(task);
     return first + later;
 }
 
-std::vector<transfers::Progress> paces(int64_t count) override {
-    std::vector<transfers::Progress> paces;
+std::vector<app::demo::Progress> paces(int64_t count) override {
+    std::vector<app::demo::Progress> paces;
 
     for (int64_t step = 1; step <= count; ++step) {
         paces.push_back([step](int64_t done, int64_t total) { return done + step <= total; });
@@ -1069,7 +1075,7 @@ std::vector<transfers::Progress> paces(int64_t count) override {
 🟦 **C++ · Pass a Task and Call the Callbacks a Value Holds**
 
 ```cpp
-downloader->start(transfers::Task{"fetch", [](int64_t done, int64_t total) { return done < total; }, std::nullopt});
+downloader->start(app::demo::Task{"fetch", [](int64_t done, int64_t total) { return done < total; }, std::nullopt});
 const auto planned = downloader->plan(2);
 const auto goesOn = planned.progress(1, 3);
 const auto paces = downloader->paces(2);
@@ -1099,10 +1105,10 @@ interface Downloader {
 🟦 **C++ · Keep a Plan and Return One**
 
 ```cpp
-int64_t chart(transfers::Plan plan) override {
+int64_t chart(app::demo::Plan plan) override {
     int64_t charted = 0;
 
-    if (const auto* paced = std::get_if<transfers::Plan::Paced>(&plan.value)) {
+    if (const auto* paced = std::get_if<app::demo::Plan::Paced>(&plan.value)) {
         charted = paced->value(1, 2) ? 1 : 0;
     }
 
@@ -1110,15 +1116,15 @@ int64_t chart(transfers::Plan plan) override {
     return charted;
 }
 
-transfers::Plan route(int64_t step) override { return transfers::Plan{transfers::Plan::Paced{pacer(step)}}; }
+app::demo::Plan route(int64_t step) override { return app::demo::Plan{app::demo::Plan::Paced{pacer(step)}}; }
 ```
 
 🟦 **C++ · Pass a Plan and Call the Callback It Holds**
 
 ```cpp
-downloader->chart(transfers::Plan{transfers::Plan::Paced{[](int64_t done, int64_t total) { return done <= total; }}});
+downloader->chart(app::demo::Plan{app::demo::Plan::Paced{[](int64_t done, int64_t total) { return done <= total; }}});
 const auto routed = downloader->route(2);
-const auto* routedPace = std::get_if<transfers::Plan::Paced>(&routed.value);
+const auto* routedPace = std::get_if<app::demo::Plan::Paced>(&routed.value);
 const auto goesOn = routedPace != nullptr && routedPace->value(1, 3);
 const auto boards = downloader->boards(2);
 const auto firstGoesOn = boards.at(1)(2, 3);
@@ -1152,7 +1158,7 @@ An implementation creates the stream with `create`, which gives a producer and t
 🟦 **C++ · Send Readings Into the Stream**
 
 ```cpp
-using Readings = decltype(std::declval<Sensor&>().readings(0));
+using Readings = decltype(std::declval<app::demo::Sensor&>().readings(0));
 
 Readings readings(int32_t count) override {
     auto [producer, source] = Readings::create(2);
@@ -1212,7 +1218,7 @@ interface Press {
 ```cpp
 workers.emplace_back([producer = std::move(producer)]() mutable {
     auto photo = polyglue::DataRef::copy(bytes);
-    producer.send(archive::Page{photo, {photo.slice(1, 2)}});
+    producer.send(app::demo::Page{photo, {photo.slice(1, 2)}});
     producer.end();
 });
 ```
@@ -1239,7 +1245,7 @@ Without a worker thread, as in WebAssembly, `send` cannot wait. Offer each value
 // The reader keeps itself alive until the stream ends.
 class SensorReader : public std::enable_shared_from_this<SensorReader> {
    public:
-    using Subscription = decltype(std::declval<Sensor&>().readings(0).subscribe());
+    using Subscription = decltype(std::declval<app::demo::Sensor&>().readings(0).subscribe());
 
     explicit SensorReader(Subscription subscription) : subscription(std::move(subscription)) {}
 

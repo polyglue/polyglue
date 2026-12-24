@@ -626,20 +626,24 @@ record Branch {
     name: string;
     children: list<Branch>;
 }
+
+interface Garden {
+    graft(tree: Branch): Branch;
+}
 ```
 
 ⚙️ **C · Graft a Small Tree and Read It Back**
 
 ```c
-garden_branch leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
-const garden_branch root = {text("r"), {leaves, 2}};
-garden_branch_owned copy = {0};
+demo_branch leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
+const demo_branch root = {text("r"), {leaves, 2}};
+demo_branch_owned copy = {0};
 
-if (garden_garden_graft(garden, root, &copy, NULL) == POLYGLUE_OK) {
+if (demo_garden_graft(garden, root, &copy, NULL) == POLYGLUE_OK) {
     printf("%llu children\n", (unsigned long long)copy.children.count);
 }
 
-garden_branch_owned_clear(&copy);
+demo_branch_owned_clear(&copy);
 ```
 
 A record must reach itself through a list. Holding itself through an optional or a map value is rejected.
@@ -956,7 +960,7 @@ static void POLYGLUE_CALL forecasted(void *user, polyglue_status status, polyglu
 }
 
 const polyglue_bytes_view city = {(const uint8_t *)"Porto", 5};
-weather_weather_forecast_start_completion(city, 2, forecasted, NULL);
+demo_weather_forecast_start_completion(city, 2, forecasted, NULL);
 ```
 
 ### 🌐 Static Factories
@@ -978,13 +982,13 @@ The result is a provider handle that you own. Start the operation in the process
 ⚙️ **C · Fetch a Page With the Shared Client**
 
 ```c
-static void POLYGLUE_CALL fetched(void *user, polyglue_status status, shop_http_response_owned *response, const polyglue_error_details *details) {
+static void POLYGLUE_CALL fetched(void *user, polyglue_status status, demo_http_response_owned *response, const polyglue_error_details *details) {
     (void)user;
     (void)details;
 
     if (status == POLYGLUE_OK) {
         printf("%d\n", response->status);
-        shop_http_response_owned_clear(response);
+        demo_http_response_owned_clear(response);
     }
 }
 
@@ -993,7 +997,7 @@ polyglue_token client = POLYGLUE_TOKEN_INIT;
 polyglue_error_details *details = NULL;
 const char *url = "https://example.com";
 
-if (shop_http_client_shared(&client, &details) != POLYGLUE_OK) {
+if (demo_http_client_shared(&client, &details) != POLYGLUE_OK) {
     const polyglue_bytes_view message = polyglue_error_details_message(details);
     fprintf(stderr, "%.*s\n", (int)message.size, (const char *)message.data);
     polyglue_error_details_destroy(details);
@@ -1001,11 +1005,11 @@ if (shop_http_client_shared(&client, &details) != POLYGLUE_OK) {
 }
 
 polyglue_runtime_context(&context, NULL);
-shop_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t *)url, strlen(url)}, fetched, NULL);
+demo_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t *)url, strlen(url)}, fetched, NULL);
 polyglue_provider_release(client, NULL);
 ```
 
-`shop_http_client_create(&client, &details)` writes a new client in the same way.
+`demo_http_client_create(&client, &details)` writes a new client in the same way.
 
 ### 🧾 Results
 
@@ -1167,8 +1171,8 @@ interface Dog : Animal {
 ```c
 polyglue_token name = POLYGLUE_TOKEN_INIT;
 polyglue_token formal = POLYGLUE_TOKEN_INIT;
-zoo_animal_name(dog, &name, NULL);
-zoo_dog_name_bool(dog, 1, &formal, NULL);
+demo_animal_name(dog, &name, NULL);
+demo_dog_name_bool(dog, 1, &formal, NULL);
 ```
 
 See [examples/native-inheritance/zoo-c.c](../../examples/native-inheritance/zoo-c.c).
@@ -1289,16 +1293,16 @@ interface Downloader {
 🇨 **C · Read the Receipt the Downloader Lends**
 
 ```c
-static polyglue_status POLYGLUE_CALL transfers_check_inspect(void* cookie, polyglue_token receipt, uint8_t* result, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL demo_check_inspect(void* cookie, polyglue_token receipt, uint8_t* result, polyglue_error_details** details) {
     (void)cookie;
     int64_t total = 0;
-    const polyglue_status status = transfers_receipt_total(receipt, &total, details);
+    const polyglue_status status = demo_receipt_total(receipt, &total, details);
     *result = status == POLYGLUE_OK && total == 4 ? 1 : 0;
     return status;
 }
 ```
 
-An operation can return a callback. The caller owns the token it receives, may call it with `transfers_progress_invoke` as long as it likes, and releases it with `polyglue_provider_release`.
+An operation can return a callback. The caller owns the token it receives, may call it with `demo_progress_invoke` as long as it likes, and releases it with `polyglue_provider_release`.
 
 📄 **IDL · Describe a Downloader That Returns a Pacer**
 
@@ -1315,12 +1319,12 @@ interface Downloader {
 ```c
 polyglue_token pacer = {0};
 uint8_t goesOn = 0;
-transfers_downloader_pacer(downloader, 2, &pacer, NULL);
-transfers_progress_invoke(pacer, 1, 3, &goesOn, NULL);
+demo_downloader_pacer(downloader, 2, &pacer, NULL);
+demo_progress_invoke(pacer, 1, 3, &goesOn, NULL);
 polyglue_provider_release(pacer, NULL);
 ```
 
-A synchronous operation can take an optional callback. Pass `transfers_optional_progress_none()` for no callback, or `transfers_optional_progress_some(progress)` for one. A present callback has the lifetime of its parameter.
+A synchronous operation can take an optional callback. Pass `demo_optional_progress_none()` for no callback, or `demo_optional_progress_some(progress)` for one. A present callback has the lifetime of its parameter.
 
 📄 **IDL · Describe a Download With an Optional Progress Callback**
 
@@ -1334,8 +1338,8 @@ interface Downloader {
 
 ```c
 int64_t done = 0;
-transfers_downloader_maybe(downloader, 2, transfers_optional_progress_none(), &done, NULL);
-transfers_downloader_maybe(downloader, 2, transfers_optional_progress_some(progress), &done, NULL);
+demo_downloader_maybe(downloader, 2, demo_optional_progress_none(), &done, NULL);
+demo_downloader_maybe(downloader, 2, demo_optional_progress_some(progress), &done, NULL);
 ```
 
 A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller. In C, the progress token a survey receives is a lease for that call.
@@ -1357,13 +1361,13 @@ interface Downloader {
 🇨 **C · Survey With the Lent Progress Callback**
 
 ```c
-static polyglue_status POLYGLUE_CALL transfers_check_survey(void* cookie, int64_t size, polyglue_token lentProgress, int64_t* result, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL demo_check_survey(void* cookie, int64_t size, polyglue_token lentProgress, int64_t* result, polyglue_error_details** details) {
     (void)cookie;
     int64_t done = 0;
     uint8_t goesOn = 1;
 
     while (done < size && goesOn) {
-        const polyglue_status status = transfers_progress_invoke(lentProgress, done + 1, size, &goesOn, details);
+        const polyglue_status status = demo_progress_invoke(lentProgress, done + 1, size, &goesOn, details);
 
         if (status != POLYGLUE_OK) {
             return status;
@@ -1381,7 +1385,7 @@ static polyglue_status POLYGLUE_CALL transfers_check_survey(void* cookie, int64_
 
 ```c
 int64_t surveyed = 0;
-transfers_downloader_survey(downloader, 4, survey, &surveyed, NULL);
+demo_downloader_survey(downloader, 4, survey, &surveyed, NULL);
 ```
 
 Records, lists, optional values and `Result` values can hold callbacks, also in async operations. Whoever reads the value owns its callbacks, so it may keep them and call them later. A C record holds the callback token, and native code retains it when it keeps the value.
@@ -1404,10 +1408,10 @@ interface Downloader {
 🇨 **C · Pass a Task That Holds the C Progress Callback**
 
 ```c
-const transfers_task task = {{(const uint8_t*)"fetch", 5}, progress, transfers_optional_progress_none()};
+const demo_task task = {{(const uint8_t*)"fetch", 5}, progress, demo_optional_progress_none()};
 int64_t started = 0;
-transfers_downloader_start(downloader, task, &started, NULL);
-transfers_downloader_forget(downloader, NULL);
+demo_downloader_start(downloader, task, &started, NULL);
+demo_downloader_forget(downloader, NULL);
 ```
 
 The downloader keeps the task, so it holds the C progress callback until it forgets the task. Close the C attachment only after that.
@@ -1432,16 +1436,16 @@ interface Downloader {
 🇨 **C · Pass a Plan and a Board That Hold the C Progress Callback**
 
 ```c
-transfers_plan plan = {0};
-plan.tag = TRANSFERS_PLAN_PACED;
+demo_plan plan = {0};
+plan.tag = DEMO_PLAN_PACED;
 plan.payload.paced = progress;
 int64_t charted = 0;
-transfers_downloader_chart(downloader, plan, &charted, NULL);
-transfers_map_6_string_progress_entry entries[1] = {{{(const uint8_t*)"fetch", 5}, progress}};
-const transfers_map_6_string_progress board = {entries, 1};
+demo_downloader_chart(downloader, plan, &charted, NULL);
+demo_map_6_string_progress_entry entries[1] = {{{(const uint8_t*)"fetch", 5}, progress}};
+const demo_map_6_string_progress board = {entries, 1};
 int64_t boarded = 0;
-transfers_downloader_board(downloader, board, &boarded, NULL);
-transfers_downloader_forget(downloader, NULL);
+demo_downloader_board(downloader, board, &boarded, NULL);
+demo_downloader_forget(downloader, NULL);
 ```
 
 ### 🌊 Streams
@@ -1556,8 +1560,8 @@ interface Press {
 ```c
 polyglue_token cover = POLYGLUE_TOKEN_INIT;
 polyglue_data_retain(photo, &cover, NULL);
-const archive_page page = {{1, cover}, {&cover, 1}};
-archive_stream_page_offer(producer, page);
+const demo_page page = {{1, cover}, {&cover, 1}};
+demo_stream_page_offer(producer, page);
 polyglue_data_clear(&cover);
 ```
 
@@ -1727,14 +1731,14 @@ interface Doorbell {
 
 ```c
 const polyglue_token items[] = {weakAnna, weakBen};
-const doorbell_list_weak_housemate input = {items, 2};
-doorbell_list_weak_housemate_owned present = {0};
+const demo_list_weak_housemate input = {items, 2};
+demo_list_weak_housemate_owned present = {0};
 
-if (doorbell_doorbell_gather(doorbell, input, &present, NULL) == POLYGLUE_OK) {
+if (demo_doorbell_gather(doorbell, input, &present, NULL) == POLYGLUE_OK) {
     printf("%llu housemates answer\n", (unsigned long long)present.count);
 }
 
-doorbell_list_weak_housemate_owned_clear(&present);
+demo_list_weak_housemate_owned_clear(&present);
 ```
 
 The `_owned_clear` function releases every weak ticket the list owns. An async operation retains each weak ticket it carries, including those inside records and lists, and releases them when it ends. Each stream item retains its own weak tickets until you clear its event.

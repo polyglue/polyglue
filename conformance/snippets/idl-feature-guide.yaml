@@ -1,0 +1,138 @@
+module: shop
+targets:
+  cpp: {namespace: shop}
+  swift: {module: Shop}
+  kotlin: {package: com.example.shop, model_source: kotlin}
+  java: {package: com.example.shop.java}
+  dart: {package: shop}
+  python: {package: shop}
+  csharp: {namespace: Example.Shop}
+code:
+  c:
+    variables: {context: polyglue_token}
+sections:
+  "🐢 Without the Annotation":
+    code:
+      kotlin:
+        source: |
+          // The Android class that every Android app has.
+          open class Application {
+              open fun onCreate() {}
+          }
+  "🎭 Variants":
+    code:
+      csharp: {variables: {discount: Discount}}
+  "🚨 Errors":
+    code:
+      cpp: {variables: {product: "shop::Product"}}
+      swift: {variables: {product: Product}}
+      objc: {variables: {product: ShopProduct *}}
+      kotlin: {variables: {product: Product}}
+      java: {variables: {product: Product}}
+      dart: {variables: {product: Product}}
+      ts: {variables: {product: Product}}
+      python: {variables: {product: Product}}
+      csharp: {variables: {product: Product}}
+  "🧬 Inheritance":
+    code:
+      objc: {variables: {payment: ShopPayment *}}
+      ts: {variables: {payment: Payment}}
+      python: {variables: {payment: Payment}}
+      csharp: {variables: {payment: Payment}}
+  "🌊 Streams":
+    code:
+      java:
+        source: |
+          class CountingPublisher<T> implements Flow.Publisher<T> {
+              CountingPublisher(long count, LongFunction<T> item, RuntimeException failure) {}
+
+              @Override
+              public void subscribe(Flow.Subscriber<? super T> subscriber) {}
+          }
+  "☕ Java":
+    idl: |
+      @java.implementation("com.example.app.JavaNotifier")
+      interface Notifier +java {
+          allowed(): bool;
+          show(title: string, message: string): void;
+      }
+  "🅾️ Objective-C":
+    idl: |
+      @objc.implementation("ShopNotifierImpl")
+      interface Notifier +objc {
+          allowed(): bool;
+          show(title: string, message: string): void;
+      }
+  "🔔 Listeners and Subscriptions":
+    code:
+      c:
+        source: |
+          typedef struct {
+              int32_t levels[8];
+              int32_t count;
+          } level_recorder;
+
+          static level_recorder recorder;
+          extern polyglue_token context;
+          extern polyglue_token monitor;
+
+          static void POLYGLUE_CALL destroy_recorder(void* cookie) {
+              (void)cookie;
+          }
+      cpp:
+        source: |
+          class CppBatterySubscription final : public shop::BatterySubscription {
+             public:
+              explicit CppBatterySubscription(shop::BatteryListener listener);
+              void cancel() override;
+              bool active() override;
+              std::optional<shop::BatteryListener> listener();
+          };
+  "🪶 Weak References":
+    code:
+      c:
+        source: |
+          extern polyglue_token checkout;
+          extern polyglue_error_details* details;
+      cpp:
+        variables: {checkout: "std::shared_ptr<shop::Checkout>"}
+  "📦 Files, Modules and Imports":
+    module: reviews
+    targets:
+      cpp: {namespace: reviews}
+      swift: {module: Reviews}
+      kotlin: {package: com.example.reviews, model_source: kotlin}
+      java: {package: com.example.reviews.java}
+      csharp: {namespace: Example.Reviews}
+    modules:
+      shop:
+        page: true
+        targets:
+          c: {include_prefix: shop}
+          cpp: {include_prefix: shop, namespace: shop}
+          objc: {include_prefix: shop}
+          kotlin: {include_prefix: shop, package: com.example.shop, model_source: kotlin}
+          java: {include_prefix: shop, package: com.example.shop.java}
+          dart: {include_prefix: shop, package: shop}
+          wasm: {include_prefix: shop, module: ../../../shop/generated/wasm/shop.mjs}
+excluded:
+  idl:
+    Name the Kotlin Class: &annotation It shows one annotation line of the interface above, which the check generates as a whole.
+    "Name the Java Class": *annotation
+    "Name the Swift Class": *annotation
+    "Name the Objective-C Class": *annotation
+    "Name the Dart Class": *annotation
+    "Name the JavaScript Class": *annotation
+    "Name the Python Class": *annotation
+    "Name the C# Class": *annotation
+  c: &generated
+    See the Deprecated Record: It shows an excerpt of the generated code, which every other snippet of the page compiles against.
+  cpp: *generated
+  swift: *generated
+  objc: *generated
+  kotlin: *generated
+  java: *generated
+  dart: *generated
+  ts: *generated
+  python: *generated
+  csharp: *generated

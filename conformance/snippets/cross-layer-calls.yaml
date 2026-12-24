@@ -1,0 +1,28 @@
+module: network
+targets:
+  cpp: {namespace: "app::network"}
+  swift: {module: AppNetwork}
+  objc: {module: NetworkKit, prefix: NK}
+  kotlin: {package: com.example.network}
+  java: {package: com.example.network.java}
+  dart: {package: network}
+  csharp: {namespace: Example.Network}
+code:
+  kotlin: {variables: {scope: CoroutineScope}}
+asides:
+  - Name One Method per Language
+  # The block names a class for Kotlin only, while its section implements the same interface in every language.
+  - Name the Kotlin Implementation
+sections:
+  "🪄 Create an implementation on first use":
+    module: shop
+    targets:
+      cpp: {namespace: shop}
+      kotlin: {package: com.example.shop}
+      java: {package: com.example.shop.java}
+      csharp: {namespace: Example.Shop}
+    idl: |
+      interface Notifier +kotlin +java +swift +objc +dart +js +python +csharp {
+          show(title: string, message: string): void;
+          async requestPermission(): bool;
+      }

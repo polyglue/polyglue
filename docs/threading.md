@@ -86,6 +86,10 @@ worker.join();
 🎯 **Dart · Count Users in a Worker Isolate**
 
 ```dart
+import 'dart:isolate';
+
+import 'package:repository/repository.dart';
+
 final counted = await Isolate.run(() async {
   try {
     return await UserRepository.shared().count();
@@ -108,6 +112,10 @@ The app binary loads into the JavaScript thread that calls `PolyGlue.load()`, an
 🐍 **Python · Count Users on a Worker Thread**
 
 ```python
+import asyncio
+
+from repository.api import UserRepository
+
 counted = await asyncio.to_thread(asyncio.run, UserRepository.shared().count())
 ```
 
@@ -191,6 +199,8 @@ A plugin host that loads the app in a class loader of its own calls it before it
 🐍 **Python · Detach Python**
 
 ```python
+from polyglue_support.services import ServiceRegistry
+
 ServiceRegistry.close(5_000)
 ```
 

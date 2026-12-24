@@ -319,7 +319,7 @@ Name your C# class in the IDL, and PolyGlue creates it the first time any langua
 
 📄 **IDL · Name the C# Teller**
 
-```text
+```idl
 @csharp.implementation("LedgerChecks.CSharpTeller")
 interface Teller +csharp {
     greet(name: string): string;
@@ -329,6 +329,8 @@ interface Teller +csharp {
 🟪 **C# · Implement the Teller**
 
 ```csharp
+using Books;
+
 namespace LedgerChecks;
 
 public sealed class CSharpTeller : Teller
@@ -527,7 +529,7 @@ callback Inspect(stamp: Stamp): string;
 
 callback Carve(text: string): Stamp;
 
-interface Scheduler {
+interface Scheduler +cpp {
     inspect(inspect: Inspect): string;
     carve(carve: Carve): string;
 }
@@ -558,7 +560,7 @@ An operation can return a callback. The caller owns it, so it may keep the deleg
 ```idl
 callback Caption(title: string): string;
 
-interface Exchange {
+interface Exchange +csharp {
     titler(prefix: string): Caption;
 }
 ```
@@ -586,7 +588,7 @@ A synchronous operation can take an optional callback as a nullable delegate. Pa
 📄 **IDL · Describe an Exchange That Takes an Optional Caption**
 
 ```idl
-interface Exchange {
+interface Exchange +csharp {
     recaption(title: string, caption: optional<Caption>): string;
 }
 ```
@@ -619,7 +621,7 @@ callback Caption(title: string): string;
 callback Survey(count: int32, progress: Progress): int32;
 callback Brand(prefix: string): Caption;
 
-interface Exchange {
+interface Exchange +csharp {
     survey(count: int32, survey: Survey): int32;
     brand(brand: Brand): string;
 }
@@ -661,7 +663,7 @@ record Envelope {
     spare: optional<Caption>;
 }
 
-interface Exchange {
+interface Exchange +csharp {
     envelope(prefix: string): Envelope;
     seal(envelope: Envelope): string;
     reseal(title: string): string;
@@ -719,7 +721,7 @@ variant Seal {
     Captioned: Caption;
 }
 
-interface Exchange {
+interface Exchange +csharp {
     sealOf(prefix: string): Seal;
     boards(prefixes: list<string>): map<string, Caption>;
 }
@@ -891,7 +893,7 @@ public sealed class CountingAuditor : Auditor
 🟦 **C++ · Read the Amounts**
 
 ```cpp
-auto amounts = polyglue::ServiceRegistry::get<Auditor>()->tally(3).subscribe();
+auto amounts = polyglue::ServiceRegistry::get<app::ledger::Auditor>()->tally(3).subscribe();
 
 while (const auto amount = amounts.next()) {
     std::cout << amount->cents << amount->currency << "\n";
@@ -945,6 +947,8 @@ An async operation returns a `Task<IAsyncEnumerable<T>>`. When the reader stops 
 🟪 **C# · Stop a Quiet Stream When Its Reader Leaves**
 
 ```csharp
+using System.Runtime.CompilerServices;
+
 private static async IAsyncEnumerable<Amount> Waiting([EnumeratorCancellation] CancellationToken cancellationToken = default)
 {
     try
@@ -1066,7 +1070,7 @@ public sealed class ReceiptAuditor : Auditor
 🟦 **C++ · Lend a Receipt to the Auditor**
 
 ```cpp
-const auto auditor = polyglue::ServiceRegistry::get<Auditor>();
+const auto auditor = polyglue::ServiceRegistry::get<app::ledger::Auditor>();
 std::vector<std::uint8_t> receipt{1, 2, 3, 250};
 const auto weight = auditor->weigh(receipt);
 auditor->mark(receipt);

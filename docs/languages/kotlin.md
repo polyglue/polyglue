@@ -466,7 +466,7 @@ public const Names: list<string> = ["ana", "bia"];
 🤖 **Kotlin · Read the Retry Limit**
 
 ```kotlin
-import com.example.greetings.MAX_RETRIES
+import com.example.demo.MAX_RETRIES
 
 val limit = MAX_RETRIES
 ```
@@ -722,7 +722,7 @@ callback Inspect(dog: Dog): bool;
 
 callback Fetch(name: string): Dog;
 
-interface Clinic {
+interface Clinic +cpp {
     examine(name: string, inspect: Inspect): bool;
     fetchWith(fetch: Fetch): string;
 }
@@ -751,7 +751,7 @@ An operation can return a callback. The caller owns it, so it may keep the funct
 ```idl
 callback Lap(lap: int32): bool;
 
-interface Clinic {
+interface Clinic +cpp {
     pacer(limit: int32): Lap;
 }
 ```
@@ -776,7 +776,7 @@ A synchronous operation can take an optional callback, which Kotlin sees as a nu
 📄 **IDL · Describe a Groomer That Takes an Optional Lap**
 
 ```idl
-interface Groomer {
+interface Groomer +kotlin {
     listen(laps: int32, lap: optional<Lap>): int32;
 }
 ```
@@ -805,7 +805,7 @@ callback Lap(lap: int32): bool;
 callback Course(laps: int32, lap: Lap): int32;
 callback Coach(limit: int32): Lap;
 
-interface Groomer {
+interface Groomer +kotlin {
     course(laps: int32, course: Course): int32;
     coach(coach: Coach): string;
 }
@@ -844,7 +844,7 @@ record Walk {
     spare: optional<Lap>;
 }
 
-interface Groomer {
+interface Groomer +kotlin {
     route(limit: int32): Walk;
     follow(walk: Walk): bool;
     refollow(lap: int32): bool;
@@ -892,7 +892,7 @@ variant Stride {
     Paced: Lap;
 }
 
-interface Groomer {
+interface Groomer +kotlin {
     strideOf(limit: int32): Stride;
     boards(count: int32): map<int32, Lap>;
 }

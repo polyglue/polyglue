@@ -172,9 +172,9 @@ The generated headers declare the representation before they include the adapter
 🟦 **C++ · Implement the Service**
 
 ```cpp
-Distance remaining(geo::Leg leg, Distance walked) override {
+app::maps::Distance remaining(geo::Leg leg, app::maps::Distance walked) override {
     const auto detour = leg.detour ? leg.detour->meters() : 0.0;
-    return Distance(leg.length.meters() + detour - walked.meters());
+    return app::maps::Distance(leg.length.meters() + detour - walked.meters());
 }
 ```
 
@@ -498,7 +498,7 @@ final class Distance {
 🎯 **Dart · Write the Adapter**
 
 ```dart
-import 'distance.dart';
+import 'package:maps/distance.dart';
 
 /// Converts between the app's Distance and the meters that cross languages, and rejects a negative distance in both directions.
 final class DistanceAdapter {
@@ -601,7 +601,7 @@ const left = service.remaining(leg, new Distance(400));
 🟨 **TypeScript · Declare Your Class** (`distance.d.mts`)
 
 ```typescript
-export class Distance {
+export declare class Distance {
   constructor(meters: number);
   readonly meters: number;
   equals(other: unknown): boolean;
@@ -847,6 +847,9 @@ try {
 🐍 **Python · Handle a Rejected Distance**
 
 ```python
+from polyglue_support.error import PolyGlueError
+from polyglue_support.status import PolyGlueStatus
+
 try:
     service.remaining(leg, Distance(-1))
 except PolyGlueError as error:

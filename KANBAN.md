@@ -2,16 +2,16 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (8 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (247 tasks, 30 days) |
+| TODO (6 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (247 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
-| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
-| **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
-| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
-| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 |
-| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-567 · Implement what the specification still calls planned](#kb-567)**<br>🟡 medium · `epic` · 9/10 | **[KB-570 · Convert external types in every remaining position](#kb-570)**<br>🟡 medium · `feature` · 9/10 | — | — | **[KB-586 · Compile the snippets of the documentation](#kb-586)**<br>🟡 medium · `test` · 7/10 | **[KB-588 · Name Dart enum cases in camelCase](#kb-588)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-579 · Check the attachment of the caller on every adapter](#kb-579)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-587 · Record case IDs, sanitizers and copy counts in the evidence](#kb-587)**<br>🟢 low · `ci` · 3/10 |
+| **[KB-572 · Accept the remaining formatting overrides](#kb-572)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-585 · Compare the public signatures of every language](#kb-585)**<br>🟡 medium · `test` · 7/10 |
+| **[KB-573 · Accept configurable file naming](#kb-573)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-584 · Select support components from the build of the consumer](#kb-584)**<br>🟢 low · `feature` · 5/10 |
+| **[KB-581 · Set a service asynchronously with lossless listeners](#kb-581)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-582 · Create Swift implementations on the main actor](#kb-582)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-583 · Load the Python bindings in subinterpreters and free-threaded builds](#kb-583)**<br>🟢 low · `feature` · 9/10 | — | — | — | — | **[KB-580 · Record public API digests in the manifest](#kb-580)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-578 · Report warnings](#kb-578)**<br>🟢 low · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-577 · Fail when a build still finds a retired file](#kb-577)**<br>🟢 low · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-576 · Build the generated Swift for older Apple systems](#kb-576)**<br>🟢 low · `feature` · 7/10 |
 | — | — | — | — | — | **[KB-575 · Free the support names that user types cannot use in Dart](#kb-575)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-574 · Accept a configurable acronym list](#kb-574)**<br>🟢 low · `feature` · 4/10 |
@@ -6812,11 +6812,12 @@ Section 5.12 calls temporal defaults planned.
 ### KB-570
 
 - **Title:** Convert external types in every remaining position
-- **Status:** todo
+- **Status:** doing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 9
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** App types convert in lists of numbers and text, generic records, callbacks and streams in a working copy. The checks of each language and Swift and Objective-C resources are the open part.
 
 #### Description
 
@@ -7179,11 +7180,12 @@ Section 17.3 compares C, C++, Swift, JVM and JavaScript artifacts. Objective-C, 
 ### KB-586
 
 - **Title:** Compile the snippets of the documentation
-- **Status:** todo
+- **Status:** testing
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-567](#kb-567)
+- **Progress:** `docs.yml` runs `tools/check-snippets.py`, which compiled 1,709 blocks of the guides in 13 checks on macOS with no failure and lists 25 blocks with the reason each one cannot compile. The hosted run on Linux and macOS is the open part.
 
 #### Description
 

@@ -1,0 +1,68 @@
+module: atelier
+modules:
+  framing: {config: examples/python/framing/module.yaml}
+external_types: [examples/python/types/film.yaml]
+hosts: {python: [examples/python]}
+idl_files: [examples/python/atelier.idl]
+code:
+  python:
+    source: |
+      import asyncio
+      from collections.abc import AsyncIterator, Sequence
+
+      from polyglue_support.data import PolyGlueData
+      from polyglue_support.failure import Failure
+      from polyglue_support.services import ServiceRegistry
+      from polyglue_support.success import Success
+      from polyglue_support.weak_ref import PolyGlueWeakRef
+
+
+      class PythonStore(Store):
+          def put(self, key: str, amount: int) -> None: ...
+
+          def find(self, key: str) -> int | None: ...
+
+
+      class PythonPencil(Tool):
+          def name(self) -> str:
+              return "pencil"
+    variables:
+      profile: Profile
+      kiln: Kiln
+      gallery: Gallery
+      easel: Easel
+      pencil: Tool
+      ruler: Tool
+sections:
+  "🔁 Overloads": &atelier
+    idl_files: [examples/python/atelier.idl]
+  "🔌 References Inside Values": *atelier
+  "🌊 Send Streams":
+    idl_files: [examples/python/atelier.idl]
+    idl: "interface Potter +python { pieces(count: int32): Stream<Point>; }"
+    code:
+      cpp:
+        variables: {workers: "std::vector<std::thread>"}
+  "🧱 Share Buffers": *atelier
+  "⏳ Await Async Operations":
+    idl_files: [examples/python/atelier.idl]
+    modules:
+      shop:
+        idl: "record HttpResponse { status: int32; body: string; }"
+        blocks: [Describe an HTTP Client]
+  "⏳ Implement Async Operations":
+    idl_files: [examples/python/atelier.idl]
+    idl: "interface Courier +python { async deliver(parcel: string): string; }"
+  "🔧 Interfaces in Callbacks": *atelier
+  "↩️ Returned Callbacks": *atelier
+  "❔ Optional Callbacks": *atelier
+  "🪆 Callbacks That Take Callbacks": *atelier
+  "🧺 Callbacks in Values": *atelier
+  "🔁 Callbacks in Async Operations": *atelier
+  "🧬 Inherit an Interface with Async Operations": *atelier
+  "⏳ Interfaces Inside Async Values": *atelier
+  "🪶 Weak References":
+    idl_files: [examples/python/atelier.idl]
+    code:
+      cpp:
+        variables: {storedRemembered: "polyglue::WeakRef<atelier::Darkroom>"}

@@ -1,0 +1,26 @@
+module: repository
+idl: |
+  interface UserRepository +cpp {
+      static shared(): UserRepository;
+      async count(): int64;
+  }
+targets:
+  cpp: {namespace: app}
+code:
+  c:
+    source: |
+      #include <pthread.h>
+
+      typedef struct {
+          polyglue_token context;
+          polyglue_token repository;
+          int64_t counted;
+      } Worker;
+
+      extern int64_t count_users(polyglue_token context, polyglue_token repository);
+    variables: {context: polyglue_token, repository: polyglue_token}
+  cpp:
+    source: |
+      auto repository = app::UserRepository::shared();
+  objc:
+    variables: {repository: RepositoryUserRepository *}

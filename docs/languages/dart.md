@@ -200,6 +200,11 @@ Implement the generated Dart interface. This comes from [checking_store.dart](..
 🎯 **Dart · Implement the Store in Dart**
 
 ```dart
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:messages/messages.dart';
+
 final class CheckingStore implements Store {
   @override
   Packet echo(Packet input) => input;
@@ -220,6 +225,10 @@ Set it as the service. Then call a native function of your own in the app binary
 🎯 **Dart · Ask Native Code to Check the Dart Store**
 
 ```dart
+import 'dart:ffi';
+
+import 'package:messages/messages.dart';
+
 typedef _AttachedNative = Uint32 Function(Pointer<DartAttachment>);
 typedef _AttachedCall = int Function(Pointer<DartAttachment>);
 
@@ -300,7 +309,7 @@ Name your Dart class in the IDL, and PolyGlue creates it the first time native c
 
 📄 **IDL · Name the Dart Palette**
 
-```text
+```idl
 @dart.implementation("DartPalette")
 interface Palette +dart {
     created(): int32;
@@ -855,6 +864,11 @@ Dart has no generic records, so each concrete use of a generic record becomes it
 ```idl
 record Box<T> { item: T; count: int32; }
 specialize Box<string> as TextBox;
+
+interface Warehouse +cpp {
+    static create(): Warehouse;
+    fill(box: Box<int32>): Box<int32>;
+}
 ```
 
 🎯 **Dart · Fill a Box With a Number and One With a Word**
@@ -1200,7 +1214,7 @@ callback Inspect(shelf: Shelf): int32;
 
 callback Fetch(label: string): Shelf;
 
-interface Journal {
+interface Journal +cpp {
     inspect(inspect: Inspect): int32;
     fetchWith(fetch: Fetch): string;
 }
@@ -1229,7 +1243,7 @@ An operation can return a callback. The caller owns the function, so it may keep
 ```idl
 callback Bell(ring: int32): bool;
 
-interface Ringer {
+interface Ringer +dart {
     chime(limit: int32): Bell;
 }
 ```
@@ -1255,7 +1269,7 @@ A synchronous operation can take an optional callback as a nullable function typ
 📄 **IDL · Describe a Ringer That Takes an Optional Bell**
 
 ```idl
-interface Ringer {
+interface Ringer +dart {
     listen(rings: int32, bell: optional<Bell>): int32;
 }
 ```
@@ -1285,7 +1299,7 @@ callback Bell(ring: int32): bool;
 callback Round(rings: int32, bell: Bell): int32;
 callback Tower(limit: int32): Bell;
 
-interface Ringer {
+interface Ringer +dart {
     round(rings: int32, round: Round): int32;
     tower(tower: Tower): string;
 }
@@ -1326,7 +1340,7 @@ record Peal {
     spare: optional<Bell>;
 }
 
-interface Ringer {
+interface Ringer +dart {
     peal(limit: int32): Peal;
     hang(peal: Peal): bool;
     rehang(ring: int32): bool;
@@ -1374,7 +1388,7 @@ variant Carillon {
     Rung: Bell;
 }
 
-interface Ringer {
+interface Ringer +dart {
     carillonOf(limit: int32): Carillon;
     towers(count: int32): map<int32, Bell>;
 }
@@ -2271,6 +2285,8 @@ interface Journal +cpp {
 ```dart
 final entry = journal.find('travel');
 ```
+
+#### 🎪 Types Named Like Dart Types
 
 A type of yours can have the name of a Dart type, such as `Set`, `List` or `Future`, or of a type of the support package, such as `PolyGlueError`. The generated code keeps the two apart, and your app does the same with an import prefix.
 

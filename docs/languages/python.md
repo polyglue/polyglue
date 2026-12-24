@@ -199,7 +199,7 @@ Name your Python class in the IDL with its module path, and PolyGlue creates it 
 
 📄 **IDL · Name the Python Printer**
 
-```text
+```idl
 @python.implementation("atelier_app.PythonPrinter")
 interface Printer +python {
     label(text: string): string;
@@ -375,6 +375,12 @@ A Python implementation returns any async iterable for a `Stream<T>`, usually an
 🐍 **Python · Send Pieces as a Stream**
 
 ```python
+import asyncio
+from collections.abc import AsyncIterator
+
+from atelier.api import Point, Potter
+
+
 class PythonPotter(Potter):
     async def pieces(self, count: int) -> AsyncIterator[Point]:
         for index in range(count):
@@ -423,6 +429,10 @@ void spin(std::int32_t count, Spinner spinner, polyglue::Completion<std::int64_t
 🐍 **Python · Pass an Async Generator as the Callback**
 
 ```python
+import asyncio
+from collections.abc import AsyncIterator
+
+
 async def spinner(count: int) -> AsyncIterator[int]:
     for piece in range(1, count + 1):
         await asyncio.sleep(0)
@@ -456,6 +466,12 @@ interface Kiln +cpp {
 🐍 **Python · Stream New Proofs to C++**
 
 ```python
+from collections.abc import AsyncIterator
+
+from atelier.api import Potter, Proof
+from polyglue_support.data import PolyGlueData
+
+
 class PythonPotter(Potter):
     async def proofs(self) -> AsyncIterator[Proof]:
         for index, content in enumerate((b"\x01\x02", b"\x03\x04\x05")):
@@ -501,6 +517,10 @@ interface Retoucher +python {
 🐍 **Python · Retouch the Photo C++ Lends**
 
 ```python
+from atelier.api import Retoucher
+from polyglue_support.data import PolyGlueData
+
+
 class PythonRetoucher(Retoucher):
     def measure(self, photo: PolyGlueData) -> int:
         return sum(photo.to_bytes())
@@ -544,6 +564,12 @@ interface Courier +python {
 🐍 **Python · Develop the Photo C++ Passes**
 
 ```python
+import asyncio
+
+from atelier.api import Courier
+from polyglue_support.data import PolyGlueData
+
+
 class PythonCourier(Courier):
     async def develop(self, photo: PolyGlueData) -> PolyGlueData:
         await asyncio.sleep(0)
@@ -578,6 +604,12 @@ interface Gallery +cpp {
 🐍 **Python · Mount the Proofs C++ Passes**
 
 ```python
+import asyncio
+from collections.abc import Sequence
+
+from atelier.api import Courier, Proof
+
+
 class PythonCourier(Courier):
     async def mount(self, proofs: Sequence[Proof]) -> Proof | None:
         await asyncio.sleep(0)
@@ -721,7 +753,7 @@ callback Borrow(tool: Tool): string;
 
 callback Forge(name: string): Tool;
 
-interface Easel {
+interface Easel +cpp {
     lend(borrow: Borrow): string;
     forge(forge: Forge): string;
 }
@@ -750,7 +782,7 @@ An operation can return a callback. The caller owns it, so it may keep the funct
 ```idl
 callback Caption(title: string): string;
 
-interface Printer {
+interface Printer +python {
     titler(prefix: string): Caption;
 }
 ```
@@ -776,7 +808,7 @@ A synchronous operation can take an optional callback. Pass `None` for no callba
 📄 **IDL · Describe a Printer That Takes an Optional Caption**
 
 ```idl
-interface Printer {
+interface Printer +python {
     recaption(title: string, caption: optional<Caption>): string;
 }
 ```
@@ -807,7 +839,7 @@ callback Caption(title: string): string;
 callback Survey(count: int32, progress: Progress): int32;
 callback Brand(prefix: string): Caption;
 
-interface Printer {
+interface Printer +python {
     survey(count: int32, survey: Survey): int32;
     brand(brand: Brand): string;
 }
@@ -846,7 +878,7 @@ record Mount {
     spare: optional<Caption>;
 }
 
-interface Printer {
+interface Printer +python {
     mount(prefix: string): Mount;
     hang(mount: Mount): string;
     rehang(title: string): string;
@@ -895,7 +927,7 @@ variant Plaque {
     Captioned: Caption;
 }
 
-interface Printer {
+interface Printer +python {
     plaqueOf(prefix: string): Plaque;
     boards(prefixes: list<string>): map<string, Caption>;
 }
@@ -1001,6 +1033,9 @@ interface TeaKettle : Kettle +cpp +python {
 🐍 **Python · Implement a Tea Kettle**
 
 ```python
+from atelier.api import TeaKettle
+
+
 class PythonTeaKettle(TeaKettle):
     async def boil(self, cups: int) -> int:
         return cups * 3
@@ -1053,6 +1088,9 @@ shelf = await gallery.rack([Shelf(label="a", tool=pencil, spare=None), Shelf(lab
 🐍 **Python · Stock a Shelf With a Coroutine**
 
 ```python
+from atelier.api import Courier, Shelf, Tool
+
+
 class PythonCourier(Courier):
     async def stock(self, shelf: Shelf) -> list[Tool]:
         return [shelf.tool]

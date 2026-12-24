@@ -398,6 +398,7 @@ interface Clock +java {
 package com.example.app;
 
 import java.time.Instant;
+import polyglue.example.ledger.Clock;
 
 public final class SystemClock implements Clock {
     public SystemClock() {}
@@ -496,7 +497,7 @@ callback Reach(notifier: Notifier): int32;
 
 callback Make(channel: string): Notifier;
 
-interface Packer {
+interface Packer +cpp {
     reach(reach: Reach): int32;
     make(make: Make): int32;
 }
@@ -531,7 +532,7 @@ An operation can return a callback. The caller owns it, so it may keep the lambd
 ```idl
 callback Label(value: string): string;
 
-interface Sorter {
+interface Sorter +java {
     tagger(prefix: string): Label;
 }
 ```
@@ -559,7 +560,7 @@ A synchronous operation can take an optional callback. Pass `null` for no callba
 📄 **IDL · Describe a Sorter That Takes an Optional Label**
 
 ```idl
-interface Sorter {
+interface Sorter +java {
     relabel(text: string, label: optional<Label>): string;
 }
 ```
@@ -592,7 +593,7 @@ callback Label(value: string): string;
 callback Survey(count: int32, progress: Progress): int32;
 callback Brand(prefix: string): Label;
 
-interface Sorter {
+interface Sorter +java {
     survey(count: int32, survey: Survey): int32;
     brand(brand: Brand): string;
 }
@@ -642,7 +643,7 @@ record Parcel {
     spare: optional<Label>;
 }
 
-interface Sorter {
+interface Sorter +java {
     parcel(prefix: string): Parcel;
     wrap(parcel: Parcel): string;
     rewrap(text: string): string;
@@ -698,7 +699,7 @@ variant Tag {
     Named: Label;
 }
 
-interface Sorter {
+interface Sorter +java {
     tagOf(prefix: string): Tag;
     boards(prefixes: list<string>): map<string, Label>;
 }

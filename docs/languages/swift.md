@@ -175,7 +175,7 @@ Name your Swift class in the IDL, and PolyGlue creates it the first time any lan
 
 📄 **IDL · Name the Swift Device Name Class**
 
-```text
+```idl
 @swift.implementation("SwiftDeviceName")
 interface DeviceName {
     name(): string;
@@ -210,7 +210,7 @@ A class that belongs to the user interface must be created on the main thread. A
 
 📄 **IDL · Name a Main Actor Class**
 
-```text
+```idl
 @swift.implementation("SwiftStatusBar")
 @swift.main_actor
 interface StatusBar {
@@ -637,7 +637,7 @@ callback Inspect(receipt: Receipt): bool;
 
 callback Issue(total: int64): Receipt;
 
-interface Downloader {
+interface Downloader +cpp {
     audit(total: int64, inspect: Inspect): bool;
     settle(total: int64, issue: Issue): int64;
 }
@@ -674,7 +674,7 @@ An operation can return a callback. The caller owns it, so it may keep the closu
 ```idl
 callback Label(value: string): string;
 
-interface Uploader {
+interface Uploader +swift {
     tagger(prefix: string): Label;
 }
 ```
@@ -701,7 +701,7 @@ A synchronous operation can take an optional callback as an optional closure. Pa
 📄 **IDL · Describe an Uploader That Takes an Optional Label**
 
 ```idl
-interface Uploader {
+interface Uploader +swift {
     relabel(text: string, label: optional<Label>): string;
 }
 ```
@@ -737,7 +737,7 @@ callback Label(value: string): string;
 callback Survey(size: int64, progress: Progress): int64;
 callback Brand(prefix: string): Label;
 
-interface Uploader {
+interface Uploader +swift {
     survey(size: int64, survey: Survey): int64;
     brand(brand: Brand): string;
 }
@@ -785,7 +785,7 @@ record Parcel {
     spare: optional<Label>;
 }
 
-interface Uploader {
+interface Uploader +swift {
     parcel(prefix: string): Parcel;
     wrap(parcel: Parcel): string;
     rewrap(text: string): string;
@@ -837,7 +837,7 @@ variant Tag {
     Named: Label;
 }
 
-interface Uploader {
+interface Uploader +swift {
     tagOf(prefix: string): Tag;
     boards(prefixes: list<string>): map<string, Label>;
 }
@@ -1117,7 +1117,7 @@ interface Uploader +swift {
 🟦 **C++ · Lock the Remembered Receipt**
 
 ```cpp
-void CppDownloader::remember(polyglue::WeakRef<app::callbacks::Receipt> receipt) {
+void CppDownloader::remember(polyglue::WeakRef<demo::Receipt> receipt) {
     storedReceipt = std::move(receipt);
 }
 

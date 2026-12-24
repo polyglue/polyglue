@@ -25,7 +25,7 @@ uv run --locked python tools/evidence-report.py --revision "$(git rev-parse HEAD
 | Workflow | Hosts | Evidence | What it runs |
 | --- | --- | --- | --- |
 | `python.yml` | Linux | Host | The generator tests with exact 100% statement and branch coverage on every supported CPython, and a wheel installed from the source distribution. |
-| `docs.yml` | Linux | Host | Links, anchors, code fences and the documented commands of every Markdown page. |
+| `docs.yml` | Linux, macOS | Host, Build-only | Links, anchors, code fences and the documented commands of every Markdown page. The code blocks of every page compile against bindings generated from the IDL of the page: Swift and Objective-C on macOS, every other language on Linux. |
 | `c.yml` | Linux, Windows | Host | Every C example, including async operations, streams, modules and the accounts fixture. Windows links the runtime as a DLL. |
 | `cxx.yml` | Linux | Host | Every C++ example, each generated header compiled on its own, the signature inventory, the HTTP and camera fixtures and allocation failures injected into the generated glue. |
 | `compilers.yml` | Linux, Windows | Host | The C and C++ examples with GCC, Clang and MSVC. |

@@ -1,0 +1,123 @@
+module: demo
+idl: |
+  enum Mood { Calm = 1, Busy = 2 }
+  enum Refusal { Closed = 1 }
+  record Person { name: string; age: uint8; }
+  record Frame { width: int32; }
+  record HttpResponse { status: int32; body: string; }
+  interface Guest +cpp { name(): string; }
+  interface Receipt +cpp { total(): int64; }
+  variant Entry { Open; Invited: Guest; }
+  record Shape { name: string; }
+  record Tag { label: string; }
+  record Proof { photo: DataRef; caption: string; }
+standalone:
+  swift: [Describe the Swift Package]
+code:
+  cpp:
+    source: |
+      class CppDownloader final {
+         public:
+          void remember(polyglue::WeakRef<demo::Receipt> receipt);
+          int64_t recall();
+
+         private:
+          polyglue::WeakRef<demo::Receipt> storedReceipt;
+      };
+  swift:
+    variables:
+      store: any Store
+      files: any Files
+      timeline: Timeline
+      stats: any Stats
+      shape: Shape
+      downloader: Downloader
+      counter: Counter
+      photos: any PhotoLoader
+      planner: Planner
+      signIn: any SignIn
+      weak: PolyGlueWeakRef<Receipt>
+      crowd: Crowd
+      keeper: Keeper
+      downloads: Downloads
+      sensor: Sensor
+      layout: FrameLayout
+sections:
+  "📥 Several Modules":
+    modules: &modules
+      domain: {config: examples/apple/modules/domain/module.yaml}
+      repository: {config: examples/apple/modules/repository/module.yaml}
+    code:
+      swift:
+        source: |
+          final class SwiftClock: Clock, Sendable {
+              func now() throws -> Int64 { 0 }
+          }
+  "🔌 Create and Call C++ Objects":
+    idl_files: [examples/greetings/greetings.idl, examples/subscriptions/subscriptions.idl]
+    code:
+      swift:
+        source: |
+          final class SwiftGreetingListener: GreetingListener, Sendable {
+              func onGreeting(greeting: Greeting) throws {}
+          }
+          final class SwiftReader: Reader, Sendable {
+              func read(topic: String) throws {}
+          }
+  "🗂️ Create a Service on First Use":
+    module: services
+  "🧵 Create on the Main Actor":
+    module: services
+  "🔀 Variants":
+    idl: "interface Timeline +cpp { lookup(id: int32): Reply; }"
+  "📋 Arrays and Lists":
+    idl: "enum Availability { Pending = 0, Active = 1 }"
+    code:
+      swift:
+        source: |
+          final class SwiftViewer: Viewer, Sendable {
+              func heard(shape: Shape) throws -> Int32 { 1 }
+          }
+  "🔁 Overloads":
+    idl: "interface Pantry +cpp { find(id: int32): string; find(name: string): int32; }"
+    code:
+      swift: {variables: {pantry: Pantry}}
+  "🧾 Interfaces in Callbacks": &callbacks
+    idl_files: [examples/apple/callbacks/callbacks.idl]
+  "↩️ Returned Callbacks": *callbacks
+  "❔ Optional Callbacks": *callbacks
+  "🪆 Callbacks That Take Callbacks": *callbacks
+  "🧺 Callbacks in Values": *callbacks
+  "🔁 Callbacks in Async Operations": *callbacks
+  "🪶 Weak References": *callbacks
+  "⏳ Interfaces Inside Async Values":
+    idl: "interface Timeline +cpp { invite(name: string): Guest; }"
+  "🧬 Inheritance":
+    modules: *modules
+    idl: "interface Keeper +cpp { favorite(): Resident; }"
+    code:
+      swift:
+        source: |
+          final class SwiftStopwatch: Stopwatch, Sendable {
+              func now() throws -> Int64 { 0 }
+              func elapsed() throws -> Int64 { 0 }
+          }
+  "❔ Optional Values":
+    code:
+      swift: {variables: {catalog: any Catalog}}
+  "🧪 Generic Records":
+    module: demo
+    code:
+      swift: {variables: {catalog: Catalog}}
+    idl_files: [examples/apple/generics/catalog.idl]
+  "🛑 Cancellation":
+    idl_files: [examples/apple/cancellation/downloads.idl]
+  "🌊 Streams":
+    module: demo
+    idl_files: [examples/apple/streams/telemetry.idl]
+  "🧱 Buffers":
+    idl_files: [examples/camera/camera.idl]
+    idl: |
+      interface Planner +cpp { async develop(photo: DataRef): DataRef; }
+      interface Timeline +cpp { tint(tint: Tint): string; }
+      callback Tint(photo: MutableDataView, negative: DataRef): DataRef;

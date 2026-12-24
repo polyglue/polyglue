@@ -878,6 +878,9 @@ ShopCampaign *longer = [ShopCampaign makeWithCode:@"SPRING" configure:^(ShopCamp
 🤖 **Kotlin · Create a Campaign and Change One Default**
 
 ```kotlin
+import com.example.shop.Campaign
+import java.time.Duration
+
 val campaign = Campaign("SPRING")
 val longer = campaign.copy(lasts = Duration.ofHours(2))
 ```
@@ -908,6 +911,9 @@ const longer = new Campaign("SPRING", { lasts: 7_200_000_000_000n });
 🐍 **Python · Create a Campaign and Change One Default**
 
 ```python
+from polyglue_support.duration import PolyGlueDuration
+from shop.api import Campaign
+
 campaign = Campaign(code="SPRING")
 longer = Campaign(code="SPRING", lasts=PolyGlueDuration(7_200_000_000_000))
 ```
@@ -1992,6 +1998,11 @@ On the web, C++ cannot block while JavaScript runs, so it keeps the future of an
 🐍 **Python · Pass the Estimator**
 
 ```python
+import asyncio
+
+from shop.api import Tracker
+
+
 async def main() -> None:
     held = Tracker.hold(PythonDeliveryEstimator())
     answer = await held.estimate()
@@ -2584,6 +2595,10 @@ console.log(result.ok ? result.value : result.error);
 🐍 **Python · Pay With a Card**
 
 ```python
+from polyglue_support.failure import Failure
+from polyglue_support.success import Success
+from shop.api import Payments
+
 match Payments.create().pay("4111"):
     case Success(value):
         print(value)
@@ -2674,6 +2689,10 @@ NSUUID *trackingId = [[ShopDelivery createWithError:&error] trackingIdWithError:
 🤖 **Kotlin · Estimate the Arrival**
 
 ```kotlin
+import com.example.shop.Delivery
+import java.time.Duration
+import java.time.Instant
+
 val arrival = Delivery.create().eta(Instant.now(), Duration.ofMinutes(30))
 ```
 
@@ -2698,6 +2717,12 @@ const arrival = Delivery.create().eta(BigInt(Date.now()) * 1000n, 1_800_000_000_
 🐍 **Python · Estimate the Arrival**
 
 ```python
+import datetime
+
+from polyglue_support.duration import PolyGlueDuration
+from polyglue_support.timestamp import PolyGlueTimestamp
+from shop.api import Delivery
+
 now = PolyGlueTimestamp.from_datetime(datetime.datetime.now(datetime.UTC))
 arrival = Delivery.create().eta(now, PolyGlueDuration.from_timedelta(datetime.timedelta(minutes=30)))
 ```
@@ -3431,6 +3456,9 @@ const matches = Search.create().count("coffee", controller.signal);
 🐍 **Python · Search With a Token**
 
 ```python
+from polyglue_support.cancellation_source import CancellationSource
+from shop.api import Search
+
 source = CancellationSource()
 matches = Search.create().count("coffee", source.token())
 ```
@@ -3587,6 +3615,11 @@ const warehouse = {
 🐍 **Python · Implement the Warehouse**
 
 ```python
+from collections.abc import AsyncIterator
+
+from shop.api import Warehouse
+
+
 class PythonWarehouse(Warehouse):
     async def packed(self, count: int) -> AsyncIterator[int]:
         for index in range(count):
@@ -3869,6 +3902,9 @@ const sum = PhotoEditor.create().checksum(PolyGlueData.copyOf(new Uint8Array([1,
 🐍 **Python · Check a Photo**
 
 ```python
+from polyglue_support.data import PolyGlueData
+from shop.api import PhotoEditor
+
 total = PhotoEditor.create().checksum(PolyGlueData.copy(bytes([1, 2, 3])))
 ```
 

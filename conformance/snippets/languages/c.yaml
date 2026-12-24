@@ -1,0 +1,51 @@
+module: demo
+idl: |
+  interface Agent { name(): string; }
+  interface Housemate { name(): string; }
+  record HttpResponse { status: int32; body: string; }
+modules:
+  calculator:
+    blocks: [Describe a Calculator That Adds Two Numbers]
+code:
+  c:
+    source: |
+      extern polyglue_status POLYGLUE_CALL sum(void *cookie, calculator_operands input, calculator_answer *result, polyglue_error_details **details);
+      extern polyglue_status POLYGLUE_CALL reset(void *cookie, polyglue_error_details **details);
+      extern void POLYGLUE_CALL destroy(void *cookie);
+      extern polyglue_status POLYGLUE_CALL dog_name(void *cookie, demo_animal_name_submit submit, void *resultCookie, polyglue_error_details **details);
+      extern polyglue_status POLYGLUE_CALL bark(void *cookie, demo_dog_bark_submit submit, void *resultCookie, polyglue_error_details **details);
+
+      static polyglue_bytes_view text(const char *value) {
+          return (polyglue_bytes_view){(const uint8_t *)value, strlen(value)};
+      }
+      static const calculator_calculator_table table = {{POLYGLUE_ABI_VERSION, sizeof(calculator_calculator_table)}, sum, reset};
+    variables:
+      context: polyglue_token
+      store: polyglue_token
+      crew: polyglue_token
+      scout: polyglue_token
+      dog: polyglue_token
+      garden: polyglue_token
+      downloader: polyglue_token
+      progress: polyglue_token
+      survey: polyglue_token
+      photo: polyglue_token
+      doorbell: polyglue_token
+      weakAnna: polyglue_token
+      weakBen: polyglue_token
+      listener: polyglue_token
+      owner: polyglue_token
+sections:
+  "📌 Constants":
+    module: quotas
+    modules:
+      settings:
+        blocks: ["Describe a Signature, Retries and a Missing Value"]
+  "✏️ Names":
+    module: names
+  "🚨 Error Details":
+    code:
+      c: {variables: {invalid: calculator_operands, details: "polyglue_error_details**"}}
+  # The page of this section is another record than the generic one above.
+  "🌊 Streams":
+    module: demo

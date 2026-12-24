@@ -135,8 +135,6 @@ targets:
   csharp: {}
 ```
 
-Python does not run `async` operations yet, so the catalog module leaves out the `python` target.
-
 📄 **YAML · Configure the Catalog Module** (`catalog/module.yaml`)
 
 ```yaml
@@ -155,6 +153,7 @@ targets:
     package: com.example.catalog
   dart: {}
   wasm: {}
+  python: {}
   csharp: {}
 ```
 
@@ -324,17 +323,19 @@ cmake -S native -B build/java -DPOLYGLUE_TARGET=java -DCMAKE_BUILD_TYPE=Release
 cmake --build build/java --parallel
 ```
 
-Python builds its app binary as an extension module. Only the `shop` module has a Python target, so it links only the cart.
+Python builds its app binary as an extension module.
 
 🔨 **CMake · Build the Python App Binary**
 
 ```cmake
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
 include(../shop/generated/python/polyglue-integration.cmake)
+include(../catalog/generated/python/polyglue-integration.cmake)
 
-Python3_add_library(shop_native MODULE WITH_SOABI cart.cpp ../shop/generated/cpp/shop.cpp)
-target_include_directories(shop_native PRIVATE ../shop/generated/cpp)
+Python3_add_library(shop_native MODULE WITH_SOABI cart.cpp product-catalog.cpp ../shop/generated/cpp/shop.cpp ../catalog/generated/cpp/catalog.cpp)
+target_include_directories(shop_native PRIVATE ../shop/generated/cpp ../catalog/generated/cpp)
 polyglue_attach_shop(shop_native)
+polyglue_attach_catalog(shop_native)
 ```
 
 The web builds one WebAssembly module with [Emscripten](https://emscripten.org). Configure it with `emcmake cmake`.

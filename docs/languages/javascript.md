@@ -271,6 +271,13 @@ Export a second C++ function that gets the service and calls it.
 🟦 **C++ · Check the JavaScript Store From C++**
 
 ```cpp
+#include <emscripten/emscripten.h>
+#include <polyglue/service-registry.hpp>
+#include <polyglue/status.hpp>
+#include <polyglue/status-guard.hpp>
+
+#include "messages.hpp"
+
 class StoreCheck {
    public:
     static polyglue::Status verify() {
@@ -344,7 +351,7 @@ Name your JavaScript class in the IDL, and PolyGlue creates it the first time na
 
 📄 **IDL · Name the JavaScript Clock**
 
-```text
+```idl
 @javascript.implementation("JsClock")
 interface Clock +js {
     now(): int64;
@@ -1013,7 +1020,7 @@ callback Inspect(stamp: Stamp): string;
 
 callback Carve(text: string): Stamp;
 
-interface PostOffice {
+interface PostOffice +cpp {
     inspect(inspect: Inspect): string;
     carve(carve: Carve): string;
 }
@@ -1044,7 +1051,7 @@ An operation can return a callback. The caller owns the function, so it may keep
 ```idl
 callback Label(value: string): string;
 
-interface Tracer {
+interface Tracer +js {
     tagger(prefix: string): Label;
 }
 ```
@@ -1073,7 +1080,7 @@ A synchronous operation can take an optional callback. Pass `null` for no callba
 📄 **IDL · Describe a Tracer That Takes an Optional Label**
 
 ```idl
-interface Tracer {
+interface Tracer +js {
     relabel(text: string, label: optional<Label>): string;
 }
 ```
@@ -1105,7 +1112,7 @@ callback Label(value: string): string;
 callback Survey(count: int32, progress: Progress): int32;
 callback Brand(prefix: string): Label;
 
-interface Tracer {
+interface Tracer +js {
     survey(count: int32, survey: Survey): int32;
     brand(brand: Brand): string;
 }
@@ -1142,7 +1149,7 @@ record Envelope {
     spare: optional<Label>;
 }
 
-interface Sealer {
+interface Sealer +js {
     envelope(prefix: string): Envelope;
     seal(envelope: Envelope): string;
     reseal(text: string): string;
@@ -1154,6 +1161,7 @@ interface Sealer {
 🟨 **JavaScript · Return and Keep Label Functions Inside Values**
 
 ```js
+/** @type {Envelope | null} */
 let sealed = null;
 
 const sealer = {
@@ -1188,7 +1196,7 @@ variant Mark {
     Named: Label;
 }
 
-interface Sealer {
+interface Sealer +js {
     markOf(prefix: string): Mark;
     boards(prefixes: list<string>): map<string, Label>;
 }
@@ -1287,7 +1295,9 @@ A derived interface extends its base in TypeScript, and a proxy of a derived int
 const resident = keeper.adopt();
 const dog = Dog.cast(resident);
 dog?.bark(2);
-keeper.describe({ name: () => "Bo", legs: () => 3, bark: () => "yip" });
+
+const pup = { name: () => "Bo", legs: () => 3, bark: () => "yip" };
+keeper.describe(pup);
 ```
 
 ### 🧪 Generic Records

@@ -979,7 +979,7 @@ Sometimes C++ needs a Kotlin, Java, Swift, Objective-C, Dart, JavaScript, Python
 
 📄 **IDL · Name the Kotlin Implementation**
 
-```text
+```idl
 /// Shows the shopper a notification. Kotlin implements it on Android.
 @kotlin.implementation("com.example.app.AndroidNotifier")
 interface Notifier +kotlin {

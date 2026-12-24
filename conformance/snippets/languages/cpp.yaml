@@ -1,0 +1,108 @@
+module: demo
+targets:
+  cpp: {namespace: "app::demo"}
+idl: |
+  interface Agent { name(): string; }
+  interface Listener { async hear(text: string): bool; }
+  interface Housemate { name(): string; }
+  interface Greeter +cpp {
+      static create(prefix: string): Greeter;
+      greet(name: string): string;
+  }
+provided: [app]
+code:
+  cpp:
+    source: |
+      #include <array>
+      #include <cstdio>
+
+      class CppGreeter final : public app::demo::Greeter {
+         public:
+          explicit CppGreeter(std::string prefix) : prefix(std::move(prefix)) {}
+          std::string greet(std::string name) override { return prefix + name; }
+
+         private:
+          std::string prefix;
+      };
+
+      class Scout final : public app::demo::Agent {
+         public:
+          explicit Scout(std::string name) : storedName(std::move(name)) {}
+          std::string name() override { return storedName; }
+
+         private:
+          std::string storedName;
+      };
+
+      class CppCourier final : public app::demo::Courier::Provider {
+         public:
+          void deliver(int32_t parcels, polyglue::Completion<int32_t> completion) override { (void)completion.complete(parcels); }
+      };
+
+      class CppStopwatch final : public repository::Stopwatch {
+         public:
+          int64_t now() override { return 0; }
+      };
+
+      class CppReceipt final : public app::demo::Receipt {
+         public:
+          explicit CppReceipt(int64_t total) : storedTotal(total) {}
+          int64_t total() override { return storedTotal; }
+
+         private:
+          int64_t storedTotal;
+      };
+
+      class Workers {
+         public:
+          template <typename Work>
+          void submit(Work) {}
+          template <typename Work>
+          void emplace_back(Work) {}
+      };
+
+      extern Workers workers;
+      std::shared_ptr<app::demo::Log> log;
+      extern app::demo::Progress pacer(int64_t step);
+      extern app::demo::Task storedTask;
+      extern app::demo::Plan storedPlan;
+    variables:
+      store: std::shared_ptr<app::demo::Store>
+      catalog: std::shared_ptr<app::demo::Catalog>
+      garden: std::shared_ptr<app::demo::Garden>
+      calendar: std::shared_ptr<app::demo::Calendar>
+      photos: std::shared_ptr<app::demo::PhotoLoader>
+      crew: std::shared_ptr<app::demo::Crew>
+      downloads: std::shared_ptr<app::demo::Downloads>
+      signIn: std::shared_ptr<app::demo::SignIn>
+      dispatcher: std::shared_ptr<app::demo::Dispatcher>
+      feed: std::shared_ptr<app::demo::NewsFeed>
+      listener: std::shared_ptr<app::demo::Listener>
+      doorbell: std::shared_ptr<app::demo::Doorbell>
+      weakAnna: polyglue::WeakRef<app::demo::Housemate>
+      weakBen: polyglue::WeakRef<app::demo::Housemate>
+      dog: std::shared_ptr<app::demo::Dog>
+      downloader: std::shared_ptr<app::demo::Downloader>
+      sensor: std::shared_ptr<app::demo::Sensor>
+      press: std::shared_ptr<app::demo::Press>
+      image: std::shared_ptr<app::demo::Image>
+      bytes: std::vector<std::uint8_t>
+sections:
+  "🧬 Inheritance":
+    modules:
+      domain:
+        idl: "interface Clock { now(): int64; }"
+        targets: {cpp: {namespace: "app::domain", include_prefix: domain}}
+      repository:
+        idl: |
+          import domain.{Clock};
+          interface Stopwatch : Clock {}
+        targets: {cpp: {include_prefix: repository}}
+  "🌊 Streams":
+    module: demo
+    targets:
+      cpp: {namespace: "app::demo"}
+    code:
+      cpp:
+        source: |
+          auto [producer, source] = decltype(std::declval<app::demo::Press&>().pages())::create(2);

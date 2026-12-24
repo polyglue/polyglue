@@ -1,0 +1,46 @@
+module: geo
+targets:
+  dart: {implementations: dart/lib/distance.dart}
+external_types: [examples/native-external-types/types/distance.yaml]
+hosts:
+  cpp: [examples/native-external-types/include]
+  swift: [examples/native-external-types/swift/Maps, examples/native-external-types/swift/Adapters/DistanceAdapter.swift]
+  objc: [examples/native-external-types/objc]
+  kotlin: [examples/native-external-types/jvm/app/maps/Distance.kt, examples/native-external-types/jvm/app/maps/DistanceAdapter.kt]
+  java: [conformance/snippets/hosts/java/Distance.java, conformance/snippets/hosts/java/DistanceAdapter.java]
+  dart: [examples/native-external-types/dart]
+  wasm: [examples/native-external-types/wasm/distance.mjs, examples/native-external-types/wasm/distance.d.mts, examples/native-external-types/wasm/distance-adapter.mjs]
+  python: [examples/native-external-types/python]
+  csharp: [examples/native-external-types/csharp/Distance.cs, examples/native-external-types/csharp/DistanceAdapter.cs]
+provided: [Distance, DistanceAdapter, MAPDistance, MAPDistanceAdapter, app]
+standalone:
+  cpp: [Keep Your Class, Write the Adapter]
+  ts: [Declare Your Class]
+  objc: [Declare Your Class, Declare the Adapter, Write the Adapter]
+  swift: [Keep Your Type, Describe the App Package]
+code:
+  c:
+    variables: {service: polyglue_token}
+  swift: {variables: {bundle: String}}
+  objc:
+    source: |
+      #import "MAPDistance.h"
+
+      NSError *error = nil;
+  kotlin:
+    source: |
+      import app.maps.Distance
+  java:
+    source: |
+      import app.maps.Distance;
+  dart:
+    source: |
+      import 'package:maps/distance.dart';
+  ts:
+    variables: {service: LocationService, leg: Leg}
+  python:
+    source: |
+      from maps.distance import Distance
+  csharp:
+    source: |
+      using App.Maps;

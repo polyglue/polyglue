@@ -1,0 +1,66 @@
+module: ledger
+targets:
+  cpp: {namespace: "app::ledger"}
+  csharp: {namespace: Books}
+modules:
+  rates: {config: examples/csharp/rates/module.yaml}
+external_types: [examples/csharp/rental-period.yaml]
+hosts:
+  cpp: [examples/csharp/cpp]
+  csharp: [examples/csharp/app/RentalPeriod.cs, examples/csharp/app/RentalPeriodAdapter.cs]
+idl_files: [examples/csharp/ledger.idl]
+idl: "record HttpResponse { status: int32; body: string; }"
+code:
+  cpp:
+    variables: {storedRemembered: "polyglue::WeakRef<app::ledger::Scanner>"}
+    source: |
+      class CppLedger final : public app::ledger::Ledger {
+         public:
+          explicit CppLedger(std::string holder);
+          int32_t add(app::ledger::Entry entry) override;
+          std::optional<app::ledger::Entry> find(std::string title) override;
+      };
+  csharp:
+    source: |
+      public sealed class CSharpStamp(string text) : Stamp
+      {
+          public string Mark() => text;
+      }
+    variables:
+      savings: Savings
+      ledger: Ledger
+      ticker: Ticker
+      scheduler: Scheduler
+      scanner: Scanner
+      WaitStopped: TaskCompletionSource
+sections:
+  "🔌 References Inside Values": &ledger
+    idl_files: [examples/csharp/ledger.idl]
+  "🧩 Implement in C#": *ledger
+  "🗂️ Create a Service on First Use": *ledger
+  "⏳ Async Operations": *ledger
+  "⏳ Implement Async Operations in C#":
+    idl: "record Amount { cents: int64; currency: string; }"
+  "🔗 Interfaces Inside Async Values":
+    idl_files: [examples/csharp/ledger.idl]
+    idl: "interface Teller +csharp { greet(name: string): string; }"
+  "📞 Callbacks":
+    idl_files: [examples/csharp/ledger.idl]
+    idl: |
+      interface Auditor +cpp +csharp { follow(@ownership("retained") progress: Progress): void; }
+  "🔖 Interfaces in Callbacks": *ledger
+  "↩️ Returned Callbacks": *ledger
+  "❔ Optional Callbacks": *ledger
+  "🪆 Callbacks That Take Callbacks": *ledger
+  "🧺 Callbacks in Values": *ledger
+  "🔁 Callbacks in Async Operations": *ledger
+  "🌊 Read Streams": *ledger
+  "🌊 Produce Streams in C#":
+    idl_files: [examples/csharp/ledger.idl]
+    idl: "interface Auditor +cpp +csharp { tally(count: int32): Stream<Amount>; }"
+  "🧱 Share Buffers": *ledger
+  "🧾 Receive Buffers in a C# Implementation":
+    idl_files: [examples/csharp/ledger.idl]
+    idl: "interface Auditor +cpp +csharp { weigh(receipt: DataView): uint32; }"
+  "🪶 Weak References": *ledger
+  "📥 Import Another Module": *ledger

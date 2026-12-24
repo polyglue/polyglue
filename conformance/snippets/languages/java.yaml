@@ -1,0 +1,116 @@
+module: demo
+targets:
+  java: {package: polyglue.example.ledger}
+modules:
+  pantry: {config: examples/java/pantry/module.yaml}
+idl: |
+  enum Decline { Expired = 1, Blocked = 2 }
+  record Snapshot { label: string; photo: DataRef; }
+  record HttpResponse { status: int32; body: string; }
+  interface Notifier +cpp +java { deliver(message: string): int32; }
+code:
+  cpp:
+    variables: {storedRemembered: "polyglue::WeakRef<demo::Darkroom>"}
+  java:
+    source: |
+      final class CountingPublisher<T> implements Flow.Publisher<T> {
+          CountingPublisher(long count, LongFunction<T> item, RuntimeException failure) {}
+
+          @Override
+          public void subscribe(Flow.Subscriber<? super T> subscriber) {}
+      }
+
+      final class Collector<T> implements Flow.Subscriber<T> {
+          Collector(long demand) {}
+
+          Collector<T> await() {
+              return this;
+          }
+
+          List<T> items() {
+              return List.of();
+          }
+
+          @Override
+          public void onSubscribe(Flow.Subscription subscription) {}
+
+          @Override
+          public void onNext(T item) {}
+
+          @Override
+          public void onError(Throwable failure) {}
+
+          @Override
+          public void onComplete() {}
+      }
+
+    variables:
+      ledger: Ledger
+      member: Member
+      bank: Bank
+      kennel: Kennel
+      packer: Packer
+      statistics: Statistics
+      keeper: Darkroom
+sections:
+  "🗂️ Service Slots":
+    idl_files: [examples/java/ledger.idl]
+    idl: "interface Clock +java { now(): timestamp; }"
+    code:
+      java:
+        source: |
+          final class JavaClock implements Clock {
+              @Override
+              public Instant now() {
+                  return Instant.now();
+              }
+          }
+  "🔌 Call C++": &ledger
+    module: demo
+    idl_files: [examples/java/ledger.idl]
+  "♻️ Release a C++ Object Now": *ledger
+  "🧩 Implement an Interface in Java": *ledger
+  "🌊 Send a Stream": &supplied
+    idl_files: [examples/java/ledger.idl]
+  "🧱 Receive Buffers": *supplied
+  "⏳ Async Operations": *supplied
+  "📣 Interfaces in Callbacks": *supplied
+  "↩️ Returned Callbacks": *supplied
+  "❔ Optional Callbacks": *supplied
+  "🪆 Callbacks That Take Callbacks": *supplied
+  "🧺 Callbacks in Values": *supplied
+  "🔁 Callbacks in Async Operations": *supplied
+  "📋 Lists of Interfaces": *supplied
+  "⏳ Interfaces Inside Async Values": *supplied
+  "🧾 Results Inside Values": *supplied
+  "📥 Modules That Import Other Modules":
+    module: kitchen
+    idl: "interface Kitchen +cpp { static create(): Kitchen; }"
+  "🧬 Inherit an Interface of Another Module": {module: kitchen}
+  "🟣 Share Models With Kotlin":
+    module: shop
+    idl: |
+      enum Size {
+          Small = 1,
+          Large = 2,
+      }
+
+      record Item {
+          name: string;
+          count: uint32;
+          size: Size;
+      }
+
+      record Basket {
+          items: list<Item>;
+      }
+
+      interface Cart +cpp {
+          static create(): Cart;
+          add(item: Item): Basket;
+          async checkout(): Item;
+      }
+  "🪶 Weak References": *supplied
+excluded:
+  kotlin:
+    Add the Generated Sources to Gradle: The block is a Gradle build script, which the java workflow runs in examples/java.

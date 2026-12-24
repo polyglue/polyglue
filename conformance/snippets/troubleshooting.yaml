@@ -1,0 +1,24 @@
+module: repository
+sections:
+  "🧭 C Returns INVALID_ORIGIN":
+    module: repository
+    idl: |
+      interface UserRepository +cpp {
+          static shared(): UserRepository;
+          async count(): int64;
+      }
+    code:
+      c:
+        source: |
+          static int64_t outcome;
+          extern void POLYGLUE_CALL counted(void* user, polyglue_status status, int64_t* count, const polyglue_error_details* details);
+  "⏳ The Web Says PolyGlue Is Not Loaded":
+    module: shop
+    idl: &cart |
+      interface Cart +cpp {
+          static create(): Cart;
+          async total(): int64;
+      }
+  "🔚 A Dart Program Never Ends":
+    module: shop
+    idl: *cart

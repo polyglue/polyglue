@@ -1,0 +1,121 @@
+module: demo
+targets:
+  cpp: {namespace: "app::demo"}
+modules:
+  calculator:
+    blocks: [Describe a Calculator That Adds Two Numbers]
+    targets:
+      objc: {module: AppCalculator, prefix: Calc}
+dialects: {swift: swift-objc}
+idl: |
+  enum Shelf { Front = 1, Back = 2 }
+  enum Mood { Calm = 1, Busy = 2 }
+  enum Spoil { Burnt = 1 }
+  record Greeting { text: string; count: int32; }
+  record HttpResponse { status: int32; body: string; }
+  flags Tag { New = 1, Old = 2 }
+  record Point { x: int32; y: int32; }
+  record Order { name: string; }
+  record Proof { photo: DataRef; caption: string; }
+  record Frame { width: int32; }
+  interface Host +cpp { name(): string; }
+  interface Receipt +cpp { label(): string; }
+code:
+  cpp:
+    source: |
+      class CppTimeline final {
+         public:
+          void remember(polyglue::WeakRef<app::demo::Host> host);
+          polyglue::WeakRef<app::demo::Host> recall();
+
+         private:
+          polyglue::WeakRef<app::demo::Host> storedRemembered;
+      };
+  objc:
+    source: |
+      extern void call_calculator(void);
+      NSError *error = nil;
+      static DemoTray *loadedTray;
+      static PolyGlueObjcData *storedPinned;
+      __block DemoStep paced = nil;
+      dispatch_semaphore_t done = dispatch_semaphore_create(0);
+
+      @interface ObjcReader : NSObject <DemoReader>
+      @end
+      @interface ObjcGreetingListener : NSObject <DemoGreetingListener>
+      @end
+      @interface ObjcTareScale : NSObject <KitchenTareScale>
+      @end
+    variables:
+      store: id<DemoStore>
+      catalog: DemoCatalog *
+      timeline: DemoTimeline *
+      ledger: DemoLedger *
+      bakery: DemoBakery *
+      order: DemoOrder *
+      retoucher: id<DemoRetoucher>
+      other: PolyGlueObjcWeakRef<DemoHost *> *
+      crowd: DemoCrowd *
+      animal: id<DemoAnimal>
+      shape: DemoShape *
+      downloader: DemoDownloader *
+      processor: DemoImageProcessor *
+      layout: DemoFrameLayout *
+      photo: PolyGlueObjcData *
+      proof: DemoProof *
+  swift-objc:
+    variables: {bakery: Bakery, order: Order}
+sections:
+  "🔌 Create and Call C++ Objects":
+    idl_files: [examples/greetings/greetings.idl, examples/subscriptions/subscriptions.idl]
+  "🗂️ Create a Service on First Use":
+    module: player
+    targets:
+      cpp: {namespace: player}
+      objc: {prefix: PK}
+  "📅 Dates, Timestamps and Durations":
+    idl: "record Trip { day: date; at: timestamp; lasts: duration; }"
+  "📌 Constants":
+    module: demo
+    idl: "enum Shelf { Front = 1, Back = 2 }"
+  "⏳ Interfaces Inside Async Values": &timeline
+    idl: |
+      interface Timeline +cpp {
+          invite(name: string): Host;
+          remember(host: WeakRef<Host>): void;
+          regroup(crowd: Crowd): Crowd;
+          async develop(photo: DataRef): DataRef;
+          tint(tint: Tint): string;
+      }
+      record Crowd {
+          members: list<WeakRef<Host>>;
+          rooms: map<string, WeakRef<Host>>;
+          lead: Result<WeakRef<Host>, string>;
+      }
+      callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+  "🪶 Weak References": *timeline
+  "🧱 Buffers":
+    idl_files: [examples/camera/camera.idl]
+    idl: |
+      interface Timeline +cpp {
+          async develop(photo: DataRef): DataRef;
+          tint(tint: Tint): string;
+      }
+      callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+  "🧾 Interfaces in Callbacks": &tasks
+    idl_files: [examples/apple/objc/tasks/tasks.idl]
+  "↩️ Returned Callbacks": *tasks
+  "❔ Optional Callbacks": *tasks
+  "🪆 Callbacks That Take Callbacks": *tasks
+  "🧺 Callbacks in Values": *tasks
+  "🔁 Callbacks in Async Operations": *tasks
+  "🧬 Inheritance":
+    modules:
+      pantry: {config: examples/apple/objc/modules/pantry/module.yaml}
+      kitchen: {config: examples/apple/objc/modules/kitchen/module.yaml}
+  "🛑 Cancellation":
+    idl_files: [examples/apple/objc/downloads/downloads.idl]
+excluded:
+  objc:
+    Read the Generated Constants: The block is an excerpt of the generated constants header, which every other block includes.
+    Read the Generated Store Protocol: The block is an excerpt of the generated store header, which every other block includes.

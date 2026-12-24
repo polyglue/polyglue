@@ -1,0 +1,144 @@
+module: messages
+idl: |
+  enum Level { Low = 1, High = 2 }
+  enum Tone { Quiet = 1, Loud = 2 }
+  enum Denial { Locked = 1 }
+  enum LoginError { WrongPassword = 1 }
+  record Failure { code: int32; message: string; }
+  record Greeting { text: string; count: int32; }
+  record HttpResponse { status: int32; body: string; }
+  record Parcel { name: string; weight: int32; }
+  record Session { userId: string; }
+  interface Dog +cpp { name(): string; }
+  interface Shelf +cpp { label(): string; }
+code:
+  dart:
+    source: |
+      import 'dart:convert';
+
+      final class DartFeeder implements Feeder {
+        @override
+        Future<int> feed(int grams) async => grams;
+      }
+
+      final class DartGreetingListener implements GreetingListener {
+        @override
+        void onGreeting(Greeting greeting) {}
+      }
+    variables:
+      journal: Journal
+      darkroom: Darkroom
+      pump: Pump
+      rex: Dog
+      ace: Dog
+      shape: Shape
+      login: LoginService
+      email: String
+      password: String
+sections:
+  "🛠️ 3. Add the Package and Load the Library":
+    idl: "interface Store { text(input: string): string; }"
+  "🧩 Dart Calls a C++ Implementation":
+    module: greetings
+    targets: {cpp: {namespace: "app::greetings"}}
+    idl: "record Greeting { text: string; count: int32; }"
+  "✏️ Named Implementations": &studio
+    module: studio
+    targets: {cpp: {namespace: "app::studio"}}
+    idl: "record Tag { label: string; weight: int32; }"
+    code:
+      cpp:
+        source: |
+          class CppStudio final : public app::studio::Studio {
+             public:
+              std::vector<app::studio::Tag> reverse(std::vector<app::studio::Tag> tags) override;
+          };
+  "🌐 Dart Web":
+    module: journal
+    targets: {dart: {web: true}, wasm: {}}
+    idl: "interface Journal +cpp { static create(owner: string): Journal; owner(): string; }"
+  "📐 Integer Profile":
+    module: pedometer
+    targets: {dart: {integer_profile: native}}
+    idl_files: [examples/dart/pedometer/pedometer.idl]
+  "📅 Dates and Times":
+    idl: "interface Studio +cpp { static create(): Studio; nextDay(day: date): date; later(time: timestamp, by: duration): timestamp; }"
+  "📥 Several Modules":
+    modules:
+      shelf: {config: examples/dart/linked/shelf/module.yaml}
+      bookclub: {config: examples/dart/linked/bookclub/module.yaml}
+  "♻️ Release a Native Object Now": *studio
+  "🧩 Pass a Dart Implementation to C++":
+    code:
+      cpp:
+        variables: {workers: "std::vector<std::thread>"}
+  "📞 Callbacks":
+    idl: |
+      callback Bell(ring: int32): bool;
+      interface Ringer +dart { keep(@ownership("retained") bell: Bell): void; }
+  "📚 Interfaces in Callbacks": &journal
+    modules:
+      atlas: {config: examples/dart/web/atlas/module.yaml}
+    idl_files: [examples/dart/web/journal.idl]
+  "↩️ Returned Callbacks": *journal
+  "❔ Optional Callbacks": *journal
+  "🪆 Callbacks That Take Callbacks": *journal
+  "🧺 Callbacks in Values":
+    modules:
+      atlas: {config: examples/dart/web/atlas/module.yaml}
+    idl_files: [examples/dart/web/journal.idl]
+    code:
+      dart:
+        variables: {hung: Peal}
+  "🔁 Callbacks in Async Operations":
+    code:
+      cpp:
+        source: |
+          template <typename Work>
+          void startWorker(Work work) {}
+  "🧬 Inherit an Interface of Another Module":
+    module: bookclub
+    targets: {cpp: {namespace: "app::bookclub"}}
+    modules:
+      shelf: {config: examples/dart/linked/shelf/module.yaml}
+    idl: "interface Desk +cpp { starsOf(reader: Reader): int32; }"
+    code:
+      dart:
+        source: "import 'package:app_shelf/app_shelf.dart' as shelf;"
+  "🧬 Inherit an Interface with Async Operations":
+    idl: "interface Pump +cpp { nightShift(): int32; }"
+  "🧱 Buffers":
+    idl: |
+      callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+      interface Darkroom +cpp { static create(): Darkroom; static tint(tint: Tint): string; async develop(photo: DataRef): DataRef; }
+  "🛑 Cancellation Tokens":
+    code:
+      cpp:
+        variables: {nurse: "std::shared_ptr<messages::Nurse>"}
+  "🪶 Weak References":
+    idl: |
+      record Crowd { members: list<WeakRef<Darkroom>>; rooms: map<string, WeakRef<Darkroom>>; lead: Result<WeakRef<Darkroom>, string>; }
+      interface Darkroom +cpp { static create(): Darkroom; regroup(crowd: Crowd): Crowd; }
+    code:
+      cpp:
+        variables: {storedRemembered: "polyglue::WeakRef<messages::Darkroom>"}
+      dart:
+        variables: {noticed: "PolyGlueWeakRef<Darkroom>"}
+  "🌊 Streams":
+    idl: "interface Kennel +cpp { static create(): Kennel; }"
+  "🔁 Overloads":
+    idl: "interface Pantry +cpp { static create(): Pantry; }"
+  "✏️ Names":
+    idl: "interface Journal +cpp { static create(owner: string): Journal; owner(): string; }"
+  "🎪 Types Named Like Dart Types":
+    module: festival
+    idl_files: [examples/dart/names/festival.idl]
+    code:
+      dart:
+        source: "import 'package:festival/festival.dart' as festival;"
+        variables: {plans: festival.Festival}
+excluded:
+  kotlin:
+    Set a Player From the Android App: The block extends an activity of the Flutter Android embedding, which the flutter workflow compiles in examples/flutter/audio.
+  dart:
+    Use a Cart in a Flutter App: The block uses a generated Flutter plugin, which needs the Flutter SDK and which the flutter workflow builds and runs.

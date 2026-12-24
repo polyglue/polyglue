@@ -100,8 +100,8 @@ An interface marked `+cpp` is implemented in C++. Objective-C sees a class that 
 
 ```objc
 NSError *error = nil;
-GreetingsGreeter *greeter = [GreetingsGreeter create:@"Hello" error:&error];
-GreetingsGreeting *greeting = [greeter greet:@"Ana" error:&error];
+DemoGreeter *greeter = [DemoGreeter create:@"Hello" error:&error];
+DemoGreeting *greeting = [greeter greet:@"Ana" error:&error];
 
 int32_t count = 0;
 [greeter announce:[[ObjcGreetingListener alloc] init] name:@"Bia" result:&count error:&error];
@@ -114,8 +114,8 @@ An interface can also sit inside a record or an optional, in arguments and resul
 🅾️ **Objective-C · Subscribe to the News Feed**
 
 ```objc
-SubscriptionsNewsFeed *feed = [SubscriptionsNewsFeed createWithError:&error];
-SubscriptionsSubscription *subscription = [[SubscriptionsSubscription alloc] initWithTopic:@"news" reader:[[ObjcReader alloc] init]];
+DemoNewsFeed *feed = [DemoNewsFeed createWithError:&error];
+DemoSubscription *subscription = [[DemoSubscription alloc] initWithTopic:@"news" reader:[[ObjcReader alloc] init]];
 int32_t subscribed = 0;
 [feed subscribe:subscription fallback:nil result:&subscribed error:&error];
 ```
@@ -166,12 +166,12 @@ Implement the generated C++ class and its static factory.
 🟦 **C++ · Implement the Greeter**
 
 ```cpp
-#include <greetings.hpp>
+#include <demo.hpp>
 #include <memory>
 #include <string>
 #include <utility>
 
-namespace app::greetings {
+namespace app::demo {
 
 class CppGreeter final : public Greeter {
    public:
@@ -187,9 +187,9 @@ class CppGreeter final : public Greeter {
     int32_t storedCount = 0;
 };
 
-}  // namespace app::greetings
+}  // namespace app::demo
 
-std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::string prefix) {
+std::shared_ptr<app::demo::Greeter> app::demo::Greeter::create(std::string prefix) {
     return std::make_shared<CppGreeter>(std::move(prefix));
 }
 ```
@@ -202,8 +202,8 @@ In Objective-C, call the factory and use the object. This comes from [greetings-
 
 ```objc
 NSError *error = nil;
-GreetingsGreeter *greeter = [GreetingsGreeter create:@"Hello" error:&error];
-GreetingsGreeting *greeting = [greeter greet:@"Ana" error:&error];
+DemoGreeter *greeter = [DemoGreeter create:@"Hello" error:&error];
+DemoGreeting *greeting = [greeter greet:@"Ana" error:&error];
 NSLog(@"%@", greeting.text);
 ```
 
@@ -256,6 +256,10 @@ C++ gets the service and calls the Objective-C object like any C++ object.
 🟦 **C++ · Call the Objective-C Calculator From C++**
 
 ```cpp
+#include <calculator.hpp>
+#include <polyglue/service-registry.hpp>
+#include <polyglue/status-guard.hpp>
+
 class CalculatorCaller {
    public:
     static polyglue::Status call() {
@@ -335,7 +339,7 @@ Every interface has one service slot for the whole app. Each interface gets a ge
 
 ```objc
 NSError *error = nil;
-[CalcCalculatorService set:[[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()] error:&error];
+[CalcCalculatorService set:[[ObjcCalculator alloc] init] error:&error];
 
 id<CalcCalculator> calculator = [CalcCalculatorService getWithError:&error];
 CalcAnswer *answer = [calculator sum:[[CalcOperands alloc] initWithLeftValue:2 rightValue:3] error:&error];
@@ -362,7 +366,7 @@ Name your Objective-C class in the IDL, and PolyGlue creates it the first time a
 
 📄 **IDL · Name the Objective-C Device Name Class**
 
-```text
+```idl
 @objc.implementation("ObjcDeviceName")
 interface DeviceName {
     name(): string;
@@ -686,11 +690,11 @@ interface Timeline +cpp {
 🅾️ **Objective-C · Review a Verdict and Settle It**
 
 ```objc
-TimelinePoint *corner = [[TimelinePoint alloc] initWithX:3 y:4];
-NSArray<TimelineInt32MoodResult *> *history = @[[TimelineInt32MoodResult successWithValue:1], [TimelineInt32MoodResult failureWithError:TimelineMoodBusy]];
-TimelineVerdict *verdict = [[TimelineVerdict alloc] initWithPoints:[TimelineInt32MoodResult successWithValue:4] note:[TimelineStringPointResult failureWithError:corner] history:history pending:nil];
-TimelineVerdict *reviewed = [timeline review:verdict error:&error];
-NSString *settled = [timeline settle:[TimelineVoidPointResult success] error:&error];
+DemoPoint *corner = [[DemoPoint alloc] initWithX:3 y:4];
+NSArray<DemoInt32MoodResult *> *history = @[[DemoInt32MoodResult successWithValue:1], [DemoInt32MoodResult failureWithError:DemoMoodBusy]];
+DemoVerdict *verdict = [[DemoVerdict alloc] initWithPoints:[DemoInt32MoodResult successWithValue:4] note:[DemoStringPointResult failureWithError:corner] history:history pending:nil];
+DemoVerdict *reviewed = [timeline review:verdict error:&error];
+NSString *settled = [timeline settle:[DemoVoidPointResult success] error:&error];
 ```
 
 These snippets come from the [Objective-C timeline example](../../examples/apple/objc/timeline), where C++ reviews the verdict and an Objective-C guest receives one from C++.
@@ -836,7 +840,7 @@ interface Timeline +cpp {
 🅾️ **Objective-C · Schedule an Entry With a Completion Block**
 
 ```objc
-[TimelineTimeline schedule:@"review" minutes:15 completion:^(NSString *result, NSError *error) {
+[DemoTimeline schedule:@"review" minutes:15 completion:^(NSString *result, NSError *error) {
     // error is nil on success.
 }];
 ```
@@ -857,8 +861,8 @@ interface HttpClient +cpp {
 
 ```objc
 NSError *error = nil;
-CalcHttpClient *client = [CalcHttpClient sharedWithError:&error];
-[client fetch:@"https://example.com" completion:^(CalcHttpResponse *response, NSError *fetchError) {
+DemoHttpClient *client = [DemoHttpClient sharedWithError:&error];
+[client fetch:@"https://example.com" completion:^(DemoHttpResponse *response, NSError *fetchError) {
     // fetchError is nil on success.
 }];
 ```
@@ -891,10 +895,10 @@ interface Retoucher +objc {
 🅾️ **Objective-C · Seat Two Hosts**
 
 ```objc
-TimelineHost *ana = [timeline invite:@"Ana" error:&error];
-TimelineHost *rui = [timeline invite:@"Rui" error:&error];
-NSArray<TimelinePass *> *passes = @[[[TimelinePass alloc] initWithHost:ana seat:1], [[TimelinePass alloc] initWithHost:rui seat:2]];
-[timeline seat:passes completion:^(TimelinePass *_Nullable pass, NSError *_Nullable seatError) {
+DemoHost *ana = [timeline invite:@"Ana" error:&error];
+DemoHost *rui = [timeline invite:@"Rui" error:&error];
+NSArray<DemoPass *> *passes = @[[[DemoPass alloc] initWithHost:ana seat:1], [[DemoPass alloc] initWithHost:rui seat:2]];
+[timeline seat:passes completion:^(DemoPass *_Nullable pass, NSError *_Nullable seatError) {
     // pass is the last pass, or nil when seatError is set.
 }];
 ```
@@ -902,7 +906,7 @@ NSArray<TimelinePass *> *passes = @[[[TimelinePass alloc] initWithHost:ana seat:
 🅾️ **Objective-C · Greet the Last Host**
 
 ```objc
-- (void)greet:(NSArray<TimelineHost *> *)hosts completion:(void (^)(TimelineHost *_Nullable result, NSError *_Nullable error))completion {
+- (void)greet:(NSArray<DemoHost *> *)hosts completion:(void (^)(DemoHost *_Nullable result, NSError *_Nullable error))completion {
     completion(hosts.lastObject, nil);
 }
 ```
@@ -945,7 +949,7 @@ callback Inspect(receipt: Receipt): string;
 
 callback Issue(name: string): Receipt;
 
-interface Bakery {
+interface Bakery +cpp {
     inspect(inspect: Inspect): string;
     issued(issue: Issue): string;
 }
@@ -954,7 +958,7 @@ interface Bakery {
 🅾️ **Objective-C · Inspect a Receipt**
 
 ```objc
-NSString *label = [bakery inspect:^NSString *(TasksReceipt *receipt, NSError **failure) {
+NSString *label = [bakery inspect:^NSString *(DemoReceipt *receipt, NSError **failure) {
   return [receipt labelWithError:failure];
 }
                             error:&error];
@@ -963,8 +967,8 @@ NSString *label = [bakery inspect:^NSString *(TasksReceipt *receipt, NSError **f
 🅾️ **Objective-C · Read the Receipt a C++ Lambda Returns**
 
 ```objc
-- (nullable NSString *)label:(TasksIssue)issue error:(NSError *_Nullable *_Nullable)error {
-    TasksReceipt *receipt = issue(@"wheat", error);
+- (nullable NSString *)label:(DemoIssue)issue error:(NSError *_Nullable *_Nullable)error {
+    DemoReceipt *receipt = issue(@"wheat", error);
     return receipt == nil ? nil : [receipt labelWithError:error];
 }
 ```
@@ -986,7 +990,7 @@ interface Taster {
 🅾️ **Objective-C · Return a Step Block**
 
 ```objc
-- (nullable TasksStep)stepper:(int32_t)factor error:(NSError *_Nullable *_Nullable)error {
+- (nullable DemoStep)stepper:(int32_t)factor error:(NSError *_Nullable *_Nullable)error {
     return ^BOOL(int32_t index, int32_t *result, NSError **failure) {
       *result = index * factor;
       return YES;
@@ -997,7 +1001,7 @@ interface Taster {
 🅾️ **Objective-C · Call the Returned Step Later**
 
 ```objc
-TasksStep times = [bakery multiplier:4 error:&error];
+DemoStep times = [bakery multiplier:4 error:&error];
 int32_t multiplied = 0;
 BOOL called = times(5, &multiplied, &error);
 ```
@@ -1017,7 +1021,7 @@ interface Taster {
 🅾️ **Objective-C · Sum an Optional Step Block**
 
 ```objc
-- (BOOL)retaste:(int32_t)count step:(nullable TasksStep)step result:(int32_t *)result error:(NSError *_Nullable *_Nullable)error {
+- (BOOL)retaste:(int32_t)count step:(nullable DemoStep)step result:(int32_t *)result error:(NSError *_Nullable *_Nullable)error {
     if (step == nil) {
         *result = -1;
         return YES;
@@ -1045,7 +1049,7 @@ interface Taster {
 ```objc
 int32_t maybe = 0;
 [bakery maybe:3 step:nil result:&maybe error:&error];
-TasksStep tens = ^BOOL(int32_t index, int32_t *value, NSError **failure) {
+DemoStep tens = ^BOOL(int32_t index, int32_t *value, NSError **failure) {
   (void)failure;
   *value = index * 10;
   return YES;
@@ -1074,8 +1078,8 @@ interface Taster {
 🅾️ **Objective-C · Hand the Survey a Step Block**
 
 ```objc
-- (BOOL)survey:(int32_t)count survey:(TasksSurvey)survey result:(int32_t *)result error:(NSError *_Nullable *_Nullable)error {
-    TasksStep tens = ^BOOL(int32_t index, int32_t *value, NSError **failure) {
+- (BOOL)survey:(int32_t)count survey:(DemoSurvey)survey result:(int32_t *)result error:(NSError *_Nullable *_Nullable)error {
+    DemoStep tens = ^BOOL(int32_t index, int32_t *value, NSError **failure) {
       (void)failure;
       *value = index * 10;
       return YES;
@@ -1083,8 +1087,8 @@ interface Taster {
     return survey(count, tens, result, error);
 }
 
-- (nullable NSString *)brand:(TasksBrand)brand error:(NSError *_Nullable *_Nullable)error {
-    TasksTransform transform = brand(@"<", error);
+- (nullable NSString *)brand:(DemoBrand)brand error:(NSError *_Nullable *_Nullable)error {
+    DemoTransform transform = brand(@"<", error);
 
     if (transform == nil) {
         return nil;
@@ -1097,7 +1101,7 @@ interface Taster {
 🅾️ **Objective-C · Pass a Survey and a Brand**
 
 ```objc
-TasksSurvey sum = ^BOOL(int32_t count, TasksStep step, int32_t *value, NSError **failure) {
+DemoSurvey sum = ^BOOL(int32_t count, DemoStep step, int32_t *value, NSError **failure) {
   int32_t total = 0;
 
   for (int32_t index = 1; index <= count; ++index) {
@@ -1115,7 +1119,7 @@ TasksSurvey sum = ^BOOL(int32_t count, TasksStep step, int32_t *value, NSError *
 };
 int32_t surveyed = 0;
 [bakery survey:3 survey:sum result:&surveyed error:&error];
-TasksBrand brand = ^TasksTransform _Nullable(NSString *prefix, NSError **failure) {
+DemoBrand brand = ^DemoTransform _Nullable(NSString *prefix, NSError **failure) {
   (void)failure;
   return ^NSString *_Nullable(NSString *text, NSError **inner) {
     (void)inner;
@@ -1152,40 +1156,40 @@ interface Taster {
 🅾️ **Objective-C · Return and Keep Transform Blocks Inside Values**
 
 ```objc
-static TasksTransform prefixed(NSString *prefix) {
+static DemoTransform prefixed(NSString *prefix) {
     return ^NSString *_Nullable(NSString *text, NSError **failure) {
       return [prefix stringByAppendingString:text];
     };
 }
 
-- (nullable TasksTray *)tray:(NSString *)prefix error:(NSError *_Nullable *_Nullable)error {
-    TasksTransform spare = ^NSString *_Nullable(NSString *text, NSError **failure) {
+- (nullable DemoTray *)tray:(NSString *)prefix error:(NSError *_Nullable *_Nullable)error {
+    DemoTransform spare = ^NSString *_Nullable(NSString *text, NSError **failure) {
       return [text stringByAppendingString:@"?"];
     };
-    return [[TasksTray alloc] initWithName:@"objc" transform:prefixed(prefix) spare:spare];
+    return [[DemoTray alloc] initWithName:@"objc" transform:prefixed(prefix) spare:spare];
 }
 
-- (nullable NSString *)load:(TasksTray *)tray error:(NSError *_Nullable *_Nullable)error {
-    self.loaded = tray;
+- (nullable NSString *)load:(DemoTray *)tray error:(NSError *_Nullable *_Nullable)error {
+    loadedTray = tray;
     return tray.transform(@"w", error);
 }
 
-- (nullable TasksTransformSpoilResult *)attempt:(NSString *)prefix error:(NSError *_Nullable *_Nullable)error {
-    return prefix.length > 0 ? [TasksTransformSpoilResult successWithValue:prefixed(prefix)] : [TasksTransformSpoilResult failureWithError:TasksSpoilBurnt];
+- (nullable DemoTransformSpoilResult *)attempt:(NSString *)prefix error:(NSError *_Nullable *_Nullable)error {
+    return prefix.length > 0 ? [DemoTransformSpoilResult successWithValue:prefixed(prefix)] : [DemoTransformSpoilResult failureWithError:DemoSpoilBurnt];
 }
 ```
 
 🅾️ **Objective-C · Pass a Tray and Call the Callbacks a Value Holds**
 
 ```objc
-TasksTransform shout = ^NSString *_Nullable(NSString *text, NSError **failure) {
+DemoTransform shout = ^NSString *_Nullable(NSString *text, NSError **failure) {
   return [text stringByAppendingString:@"!"];
 };
-NSString *loaded = [bakery load:[[TasksTray alloc] initWithName:@"objc" transform:shout spare:nil] error:&error];
-TasksTray *tray = [bakery tray:@"#" error:&error];
+NSString *loaded = [bakery load:[[DemoTray alloc] initWithName:@"objc" transform:shout spare:nil] error:&error];
+DemoTray *tray = [bakery tray:@"#" error:&error];
 NSString *named = tray.transform(@"x", &error);
-NSArray<TasksTransform> *transforms = [bakery transforms:@[ @"a", @"b" ] error:&error];
-TasksTransformSpoilResult *attempted = [bakery attempt:@"t" error:&error];
+NSArray<DemoTransform> *transforms = [bakery transforms:@[ @"a", @"b" ] error:&error];
+DemoTransformSpoilResult *attempted = [bakery attempt:@"t" error:&error];
 ```
 
 A variant case and a map value hold callbacks the same way, and their reader owns them.
@@ -1207,14 +1211,14 @@ interface Taster {
 🅾️ **Objective-C · Return Transforms in a Variant and a Map**
 
 ```objc
-- (nullable TasksGlaze *)glazeOf:(NSString *)prefix error:(NSError *_Nullable *_Nullable)error {
+- (nullable DemoGlaze *)glazeOf:(NSString *)prefix error:(NSError *_Nullable *_Nullable)error {
     (void)error;
-    return [TasksGlaze brushed:prefixed(prefix)];
+    return [DemoGlaze brushed:prefixed(prefix)];
 }
 
-- (nullable NSDictionary<NSString *, TasksTransform> *)boards:(NSArray<NSString *> *)prefixes error:(NSError *_Nullable *_Nullable)error {
+- (nullable NSDictionary<NSString *, DemoTransform> *)boards:(NSArray<NSString *> *)prefixes error:(NSError *_Nullable *_Nullable)error {
     (void)error;
-    NSMutableDictionary<NSString *, TasksTransform> *boards = [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString *, DemoTransform> *boards = [NSMutableDictionary dictionary];
 
     for (NSString *prefix in prefixes) {
         boards[prefix] = prefixed(prefix);
@@ -1227,9 +1231,9 @@ interface Taster {
 🅾️ **Objective-C · Call the Transforms a Variant and a Map Hold**
 
 ```objc
-TasksGlaze *glazeOf = [bakery glazeOf:@"#" error:&error];
-NSString *brushed = glazeOf.tag == TasksGlazeTagBrushed ? glazeOf.brushed(@"x", &error) : @"";
-NSDictionary<NSString *, TasksTransform> *boards = [bakery boards:@[ @"m", @"n" ] error:&error];
+DemoGlaze *glazeOf = [bakery glazeOf:@"#" error:&error];
+NSString *brushed = glazeOf.tag == DemoGlazeTagBrushed ? glazeOf.brushed(@"x", &error) : @"";
+NSDictionary<NSString *, DemoTransform> *boards = [bakery boards:@[ @"m", @"n" ] error:&error];
 NSString *boarded = boards[@"m"](@"x", &error);
 ```
 
@@ -1267,7 +1271,7 @@ interface Batcher +objc {
 🅾️ **Objective-C · Call the Step From a Global Queue**
 
 ```objc
-- (void)knead:(int32_t)count step:(TasksStep)step completion:(void (^)(int32_t, NSError *_Nullable))completion {
+- (void)knead:(int32_t)count step:(DemoStep)step completion:(void (^)(int32_t, NSError *_Nullable))completion {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
       int32_t total = 0;
 
@@ -1300,7 +1304,7 @@ interface Batcher +objc {
 
 ```objc
 [bakery pacing:2
-    completion:^(TasksStep result, NSError *failure) {
+    completion:^(DemoStep result, NSError *failure) {
       paced = result;
       dispatch_semaphore_signal(done);
     }];
@@ -1309,7 +1313,7 @@ interface Batcher +objc {
 🅾️ **Objective-C · Complete With a Step Block**
 
 ```objc
-- (void)pacing:(int32_t)factor completion:(void (^)(TasksStep _Nullable, NSError *_Nullable))completion {
+- (void)pacing:(int32_t)factor completion:(void (^)(DemoStep _Nullable, NSError *_Nullable))completion {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
       completion(
           ^BOOL(int32_t index, int32_t *result, NSError **failure) {
@@ -1338,8 +1342,8 @@ interface Bakery +cpp {
 🅾️ **Objective-C · Read Every Loaf**
 
 ```objc
-static void readLoaves(PolyGlueObjcStream<TasksOrder *> *loaves) {
-    [loaves nextWithCompletion:^(TasksOrder *loaf, NSError *error) {
+static void readLoaves(PolyGlueObjcStream<DemoOrder *> *loaves) {
+    [loaves nextWithCompletion:^(DemoOrder *loaf, NSError *error) {
         if (loaf != nil) {
             NSLog(@"%@", loaf.name);
             readLoaves(loaves);
@@ -1403,12 +1407,12 @@ interface Timeline +cpp {
 🅾️ **Objective-C · Send New Proofs**
 
 ```objc
-- (nullable PolyGlueObjcStream<TimelineProof *> *)proofsWithError:(NSError **)error {
+- (nullable PolyGlueObjcStream<DemoProof *> *)proofsWithError:(NSError **)error {
     NSArray<PolyGlueObjcData *> *photos = @[[PolyGlueObjcData dataWithLength:2 error:error]];
     __block NSUInteger index = 0;
 
-    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(TimelineProof *, NSError *)) {
-        TimelineProof *proof = index < photos.count ? [[TimelineProof alloc] initWithPhoto:photos[index] caption:@"proof"] : nil;
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(DemoProof *, NSError *)) {
+        DemoProof *proof = index < photos.count ? [[DemoProof alloc] initWithPhoto:photos[index] caption:@"proof"] : nil;
         index += 1;
         deliver(proof, nil);
     }];
@@ -1418,8 +1422,8 @@ interface Timeline +cpp {
 🅾️ **Objective-C · Read the Proofs C++ Relays**
 
 ```objc
-PolyGlueObjcStream<TimelineProof *> *relayed = [timeline relayProofs:retoucher error:&error];
-[relayed nextWithCompletion:^(TimelineProof *proof, NSError *nextError) {
+PolyGlueObjcStream<DemoProof *> *relayed = [timeline relayProofs:retoucher error:&error];
+[relayed nextWithCompletion:^(DemoProof *proof, NSError *nextError) {
     NSLog(@"%@", proof.caption);
 }];
 ```
@@ -1503,11 +1507,11 @@ interface Retoucher +objc {
 🟦 **C++ · Keep a Weak Host**
 
 ```cpp
-void CppTimeline::remember(polyglue::WeakRef<Host> host) {
+void CppTimeline::remember(polyglue::WeakRef<app::demo::Host> host) {
     storedRemembered = std::move(host);
 }
 
-polyglue::WeakRef<Host> CppTimeline::recall() {
+polyglue::WeakRef<app::demo::Host> CppTimeline::recall() {
     return storedRemembered;
 }
 ```
@@ -1515,23 +1519,23 @@ polyglue::WeakRef<Host> CppTimeline::recall() {
 🅾️ **Objective-C · Hand C++ a Weak Host**
 
 ```objc
-TimelineHost *ana = [timeline invite:@"Ana" error:&error];
-PolyGlueObjcWeakRef<TimelineHost *> *weak = [[PolyGlueObjcWeakRef alloc] initWeakening:ana error:&error];
+DemoHost *ana = [timeline invite:@"Ana" error:&error];
+PolyGlueObjcWeakRef<DemoHost *> *weak = [[PolyGlueObjcWeakRef alloc] initWeakening:ana error:&error];
 [timeline remember:weak error:&error];
-TimelineHost *host = [[timeline recallWithError:&error] lockWithError:&error];
+DemoHost *host = [[timeline recallWithError:&error] lockWithError:&error];
 ```
 
 🅾️ **Objective-C · Return a Weak Host From an Implementation**
 
 ```objc
-- (nullable PolyGlueObjcWeakRef<TimelineHost *> *)pickWatched:(TimelineWatch *)watch error:(NSError *_Nullable *_Nullable)error {
+- (nullable PolyGlueObjcWeakRef<DemoHost *> *)pickWatched:(DemoWatch *)watch error:(NSError *_Nullable *_Nullable)error {
     return watch.backup != nil ? watch.backup : watch.target;
 }
 ```
 
 You can weaken a reference that another language implements, such as the host C++ returned. Weakening an Objective-C implementation fails with `PolyGlueStatusInvalidArgument`, because it has no native owner to weaken.
 
-Arrays, dictionaries and results hold weak references too, and each one stays weak. A result class is named after the interface, such as `TimelineHostWeakStringResult`.
+Arrays, dictionaries and results hold weak references too, and each one stays weak. A result class is named after the interface, such as `DemoHostWeakStringResult`.
 
 📄 **IDL · Line Up Hosts Weakly**
 
@@ -1549,22 +1553,22 @@ interface Timeline +cpp {
 🅾️ **Objective-C · Find the Host of a Name**
 
 ```objc
-TimelineHostWeakStringResult *occupant = [timeline occupant:@{@"attic": weak} name:@"attic" error:&error];
+DemoHostWeakStringResult *occupant = [timeline occupant:@{@"attic": weak} name:@"attic" error:&error];
 
 if (occupant.isSuccess) {
-    TimelineHost *host = [occupant.value lockWithError:&error];
+    DemoHost *host = [occupant.value lockWithError:&error];
 }
 ```
 
 🅾️ **Objective-C · Receive and Return Arrays and Results of Weak Hosts**
 
 ```objc
-- (nullable NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *)line:(NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *)hosts error:(NSError *_Nullable *_Nullable)error {
+- (nullable NSArray<PolyGlueObjcWeakRef<DemoHost *> *> *)line:(NSArray<PolyGlueObjcWeakRef<DemoHost *> *> *)hosts error:(NSError *_Nullable *_Nullable)error {
     return hosts.reverseObjectEnumerator.allObjects;
 }
 
-- (nullable TimelineHostWeakStringResult *)first:(NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *)hosts error:(NSError *_Nullable *_Nullable)error {
-    return hosts.count > 0 ? [TimelineHostWeakStringResult successWithValue:hosts.firstObject] : [TimelineHostWeakStringResult failureWithError:@"nobody"];
+- (nullable DemoHostWeakStringResult *)first:(NSArray<PolyGlueObjcWeakRef<DemoHost *> *> *)hosts error:(NSError *_Nullable *_Nullable)error {
+    return hosts.count > 0 ? [DemoHostWeakStringResult successWithValue:hosts.firstObject] : [DemoHostWeakStringResult failureWithError:@"nobody"];
 }
 ```
 
@@ -1583,9 +1587,9 @@ record Crowd {
 🅾️ **Objective-C · Regroup a Crowd**
 
 ```objc
-TimelineCrowd *crowd = [[TimelineCrowd alloc] initWithMembers:@[weak, other] rooms:@{@"attic": weak} lead:[TimelineHostWeakStringResult successWithValue:other]];
-TimelineCrowd *regrouped = [timeline regroup:crowd error:&error];
-TimelineHost *first = [regrouped.members.firstObject lockWithError:&error];
+DemoCrowd *crowd = [[DemoCrowd alloc] initWithMembers:@[weak, other] rooms:@{@"attic": weak} lead:[DemoHostWeakStringResult successWithValue:other]];
+DemoCrowd *regrouped = [timeline regroup:crowd error:&error];
+DemoHost *first = [regrouped.members.firstObject lockWithError:&error];
 ```
 
 Async operations pass weak references the same way, directly and inside records, in both directions.
@@ -1606,9 +1610,9 @@ interface Retoucher +objc {
 🅾️ **Objective-C · Regroup a Crowd Later**
 
 ```objc
-- (void)regroupLater:(PolyGlueObjcWeakRef<TimelineHost *> *)lead crowd:(TimelineCrowd *)crowd completion:(void (^)(TimelineCrowd *_Nullable result, NSError *_Nullable error))completion {
+- (void)regroupLater:(PolyGlueObjcWeakRef<DemoHost *> *)lead crowd:(DemoCrowd *)crowd completion:(void (^)(DemoCrowd *_Nullable result, NSError *_Nullable error))completion {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
-        completion([[TimelineCrowd alloc] initWithMembers:crowd.members.reverseObjectEnumerator.allObjects rooms:crowd.rooms lead:[TimelineHostWeakStringResult successWithValue:lead]], nil);
+        completion([[DemoCrowd alloc] initWithMembers:crowd.members.reverseObjectEnumerator.allObjects rooms:crowd.rooms lead:[DemoHostWeakStringResult successWithValue:lead]], nil);
     });
 }
 ```
@@ -1616,7 +1620,7 @@ interface Retoucher +objc {
 🅾️ **Objective-C · Await Weak Hosts**
 
 ```objc
-[timeline noticeLater:weak completion:^(PolyGlueObjcWeakRef<TimelineHost *> *_Nullable noticed, NSError *_Nullable error) {
+[timeline noticeLater:weak completion:^(PolyGlueObjcWeakRef<DemoHost *> *_Nullable noticed, NSError *_Nullable error) {
     NSLog(@"%@", [[noticed lockWithError:nil] nameWithError:nil]);
 }];
 ```
@@ -1638,10 +1642,10 @@ interface Retoucher +objc {
 🅾️ **Objective-C · Stream the Members**
 
 ```objc
-- (nullable PolyGlueObjcStream<PolyGlueObjcWeakRef<TimelineHost *> *> *)members:(TimelineCrowd *)crowd error:(NSError *_Nullable *_Nullable)error {
+- (nullable PolyGlueObjcStream<PolyGlueObjcWeakRef<DemoHost *> *> *)members:(DemoCrowd *)crowd error:(NSError *_Nullable *_Nullable)error {
     __block NSUInteger index = 0;
 
-    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(PolyGlueObjcWeakRef<TimelineHost *> *_Nullable, NSError *_Nullable)) {
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(PolyGlueObjcWeakRef<DemoHost *> *_Nullable, NSError *_Nullable)) {
       deliver(index < crowd.members.count ? crowd.members[index++] : nil, nil);
     }];
 }
@@ -1650,8 +1654,8 @@ interface Retoucher +objc {
 🅾️ **Objective-C · Read Weak Hosts**
 
 ```objc
-PolyGlueObjcStream<PolyGlueObjcWeakRef<TimelineHost *> *> *members = [timeline members:crowd error:&error];
-[members nextWithCompletion:^(PolyGlueObjcWeakRef<TimelineHost *> *_Nullable member, NSError *_Nullable nextError) {
+PolyGlueObjcStream<PolyGlueObjcWeakRef<DemoHost *> *> *members = [timeline members:crowd error:&error];
+[members nextWithCompletion:^(PolyGlueObjcWeakRef<DemoHost *> *_Nullable member, NSError *_Nullable nextError) {
     NSLog(@"%@", [[member lockWithError:nil] nameWithError:nil]);
 }];
 ```
@@ -1673,8 +1677,8 @@ interface Square : Shape +cpp { side(): float64; }
 
 ```objc
 // An object that implements Dog reaches C++ as an Animal and keeps its Dog view.
-id<ZooDog> dog = [ZooDogService cast:animal error:&error];
-ZooSquare *square = [ZooSquare cast:shape error:&error];
+id<DemoDog> dog = [DemoDogService cast:animal error:&error];
+DemoSquare *square = [DemoSquare cast:shape error:&error];
 ```
 
 `cast` returns the same implementation, with no second provider, or `nil` when the implementation does not provide the derived interface. It fills the error only when the check itself fails. An object you pass where a base is expected lends its most derived interface, so C++ can cast it back. An interface Objective-C implements cannot inherit an interface Objective-C only calls. The full example is [zoo-check.m](../../examples/apple/objc/zoo/zoo-check.m), and Swift uses it in [ImportedZooCheck.swift](../../examples/apple/objc/zoo/ImportedZooCheck.swift).
@@ -1708,6 +1712,9 @@ interface NightFeeder : Feeder +cpp +objc {
 🅾️ **Objective-C · Implement a Night Feeder**
 
 ```objc
+@interface ObjcNightFeeder : NSObject <DemoNightFeeder>
+@end
+
 @implementation ObjcNightFeeder
 
 - (void)feed:(int32_t)grams completion:(void (^)(int32_t result, NSError *_Nullable error))completion {
@@ -1729,9 +1736,9 @@ interface NightFeeder : Feeder +cpp +objc {
 🅾️ **Objective-C · Store a Night Feeder as the Feeder and Cast It Back**
 
 ```objc
-[ZooFeederService set:[[ObjcNightFeeder alloc] init] error:&error];
-id<ZooFeeder> feeder = [ZooFeederService getWithError:&error];
-id<ZooNightFeeder> nightFeeder = [ZooNightFeederService cast:feeder error:&error];
+[DemoFeederService set:[[ObjcNightFeeder alloc] init] error:&error];
+id<DemoFeeder> feeder = [DemoFeederService getWithError:&error];
+id<DemoNightFeeder> nightFeeder = [DemoNightFeederService cast:feeder error:&error];
 [nightFeeder lampWithCompletion:^(NSString *lamp, NSError *lampError) {
     NSLog(@"%@", lamp);
 }];
@@ -1741,7 +1748,7 @@ C++ casts an Objective-C night feeder passed as a feeder down to a night feeder.
 
 ### 🧪 Generic Records
 
-Objective-C has no generic classes, so each concrete instance is its own class named after its C name, such as `PagesPageUser` for `Page<User>` and `PagesPairUserEnumStatus` for `Pair<User, Status>`. See [pages-check.m](../../examples/apple/objc/pages/pages-check.m).
+Objective-C has no generic classes, so each concrete instance is its own class named after its C name, such as `DemoPageUser` for `Page<User>` and `DemoPairUserEnumStatus` for `Pair<User, Status>`. See [pages-check.m](../../examples/apple/objc/pages/pages-check.m).
 
 ### 🛑 Cancellation
 
@@ -1845,9 +1852,12 @@ interface Camera +objc {
 🅾️ **Objective-C · Implement the Camera**
 
 ```objc
+@interface ObjcCamera : NSObject <DemoCamera>
+@end
+
 @implementation ObjcCamera
 
-- (nullable OpticsFrame *)capture:(OpticsFrame *)frame error:(NSError **)error API_AVAILABLE(ios(99.0), macos(99.0)) {
+- (nullable DemoFrame *)capture:(DemoFrame *)frame error:(NSError **)error API_AVAILABLE(ios(99.0), macos(99.0)) {
     return frame;
 }
 
@@ -1980,10 +1990,10 @@ interface Timeline +cpp {
 🅾️ **Objective-C · Mount the Proofs C++ Passes**
 
 ```objc
-- (void)mount:(NSArray<TimelineProof *> *)proofs completion:(void (^)(TimelineProof *_Nullable result, NSError *_Nullable error))completion {
-    TimelineProof *last = proofs.lastObject;
+- (void)mount:(NSArray<DemoProof *> *)proofs completion:(void (^)(DemoProof *_Nullable result, NSError *_Nullable error))completion {
+    DemoProof *last = proofs.lastObject;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
-        completion(last == nil ? nil : [[TimelineProof alloc] initWithPhoto:last.photo caption:[last.caption stringByAppendingString:@" mounted"]], nil);
+        completion(last == nil ? nil : [[DemoProof alloc] initWithPhoto:last.photo caption:[last.caption stringByAppendingString:@" mounted"]], nil);
     });
 }
 ```
@@ -1991,7 +2001,7 @@ interface Timeline +cpp {
 🅾️ **Objective-C · Build an Album in C++**
 
 ```objc
-[timeline album:proof completion:^(NSArray<TimelineProof *> *_Nullable proofs, NSError *_Nullable error) {
+[timeline album:proof completion:^(NSArray<DemoProof *> *_Nullable proofs, NSError *_Nullable error) {
     NSData *first = [proofs.firstObject.photo bytesWithError:nil];
 }];
 ```

@@ -1,0 +1,97 @@
+module: messages
+# Clang checks the C++ snippets, so the one header they take from Emscripten is described here.
+hosts: {cpp: [conformance/snippets/hosts/cpp]}
+idl: |
+  enum Refusal { Closed = 1 }
+  record Failure { code: int32; detail: string; }
+  record Greeting { text: string; count: int32; }
+  record Proof { photo: DataRef; caption: string; }
+  record HttpResponse { status: int32; body: string; }
+  interface Dog { name(): string; }
+  interface Stamp +cpp +js { mark(): string; }
+code:
+  js:
+    variables:
+      store: Store
+      postOffice: PostOffice
+      keeper: Keeper
+      timer: Timer
+  ts:
+    variables:
+      store: Store
+      account: Account
+      bookshelf: Bookshelf
+      referee: Referee
+      planner: Planner
+      keeper: Keeper
+      postOffice: PostOffice
+sections:
+  "🔌 JavaScript Calls C++":
+    module: greetings
+    targets: {cpp: {namespace: "app::greetings"}}
+    idl: "record Greeting { text: string; count: int32; }"
+  "🔌 C++ Calls JavaScript":
+    code:
+      js:
+        variables: {wasm: "{ _use_javascript_store(): number }"}
+  "♻️ Release Native References": &greetings
+    module: greetings
+    idl_files: [examples/greetings/greetings.idl]
+  "✏️ Named Implementations":
+    module: tasks
+    targets: {cpp: {namespace: "app::tasks"}}
+  "📋 Lists":
+    idl_files: [examples/wasm/advanced/advanced.idl]
+    idl: |
+      enum Availability { Off = 0, On = 1, Auto = -7 }
+      interface Account { availabilities(input: list<Availability>): list<Availability>; }
+      interface Bookshelf { arrange(shelf: Shelf): Shelf; }
+  "🗺️ Sets and Maps":
+    idl: "interface Bookshelf { arrange(shelf: Shelf): Shelf; }"
+  "🔀 Variants":
+    idl: "interface Planner { grow(shape: Shape): Shape; }"
+  "📅 Dates, Timestamps and Durations": &checks
+    module: checks
+    idl_files: [examples/wasm/checks/checks.idl]
+  "📌 Constants": *checks
+  "🔌 Static Factories and Interface Values": *greetings
+  "⏳ Interfaces Inside Async Values":
+    idl: |
+      callback Progress(done: int32, total: int32): bool;
+      interface Customer +js +cpp { watch(progress: Progress): int32; hold(@ownership("retained") progress: Progress): void; }
+  "🔖 Interfaces in Callbacks": &tasks
+    idl_files: [examples/wasm/tasks/tasks.idl]
+  "↩️ Returned Callbacks": *tasks
+  "❔ Optional Callbacks": *tasks
+  "🪆 Callbacks That Take Callbacks": *tasks
+  "🧺 Callbacks in Values": *tasks
+  "🧬 Inheritance": &advanced
+    idl_files: [examples/wasm/advanced/advanced.idl]
+  "🧪 Generic Records": *advanced
+  "🛑 Cancellation": *advanced
+  "🌊 Streams":
+    idl_files: [examples/wasm/advanced/advanced.idl]
+    idl: "interface Feed +js { proofs(): Stream<Proof>; }"
+  "🧱 Buffers":
+    idl: |
+      callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+      interface Darkroom +cpp { static create(): Darkroom; static retouch(retoucher: Retoucher): string; static tint(tint: Tint): string; }
+      interface Retoucher +js { print(size: int32): DataRef; }
+      interface PostOffice +cpp { async develop(photo: DataRef): DataRef; }
+  "🪶 Weak References":
+    idl: |
+      record Crowd { members: list<WeakRef<Darkroom>>; rooms: map<string, WeakRef<Darkroom>>; lead: Result<WeakRef<Darkroom>, string>; }
+      interface Darkroom +cpp { static create(): Darkroom; regroup(crowd: Crowd): Crowd; }
+      interface Timer +cpp { static shared(): Timer; async linger(size: int32): int32; }
+    code:
+      cpp:
+        variables: {storedRemembered: "polyglue::WeakRef<messages::Darkroom>"}
+  "📥 Modules":
+    modules:
+      domain: &domain
+        config: examples/wasm/modules/domain/module.yaml
+        targets: {wasm: {include_prefix: app/domain, module: ../../../domain/generated/wasm/domain.mjs}}
+      accounts: {config: examples/wasm/modules/accounts/module.yaml}
+  "🧬 Inherit an Interface of Another Module":
+    module: accounts
+    modules: {domain: *domain}
