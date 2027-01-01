@@ -1,0 +1,12 @@
+record Post {
+    title: string;
+    tags: list<string>;
+    score: optional<int32>;
+}
+
+interface Feed {
+    titles(): Stream<string>;
+    posts(count: int32): Stream<Post>;
+    batches(): Stream<list<int32>>;
+    pending(): Stream<Post>;
+}

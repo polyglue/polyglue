@@ -1,0 +1,16 @@
+{% if linked %}
+const module = Module('{{ plan.prefix }}', '{{ bundle.wire_contract }}'{% if offered %}, _implementations{% endif %});
+{% if offered %}
+
+List<Implementation> _implementations() => [{% for interface in offered %}Implementation<{{ interface.cpp_name }}>(const {{ profile.codec_name(interface.cpp_name) }}(), '{{ interface.identity }}', '{{ interface.implementation }}', {{ interface.implementation }}.new){% if not loop.last %}, {% endif %}{% endfor %}];
+{% endif %}
+{% if externals %}
+
+{% endif %}
+{% endif %}
+{% for name, (mapping, representation) in externals.items() %}
+{% include "dart/internal/external.dart.jinja" %}
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}

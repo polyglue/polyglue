@@ -1,0 +1,18 @@
+{% set name = interface.cpp_name ~ "Proxy" %}
+{% set base = interface.ancestors[0] if interface.ancestors else none %}
+{% if interface.pure_static %}
+internal static class {{ name }}
+{% else %}
+internal class {{ name }}({{ file.known("PolyGlue.Internal", "Ticket") }} ticket) : {{ profile.helper(file, base, "Proxy") if base else file.known("PolyGlue.Internal", "Proxy") }}(ticket), {{ profile.named(interface, file) }}
+{% endif %}
+{
+{% for operation in interface.statics %}
+    internal static {{ profile.hides(interface, operation) }}{{ profile.result_type(operation, file) }} {{ profile.escape(operation.cpp_name) }}({{ profile.parameters(operation, file) }}) => {{ file.known("PolyGlue.Internal", "Call", expression=true) }}.{{ "Start" if operation.asynchronous else "Invoke" }}({{ profile.call(operation, operation.function ~ "_wire", file) }});
+{% endfor %}
+{% if interface.statics and interface.operations %}
+
+{% endif %}
+{% for operation in interface.operations %}
+    public {{ profile.result_type(operation, file) }} {{ profile.escape(operation.cpp_name) }}({{ profile.parameters(operation, file) }}) => base.{{ "Start" if operation.asynchronous else "Invoke" }}({{ profile.call(operation, operation.function ~ "_wire", file) }});
+{% endfor %}
+}

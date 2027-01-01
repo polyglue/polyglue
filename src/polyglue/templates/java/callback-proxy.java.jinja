@@ -1,0 +1,9 @@
+{% set invoke = interface.operations[0] %}
+final class {{ interface.cpp_name }}Proxy extends {{ file.name("polyglue.support.NativeObject") }} implements {{ profile.interface_type(interface, file) }} {
+    private {{ interface.cpp_name }}Proxy(long address) {
+        super(address);
+    }
+
+    @Override
+    public native {{ profile.returns(invoke, file) }} invoke({{ profile.parameters(invoke.arguments, file) }});
+}

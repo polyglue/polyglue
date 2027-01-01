@@ -1,0 +1,51 @@
+enum Cabin { Economy = 1, Business = 2 }
+flags Extras { Meal = 1, Luggage = 2, Priority = 4 }
+
+record Passenger {
+    name: string;
+    loyalty: optional<int64>;
+}
+
+/// How a booking is paid. A variant travels in a Bundle like a record.
+variant Payment {
+    Cash;
+    Card: string;
+    Voucher: Passenger;
+    Split: list<int64>;
+}
+
+record Page<T> {
+    items: list<T>;
+    total: int32;
+}
+
+/// The arguments a screen receives, with one field of every kind of value.
+record Booking {
+    id: int64;
+    code: string;
+    lead: Passenger;
+    others: list<Passenger>;
+    seats: map<string, int32>;
+    tags: set<string>;
+    legs: list<list<string>>;
+    miles: array<float64>;
+    ticket: bytes;
+    price: float64;
+    refundable: bool;
+    cabin: Cabin;
+    extras: Extras;
+    payment: Payment;
+    refund: optional<Payment>;
+    bookedAt: timestamp;
+    day: date;
+    boarding: optional<time>;
+    flight: duration;
+    reference: uuid;
+    history: Page<Payment>;
+}
+
+/// Its fields have the names of the packages that generated Kotlin uses.
+record Vocabulary {
+    kotlin: string;
+    polyglue: string;
+}

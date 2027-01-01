@@ -1,0 +1,2 @@
+template <>
+struct polyglue::bridge::Record<{{ cpp.qualified(record.type) }}> : Members<{% for field in record.fields %}&{{ cpp.qualified(record.type) }}::{{ field.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}> {};

@@ -1,0 +1,60 @@
+/// Implemented anywhere, so Swift reaches it as a protocol.
+interface Resident {
+    name(): string;
+}
+
+/// Refines Resident, so Swift implements it as a refined protocol.
+interface Animal : Resident {
+    legs(): int32;
+    /// Overloads the name it inherits, so both stay callable.
+    name(formal: bool): string;
+}
+
+/// Implemented in C++, so Swift calls it through a class that conforms to Animal.
+interface Dog : Animal +cpp {
+    bark(times: int32): string;
+}
+
+/// A hierarchy implemented in C++, so Swift sees a class and its subclass.
+interface Shape +cpp {
+    static square(side: int32): Shape;
+    static plain(area: int32): Shape;
+    area(): int32;
+}
+
+interface Square : Shape +cpp {
+    side(): int32;
+}
+
+/// Feeds the animals. C++ or Swift implements it, and feeding finishes later.
+interface Feeder +cpp +swift {
+    async feed(grams: int32): int32;
+}
+
+/// A feeder for the night shift, which also lights a lamp and reports its shift.
+interface NightFeeder : Feeder +cpp +swift {
+    async lamp(): string;
+    shift(): int32;
+}
+
+/// A bird house that is also a resident, whose birds sing later.
+interface Aviary : Resident {
+    async sing(): string;
+}
+
+/// Reads animals of either language and hands references back.
+interface Keeper +cpp {
+    static create(): Keeper;
+    describe(animal: Animal): string;
+    /// Reads the formal name of an animal of either language.
+    title(animal: Animal): string;
+    adopt(resident: Resident): Resident;
+    favorite(): Resident;
+    dog(): Dog;
+    /// Answers whether a feeder is a night feeder, which a Swift night feeder passed as a feeder is.
+    isNightFeeder(feeder: Feeder): bool;
+    /// A C++ night feeder, which Swift also calls through the feeder it inherits.
+    nightFeeder(): NightFeeder;
+    /// Answers whether a resident is an aviary.
+    isAviary(resident: Resident): bool;
+}

@@ -1,0 +1,16 @@
+{% set type = record.type %}
+{% set positional = record.fields | rejectattr("omittable") | map(attribute="cpp_name") | list %}
+{% set named = record.fields | selectattr("omittable") | list %}
+{% set filled = profile.computed(record) %}
+{{ notes.doc(type.c_name) }}{{ notes.deprecated(type.c_name) }}final class {{ type.cpp_name }} extends DataClass {
+    {{ "" if filled else "const " }}{{ type.cpp_name }}({% for name in positional %}this.{{ name }}{% if not loop.last or named %}, {% endif %}{% endfor %}{% if named %}{{ "{" }}{{ named | map("parameter") | join(", ") }}{{ "}" }}{% endif %}){% if filled %} : {{ filled | map("initializer") | join(", ") }}{% endif %};
+
+{% for field in record.fields %}
+{{ notes.doc(type.c_name ~ "." ~ field.c_name, "    ") }}{{ notes.deprecated(type.c_name ~ "." ~ field.c_name, "    ") }}    final {{ profile.type(field.type) }} {{ field.cpp_name }};
+{% endfor %}
+{% if record.fields %}
+
+    @override
+    List<Object?> get props => [{{ record.fields | map(attribute="cpp_name") | join(", ") }}];
+{% endif %}
+}

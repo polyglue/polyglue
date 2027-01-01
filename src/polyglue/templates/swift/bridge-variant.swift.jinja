@@ -1,0 +1,58 @@
+{{ notes.available(record.type) }}package enum {{ type_name }}Bridge: {{ names.support("Bridge") }}.Codec {
+    package static func read(_ value: {{ record.type.c_name }}) throws -> {{ type_name }} {
+        switch value.tag {
+{% for case in record.fields %}
+        case {{ loop.index0 }}:
+            .{{ case.cpp_name | swift_id }}{% if case.type.c_name != "void" %}(try {{ names.bridge(case.type) }}.payload(value.value)){% endif +%}
+{% endfor %}
+        default:
+            throw {{ names.support("PolyGlueRuntimeError") }}(.invalidDescriptor)
+        }
+    }
+
+    package static func write(_ value: {{ type_name }}, _ memory: {{ names.support("Bridge") }}.Memory) throws -> {{ record.type.c_name }} {
+        switch value {
+{% for case in record.fields %}
+{% if case.type.c_name == "void" %}
+        case .{{ case.cpp_name | swift_id }}:
+            {{ record.type.c_name }}(tag: {{ loop.index0 }}, value: nil)
+{% else %}
+        case .{{ case.cpp_name | swift_id }}(let item):
+            {{ record.type.c_name }}(tag: {{ loop.index0 }}, value: try {{ names.bridge(case.type) }}.place(item, memory))
+{% endif %}
+{% endfor %}
+        }
+    }
+}
+{% if measured %}
+
+{{ notes.available(record.type) }}extension {{ type_name }} {
+    public static func == (left: {{ type_name }}, right: {{ type_name }}) -> {{ names.standard("Bool") }} {
+        switch (left, right) {
+{% for case in record.fields %}
+{% set label = case.cpp_name | swift_id %}
+{% if case.type.c_name == "void" %}
+        case (.{{ label }}, .{{ label }}): true
+{% else %}
+        case (.{{ label }}(let left), .{{ label }}(let right)): {{ names.exact(case.type, "left") }} == {{ names.exact(case.type, "right") }}
+{% endif %}
+{% endfor %}
+{% if record.fields | length > 1 %}
+        default: false
+{% endif %}
+        }
+    }
+
+    public func hash(into hasher: inout {{ names.standard("Hasher") }}) {
+        switch self {
+{% for case in record.fields %}
+        case .{{ case.cpp_name | swift_id }}{% if case.type.c_name != "void" %}(let item){% endif %}:
+            hasher.combine({{ loop.index0 }})
+{% if case.type.c_name != "void" %}
+            hasher.combine({{ names.exact(case.type, "item") }})
+{% endif %}
+{% endfor %}
+        }
+    }
+}
+{% endif %}

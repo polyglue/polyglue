@@ -1,0 +1,60 @@
+{% from "jni/file.jinja" import source with context %}
+{% from "jni/function.jinja" import function with context %}
+{% set name = interface.cpp_name %}
+{% set methods = name ~ "Methods" %}
+{% set type = cpp.scope(namespace) ~ name %}
+{% set host = profile.implementable(named) %}
+{% set host_name = (jni.language | capitalize) ~ name ~ "Host" %}
+{% macro method(operation) %}{{ methods }}::{{ bundle.method_name(interface, operation) }}{% if jni.signature(operation) %}, {{ jni.signature(operation) }}{% endif %}{% endmacro %}
+{% set support = [] if interface.pure_static else ["polyglue/jni/interface-implementation.hpp"] %}
+{% call source(support + ["bridge/common/" ~ path ~ ".hpp"] + (["polyglue/bridge/declaration.hpp"] if named.implementation else []) + (includes | reject("equalto", "bridge/common/" ~ path ~ ".hpp") | list)) %}
+using {{ methods }} = {{ cpp.scope(namespace) }}bridge::{{ methods }};
+{% if host %}
+
+namespace {{ namespace }} {
+
+class {{ host_name }} final : public polyglue::jni::Host<{{ name }}, {{ jni.tag }}> {
+   public:
+    using Host::Host;
+
+{% for operation, own in jni.named_operations(interface, named) %}
+{% set names = bundle.cpp_parameters(operation) | join(", ") %}
+{% if operation.asynchronous %}
+    void {{ operation.cpp_name }}({{ bundle.parameters(operation) }}{% if names %}, {% endif %}polyglue::Completion<{{ cpp.local(operation.result) }}> completion) override { HostCalls::start<{{ method(operation) }}>("{{ profile.method_name(own) }}", std::move(completion){% if names %}, {{ names }}{% endif %}); }
+{% else %}
+    {{ cpp.local(operation.result) }} {{ operation.cpp_name }}({{ bundle.parameters(operation) }}) override { return HostCalls::call<{{ method(operation) }}>("{{ profile.method_name(own) }}"{% if names %}, {{ names }}{% endif %}); }
+{% endif %}
+{% endfor %}
+};
+
+}  // namespace {{ namespace }}
+{% endif %}
+{% if not interface.pure_static %}
+
+template <>
+struct polyglue::jni::Class<{{ type }}, {{ jni.tag }}> : Names<"{{ jni.class_name(profile.package, named.cpp_name) }}", "{{ jni.class_name(profile.package, named.cpp_name ~ "Proxy") }}"{% if named.implementation %}, "{{ jni.class_name(profile.package, named.cpp_name ~ "Implementation") }}"{% endif %}> {{ "{" }}{% if host %}
+
+    using Host = {{ cpp.scope(namespace) }}{{ host_name }};
+{% endif %}};
+
+template class polyglue::jni::InterfaceBinding<{{ type }}, {{ jni.tag }}>;
+{% endif %}
+{% if named.implementation %}
+
+static const polyglue::bridge::Declaration<{{ type }}> {{ jni.language }}{{ name }}(polyglue::abi::serviceLanguage{{ jni.language | capitalize }}, "{{ named.implementation }}");
+{% endif %}
+
+template <typename... Method>
+using Function = polyglue::jni::Function<{{ jni.tag }}, Method...>;
+
+extern "C" {
+
+{% for operation, own in jni.named_statics(interface, named) %}
+{{ function(jni.static_class(named), operation, own, jni.siblings(named, true), "Function<" ~ method(operation) ~ ">", static=true) -}}
+{% endfor %}
+{% for operation, own in jni.named_operations(interface, named) %}
+{{ function(jni.proxy_class(named), operation, own, jni.siblings(named, false), "Function<" ~ method(operation) ~ ">") -}}
+{% endfor %}
+
+}
+{% endcall %}

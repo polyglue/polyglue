@@ -1,0 +1,9 @@
+{% set host = cpp.host(bundle.plan.cpp_adapters[identity].type) if identity in bundle.plan.cpp_adapters else cpp.qualified(representation) %}
+namespace {{ namespace }}::objc {
+
+struct {{ identity[-1] }} : polyglue::objc::Adapted<{{ host }}, {{ mapping.type }}, {{ bridge.spelling.qualified(representation) }}> {
+    static id toRepresentation({{ mapping.type }} *value, NSError **error) { return [{{ mapping.adapter.type }} {{ mapping.adapter.to_representation }}:value error:error]; }
+    static {{ mapping.type }} *fromRepresentation(id value, NSError **error) { return [{{ mapping.adapter.type }} {{ mapping.adapter.from_representation }}:value error:error]; }
+};
+
+}  // namespace {{ namespace }}::objc

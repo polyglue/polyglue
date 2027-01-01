@@ -1,0 +1,5 @@
+project:
+  name: meals
+modules:
+  - pantry/module.yaml
+  - kitchen/module.yaml

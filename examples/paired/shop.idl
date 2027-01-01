@@ -1,0 +1,47 @@
+/// The size of an item on the shelf.
+enum Size {
+    Small = 1,
+    Large = 2,
+}
+
+/// How an item is kept.
+flags Storage {
+    Fresh = 1,
+    Frozen = 2,
+}
+
+/// An item a customer puts in the cart.
+record Item {
+    name: string;
+    count: uint32;
+    size: Size;
+    storage: Storage;
+    price: optional<float64>;
+}
+
+/// How a customer pays.
+variant Payment {
+    Cash: int64;
+    Card: string;
+}
+
+/// The items in the cart and how they were paid.
+record Basket {
+    items: list<Item>;
+    paid: optional<Payment>;
+}
+
+/// Hears every change of the cart. Java and Kotlin implement it, and C++ calls it.
+interface CartListener +cpp +java +kotlin {
+    changed(basket: Basket): void;
+}
+
+/// The cart is implemented in C++ and called from Java and Kotlin, which share its records, enums, flags and variants.
+interface Cart +cpp {
+    static create(): Cart;
+    add(item: Item): Basket;
+    sizes(): list<Size>;
+    pay(payment: Payment): Result<Basket, Size>;
+    watch(listener: CartListener): void;
+    async checkout(): Item;
+}

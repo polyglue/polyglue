@@ -1,0 +1,67 @@
+/// One walk of a dog from the kennel.
+record Walk {
+    dog: string;
+    minutes: int32;
+    tags: list<string>;
+    rating: optional<int32>;
+}
+
+/// A labeled photo, so stream items hold DataRef values inside a record.
+record Frame {
+    label: string;
+    photo: DataRef;
+}
+
+/// A tag a dog wears, implemented in C++ and streamed to Dart as a reference.
+interface Tag +cpp {
+    name(): string;
+}
+
+/// The kennel is implemented in C++, and Dart listens to the walks and names it streams.
+interface Kennel +cpp {
+    static create(): Kennel;
+    /// The walk producers still running, so a check can prove that a listener that stops early stops its producer.
+    static walking(): int32;
+    walks(count: int32): Stream<Walk>;
+    names(): Stream<string>;
+    closures(): Stream<int32>;
+    tags(count: int32): Stream<Tag>;
+    photos(count: int32): Stream<DataRef>;
+    /// Streams frames whose photos the producer releases after each send, so each item holds its own photo.
+    frames(count: int32): Stream<Frame>;
+}
+
+/// Dart implements the walker, and C++ reads the streams it returns one item at a time.
+interface Walker +dart {
+    steps(count: int32): Stream<int64>;
+    routes(): Stream<Walk>;
+    failing(): Stream<int32>;
+    /// Yields a number that no int32 holds.
+    oversized(): Stream<int32>;
+    endless(): Stream<int64>;
+    tags(): Stream<Tag>;
+    photos(): Stream<DataRef>;
+    frames(): Stream<Frame>;
+}
+
+/// Dart implements the pacer in a service slot, and its async operation returns a stream.
+interface Pacer +dart {
+    async laps(count: int32): Stream<int64>;
+}
+
+/// The trainer is implemented in C++. Each async operation takes a stream from the Dart walker during the call and reads it on a worker thread, so the isolate stays free to produce the items.
+interface Trainer +cpp {
+    static create(): Trainer;
+    async follow(walker: Walker): int64;
+    async route(walker: Walker): string;
+    async failure(walker: Walker): int32;
+    /// Reads the oversized steps and returns the message that ends them.
+    async refusal(walker: Walker): string;
+    async stopEarly(walker: Walker): int64;
+    async drills(count: int32): Stream<int64>;
+    async badges(count: int32): Stream<Tag>;
+    async paced(): int64;
+    async tagged(walker: Walker): string;
+    async photographed(walker: Walker): int64;
+    async framed(walker: Walker): string;
+}

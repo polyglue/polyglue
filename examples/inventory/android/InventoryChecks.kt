@@ -1,0 +1,50 @@
+package polyglue.example
+
+import polyglue.example.inventory.FieldValue
+import polyglue.example.inventory.Inventory
+import polyglue.example.inventory.InventoryBinding
+import polyglue.example.inventory.Item
+import polyglue.example.inventory.Kind
+import polyglue.example.inventory.PolyGlueValue
+import polyglue.example.inventory.Shelf
+import polyglue.example.inventory.Auditor
+
+// The auditor names each group with its size and marks a group that holds the largest key.
+internal class KotlinAuditor : Auditor {
+    override fun visit(groups: Map<String, Set<ULong>>): Set<String> {
+        val names = groups.map { (name, members) -> "$name:${members.size}" }.toMutableSet()
+
+        if (groups.values.any { ULong.MAX_VALUE in it }) {
+            names.add("max")
+        }
+
+        return names
+    }
+}
+
+internal object InventoryChecks {
+    // Kotlin passes and receives sets and maps with every key kind, nested sets in maps and optional sets, calls overloads and reuses support type names.
+    fun verify() {
+        val inventory = Inventory.create()
+        check(inventory.tags(setOf(1, -2, Int.MIN_VALUE + 1)) == setOf(-1, 2, Int.MAX_VALUE))
+        check(inventory.tags(emptySet()).isEmpty())
+        check(inventory.kinds(setOf(Kind.TOOL)) == setOf(Kind.TOOL, Kind.PART))
+        check(inventory.switches(setOf(true)) == setOf(false) && inventory.switches(setOf(true, false)) == setOf(true, false))
+        check(inventory.stock(mapOf("bolt" to Item("bolt", 1))) == mapOf("bolt" to Item("bolt", 2), "spare" to Item("spare", 0)))
+
+        val shelf = inventory.shelf(Shelf(setOf("top"), mapOf("box" to Item("?", 3)), setOf(Kind.PART)))
+        check(shelf.labels == setOf("top", "checked") && shelf.stock == mapOf("box" to Item("box item", 3)) && shelf.kinds == setOf(Kind.PART, Kind.TOOL))
+
+        check(inventory.groups(mapOf("a" to setOf(5uL), "b" to emptySet())) == mapOf("a" to setOf(5uL, 1uL), "b" to setOf(0uL)))
+        check(inventory.maybe(null) == setOf("empty") && inventory.maybe(emptySet()) == null)
+
+        // A precomposed and a decomposed letter are distinct keys, because keys compare by Unicode scalars.
+        val accents = setOf("é", "é")
+        check(accents.size == 2 && inventory.maybe(accents) == accents)
+
+        check(inventory.visit(KotlinAuditor()) == setOf("north:2", "south:0", "west:1", "max"))
+        check(inventory.find(7) == "id 7" && inventory.find("box") == "name box")
+        check(inventory.find(Kind.TOOL, null) == "tool limit none" && inventory.find(Kind.PART, 3) == "part limit 3")
+        check(inventory.names(FieldValue(1), PolyGlueValue(2), polyglue.example.inventory.ServiceRegistry(3), InventoryBinding("binding")) == "6 binding")
+    }
+}

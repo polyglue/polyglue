@@ -1,0 +1,14 @@
+{% from "cpp/file.jinja" import open, close with context %}
+{% from "cpp/fields.jinja" import fields with context %}
+{% set name = record.type.cpp_name %}
+{% set comparison = bundle.compares(record) %}
+{{ open(scope) }}{{ notes.doc(record.type.c_name) }}struct {{ notes.deprecated(record.type.c_name) }}{{ name }} {
+{{ fields(record.type.c_name, record.fields) }}{% if comparison == "content" %}
+
+    bool operator==(const {{ name }}& other) const { return polyglue::Equality::same(*this, other{% for field in record.fields %}, &{{ name }}::{{ field.cpp_name }}{% endfor %}); }
+{% elif comparison %}
+
+    bool operator==(const {{ name }}&) const = default;
+{% endif %}
+};
+{{ close(scope) -}}

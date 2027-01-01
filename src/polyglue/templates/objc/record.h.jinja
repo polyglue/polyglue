@@ -1,0 +1,18 @@
+{% from "objc/scope.jinja" import close, open %}
+{% from "objc/initializer.jinja" import initializer %}
+{% set name = types.name(record.type) %}
+{{ open(scope) -}}
+{{ notes.doc(record.type.c_name) }}{{ notes.available(record.type) }}{{ profile.swift_name(name, record.type) }}@interface {{ name }} : NSObject
+{% for field in record.fields %}
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name) }}@property ({{ types.attributes(field.type) }}) {{ types.variable(field.type, field.cpp_name) }};
+{% endfor %}
+{% if required or not defaults %}
++ (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+{% endif %}
+{{ initializer(record.fields, types) }} NS_DESIGNATED_INITIALIZER{{ profile.initializer_name(record.fields) }};
+{% if defaults and required %}
+{{ initializer(required, types) }}{{ profile.initializer_name(required) }};
+{% endif %}
+@end
+{{ close() }}

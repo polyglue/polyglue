@@ -1,0 +1,92 @@
+{% set statics = plan.interfaces | selectattr("statics") | list %}
+{% set created = plan.interfaces | selectattr("implementation") | list %}
+{% set module = profile.free("module", "Scope") %}
+{% set body %}
+{% for definition in plan.enums %}
+export const {{ definition.type.cpp_name }} = {{ profile.helper("flags" if definition.flags else "enumeration") }}("{{ definition.type.cpp_name }}", { {% for member in definition.members %}{{ member.cpp_name }}: {{ member.value }}{% if not loop.last %}, {% endif %}{% endfor %} });
+
+{% endfor %}
+{% for constant in plan.constants %}
+export const {{ constant.cpp_name }} = {{ profile.constant_value(constant.type, constant.default, plan) }};
+{% if loop.last %}
+
+{% endif %}
+{% endfor %}
+{% for record in plan.records %}
+{% if record.type.variant %}
+export const {{ record.type.cpp_name }} = {{ profile.helper("variant") }}("{{ record.type.cpp_name }}");
+{% else %}
+{% set required = record.fields | rejectattr("omittable") | map(attribute="cpp_name") | list %}
+{% set options = record.fields | selectattr("omittable") | list %}
+export class {{ record.type.cpp_name }} extends {{ profile.helper("DataClass") }} {
+    constructor({{ required | join(", ") }}{% if options %}{{ ", " if required }}{ {% for field in options %}{{ profile.option(field, plan) }}{% if not loop.last %}, {% endif %}{% endfor %} } = {}{% endif %}) {
+        super({ {% for field in record.fields %}{{ profile.stored(field) }}{% if not loop.last %}, {% endif %}{% endfor %} });
+    }
+}
+{% endif %}
+
+{% endfor %}
+{% for alias in plan.aliases if alias.type.instance %}
+export { {{ alias.type.cpp_name }} as {{ alias.cpp_name }} };
+
+{% endfor %}
+{% for interface in profile.ordered(plan.interfaces) %}
+{% if interface.callback %}
+export const {{ interface.cpp_name }} = {{ profile.helper("callback") }}();
+{% elif interface.constants %}
+export class {{ interface.cpp_name }} extends {{ interface.ancestors[0].cpp_name if interface.ancestors else profile.helper("NativeObject") }} {
+{% for constant in interface.constants %}
+    static {{ constant.cpp_name }} = {{ profile.constant_value(constant.type, constant.default, plan) }};
+{% endfor %}
+}
+{% else %}
+export class {{ interface.cpp_name }} extends {{ interface.ancestors[0].cpp_name if interface.ancestors else profile.helper("NativeObject") }} {}
+{% endif %}
+
+{% endfor %}
+{% if plan.records or plan.interfaces %}
+const {{ module }} = new {{ profile.helper("Module") }}("{{ plan.prefix }}", "{{ bundle.wire_contract }}");
+{% for name, native_type in profile.externals(plan) %}
+const {{ name }} = {{ profile.external_description(native_type) }};
+{% endfor %}
+
+{% for record in plan.records %}
+{{ module }}.{{ "variant" if record.type.variant else "record" }}({{ record.type.cpp_name }}, { {% for field in record.fields %}{{ field.cpp_name }}: {{ "null" if field.type.c_name == "void" else profile.describe(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %} });
+{% endfor %}
+{% for interface in plan.interfaces if interface.callback %}
+{{ module }}.{{ "asyncCallback" if interface.has_async else "callback" }}({{ interface.cpp_name }}, "{{ interface.c_name }}"{{ profile.signature(interface.operations[0]) }});
+{% endfor %}
+{% for interface in statics %}
+{{ module }}.statics({{ interface.cpp_name }}, {
+{% for operation in interface.statics %}
+    {{ profile.described_method(operation) }},
+{% endfor %}
+});
+{% endfor %}
+{% for interface in profile.ordered(plan.interfaces) if not interface.callback and not interface.pure_static %}
+{{ module }}.{{ "interface" if interface.implementable_in("js") else "class" }}({{ interface.cpp_name }}, "{{ interface.c_name }}", {
+{% for operation in interface.operations %}
+    {{ profile.described_method(operation) }},
+{% endfor %}
+});
+{% endfor %}
+{% for interface in created %}
+{{ module }}.implementation({{ interface.cpp_name }}, "{{ interface.identity }}", {{ profile.free("implementations", "Library") }}, "{{ interface.implementation }}", "{{ profile.implementations }}");
+{% endfor %}
+{% endif %}
+{% endset %}
+{% set imports %}
+{% if profile.helpers %}
+import { {{ profile.helper_imports }} } from "{{ profile.support }}/module.mjs";
+{% endif %}
+{% for specifier, names in profile.dependency_imports(plan, body) %}
+import { {{ names | join(", ") }} } from "{{ specifier }}";
+{% endfor %}
+{% for name, specifier in profile.adapter_imports %}
+import { {{ name }} } from "{{ specifier }}";
+{% endfor %}
+{% if created %}
+import * as {{ profile.free("implementations", "Library") }} from "{{ profile.implementations }}";
+{% endif %}
+{% endset %}
+{{ imports }}{{ "\n" if imports }}{{ body | trim }}

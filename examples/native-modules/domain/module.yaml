@@ -1,0 +1,6 @@
+module:
+  name: domain
+sources: [domain.idl]
+targets:
+  c: {prefix: dom}
+  cpp: {namespace: app::domain}

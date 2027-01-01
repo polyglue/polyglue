@@ -1,0 +1,6 @@
+module:
+  name: lists
+sources: [lists.idl]
+targets:
+  c: {}
+  cpp: {}

@@ -1,0 +1,4 @@
+{% set name = cpp.qualified(record.type) %}
+{% set struct = record.type.c_name %}
+template <>
+struct polyglue::c::Convert<{{ name }}> : ConvertRecord<{{ name }}, {{ struct }}{% for field in record.fields %}, &{{ struct }}::{{ field.c_name }}{% endfor %}> {};

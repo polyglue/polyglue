@@ -1,0 +1,6 @@
+module:
+  name: agenda
+sources: [calendar.idl]
+targets:
+  c: {}
+  cpp: {}

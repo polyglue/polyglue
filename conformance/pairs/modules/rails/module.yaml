@@ -1,0 +1,23 @@
+# The other module that uses units, through an alias of the module.
+module:
+  name: rails
+sources: [rails.idl]
+dependencies:
+  units: {path: ../units/module.yaml}
+targets:
+  c: {}
+  cpp:
+    namespace: conformance::rails
+  java:
+    package: conformance.rails
+  kotlin: {}
+  python: {}
+  csharp:
+    namespace: Conformance.Rails
+  dart:
+    web: true
+    package: conformance_rails
+    implementations: ../../dart/lib/distance_adapter.dart
+  swift: {}
+  objc: {}
+  wasm: {}

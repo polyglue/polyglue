@@ -1,0 +1,45 @@
+// A second module of the app. It compiles into the same app binary as ledger, and ledger imports its declarations.
+
+/// How a rate is quoted.
+enum Quote {
+    Spot = 0,
+    Forward = 1,
+}
+
+/// An exchange rate between two currencies.
+record Rate {
+    pair: string;
+    basis: int32;
+    quote: Quote;
+}
+
+/// Converts amounts with a rate. C++ implements it, and every module creates one with Create().
+interface Converter +cpp {
+    static create(): Converter;
+    convert(cents: int64, rate: Rate): int64;
+}
+
+/// A source of rates that C++ or C# implements.
+interface RateSource +cpp +csharp {
+    current(pair: string): Rate;
+}
+
+/// A feed of market data. Only C++ implements it.
+interface Feed +cpp {
+    latency(): int32;
+}
+
+/// A board of rates. Another module that inherits it passes the containers and the stream of this module.
+interface Board +cpp +csharp {
+    stock(first: optional<Rate>): list<Rate>;
+    named(rates: map<string, Rate>): Result<list<Rate>, string>;
+    updates(): Stream<Rate>;
+}
+
+/// How often a value was seen.
+record Tally<T> {
+    value: T;
+    visits: int32;
+}
+
+specialize Tally<int32> as Score;

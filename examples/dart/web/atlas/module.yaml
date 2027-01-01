@@ -1,0 +1,10 @@
+module:
+  name: atlas
+sources: [atlas.idl]
+targets:
+  cpp:
+    namespace: app::atlas
+  wasm:
+    module: ../../atlas/generated/js/atlas.mjs
+  dart:
+    web: true

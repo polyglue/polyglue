@@ -1,0 +1,8 @@
+module:
+  name: pantry
+sources: [pantry.idl]
+targets:
+  cpp:
+    namespace: app::pantry
+  java:
+    package: polyglue.example.pantry

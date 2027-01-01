@@ -1,0 +1,168 @@
+record Person {
+    name: string;
+    age: uint8;
+}
+
+variant Reply {
+    Found: Person;
+    Missing: string;
+    Count: int32;
+    Nothing;
+}
+
+variant Signal {
+    On;
+    Off;
+    Level: uint8;
+}
+
+enum Mood {
+    Calm = 1,
+    Busy = 2,
+}
+
+flags Sharing {
+    Read = 1,
+    Write = 2,
+}
+
+record Event {
+    day: date;
+    at: timestamp;
+    length: duration;
+    reminder: optional<timestamp>;
+    reply: Reply;
+    signal: Signal;
+    mood: Mood = Mood.Busy;
+    sharing: Sharing = Sharing.Write;
+}
+
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
+record Verdict {
+    points: Result<int32, Mood>;
+    note: Result<string, Person>;
+    history: list<Result<int32, Mood>>;
+    pending: optional<Result<void, Person>>;
+}
+
+/// A guest that C++ makes, which Swift receives inside variant cases.
+interface Guest +cpp {
+    name(): string;
+}
+
+/// A pass ties a guest to a seat.
+record Pass {
+    guest: Guest;
+    seat: int32;
+}
+
+/// A frame is blank, holds one shot or holds a roll, so variant cases that hold DataRef values cross.
+variant Frame {
+    Blank;
+    Shot: DataRef;
+    Roll: list<DataRef>;
+}
+
+/// An entry is open, invites a guest or holds a pass, so variant cases that hold interface references cross.
+variant Entry {
+    Open;
+    Invited: Guest;
+    Seated: Pass;
+    Group: list<Guest>;
+    Plus: optional<Guest>;
+    Board: map<string, Guest>;
+    Tiers: list<list<Guest>>;
+    Pick: Result<Guest, string>;
+}
+
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// Mounts a proof and returns the mounted proof.
+callback Mount(proof: Proof): Proof;
+
+/// A Swift retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
+interface Retoucher +swift {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+    async develop(photo: DataRef): DataRef;
+    async mount(proofs: list<Proof>): optional<Proof>;
+    frame(proof: Proof): Proof;
+    gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
+    choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
+}
+
+interface Attendee +cpp +swift {
+    heard(reply: Reply, day: date): int32;
+    seat(entry: Entry): Entry;
+    plan(agenda: Agenda): Agenda;
+    judge(verdict: Verdict, done: Result<void, Person>): Verdict;
+    /// Greets a group later and answers with the guest who arrived last.
+    async greet(group: list<Guest>): optional<Guest>;
+}
+
+interface Timeline +cpp {
+    static create(): Timeline;
+    lookup(id: int32): Reply;
+    toggle(signal: Signal): Signal;
+    echo(event: Event): Event;
+    next(day: date): date;
+    shift(at: timestamp, by: duration): timestamp;
+    newest(ids: set<uuid>, id: uuid): uuid;
+    reverse(agenda: Agenda): Agenda;
+    history(): list<Reply>;
+    first(replies: list<Reply>): optional<Reply>;
+    notify(attendee: Attendee, reply: Reply): int32;
+    consult(attendee: Attendee, agenda: Agenda): Agenda;
+    review(verdict: Verdict): Verdict;
+
+    /// Repeats a step twice, or returns no steps for an absent one. This result type appears only inside an optional and a list.
+    repeat(step: optional<Result<int64, Mood>>): list<Result<int64, Mood>>;
+    pick(score: optional<Result<int32, Mood>>): optional<Result<int32, Mood>>;
+    settle(done: Result<void, Person>): string;
+    ask(attendee: Attendee, verdict: Verdict): Verdict;
+    invite(name: string): Guest;
+    admit(entry: Entry): Entry;
+    frame(frame: Frame): Frame;
+    usher(attendee: Attendee): string;
+    welcome(attendee: Attendee, name: string): string;
+    retouch(retoucher: Retoucher): string;
+    tint(tint: Tint): string;
+    develop(retoucher: Retoucher): string;
+    mountWith(retoucher: Retoucher): string;
+    frame(retoucher: Retoucher, mount: Mount): string;
+    collect(retoucher: Retoucher): string;
+    bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
+    pick(photo: optional<DataRef>): Result<DataRef, string>;
+    catalog(retoucher: Retoucher): string;
+    albumOf(photo: DataRef): map<string, DataRef>;
+}
+
+interface Planner +cpp {
+    static shared(): Planner;
+    /// Sets a reminder later, or fails when the time is not positive.
+    static async remind(note: string, minutes: int32): string;
+    async later(day: date, by: duration): Reply;
+    async rank(verdict: Verdict, scores: list<Result<int32, Mood>>): list<Result<int32, Mood>>;
+    async develop(photo: DataRef): DataRef;
+    async album(proof: Proof): list<Proof>;
+    /// Seats the first guest of a group with a pass, so guests cross inside async values.
+    async seat(group: list<Guest>, pass: Pass): Entry;
+}

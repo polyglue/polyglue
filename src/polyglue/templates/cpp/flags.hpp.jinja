@@ -1,0 +1,13 @@
+{% from "cpp/file.jinja" import open, close with context %}
+{% set name = definition.type.cpp_name %}
+{{ open(scope) }}{{ notes.doc(definition.type.c_name) }}class {{ notes.deprecated(definition.type.c_name) }}{{ name }} : public polyglue::Flags<{{ name }}, {{ definition.known_mask }}u> {
+   public:
+{% for member in definition.members %}
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    static const {{ name }} {{ member.cpp_name }};
+{% endfor %}
+};
+
+{% for member in definition.members %}
+inline constexpr {{ name }} {{ name }}::{{ member.cpp_name }} = {{ name }}::fromBits({{ member.value }});
+{% endfor %}
+{{ close(scope) -}}

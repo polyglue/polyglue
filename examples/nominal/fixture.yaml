@@ -1,0 +1,9 @@
+module:
+  name: household
+sources: [household.idl, fixture/*.idl]
+targets:
+  swift: {}
+  cpp: {}
+  objc: {}
+  dart: {}
+  wasm: {}

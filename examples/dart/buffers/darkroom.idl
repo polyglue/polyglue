@@ -1,0 +1,140 @@
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
+/// Answers how much one frame of a roll weighs.
+callback Weigh(frame: int32): int32;
+
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// A sighting names a darkroom without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
+/// A crowd names darkrooms without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+
+/// A Dart retoucher. C++ lends it views of a photo and shared photos, alone or inside other values, and it hands back shared photos of its own.
+interface Retoucher +dart {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+    frame(proof: Proof): Proof;
+    gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
+    choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
+    /// Notices a darkroom without keeping it alive and answers with the same weak reference.
+    notice(darkroom: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Darkroom>;
+    /// Returns a sighting that names the given darkroom first and keeps the old target as its backup.
+    redirect(darkroom: WeakRef<Darkroom>, sighting: Sighting): Sighting;
+    /// Answers with the darkrooms in reverse order.
+    line(darkrooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Darkroom>>): map<string, WeakRef<Darkroom>>;
+    /// Answers with the first darkroom, or a failure when there is none.
+    first(darkrooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
+}
+
+/// A Dart photo lab in a service slot. C++ hands it shared photos to develop asynchronously.
+interface Lab +dart {
+    async develop(photo: DataRef): DataRef;
+    async mount(proofs: list<Proof>): optional<Proof>;
+    /// Weighs every frame with a C++ callback after it yields, so the callback stays valid until the operation ends.
+    async weigh(frames: int32, weigh: Weigh): int32;
+}
+
+/// C++ edits photos in place. Dart lends the bytes of a PolyGlueData for each call, so they are never copied.
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    static retouch(retoucher: Retoucher): string;
+    static tint(tint: Tint): string;
+    static frame(retoucher: Retoucher): string;
+    /// Develops a roll later, or fails when the time is not positive.
+    static async expose(roll: string, seconds: int32): string;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
+    bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
+    pick(photo: optional<DataRef>): Result<DataRef, string>;
+    albumOf(photo: DataRef): map<string, DataRef>;
+    async develop(photo: DataRef): DataRef;
+    /// Answers with the proof and a copy that shares a slice of its photo, so DataRef values cross inside async values.
+    async album(proof: Proof): list<Proof>;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Dart retoucher and completes with what it answers.
+    async relayLater(retoucher: Retoucher, lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order from a worker thread.
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Streams the crowd twice from a worker thread, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Returns the stream of members a Dart retoucher produces, so its items cross into C++ and back.
+    relayMembers(retoucher: Retoucher, crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Returns the stream of crowds a Dart retoucher produces.
+    relayCrowds(retoucher: Retoucher, crowd: Crowd): Stream<Crowd>;
+    order(): void;
+    developed(): string;
+    orderMount(): void;
+    mounted(): string;
+    /// Keeps a weak reference to a darkroom, which never keeps that darkroom alive.
+    remember(darkroom: WeakRef<Darkroom>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Darkroom>;
+    /// Hands a weak darkroom to a Dart retoucher and answers live while the darkroom it answers with lives, or gone.
+    recognize(retoucher: Retoucher, darkroom: WeakRef<Darkroom>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Dart retoucher and returns what it answers, so a Dart implementation receives and returns weak references inside values.
+    relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
+    /// Hands weak darkrooms to a Dart retoucher in a list, a map and a result, and returns the darkrooms C++ still reaches in that order.
+    roster(retoucher: Retoucher, darkrooms: list<WeakRef<Darkroom>>, named: map<string, WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the darkroom of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a Dart retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
+    /// Weighs every frame of a roll with a Dart callback on a worker thread and answers with the total, or fails with the callback's failure.
+    async weighRoll(frames: int32, weigh: Weigh): int32;
+    /// Measures a photo with a Dart retoucher from a worker thread, so a Dart implementation answers a call from another thread.
+    async measureAside(retoucher: Retoucher, size: int32): uint32;
+    /// Returns a C++ callback that multiplies each frame by a factor.
+    async scaleBy(factor: int32): Weigh;
+    /// Weighs every frame with the callback when there is one, or answers -1.
+    async weighMaybe(frames: int32, weigh: optional<Weigh>): int32;
+    /// Asks the Dart lab to weigh frames with a C++ callback.
+    orderWeigh(frames: int32): void;
+    /// The weight the Dart lab answered, or -1 while it is still working.
+    weighed(): int32;
+    /// Keeps a Dart retoucher, which every call below hands back.
+    hire(retoucher: Retoucher): void;
+    hired(): Retoucher;
+    hiredCrew(): list<Retoucher>;
+    hiredWeakly(): WeakRef<Retoucher>;
+    async hiredLater(): Retoucher;
+}

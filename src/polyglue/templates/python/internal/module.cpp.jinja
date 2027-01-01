@@ -1,0 +1,3 @@
+#include <polyglue/python/module.hpp>
+
+static const polyglue::python::Module pythonModule("{{ bundle.plan.module | join(".") }}", "{{ bundle.wire_contract }}", "{{ profile.package }}.internal.native");

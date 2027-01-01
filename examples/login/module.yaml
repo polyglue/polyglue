@@ -1,0 +1,7 @@
+module:
+  name: auth
+sources:
+  - login.idl
+targets:
+  cpp: {}
+  dart: {}

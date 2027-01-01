@@ -1,0 +1,5 @@
+project:
+  name: modules
+modules:
+  - domain/module.yaml
+  - repository/module.yaml

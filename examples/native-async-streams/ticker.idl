@@ -1,0 +1,17 @@
+record Quote {
+    symbol: string;
+    price: int64;
+}
+
+interface Ticker {
+    async quotes(count: int32): Stream<Quote>;
+}
+
+interface Broker {
+    name(): string;
+}
+
+interface Exchange {
+    snapshots(): Stream<DataRef>;
+    brokers(): Stream<Broker>;
+}

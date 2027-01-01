@@ -1,0 +1,33 @@
+module:
+  name: domain
+sources: [user.idl]
+naming:
+  files: PascalCase
+formatting: {line_length: 100, max_blank_lines: 0}
+targets:
+  c:
+    formatting: {brace_style: next_line}
+  cpp:
+    formatting: {brace_style: next_line}
+    namespace: accounts::domain
+  python:
+    formatting: {quotes: single}
+    package: accounts_domain
+  csharp:
+    formatting: {brace_style: same_line, sort_imports: true}
+    namespace: Accounts.Domain
+  wasm:
+    formatting: {quotes: single, sort_imports: true}
+  java:
+    formatting: {brace_style: next_line}
+    package: accounts.domain
+  kotlin: {}
+  swift:
+    module: AccountsDomain
+  objc:
+    formatting: {brace_style: next_line}
+    module: AccountsDomainObjc
+    prefix: ACD
+  dart:
+    formatting: {brace_style: next_line, quotes: double, sort_imports: true}
+    package: accounts_domain

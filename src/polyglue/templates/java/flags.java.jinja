@@ -1,0 +1,19 @@
+{% set key = definition.type.c_name %}
+{% set name = definition.type.cpp_name %}
+{{ notes.doc(key) }}{{ notes.deprecated(key) }}public record {{ name }}(int rawValue) {
+{% for member in definition.members %}
+{{ notes.doc(key ~ "." ~ member.c_name, "    ") }}    public static final {{ name }} {{ member.cpp_name }} = new {{ name }}({{ member.value if member.value < 2147483648 else member.value - 4294967296 }});
+{% endfor %}
+
+    public {{ name }} or({{ name }} other) {
+        return new {{ name }}(rawValue | other.rawValue);
+    }
+
+    public {{ name }} and({{ name }} other) {
+        return new {{ name }}(rawValue & other.rawValue);
+    }
+
+    public boolean contains({{ name }} other) {
+        return and(other).equals(other);
+    }
+}

@@ -1,0 +1,61 @@
+// The value an app::Position crosses as.
+record PositionValue {
+    latitude: float64;
+    longitude: float64;
+}
+
+// The value an app::Address crosses as. It owns text and a list, which the C value of a call borrows.
+record AddressValue {
+    street: string;
+    labels: list<string>;
+}
+
+// A stop holds two of the app's own types. Position, Address and Nickname are external types, described in types/.
+record Stop {
+    position: Position;
+    address: Address;
+}
+
+// A trip reaches external types at every depth.
+record Trip {
+    name: Nickname;
+    stops: list<Stop>;
+    home: optional<Address>;
+}
+
+// What a search found.
+variant Found {
+    Place: Address;
+    Person: Nickname;
+    Nothing;
+}
+
+// Moves a position and sees the address it belongs to.
+callback Mover(position: Position, address: Address): Position;
+
+// Renames someone from the addresses they lived at.
+callback Renamer(name: Nickname, addresses: list<Address>): optional<Nickname>;
+
+// Changes a stop.
+callback Editor(stop: Stop): Stop;
+
+// A record that keeps a callback over external types.
+record Watcher {
+    onStop: Editor;
+}
+
+// Plans tours with the app's own C++ types.
+interface Guide {
+    echo(address: Address): Address;
+    plan(trip: Trip): Trip;
+    find(found: Found): Found;
+    check(addresses: map<string, Address>): Result<Address, Nickname>;
+    async later(trip: Trip): Trip;
+    async rename(name: Nickname): Nickname;
+    move(mover: Mover, position: Position, address: Address): Position;
+    relabel(renamer: Renamer, name: Nickname, addresses: list<Address>): optional<Nickname>;
+    editor(): Editor;
+    watch(watcher: Watcher): Watcher;
+    route(count: int32): Stream<Position>;
+    visited(addresses: list<Address>): Stream<Address>;
+}

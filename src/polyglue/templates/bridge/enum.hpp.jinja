@@ -1,0 +1,2 @@
+template <>
+struct polyglue::bridge::Enum<{{ cpp.qualified(definition.type) }}> : Values<{% for member in definition.members %}{{ cpp.qualified(definition.type) }}::{{ member.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}> {};

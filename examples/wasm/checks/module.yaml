@@ -1,0 +1,7 @@
+module:
+  name: checks
+sources: [checks.idl]
+targets:
+  cpp:
+    namespace: app::checks
+  wasm: {}

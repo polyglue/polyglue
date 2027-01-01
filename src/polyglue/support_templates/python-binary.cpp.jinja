@@ -1,0 +1,4 @@
+#include <polyglue/python/binary.hpp>
+
+// The init function of the app binary {{ binary }}, which Python finds by its name.
+PyMODINIT_FUNC PyInit_{{ binary }}() { return polyglue::python::Binary::create("{{ binary }}"); }

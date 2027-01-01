@@ -1,0 +1,10 @@
+{% set name = record.type.cpp_name %}
+final class {{ profile.codec_name(name) }} extends RecordCodec<{{ name }}> {
+    const {{ profile.codec_name(name) }}();
+
+    @override
+    List<Codec> get fields => const [{{ record.fields | map(attribute="type") | map("codec") | join(", ") }}];
+
+    @override
+    {{ name }} create(List<dynamic> values) => {{ "const " if not record.fields }}{{ name }}({% for field in record.fields %}{% set value = "values[" ~ loop.index0 ~ "]" %}{% if field.omittable %}{{ field.cpp_name }}: {{ value if profile.constant(field) or not field.type.optional_payload else "FieldValue(" ~ value ~ ")" }}{% else %}{{ value }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
+}

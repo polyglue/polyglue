@@ -1,0 +1,8 @@
+{% set type = file.spelled(mapping.type) %}
+{% set crossing = profile.type(representation, file) %}
+{% set adapter = file.name(mapping.adapter.type) %}
+internal object {{ name }}Conversion : {{ file.name("polyglue.support.ExternalConversion") }}<{{ type }}, {{ crossing }}>({{ type.split("<")[0] }}::class.java) {
+    override fun toRepresentation(value: {{ type }}): {{ crossing }} = {{ adapter }}.{{ mapping.adapter.to_representation }}(value)
+
+    override fun fromRepresentation(value: {{ crossing }}): {{ type }} = {{ adapter }}.{{ mapping.adapter.from_representation }}(value)
+}

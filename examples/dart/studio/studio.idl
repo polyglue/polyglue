@@ -1,0 +1,137 @@
+record Tag {
+    label: string;
+    weight: int32;
+}
+
+variant Shape {
+    Circle: Tag;
+    Label: string;
+    Ratio: float64;
+    Empty;
+}
+
+record Event {
+    day: date;
+    at: timestamp;
+    took: duration;
+    shape: Shape;
+    tags: list<Tag>;
+    groups: list<list<Tag>>;
+    maybe: list<optional<Tag>>;
+}
+
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
+interface Sorter +dart {
+    sort(tags: list<Tag>): list<Tag>;
+    flip(shape: Shape, day: date): Shape;
+}
+
+/// A brush that only C++ makes.
+interface Brush +cpp {
+    stroke(): string;
+}
+
+/// A tip holds a brush and its size, so lists of records that hold interface references cross.
+record Tip {
+    brush: Brush;
+    size: int32;
+}
+
+/// A grip is empty, holds a brush or holds a tip, so variant cases that hold interface references cross.
+variant Grip {
+    Empty;
+    Held: Brush;
+    Tipped: Tip;
+    Bundle: list<Brush>;
+    Spare: optional<Brush>;
+    Board: map<string, Brush>;
+    Tiers: list<list<Brush>>;
+    Pick: Result<Brush, string>;
+    Blob: DataRef;
+}
+
+/// A kit carries brushes in a list, in a list of tips and by their slot in a map.
+record Kit {
+    brushes: list<Brush>;
+    tips: list<Tip>;
+    slots: map<string, Brush>;
+}
+
+/// Dart implements the painter, and C++ receives Dart painters in a list and a map.
+interface Painter +dart {
+    paint(): string;
+}
+
+/// Dart implements the packer, and C++ hands it a kit of C++ brushes.
+interface Packer +dart {
+    pack(kit: Kit): Kit;
+    hold(grip: Grip): Grip;
+    line(brushes: list<Brush>): list<Brush>;
+}
+
+/// Keeps the brush C++ hands it and returns it on every call, so a Dart implementation returns the same C++ reference more than once.
+interface Caddy +dart {
+    keep(brush: Brush): Brush;
+    again(): Brush;
+}
+
+/// A palette that Dart implements. The IDL names its class, so the generated code creates it on the isolate that first used this module, the first time C++ calls its service.
+@dart.implementation("DartPalette")
+interface Palette +dart {
+    /// Counts the palettes this isolate created, so a check proves C++ created exactly one.
+    created(): int32;
+}
+
+/// A frame whose Dart constructor fails, so its creation reports the constructor's message.
+@dart.implementation("DartFrame")
+interface Frame +dart {
+    hang(): string;
+}
+
+interface Studio +cpp {
+    static create(): Studio;
+    static paletteCreated(): int32;
+    /// The palette C++ reaches through its service, which returns to Dart as the Dart object the isolate created.
+    static palette(): Palette;
+    static frameFailure(): string;
+    /// Counts the C++ studios that are still alive.
+    static live(): int32;
+    reverse(tags: list<Tag>): list<Tag>;
+    newest(ids: set<uuid>, latest: uuid): uuid;
+    echo(event: Event): Event;
+    describe(shape: Shape): string;
+    nextDay(day: date): date;
+    later(at: timestamp, by: duration): timestamp;
+    events(count: int32): list<Event>;
+    sortWith(sorter: Sorter, tags: list<Tag>): list<Tag>;
+    flipWith(sorter: Sorter, shape: Shape): Shape;
+    plan(agenda: Agenda): Agenda;
+    carry(caddy: Caddy): string;
+    brush(sound: string): Brush;
+    kit(kit: Kit): Kit;
+    packUp(packer: Packer): string;
+    line(brushes: list<Brush>): list<Brush>;
+    hang(slots: map<string, Brush>): map<string, Brush>;
+    paintAll(painters: list<Painter>, named: map<string, Painter>): string;
+    regrip(grip: Grip): Grip;
+}
+
+/// A voucher whose fields declare exact dates, times, durations and bytes as defaults.
+record Voucher {
+    code: string;
+    day: date = "2028-02-29";
+    opens: timestamp = "1969-12-31T23:59:59.999999Z";
+    lasts: duration = "PT1H30M";
+    stamp: bytes = [0, 127, 255];
+    expires: optional<timestamp> = "9999-12-31T23:59:59.999999Z";
+    grace: optional<duration> = "-PT2562047H47M16.854775808S";
+    seal: optional<bytes> = [1, 2];
+}

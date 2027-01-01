@@ -1,0 +1,8 @@
+module:
+  name: zoo
+sources: [zoo.idl]
+targets:
+  cpp: {}
+  objc:
+    module: Zoo
+    prefix: Zoo

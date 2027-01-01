@@ -1,0 +1,14 @@
+{% set name = record.type.cpp_name %}
+{% set type = profile.named(record.type, file) %}
+{% set reader = file.known("PolyGlue.Internal", "Reader") %}
+internal static class {{ name }}Bridge
+{
+    internal static {{ type }} Read{{ name }}(this {{ reader }} reader) => new({% for field in record.fields %}{{ profile.read(field.type, file) }}{{ ", " if not loop.last }}{% endfor %});
+
+    internal static void Write(this {{ file.known("PolyGlue.Internal", "Writer") }} writer, {{ type }} value)
+    {
+{% for field in record.fields %}
+        {{ profile.write(field.type, "value." ~ profile.escape(field.cpp_name), file) }};
+{% endfor %}
+    }
+}

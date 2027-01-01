@@ -1,0 +1,24 @@
+module:
+  name: camera
+sources: [camera.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: sample::camera
+  swift:
+    module: Camera
+  objc:
+    module: CameraObjc
+    prefix: Cam
+  kotlin:
+    # Java and Kotlin run in separate apps here, so each owns its models in its own package.
+    model_source: kotlin
+  java:
+    package: sample.camera
+  python:
+    package: camera
+  csharp:
+    namespace: Camera
+  dart:
+    package: camera
+  wasm: {}

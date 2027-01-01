@@ -1,0 +1,8 @@
+{% from "jni/file.jinja" import source with context %}
+{% from "jni/function.jinja" import function with context %}
+{% set invoke = interface.operations[0] %}
+{% call source(includes) %}
+using {{ interface.cpp_name }} = {{ cpp.scope(namespace) }}{{ jni.language }}::{{ interface.cpp_name }};
+
+{{ function(jni.proxy_class(named), invoke, named.operations[0], named.operations, "polyglue::jni::CallbackFunction<" ~ interface.cpp_name ~ ">", 'extern "C" ', callback=true) -}}
+{% endcall %}

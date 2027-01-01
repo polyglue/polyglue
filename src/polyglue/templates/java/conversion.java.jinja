@@ -1,0 +1,20 @@
+{% set type = file.spelled(mapping.type) %}
+{% set crossing = profile.type(representation, file, True) %}
+{% set adapter = file.name(mapping.adapter.type) %}
+final class {{ name }}Conversion extends {{ file.name("polyglue.support.ExternalConversion") }}<{{ type }}, {{ crossing }}> {
+    static final {{ name }}Conversion INSTANCE = new {{ name }}Conversion();
+
+    private {{ name }}Conversion() {
+        super({{ type.split("<")[0] }}.class);
+    }
+
+    @Override
+    protected {{ crossing }} toRepresentation({{ type }} value) {
+        return {{ adapter }}.{{ mapping.adapter.to_representation }}(value);
+    }
+
+    @Override
+    protected {{ type }} fromRepresentation({{ crossing }} value) {
+        return {{ adapter }}.{{ mapping.adapter.from_representation }}(value);
+    }
+}

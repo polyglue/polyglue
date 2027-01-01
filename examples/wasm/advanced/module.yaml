@@ -1,0 +1,7 @@
+module:
+  name: advanced
+sources: [advanced.idl]
+targets:
+  cpp:
+    namespace: app::advanced
+  wasm: {}

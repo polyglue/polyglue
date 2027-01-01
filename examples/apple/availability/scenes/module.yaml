@@ -1,0 +1,8 @@
+module:
+  name: scenes
+sources: [scenes.idl]
+targets:
+  swift:
+    module: Scenes
+  objc: {}
+  cpp: {}

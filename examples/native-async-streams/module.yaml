@@ -1,0 +1,6 @@
+module:
+  name: ticker
+sources: [ticker.idl]
+targets:
+  c: {}
+  cpp: {}

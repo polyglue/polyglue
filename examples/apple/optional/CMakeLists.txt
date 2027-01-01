@@ -1,0 +1,9 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueSwiftOptional LANGUAGES C CXX)
+
+include(../../native-optional/generated/support/cmake/polyglue.cmake)
+
+add_library(swift-optional-fixture STATIC ../../native-optional/managed-fixture.cpp ../../native-optional/apple/preferences-fixture.cpp)
+polyglue_add_module(swift-optional-fixture ../../native-optional/generated LANGUAGES cpp swift)
+target_compile_options(swift-optional-fixture PRIVATE -Wall -Wextra -Werror)
+set_target_properties(swift-optional-fixture PROPERTIES CXX_EXTENSIONS OFF)

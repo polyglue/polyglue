@@ -1,0 +1,2 @@
+template <>
+struct polyglue::c::Convert<{{ cpp.qualified(record.type) }}> : ConvertVariant<{{ cpp.qualified(record.type) }}, {{ record.type.c_name }}> {};

@@ -1,0 +1,144 @@
+name: Python bindings
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "extras/**"]
+
+permissions:
+  contents: read
+
+# A newer revision of the same ref supersedes older runs, so the latest revision always gets complete evidence.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.platform }} (CPython ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest and the newest supported version.
+          - os: ubuntu-latest
+            platform: Linux
+            python: "3.12"
+          - os: ubuntu-latest
+            platform: Linux
+            python: "3.15"
+          - os: windows-latest
+            platform: Windows
+            python: "3.15"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - id: consumer
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          update-environment: false
+      - run: uv sync --locked
+      - name: Build the app binary and run the Python consumer and providers against C++
+        run: |
+          uv run --locked polyglue support --config examples/python/polyglue.yaml
+          uv run --locked polyglue generate --config examples/python/polyglue.yaml --target python
+          uv run --locked polyglue generate --config examples/python/polyglue.yaml --target cpp
+          work=build/python-bindings
+          cmake -S examples/python -B "$work" -DPython3_EXECUTABLE="${{ steps.consumer.outputs.python-path }}" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work" --config Release --parallel 4
+          separator=":"
+          if [ "$RUNNER_OS" = "Windows" ]; then separator=";"; fi
+          support=examples/python/generated/support/python
+          atelier="examples/python/generated/python${separator}examples/python/framing/generated/python"
+          PYTHONPATH="$support${separator}$atelier${separator}examples/camera/generated/python${separator}examples/subscriptions/generated/python${separator}$work/modules${separator}examples/camera/python${separator}examples/subscriptions/python" "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/python/check.py | tee "$work/check.log"
+          grep -q "Python bindings passed on CPython ${{ matrix.python }}" "$work/check.log"
+          PYTHONPATH="$support${separator}$atelier" "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/python/missing-binary.py | tee "$work/missing-binary.log"
+          grep -q "MISSING_BINARY (27): PolyGlue could not import the app binary atelier" "$work/missing-binary.log"
+          PYTHONPATH="$support${separator}examples/http/blocking/generated/python${separator}$work/modules" uv run --locked python examples/http/run-check.py "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/http/blocking/python/blocking_check.py | tee "$work/blocking.log"
+          grep -q "Python blocking worker passed" "$work/blocking.log"
+          PYTHONPATH="$support${separator}examples/http/transport/generated/python${separator}$work/modules" uv run --locked python examples/http/run-check.py "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/http/transport/python/transport_check.py | tee "$work/transport.log"
+          grep -q "Python HTTP transport passed" "$work/transport.log"
+      - name: Accounts
+        if: runner.os == 'Linux'
+        run: |
+          uv run --locked polyglue support --config examples/polyglue.yaml
+          for module in domain repository; do
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target python
+            uv run --locked polyglue generate --config examples/polyglue.yaml --module "$module" --target cpp
+          done
+          work=build/python-accounts
+          cmake -S examples/accounts/python -B "$work" -DPython3_EXECUTABLE="${{ steps.consumer.outputs.python-path }}" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work" --parallel 4
+          PYTHONPATH="examples/generated/support/python:examples/accounts/domain/generated/python:examples/accounts/repository/generated/python:$work/modules" "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/accounts/python/accounts_check.py | grep -F "Python accounts passed"
+      - name: External types
+        if: runner.os == 'Linux'
+        run: |
+          uv run --locked polyglue support --config examples/native-external-types/module.yaml
+          for target in python cpp; do
+            uv run --locked polyglue generate --target "$target" --config examples/native-external-types/module.yaml
+          done
+          work=build/python-external-types
+          cmake -S examples/native-external-types/python -B "$work" -DPython3_EXECUTABLE="${{ steps.consumer.outputs.python-path }}" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work" --parallel 4
+          generated=examples/native-external-types/generated
+          PYTHONPATH="$generated/support/python:$generated/python:$work/modules" "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/native-external-types/python/geo_check.py | grep -F "Python external types passed"
+      - name: Generated bridge fault sweep and baseline
+        run: |
+          mkdir -p build/evidence
+          uv run --locked polyglue support --config examples/native-faults/module.yaml
+          uv run --locked polyglue generate --config examples/native-faults/module.yaml --target python
+          uv run --locked polyglue generate --config examples/native-faults/module.yaml --target cpp
+          work=build/python-faults
+          cmake -S examples/native-faults/python -B "$work" -DPython3_EXECUTABLE="${{ steps.consumer.outputs.python-path }}" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work" --config Release --parallel 4
+          separator=":"
+          if [ "$RUNNER_OS" = "Windows" ]; then separator=";"; fi
+          generated=examples/native-faults/generated
+          export PYTHONPATH="$generated/support/python${separator}$generated/python${separator}$work/modules"
+          "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/native-faults/python/vault_faults.py | grep -F "Generated Python bridge fault sweep passed"
+          "${{ steps.consumer.outputs.python-path }}" -B examples/native-faults/python/vault_bench.py build/evidence/bench-python.json | grep -F "Generated Python bridge benchmark recorded"
+      # The types do not depend on the system or the version that runs, so one job checks them for the oldest version.
+      - name: Types
+        if: runner.os == 'Linux' && matrix.python == '3.15'
+        run: |
+          atelier=examples/python/generated
+          MYPYPATH="$atelier/support/python:$atelier/python:examples/python/framing/generated/python:examples/python" uv run --locked --group types mypy --python-version 3.12 -p atelier -p framing -p polyglue_support
+          MYPYPATH="$atelier/support/python:examples/http/transport/generated/python" uv run --locked --group types mypy --python-version 3.12 examples/http/transport/python/transport_check.py
+          vault=examples/native-faults/generated
+          MYPYPATH="$vault/support/python:$vault/python" uv run --locked --group types mypy --python-version 3.12 examples/native-faults/python/vault_bench.py
+      - name: Signature inventory
+        if: runner.os == 'Linux'
+        run: |
+          uv run --locked polyglue support --config conformance/signatures/module.yaml
+          uv run --locked polyglue generate --target python --config conformance/signatures/module.yaml
+          PYTHONPATH=conformance/signatures/generated/support/python "${{ steps.consumer.outputs.python-path }}" -B tools/signatures.py python conformance/signatures/generated/python
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: |
+          consumer="${{ steps.consumer.outputs.python-path }}"
+          uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "python=${consumer//\\//} --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            conformance/**/polyglue-manifest.json
+            examples/**/polyglue-manifest.json
+          if-no-files-found: error

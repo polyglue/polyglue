@@ -1,0 +1,6 @@
+module:
+  name: imaging
+sources: [frames.idl]
+targets:
+  c: {}
+  cpp: {}

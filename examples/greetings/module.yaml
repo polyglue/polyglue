@@ -1,0 +1,13 @@
+module:
+  name: greetings
+sources: [greetings.idl]
+targets:
+  cpp:
+    namespace: app::greetings
+  swift:
+    module: Greetings
+  objc: {}
+  kotlin:
+    package: polyglue.example.greetings
+  wasm: {}
+  dart: {}

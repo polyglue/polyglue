@@ -1,0 +1,10 @@
+module:
+  name: names
+sources: [names.idl]
+targets:
+  objc:
+    module: NamedNames
+    prefix: DEM
+    naming:
+      interfaces: {suffix: Protocol}
+      records: {prefix: Model}

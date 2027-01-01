@@ -1,0 +1,23 @@
+#nullable enable
+{% if notes.deprecates and (inside or file.named_outdated) %}
+#pragma warning disable CS0612, CS0618
+{% endif %}
+{% for name in file.usings %}
+{% if loop.first %}
+
+{% endif %}
+using {{ name }};
+{% endfor %}
+{% for namespace, body in sections %}
+
+{% if sections | length == 1 %}
+namespace {{ namespace }};
+
+{{ body | trim("\n") }}
+{% else %}
+namespace {{ namespace }}
+{{ "{" }}
+{{ body | trim("\n") | indent(4, first=True) }}
+{{ "}" }}
+{% endif %}
+{% endfor %}

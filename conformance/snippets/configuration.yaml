@@ -1,0 +1,6 @@
+module: repository
+targets: {cpp: {}}
+modules:
+  domain:
+    idl: "record User { id: uint64; }"
+    targets: {cpp: {}}

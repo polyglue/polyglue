@@ -1,0 +1,12 @@
+{% set type = definition.type %}
+{% set name = type.cpp_name %}
+{{ notes.doc(type.c_name) }}{{ notes.deprecated(type.c_name) }}final class {{ name }} extends Flags<{{ name }}> {
+    const {{ name }}(super.bits) : super(known: {{ definition.known_mask }});
+
+{% for member in definition.members %}
+{{ notes.doc(type.c_name ~ "." ~ member.c_name, "    ") }}{{ notes.deprecated(type.c_name ~ "." ~ member.c_name, "    ") }}    static const {{ member.cpp_name }} = {{ name }}({{ member.value }});
+{% endfor %}
+
+    @override
+    {{ name }} withBits(int bits) => {{ name }}(bits);
+}

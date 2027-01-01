@@ -1,0 +1,21 @@
+#ifndef POLYGLUE_CONTEXT_COUNTER_HPP
+#define POLYGLUE_CONTEXT_COUNTER_HPP
+
+#include <cstddef>
+
+namespace polyglue {
+
+// Each counter names one kind of live object a context can limit, in the order of abi::ContextOptions.
+enum class ContextCounter : std::size_t {
+    providers,
+    operations,
+    values,
+    references,
+    attachments,
+    streams,
+    data,
+};
+
+}  // namespace polyglue
+
+#endif

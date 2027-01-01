@@ -1,0 +1,6 @@
+module {{ profile.module }} {
+{% for header in headers %}
+    header "{{ header }}"
+{% endfor %}
+    export *
+}

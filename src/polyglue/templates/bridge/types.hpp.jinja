@@ -1,0 +1,24 @@
+{# The header that describes the values of one module to the support. #}
+#pragma once
+
+{% for include in includes %}
+#include <{{ include }}>
+{% endfor %}
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+{% for scope, names in forwards %}
+
+namespace {{ scope }} {
+
+{% for name in names %}
+struct {{ name }};
+{% endfor %}
+
+}  // namespace {{ scope }}
+{% endfor %}
+
+{{ parts | join("\n") }}{% if notes.deprecates %}
+
+#include <polyglue/deprecated-end.hpp>
+{% endif %}

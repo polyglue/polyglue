@@ -1,0 +1,6 @@
+module:
+  name: referee
+sources: [referee.idl]
+targets:
+  cpp: {}
+  dart: {}

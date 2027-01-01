@@ -1,0 +1,216 @@
+/// An order is a value both languages build.
+record Order {
+    name: string;
+    size: int32;
+}
+
+/// C++ reports progress to an Objective-C block.
+callback Progress(done: int32, total: int32): void;
+
+/// C++ asks an Objective-C block to transform text.
+callback Transform(text: string): string;
+
+/// C++ passes a step block that an Objective-C taster calls.
+callback Step(index: int32): int32;
+
+/// Sums the step callback it receives over a count.
+callback Survey(count: int32, step: Step): int32;
+
+/// Returns a transform that adds a prefix.
+callback Brand(prefix: string): Transform;
+
+/// A tray that holds the transform callbacks it applies to texts.
+record Tray {
+    name: string;
+    transform: Transform;
+    spare: optional<Transform>;
+}
+
+/// A glaze: plain text, or transforms that it applies to each text.
+variant Glaze {
+    Plain: string;
+    Brushed: Transform;
+    Spare: optional<Transform>;
+    Many: list<Transform>;
+}
+
+/// Why a transform was not given.
+enum Spoil {
+    Burnt = 1,
+}
+
+/// C++ hands a receipt to an Objective-C block.
+callback Inspect(receipt: Receipt): string;
+
+/// A block or a lambda issues a receipt for a name.
+callback Issue(name: string): Receipt;
+
+/// A receipt is a C++ object that an async operation returns.
+interface Receipt +cpp {
+    label(): string;
+}
+
+/// Objective-C implements the baker's async operations, and C++ awaits them.
+interface Baker +cpp +objc {
+    async bake(order: Order): int32;
+    async label(order: Order): string;
+    async maybe(name: string): optional<string>;
+    async ready(on: bool): bool;
+    async reset(): void;
+}
+
+/// Objective-C implements a taster that calls the C++ step block it receives.
+interface Taster +cpp +objc {
+    taste(step: Step, count: int32): int32;
+    label(issue: Issue): string;
+    /// Returns a step block that C++ owns and calls after this operation returned.
+    stepper(factor: int32): Step;
+    /// Returns a step block for a factor that is not zero, and none otherwise.
+    spare(factor: int32): optional<Step>;
+    /// Sums an optional step block over a count, or answers -1 without one.
+    retaste(count: int32, step: optional<Step>): int32;
+    /// Hands the survey callback a step block that multiplies by ten.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a transform and applies it to one text.
+    brand(brand: Brand): string;
+    /// Returns a tray whose Objective-C transforms add the prefix.
+    tray(prefix: string): Tray;
+    /// Keeps the tray and applies its C++ transform to a text.
+    load(tray: Tray): string;
+    /// Applies the transform of the kept tray after the call that passed it.
+    reload(text: string): string;
+    /// Returns one Objective-C transform for each prefix.
+    transforms(prefixes: list<string>): list<Transform>;
+    /// Returns an Objective-C transform for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Transform, Spoil>;
+    /// Returns a glaze whose Objective-C transform adds the prefix.
+    glazeOf(prefix: string): Glaze;
+    /// Applies the C++ transform of the glaze to a text.
+    glaze(glaze: Glaze): string;
+    /// Returns one Objective-C transform by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Transform>;
+    /// Applies each C++ transform of the board to one text, in key order.
+    board(transforms: map<string, Transform>): string;
+}
+
+/// Objective-C implements the oven, and C++ reads the streams it returns one item at a time.
+interface Oven +objc {
+    rolls(count: int32): Stream<int64>;
+    names(): Stream<string>;
+    spoiled(): Stream<int32>;
+    endless(): Stream<int64>;
+    /// Never delivers an item, so its reader waits until it leaves.
+    silent(): Stream<int64>;
+    /// Releases its deliver block without calling it.
+    dropped(): Stream<int64>;
+}
+
+/// Objective-C completes an async operation with a stream, and C++ reads it through the service slot.
+private interface Batcher +objc {
+    async batches(count: int32): Stream<int64>;
+    async knead(count: int32, step: Step): int32;
+    /// Completes with an Objective-C step block that C++ owns.
+    async pacing(factor: int32): Step;
+    /// Sums an optional C++ step over a count, or answers -1 without one.
+    async probe(count: int32, step: optional<Step>): int32;
+    /// Completes with one Objective-C transform for each prefix.
+    async lineup(prefixes: list<string>): list<Transform>;
+}
+
+/// C++ implements the bakery that Objective-C calls with completion blocks, callback blocks and streams. Objective-C reaches the one shared bakery object with shared().
+interface Bakery +cpp {
+    static shared(): Bakery;
+    async count(order: Order): int32;
+    async repeat(order: Order): Order;
+    async reset(): void;
+    async find(name: string): optional<string>;
+    async open(name: string): Receipt;
+    async flag(on: bool): bool;
+    async refuse(): int32;
+    progress(steps: int32, report: Progress): int32;
+    keep(@ownership("retained") report: Progress): void;
+    fire(done: int32): int32;
+    apply(transform: Transform, text: string): string;
+    visit(taster: Taster): int32;
+    serve(): int32;
+    served(baker: Baker): int32;
+    hand(baker: Baker): Baker;
+    loaves(count: int32): Stream<Order>;
+    crumbs(): Stream<int64>;
+    crumbsStopped(): bool;
+    burnt(): Stream<int32>;
+    tickets(count: int32): Stream<Receipt>;
+    labels(): Stream<optional<string>>;
+    slips(): Stream<optional<Receipt>>;
+    async batch(count: int32): Stream<string>;
+    rolled(oven: Oven): int64;
+    named(oven: Oven): string;
+    spoiled(oven: Oven): int32;
+    stopEarly(oven: Oven): int64;
+    /// Leaves the silent stream of an oven while it waits for its first item.
+    leave(oven: Oven): void;
+    /// Reads a stream whose producer drops its deliver block and answers the status it ends with.
+    dropped(oven: Oven): int32;
+    batched(): int64;
+    /// Proofs on a worker thread and adds what the step block answers for each index, so the block works until the proof completes.
+    async proof(count: int32, step: Step): int32;
+    kneaded(): int32;
+    /// Completes with a step callback that multiplies by a factor, which the caller owns.
+    async pacing(factor: int32): Step;
+    /// Sums an optional step callback over a count from a worker thread, or answers -1 without one.
+    async probe(count: int32, step: optional<Step>): int32;
+    /// Keeps the tray until the call completes and applies its transform to a text.
+    async stack(tray: Tray): string;
+    /// Applies the transform of the tray the last stack kept.
+    restack(text: string): string;
+    /// Awaits Objective-C step blocks and transforms from the batcher, and lends it an optional step.
+    awaited(): string;
+    /// Hands a C++ receipt to the inspect block.
+    inspect(inspect: Inspect): string;
+    /// Asks the issue block for a receipt and reads its label.
+    issued(issue: Issue): string;
+    /// Has an Objective-C taster label a receipt that a C++ lambda issues.
+    labelWith(taster: Taster): string;
+    /// Returns a step callback that multiplies by a factor, which the caller owns and may call later.
+    multiplier(factor: int32): Step;
+    /// Calls the step block an Objective-C taster returns, after the call and through a copy.
+    steppedWith(taster: Taster): int32;
+    /// Asks an Objective-C taster for no step block and then for one, and answers what the second one returns.
+    sparedWith(taster: Taster): int32;
+    /// Sums an optional step callback over a count, or answers -1 without one.
+    maybe(count: int32, step: optional<Step>): int32;
+    /// Passes an Objective-C taster no step block, then one that doubles, and answers the doubled sum.
+    retastedWith(taster: Taster): int32;
+    /// Hands the survey callback a step callback that doubles.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a transform and applies it to two texts.
+    brand(brand: Brand): string;
+    /// Has an Objective-C taster call a C++ survey lambda and a C++ brand lambda.
+    surveyedWith(taster: Taster): string;
+    /// Keeps the tray and applies each of its transforms to a text.
+    load(tray: Tray): string;
+    /// Applies the transform of the kept tray after the call that passed it.
+    reload(text: string): string;
+    /// Returns a tray whose transforms add the prefix.
+    tray(prefix: string): Tray;
+    /// Applies each transform of the list to one text.
+    tally(transforms: list<Transform>): string;
+    /// Returns one transform for each prefix.
+    transforms(prefixes: list<string>): list<Transform>;
+    /// Returns a transform for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Transform, Spoil>;
+    /// Reads Objective-C transforms inside a tray, a list and a result, and hands an Objective-C taster a tray it keeps.
+    trayedWith(taster: Taster): string;
+    /// Keeps the glaze and applies each of its transforms to a text, or answers the plain text.
+    glaze(glaze: Glaze): string;
+    /// Applies the transform of the kept glaze after the call that passed it.
+    reglaze(text: string): string;
+    /// Returns a glaze whose transform adds the prefix.
+    glazeOf(prefix: string): Glaze;
+    /// Applies each transform of the board to one text, in key order.
+    board(transforms: map<string, Transform>): string;
+    /// Returns one transform by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Transform>;
+    /// Reads Objective-C transforms inside a glaze and a board, and hands an Objective-C taster C++ transforms in both.
+    glazedWith(taster: Taster): string;
+}

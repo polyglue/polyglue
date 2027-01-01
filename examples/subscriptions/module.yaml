@@ -1,0 +1,22 @@
+module:
+  name: subscriptions
+sources: [subscriptions.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: app::subscriptions
+  swift:
+    module: Subscriptions
+  objc: {}
+  kotlin:
+    package: polyglue.example.subscriptions
+    # Java and Kotlin run in separate apps here, so each owns its models in its own package.
+    model_source: kotlin
+  java:
+    package: sample.subscriptions
+  dart: {}
+  python:
+    package: subscriptions
+  csharp:
+    namespace: Subscriptions
+  wasm: {}

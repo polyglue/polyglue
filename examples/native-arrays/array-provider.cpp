@@ -1,0 +1,79 @@
+#include "array-provider.h"
+
+#include <arrays/Recording.hpp>
+#include <arrays/Store.hpp>
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <optional>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
+#include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace arrays::fixture {
+
+class ArrayProvider final : public arrays::Store {
+   public:
+    arrays::Recording echo(arrays::Recording input) override { return input; }
+
+    std::vector<std::uint64_t> wide(std::vector<std::uint64_t> input) override { return input; }
+
+    polyglue::Result<std::vector<float>, std::vector<bool>> inspect(std::optional<std::vector<float>> input) override {
+        using Outcome = polyglue::Result<std::vector<float>, std::vector<bool>>;
+        return input ? Outcome::success(std::move(*input)) : Outcome::failure({true, false});
+    }
+
+    void measure(std::string label, std::vector<double> readings, polyglue::Completion<std::vector<double>> completion) override {
+        if (label != "x" || completion.complete(readings) != polyglue::Status::Ok) {
+            std::abort();
+        }
+    }
+};
+
+}  // namespace arrays::fixture
+
+using arrays::fixture::ArrayProvider;
+
+namespace arrays::fixture {
+
+class StoreChecks {
+   public:
+    static bool verify(arrays::Store& client) {
+        const auto response = client.echo(arrays::Recording{"x"});
+        const std::vector<std::uint64_t> wide{UINT64_MAX, UINT64_C(9007199254740993)};
+        const std::vector<double> readings{0.5, -8.0};
+        const auto outcome = client.inspect(std::vector<float>{1.5f});
+        const auto rejected = client.inspect(std::nullopt);
+        return response.label == "x" && response.enabled == std::vector<bool>{true, false} && !response.samples &&
+               client.wide(wide) == wide && client.measure("x", readings).get() == readings &&
+               outcome.isSuccess() && outcome.value() == std::vector<float>{1.5f} &&
+               !rejected.isSuccess() && rejected.error() == std::vector<bool>{true, false};
+    }
+};
+
+// The exported entry points as C++ code, so each export only converts the returned status at the C boundary.
+class Exports {
+   public:
+    static polyglue::Status fixtureArraySetService() {
+        polyglue::ServiceRegistry::set<arrays::Store>(std::make_shared<ArrayProvider>());
+        return polyglue::Status::Ok;
+    }
+};
+
+}  // namespace arrays::fixture
+
+extern "C" polyglue_status array_provider_set_service(void) {
+    return polyglue::StatusGuard::run(arrays::fixture::Exports::fixtureArraySetService);
+}
+
+extern "C" int array_provider_check_service(void) {
+    try {
+        return arrays::fixture::StoreChecks::verify(*polyglue::ServiceRegistry::get<arrays::Store>());
+    } catch (...) {
+        return 0;
+    }
+}

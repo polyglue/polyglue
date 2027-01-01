@@ -1,0 +1,12 @@
+module:
+  name: names
+sources: [names.idl]
+targets:
+  objc:
+    module: PlainNames
+    prefix: DEM
+    naming:
+      interfaces: {suffix: Protocol}
+      records: {prefix: Model}
+    swift_names:
+      enabled: false

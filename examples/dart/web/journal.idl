@@ -1,0 +1,462 @@
+import atlas.{Place, Compass, Marker, Lens};
+
+/// How loudly an entry is shown.
+enum Tone {
+    Plain = 0,
+    Loud = 1,
+}
+
+/// Marks a reader added to an entry.
+flags Marks {
+    Starred = 1,
+    Shared = 2,
+}
+
+/// The tones a new journal offers.
+const OfferedTones: list<Tone> = [Tone.Plain, Tone.Loud];
+/// The page sizes of a printed journal.
+const PageSizes: array<int64> = [-9223372036854775808, 9223372036854775807];
+/// The first bytes of an exported journal.
+const Signature: bytes = [80, 0, 255];
+/// The default sections of a new journal.
+const Sections: list<string> = ["inbox", "archive"];
+
+/// One journal entry, with every 64-bit value kept exact on the Web.
+record Entry {
+    title: string;
+    count: int64;
+    total: uint64;
+    ratio: float64;
+    data: bytes;
+    note: optional<string>;
+    tone: Tone;
+    marks: Marks;
+}
+
+/// A planned visit, with its identity, calendar day, start time, length and the tags it carries.
+record Visit {
+    id: uuid;
+    day: date;
+    start: timestamp;
+    length: duration;
+    tags: set<string>;
+    stops: list<int32>;
+    rating: optional<float32>;
+    photo: optional<bytes>;
+}
+
+/// How a day went: no word, a score, a note or a visit.
+variant Mood {
+    Quiet;
+    Score: int8;
+    Note: string;
+    Trip: Visit;
+    Ticket: Result<int32, string>;
+}
+
+/// One page of items with the number of pages after it.
+record Page<T> {
+    items: list<T>;
+    left: int32;
+}
+
+/// A page of journal entries.
+specialize Page<Entry> as EntryPage;
+
+/// Sees one entry with its place, and answers whether to go on.
+callback Browse(entry: Entry, index: int32): bool;
+
+/// Hears the number of entries after each later add.
+callback Grew(count: int64): void;
+/// Hears one ring of a clock and answers whether it should ring again.
+callback Bell(ring: int32): bool;
+
+/// Suggests the title of the next entry, or nothing once it has no more ideas.
+callback Suggest(): optional<string>;
+
+/// Counts the rings the bell it receives answers.
+callback Round(rings: int32, bell: Bell): int32;
+
+/// Returns a bell that answers rings under a limit.
+callback Tower(limit: int32): Bell;
+
+/// A carillon: a steady number of rings, or bells that answer each ring.
+variant Carillon {
+    Steady: int32;
+    Rung: Bell;
+    Spare: optional<Bell>;
+    Many: list<Bell>;
+}
+
+/// A peal holds the bells it rings.
+record Peal {
+    name: string;
+    bell: Bell;
+    spare: optional<Bell>;
+}
+
+/// Inspects a shelf that C++ hands over.
+callback Inspect(shelf: Shelf): int32;
+
+/// Fetches a shelf by its label.
+callback Fetch(label: string): Shelf;
+
+/// Hears about entries, implemented in Dart, JavaScript or C++.
+interface Reader +cpp +dart +js {
+    heard(entry: Entry): void;
+}
+
+/// A clock shared by every layer of the page through a service slot.
+interface Clock +cpp +dart +js {
+    /// The time zone every clock reports, answered by C++.
+    static zone(): string;
+    now(): int64;
+    /// Waits for a number of steps and answers the time after them, or fails for a negative step count.
+    async tick(steps: int32): int64;
+    /// The sum of the bytes of a photo the clock stamps.
+    checksum(photo: DataView): uint32;
+    /// Rings a bell up to a number of times, until the bell answers false, and answers how often it rang.
+    chime(times: int32, bell: Bell): int32;
+    /// Streams the ticks from one to a count, or fails for a negative count.
+    ticks(count: int32): Stream<int64>;
+}
+
+/// Names the layer whose implementation serves the page, so the page checks which of the JavaScript and Dart layers a caller reaches.
+interface PageOwner +dart +js {
+    owner(): string;
+}
+
+/// A shelf implemented in C++.
+interface Shelf +cpp {
+    label(): string;
+}
+
+/// A shelf that also counts its books, which Dart reaches through a Shelf reference with is and as.
+private interface Bookcase : Shelf +cpp {
+    books(): int32;
+}
+
+/// A lamp implemented in Dart.
+interface Lamp +dart {
+    glow(): int32;
+}
+
+/// A lamp that also shines a beam, which C++ calls through its inherited operation too.
+interface Torch : Lamp +dart {
+    beam(): int32;
+}
+
+/// A cairn is a trail marker of stones, inheriting the atlas marker. C++ or Dart implements it.
+interface Cairn : Marker +cpp +dart {
+    stones(): int32;
+}
+
+/// A spyglass is a lens that also reports its reach, inheriting the atlas lens. Only C++ implements it.
+interface Spyglass : Lens +cpp {
+    reach(): int32;
+}
+
+/// A beacon implemented in C++, which shines later.
+interface Beacon +cpp {
+    async shine(minutes: int32): int32;
+}
+
+/// A beacon that also blinks later and has a color, which Dart reaches through a Beacon reference with is and as.
+interface SignalBeacon : Beacon +cpp {
+    async blink(): string;
+    /// Rings a bell up to a number of times, until the bell answers false, and answers how often it rang true.
+    async flash(rings: int32, bell: Bell): int32;
+    color(): string;
+}
+
+/// A bell ringer implemented in Dart, which keeps one bell to ring after the call that passed it returned.
+interface Ringer +dart {
+    keep(@ownership("retained") bell: Bell): void;
+    ring(): int32;
+    fetch(fetch: Fetch): string;
+    /// Returns a bell that C++ owns and rings after this operation returned.
+    chime(limit: int32): Bell;
+    /// Counts the rings an optional bell answers, or answers -1 without one.
+    listen(rings: int32, bell: optional<Bell>): int32;
+    /// Hands the round callback a bell that answers odd rings.
+    round(rings: int32, round: Round): int32;
+    /// Asks the tower callback for a bell and rings it twice.
+    tower(tower: Tower): string;
+    /// Returns a peal whose Dart bell answers rings under the limit.
+    peal(limit: int32): Peal;
+    /// Keeps the peal and rings its C++ bell once.
+    hang(peal: Peal): bool;
+    /// Rings the bell of the kept peal after the call that passed it.
+    rehang(ring: int32): bool;
+    /// Returns one Dart bell for each limit from one to the count.
+    bells(count: int32): list<Bell>;
+    /// Returns a Dart bell for a positive limit and a loud tone otherwise.
+    attempt(limit: int32): Result<Bell, Tone>;
+    /// Returns a carillon whose Dart bell answers rings under the limit.
+    carillonOf(limit: int32): Carillon;
+    /// Rings the C++ bell of the carillon once.
+    carillon(carillon: Carillon): bool;
+    /// Returns one Dart bell by limit for each limit from one to the count.
+    towers(count: int32): map<int32, Bell>;
+    /// Counts the C++ bells of the board that answer the first ring.
+    board(bells: map<string, Bell>): int32;
+}
+
+/// A hearth implemented in Dart, which warms later.
+interface Hearth +dart {
+    async warm(degrees: int32): int32;
+}
+
+/// A hearth that also crackles later and counts its logs, which C++ casts down from the hearth slot.
+interface CampHearth : Hearth +dart {
+    async crackle(): string;
+    logs(): int32;
+}
+
+/// A journal implemented in C++ and created directly from Dart and JavaScript.
+interface Journal +cpp {
+    static create(owner: string): Journal;
+    owner(): string;
+    add(entry: Entry): int32;
+    last(): optional<Entry>;
+    tell(reader: Reader, title: string): int32;
+    /// Keeps a reader and hands it back, so a reader implemented in Dart returns to Dart.
+    keep(reader: Reader): void;
+    kept(): Reader;
+    stamp(): int64;
+    /// Returns the found objects in reverse order.
+    found(objects: list<Object>): list<Object>;
+    /// Returns a batch of entries in reverse order.
+    batch(entries: list<Entry>): list<Entry>;
+    /// Describes scalar arrays, nested lists and optional elements in one line.
+    measure(sizes: array<int32>, weights: array<float64>, ids: array<int64>, open: array<bool>, groups: list<list<int32>>, tags: list<optional<string>>): string;
+    /// Returns both ends of the unsigned 64-bit range.
+    scales(): array<uint64>;
+    /// Counts the entries of each tag and returns the tags it saw with each count.
+    index(tags: set<string>, counts: map<string, int64>, shelves: map<int32, list<Tone>>): map<string, set<int64>>;
+    /// Moves a visit one day, one second and one minute later, gives it the next identity, adds a stop, halves its rating and drops its photo.
+    postpone(visit: Visit): Visit;
+    /// Books a visit on a day, or names the reason a ticket or day is refused.
+    book(day: date, ticket: Result<int64, string>): Result<list<Visit>, Tone>;
+    /// Raises a score by one, keeps every other mood and adds a quiet one after it.
+    feel(mood: Mood): list<Mood>;
+    /// Returns the titles of a page of entries, with one page fewer left.
+    titles(page: EntryPage): Page<string>;
+    /// Swaps the journals a desk holds, keeping the main one when there is no spare.
+    swap(desk: Desk): Desk;
+    /// Adds a day and one unit of budget to a plan.
+    stretch(plan: Plan): Plan;
+    /// Shows every entry to the browser until it answers false, and returns how many it saw.
+    browse(browser: Browse): int32;
+    /// Keeps a listener that hears the count after each later add.
+    follow(@ownership("retained") listener: Grew): void;
+    /// Files a visit to a place of the atlas module and answers the place with its name in capitals.
+    visit(place: Place): Place;
+    /// The compass of the atlas module that the journal uses.
+    compass(): Compass;
+    /// The shelf of the journal, which is a bookcase.
+    shelf(): Shelf;
+    /// Adds the glow and the beam of a torch.
+    shine(torch: Torch): int32;
+    /// Answers the stones of a marker that is a cairn, or -1 for any other marker.
+    stonesOf(marker: Marker): int32;
+    /// A C++ spyglass as the atlas lens.
+    lens(): Lens;
+    /// A C++ signal beacon as a beacon.
+    beacon(): Beacon;
+    /// The logs of the camp hearth in the hearth slot, or -1 for any other hearth.
+    hearthLogs(): int32;
+    /// Hands a Dart ringer a bell to keep and a bell to ring once, then asks it to ring the kept bell.
+    ringWith(ringer: Ringer): int32;
+    /// Hands a C++ bookcase to the inspect function.
+    inspect(inspect: Inspect): int32;
+    /// Asks the fetch function for a shelf and reads its label.
+    fetchWith(fetch: Fetch): string;
+    /// Has a Dart ringer read a shelf that a C++ lambda fetches.
+    fetchedBy(ringer: Ringer): string;
+    /// Returns a bell that answers while a ring stays under the limit, which the caller owns and may ring later.
+    pacer(limit: int32): Bell;
+    /// Rings the bell a Dart ringer returns, after the call and through a copy.
+    chimedBy(ringer: Ringer): string;
+    /// Counts the rings an optional bell answers, or answers -1 without one.
+    maybe(rings: int32, bell: optional<Bell>): int32;
+    /// Returns a function with a new idea for each call, up to a number of ideas.
+    suggester(ideas: int32): Suggest;
+    /// Passes a Dart ringer no bell, then one that answers even rings.
+    listenedBy(ringer: Ringer): string;
+    /// Hands the round callback a bell that skips the second ring.
+    round(rings: int32, round: Round): int32;
+    /// Asks the tower callback for a bell and rings it twice.
+    tower(tower: Tower): string;
+    /// Has a Dart ringer call a C++ round lambda and a C++ tower lambda.
+    roundedBy(ringer: Ringer): string;
+    /// Keeps the peal and counts the bells that answer the first ring.
+    hang(peal: Peal): int32;
+    /// Rings the bell of the kept peal after the call that passed it.
+    rehang(ring: int32): bool;
+    /// Returns a peal whose bell answers rings under the limit.
+    peal(limit: int32): Peal;
+    /// Counts the bells of the list that answer the first ring.
+    toll(bells: list<Bell>): int32;
+    /// Returns one bell for each limit from one to the count.
+    bells(count: int32): list<Bell>;
+    /// Returns a bell for a positive limit and a loud tone otherwise.
+    attempt(limit: int32): Result<Bell, Tone>;
+    /// Reads Dart bells inside a peal, a list and a result, and hands a Dart ringer a peal it keeps.
+    pealedBy(ringer: Ringer): string;
+    /// Keeps the carillon and counts the bells that answer the first ring, or answers the steady rings.
+    carillon(carillon: Carillon): int32;
+    /// Rings the bell of the kept carillon after the call that passed it.
+    recarillon(ring: int32): bool;
+    /// Returns a carillon whose bell answers rings under the limit.
+    carillonOf(limit: int32): Carillon;
+    /// Counts the bells of the board that answer the first ring.
+    board(bells: map<string, Bell>): int32;
+    /// Returns one bell by limit for each limit from one to the count.
+    towers(count: int32): map<int32, Bell>;
+    /// Reads Dart bells inside a carillon and a map, and hands a Dart ringer C++ bells in both.
+    rungBy(ringer: Ringer): string;
+    /// Adds an amount to every byte of a photo in place and answers its size.
+    brighten(photo: MutableDataView, amount: uint8): uint32;
+    /// Keeps its own reference to a cover photo.
+    cover(photo: DataRef): void;
+    coverPhoto(): optional<DataRef>;
+    /// Streams the entries in the order they were added.
+    entries(): Stream<Entry>;
+    /// Confirms a booking, or fails with a reason.
+    confirm(ready: bool): Result<void, string>;
+    /// Keeps a weak reference to a journal, which never keeps that journal alive.
+    remember(journal: WeakRef<Journal>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Journal>;
+    /// Hands a weak journal to a Dart spotter and answers live while the journal it answers with lives, or gone.
+    recognize(spotter: Spotter, journal: WeakRef<Journal>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Dart spotter and returns what it answers, so a Dart implementation receives and returns weak references inside values.
+    relaySighting(spotter: Spotter, sighting: Sighting): Sighting;
+    /// Hands weak journals to a Dart spotter in a list, a map and a result, and returns the journals C++ still reaches in that order.
+    roster(spotter: Spotter, journals: list<WeakRef<Journal>>, named: map<string, WeakRef<Journal>>): list<WeakRef<Journal>>;
+    /// Answers with the journal of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Journal>>, name: string): Result<WeakRef<Journal>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a Dart spotter and returns what it answers.
+    relayCrowd(spotter: Spotter, crowd: Crowd): Crowd;
+}
+
+/// A sighting names a journal without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Journal>;
+    backup: optional<WeakRef<Journal>>;
+}
+
+/// A crowd names journals without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Journal>>;
+    rooms: map<string, WeakRef<Journal>>;
+    lead: Result<WeakRef<Journal>, string>;
+}
+
+/// A Dart spotter that receives and returns weak journals, directly and inside sightings.
+interface Spotter +dart {
+    /// Notices a journal without keeping it alive and answers with the same weak reference.
+    notice(journal: WeakRef<Journal>): WeakRef<Journal>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Journal>;
+    /// Returns a sighting that names the given journal first and keeps the old target as its backup.
+    redirect(journal: WeakRef<Journal>, sighting: Sighting): Sighting;
+    /// Answers with the journals in reverse order.
+    line(journals: list<WeakRef<Journal>>): list<WeakRef<Journal>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Journal>>): map<string, WeakRef<Journal>>;
+    /// Answers with the first journal, or a failure when there is none.
+    first(journals: list<WeakRef<Journal>>): Result<WeakRef<Journal>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given journal.
+    async regroupLater(lead: WeakRef<Journal>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Journal>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
+}
+
+/// A travel plan whose days and budget have defaults.
+record Plan {
+    days: list<int32> = [1, 2];
+    budget: int64 = 9007199254740993;
+}
+
+/// A desk with its main journal and an optional spare.
+record Desk {
+    main: Journal;
+    spare: optional<Journal>;
+}
+
+/// Writes the stamp of one page and answers later, or answers nothing to leave the page blank.
+async callback Stamp(title: string, page: int32): optional<string>;
+
+/// Rings a bell, puts a shelf in order and answers with the shelf that replaces it.
+async callback Arrange(shelf: Shelf, bell: Bell): Shelf;
+
+/// A Dart clerk that asks a stamp another language hands over.
+interface Clerk +dart {
+    async approve(stamp: Stamp): string;
+}
+
+/// Counts entries asynchronously. The page creates one with create(), or reaches the one shared archive with shared().
+interface Archive +cpp {
+    static create(): Archive;
+    static shared(): Archive;
+    static opened(): int32;
+    /// Files a note later, or fails when the shelf is not positive.
+    static async file(note: string, shelf: int32): string;
+    async total(): uint64;
+    /// Streams the shelf numbers from one to a count, or fails for a negative count.
+    async shelves(count: int32): Stream<int64>;
+    /// Asks the stamp about each page, each after the answer to the one before it, and joins the answers. It answers nothing without a stamp.
+    async stamped(title: string, pages: int32, stamp: optional<Stamp>): string;
+    /// Returns a stamp that starts each answer with a prefix, which the caller owns.
+    stamper(prefix: string): Stamp;
+    /// Hands a stamp to a Dart clerk and completes with its answer.
+    async consult(clerk: Clerk, prefix: string): string;
+    /// Hands a shelf and a bell to the callback and completes with the label of the shelf it answers.
+    async arranged(arrange: Arrange): string;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(journal: WeakRef<Journal>): WeakRef<Journal>;
+    /// Answers later with the crowd, its members in reverse order and led by the given journal.
+    async regroupLater(lead: WeakRef<Journal>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Dart spotter and completes with what it answers.
+    async relayLater(spotter: Spotter, lead: WeakRef<Journal>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Journal>>;
+    /// Streams the crowd twice, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Returns the stream of members a Dart spotter produces, so its items cross into C++ and back.
+    relayMembers(spotter: Spotter, crowd: Crowd): Stream<WeakRef<Journal>>;
+    /// Returns the stream of crowds a Dart spotter produces.
+    relayCrowds(spotter: Spotter, crowd: Crowd): Stream<Crowd>;
+    /// Fails before any shelf, so the reader receives the failure with its message.
+    broken(): Stream<int64>;
+}
+
+/// A thing found on a trip. Its name is also a type of Dart, which the generated files keep apart.
+record Object {
+    name: string;
+    tags: set<string>;
+    photo: bytes;
+}
+
+/// A voucher whose fields declare exact dates, times, durations and bytes as defaults.
+record Voucher {
+    code: string;
+    day: date = "2028-02-29";
+    opens: timestamp = "1969-12-31T23:59:59.999999Z";
+    lasts: duration = "PT1H30M";
+    stamp: bytes = [0, 127, 255];
+    expires: optional<timestamp> = "9999-12-31T23:59:59.999999Z";
+    grace: optional<duration> = "-PT2562047H47M16.854775808S";
+    seal: optional<bytes> = [1, 2];
+}

@@ -1,0 +1,26 @@
+# The ordered language pairs. Every host of one process joins the same roster.
+module:
+  name: pairs
+sources: [pairs.idl]
+external_types: [types/mark.yaml]
+dependencies:
+  units: {path: modules/units/module.yaml}
+  roads: {path: modules/roads/module.yaml}
+  rails: {path: modules/rails/module.yaml}
+targets:
+  c: {}
+  cpp:
+    namespace: conformance::pairs
+  java:
+    package: conformance.pairs
+  kotlin: {}
+  python: {}
+  csharp:
+    namespace: Conformance.Pairs
+  dart:
+    web: true
+    package: conformance_pairs
+    implementations: dart/lib/mark_adapter.dart
+  swift: {}
+  objc: {}
+  wasm: {}

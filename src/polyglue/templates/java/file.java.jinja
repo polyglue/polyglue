@@ -1,0 +1,9 @@
+package {{ file.package }};
+
+{% for name in file.imports %}
+import {{ name }};
+{% endfor %}
+{% if file.imports %}
+
+{% endif %}
+{{ body | trim("\n") }}

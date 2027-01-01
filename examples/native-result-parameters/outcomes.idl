@@ -1,0 +1,27 @@
+enum Fault {
+    Busy = 1,
+    Gone = 2,
+}
+
+record Note {
+    text: string;
+}
+
+interface Judge {
+    score(points: Result<int32, Fault>, note: Result<Note, Fault>, done: Result<void, Fault>): int32;
+}
+
+record Verdict {
+    points: Result<int32, Fault>;
+    note: Result<Note, Fault>;
+}
+
+interface Referee {
+    review(verdict: Verdict): Verdict;
+    pick(note: optional<Result<Note, Fault>>): optional<Result<int32, Fault>>;
+    tally(notes: list<Result<Note, Fault>>): list<Result<int32, Fault>>;
+}
+
+interface Court {
+    async decide(note: Result<Note, Fault>, appeals: list<Result<Note, Fault>>): optional<Result<int32, Fault>>;
+}

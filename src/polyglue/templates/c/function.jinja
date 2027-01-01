@@ -1,0 +1,14 @@
+{% macro arguments(operation) %}{% for argument in operation.arguments %}{{ c.declare(argument.type, bundle.c_parameters(operation)[loop.index0]) }}, {% endfor %}{% endmacro %}
+{# A function the app calls. #}
+{% macro called(name, operation, self="") -%}
+polyglue_status {{ name }}({% if self %}{{ self }}_ref self, {% endif %}{{ arguments(operation) }}{% if operation.async_prefix %}polyglue_token *operation, {% elif operation.result.c_name != "void" %}{{ c.type(operation.result) }}{{ "" if c.type(operation.result).endswith("*") else " " }}*result, {% if bundle.borrows(operation.result) %}polyglue_token *owner, {% endif %}{% endif %}polyglue_error_details **details)
+{%- endmacro %}
+{# A function the app writes. #}
+{% macro written(name, operation, cookie) -%}
+polyglue_status {{ name }}({% if cookie %}void *cookie, {% endif %}{{ arguments(operation) }}{% if operation.async_prefix %}polyglue_completion completion, {% elif operation.result.c_name != "void" %}polyglue_reply *reply, {% endif %}polyglue_error_details **details)
+{%- endmacro %}
+{% macro comment(operation, indent="") %}
+{% if bundle.c_comment(operation) %}
+{{ indent }}/* {{ bundle.c_comment(operation) }} */
+{% endif %}
+{% endmacro %}

@@ -1,0 +1,8 @@
+{% from "cpp/file.jinja" import open, close with context %}
+{% from "cpp/fields.jinja" import fields with context %}
+{{ open(scope) }}{{ notes.doc(generic.c_name) }}template <{% for parameter in generic.parameters %}typename {{ parameter }}{% if not loop.last %}, {% endif %}{% endfor %}>
+struct {{ notes.deprecated(generic.c_name) }}{{ generic.cpp_name }} {
+{{ fields(generic.c_name, generic.fields) }}
+    bool operator==(const {{ generic.cpp_name }}& other) const { return polyglue::Equality::same(*this, other{% for field in generic.fields %}, &{{ generic.cpp_name }}::{{ field.cpp_name }}{% endfor %}); }
+};
+{{ close(scope) -}}

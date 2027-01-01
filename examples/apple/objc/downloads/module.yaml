@@ -1,0 +1,9 @@
+module:
+  name: downloads
+sources: [downloads.idl]
+targets:
+  cpp: {}
+  objc:
+    module: Downloads
+    prefix: Downloads
+    cancellable: true

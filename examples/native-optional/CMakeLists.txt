@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueOptionalExample LANGUAGES C CXX)
+
+enable_testing()
+option(POLYGLUE_CPP_SAMPLE "Build the C++ optional fixture" OFF)
+include(generated/support/cmake/polyglue.cmake)
+
+add_library(optional-module STATIC)
+target_compile_options(optional-module PRIVATE -Wall -Wextra -Werror)
+polyglue_add_module(optional-module generated LANGUAGES c)
+
+add_executable(optional-c optional-c.c)
+set_target_properties(optional-c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(optional-c PRIVATE optional-module)
+target_compile_options(optional-c PRIVATE -Wall -Wextra -Werror)
+add_test(NAME optional-c COMMAND optional-c)
+set_tests_properties(optional-c PROPERTIES TIMEOUT 10)
+
+if(POLYGLUE_CPP_SAMPLE)
+    add_executable(optional-cpp optional-interop.c managed-fixture.cpp)
+    set_target_properties(optional-cpp PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_link_libraries(optional-cpp PRIVATE optional-module)
+    target_compile_options(optional-cpp PRIVATE -Wall -Wextra -Werror)
+    add_test(NAME optional-cpp COMMAND optional-cpp)
+    set_tests_properties(optional-cpp PROPERTIES TIMEOUT 10)
+endif()

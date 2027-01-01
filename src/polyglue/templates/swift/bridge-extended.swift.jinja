@@ -1,0 +1,7 @@
+{{ notes.available(interface.c_name) }}enum {{ interface.cpp_name }}Bridge: {{ names.support("Bridge") }}.Extended {
+    typealias Original = {{ module }}.{{ interface.cpp_name }}Bridge
+    typealias Value = Original.Value
+
+{% set access, rest = "", " + Original.derived" %}
+{% include "swift/derived.jinja" %}
+}

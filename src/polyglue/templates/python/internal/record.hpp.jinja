@@ -1,0 +1,4 @@
+template <>
+struct polyglue::python::Class<{{ cpp.qualified(native.type) }}> : Dataclass<"{{ profile.modules[record.type.c_name] }}", "{{ record.type.cpp_name }}"{% for field in record.fields %}, "{{ field.cpp_name }}"{% endfor %}> {% if types %}{
+    using Types = TypeList<{{ types | join(", ") }}>;
+}{% else %}{}{% endif %};

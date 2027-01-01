@@ -1,0 +1,22 @@
+{% from "objc/scope.jinja" import close, open %}
+{% set name = types.name(variant.type) %}
+{% set tag = name ~ "Tag" %}
+{{ open(scope) -}}
+typedef NS_CLOSED_ENUM(int32_t, {{ tag }}) {
+{% for case in variant.fields %}
+    {{ tag }}{{ case.cpp_name }} = {{ loop.index0 }},
+{% endfor %}
+}{{ profile.swift_attribute(tag, variant.type, "Tag") }}{% if notes.attribute(variant.type) %} {{ notes.attribute(variant.type) | trim }}{% endif %};
+
+{{ notes.doc(variant.type.c_name) }}{{ notes.available(variant.type) }}{{ profile.swift_name(name, variant.type) }}@interface {{ name }} : NSObject
+@property (nonatomic, readonly) {{ tag }} tag;
+{% for case in variant.fields if case.type.c_name != "void" %}
+@property ({{ types.attributes(case.type, true) }}) {{ types.variable(case.type, profile.case_name(case)) }};
+{% endfor %}
++ (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+{% for case in variant.fields %}
+{{ notes.doc(variant.type.c_name ~ "." ~ case.c_name) }}+ (instancetype){{ profile.case_name(case) }}{% if case.type.c_name != "void" %}:({{ types.parameter(case.type) }})value{% endif %}{{ profile.factory_name(variant.type, case) }};
+{% endfor %}
+@end
+{{ close() -}}

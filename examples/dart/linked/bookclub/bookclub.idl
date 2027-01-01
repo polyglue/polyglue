@@ -1,0 +1,55 @@
+import shelf.{Book, Genre, Mark, Reader, Lamp, Count, Crate};
+
+record Loan {
+    book: Book;
+    genre: Genre;
+    marks: Mark;
+    extras: list<Book>;
+    spare: optional<Book>;
+}
+
+record Tally<T> {
+    item: T;
+    count: int32;
+}
+
+specialize Tally<string> as Label;
+
+/// A reader that also rates books, inheriting the shelf reader. C++ or Dart implements it.
+interface Critic : Reader +cpp +dart {
+    stars(): int32;
+}
+
+/// A lamp that also reports its warmth, inheriting the shelf lamp. Only C++ implements it.
+interface ReadingLamp : Lamp +cpp {
+    warmth(): int32;
+}
+
+/// A crate that also has a label, inheriting every operation of the shelf crate.
+interface LabeledCrate : Crate +cpp +dart {
+    label(): string;
+}
+
+interface Desk +cpp {
+    static create(): Desk;
+    lend(loan: Loan): Loan;
+    read(reader: Reader, book: Book): int32;
+    label(book: Book): Label;
+    tally(counts: list<Tally<int32>>): Tally<int32>;
+    /// Counts one more visit of a score the shelf module owns.
+    visit(score: Count<int32>): Count<int32>;
+    /// Counts one more loan, an instance this module creates from the shelf module's generic record.
+    recount(loans: Count<Loan>): Count<Loan>;
+    /// Returns the last loan of a history with its visits, through instances over a list and an optional.
+    latest(history: Count<list<Loan>>): Count<optional<Loan>>;
+    /// Returns a desk with one more visit, through an instance over an interface reference.
+    relay(tally: Count<Desk>): Count<Desk>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    stamp(tally: Count<DataRef>): Count<DataRef>;
+    /// Returns the stars of a reader that is a critic, or -1 for any other reader.
+    starsOf(reader: Reader): int32;
+    /// Returns a C++ reading lamp as a shelf lamp.
+    lamp(): Lamp;
+    /// Returns the same crate.
+    keep(crate: LabeledCrate): LabeledCrate;
+}

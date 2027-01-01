@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The app binary starts .NET itself, which needs the runtime configuration of this library. -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <!-- The generated code of every module and one copy of the C# runtime, from the support folder of the project. -->
+  <ItemGroup>
+    <Compile Include="../generated/csharp/**/*.cs" />
+    <Compile Include="../modules/*/generated/csharp/**/*.cs" />
+    <Compile Include="../generated/support/csharp/**/*.cs" />
+  </ItemGroup>
+
+</Project>

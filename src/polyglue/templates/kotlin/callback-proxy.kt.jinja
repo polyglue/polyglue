@@ -1,0 +1,4 @@
+{% set invoke = interface.operations[0] %}
+private class {{ interface.cpp_name }}Proxy(address: Long) : {{ file.name("polyglue.support.NativeObject") }}(address), {{ profile.lambda_type(interface, file, False) }} {
+    external override {{ "suspend " if invoke.asynchronous }}fun invoke({{ profile.parameters(invoke, file) }}){{ profile.returns(invoke.result, file) }}
+}

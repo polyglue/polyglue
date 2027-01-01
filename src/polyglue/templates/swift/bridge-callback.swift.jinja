@@ -1,0 +1,18 @@
+{% from "swift/call.jinja" import called with context %}
+{% from "swift/answer.jinja" import answered with context %}
+{% set invoke = interface.operations[0] %}
+{% set name = interface.cpp_name %}
+{% set parameters = swift_parameters(invoke.arguments, reserved) %}
+{{ notes.available(interface.c_name) }}package enum {{ name }}Bridge: {{ names.support("Bridge") }}.Reference {
+    package typealias Value = {{ name }}
+
+    package static func wrap(_ callback: {{ names.support("Bridge") }}.Owner) -> {{ name }} {
+        { {% for parameter in parameters %}{{ parameter | swift_id }}{% if not loop.last %}, {% endif %}{% endfor %}{% if parameters %} in {% endif %}{{ called(invoke, "callback.token", parameters) }} }
+    }
+
+    package static func implement(_ function: {{ names.support("Bridge") }}.Box<{{ name }}>) throws -> polyglue_token {
+        try host(function) {
+            {{ interface.c_name }}_implement({{ answered(invoke, "function", 12) }}, $0, $1, $2, $3, $4)
+        }
+    }
+}

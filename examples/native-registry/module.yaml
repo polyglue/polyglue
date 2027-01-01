@@ -1,0 +1,6 @@
+module:
+  name: devices
+sources: [devices.idl]
+targets:
+  c: {}
+  cpp: {}

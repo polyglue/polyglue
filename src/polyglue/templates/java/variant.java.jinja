@@ -1,0 +1,17 @@
+{% from "java/values.jinja" import equality, parcel with context %}
+{% set name = variant.type.cpp_name %}
+{% set key = variant.type.c_name %}
+{{ notes.doc(key) }}{{ notes.deprecated(key) }}public sealed interface {{ name }}{% if profile.parcelable %} extends {{ file.name("android.os.Parcelable") }}{% endif %} {
+{% for case in variant.fields %}
+{{ notes.doc(key ~ "." ~ case.c_name, "    ") }}    record {{ case.cpp_name }}({% if case.type.c_name != "void" %}{{ profile.type(case.type, file) }} value{% endif %}) implements {{ name }} {{ "{" }}{% if case.type.c_name != "void" and profile.compares_content(case.type) %}
+
+{{ equality(case.cpp_name, ["value"], "        ") }}    {% endif %}}
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}
+{% if profile.parcelable %}
+
+{{ parcel(name, "    ", "default ") -}}
+{% endif %}
+}

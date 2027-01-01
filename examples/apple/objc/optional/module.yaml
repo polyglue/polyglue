@@ -1,0 +1,8 @@
+module:
+  name: options
+sources: [options.idl]
+targets:
+  cpp: {}
+  objc:
+    module: Options
+    prefix: Options

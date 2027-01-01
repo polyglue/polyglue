@@ -1,0 +1,81 @@
+{% set body %}
+{% for constant in plan.constants %}
+{{ notes.doc(constant.c_name) }}export const {{ constant.cpp_name }}: {{ profile.constant_type(constant.type) }};
+{% if loop.last %}
+
+{% endif %}
+{% endfor %}
+{% for definition in plan.enums %}
+{% set name = definition.type.cpp_name %}
+{{ notes.doc(definition.type.c_name) }}export type {{ name }} = {% if definition.flags %}number{% else %}(typeof {{ name }})[keyof typeof {{ name }}]{% endif %};
+export const {{ name }}: {
+{% for member in definition.members %}
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    readonly {{ member.cpp_name }}: {{ member.value }};
+{% endfor %}
+};
+
+{% endfor %}
+{% for record in plan.records %}
+{% if record.type.variant %}
+{{ notes.doc(record.type.c_name) }}export type {{ record.type.cpp_name }} =
+{% for case in record.fields %}
+{{ notes.doc(record.type.c_name ~ "." ~ case.c_name, "    ") }}    | { readonly tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}; readonly value: {{ profile.js_type(case.type) }}{% endif %} }{{ ";" if loop.last }}
+{% endfor %}
+export const {{ record.type.cpp_name }}: {{ profile.helper("VariantCases" if record.type.holds_capability else "Variant") }}<{{ record.type.cpp_name }}>;
+{% else %}
+{% set options = record.fields | selectattr("omittable") | list %}
+{{ notes.doc(record.type.c_name) }}export class {{ record.type.cpp_name }}{% if not record.type.holds_capability %} extends {{ profile.helper("DataClass") }}{% endif %} {
+    constructor({% for field in record.fields if not field.omittable %}{{ field.cpp_name }}: {{ profile.js_type(field.type) }}{% if not loop.last or options %}, {% endif %}{% endfor %}{% if options %}options?: { {% for field in options %}{{ field.cpp_name }}?: {{ profile.js_type(field.type) }}{% if not loop.last %}; {% endif %}{% endfor %} }{% endif %});
+{% for field in record.fields %}
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    readonly {{ field.cpp_name }}: {{ profile.js_type(field.type) }};
+{% endfor %}
+}
+{% endif %}
+
+{% endfor %}
+{% for alias in plan.aliases if alias.type.instance %}
+export { {{ alias.type.cpp_name }} as {{ alias.cpp_name }} };
+
+{% endfor %}
+{% for interface in plan.interfaces %}
+{% if interface.callback %}
+{{ notes.doc(interface.c_name) }}export type {{ interface.cpp_name }} = {{ profile.js_callback(interface.operations[0]) }};
+{% else %}
+{% if not interface.pure_static %}
+{{ notes.doc(interface.c_name) }}export interface {{ interface.cpp_name }}{% if interface.ancestors %} extends {{ interface.ancestors[0].cpp_name }}{% endif %} {
+{% for operation in interface.operations %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ operation.cpp_name }}({{ profile.js_parameters(operation) }}): {{ profile.js_result(operation) }};
+{% endfor %}
+}
+{% endif %}
+{% if interface.implementable_in("js") and not interface.constants and not interface.statics %}
+export abstract class {{ interface.cpp_name }} {}
+{% else %}
+{{ notes.doc(interface.c_name) if interface.pure_static }}export abstract class {{ interface.cpp_name }} {
+{% if not interface.implementable_in("js") %}
+    protected constructor();
+{% endif %}
+{% for constant in interface.constants %}
+{{ notes.doc(constant.c_name, "    ") }}    static readonly {{ constant.cpp_name }}: {{ profile.constant_type(constant.type) }};
+{% endfor %}
+{% for operation in interface.statics %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static {{ operation.cpp_name }}({{ profile.js_parameters(operation) }}): {{ profile.js_result(operation) }};
+{% endfor %}
+}
+{% endif %}
+{% endif %}
+
+{% endfor %}
+{% endset %}
+{% set imports %}
+{% if profile.helpers %}
+import type { {{ profile.helper_imports }} } from "{{ profile.support }}/module.mjs";
+{% endif %}
+{% for specifier, names in profile.dependency_imports(plan, body) %}
+import type { {{ names | join(", ") }} } from "{{ specifier }}";
+{% endfor %}
+{% for name, specifier in profile.host_imports %}
+import type { {{ name }} } from "{{ specifier }}";
+{% endfor %}
+{% endset %}
+{{ imports }}{{ "\n" if imports }}{{ body | trim }}

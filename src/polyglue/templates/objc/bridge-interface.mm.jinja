@@ -1,0 +1,98 @@
+{% from "objc/constant.jinja" import definition with context %}
+{% from "objc/file.jinja" import begin, end with context %}
+{% set name = types.interface_name(named) %}
+{% set type = cpp.scope(namespace) ~ interface.cpp_name %}
+{% set objects = profile.objects(named) %}
+{% set implemented = interface.implementable_in("objc") %}
+{% set class = name ~ "Proxy" if implemented else name %}
+{% set inherited = profile.inherits_methods(named) %}
+{# A class that extends another one has the reference of its base, whose public header does not name it. #}
+{% set own_reference = not interface.pure_static and not inherited %}
+{% macro method(operation, own, static) %}
+
+{{ methods.definition(methods.declaration(own, static)) }} {
+    {{ "" if own.asynchronous else "return " }}Function<{{ bridge.method(interface, operation) }}>::{{ "start" if own.asynchronous else "call" }}({{ "" if static else "self, " }}{{ methods.arguments(own) }});
+}
+{% if own.asynchronous and profile.starts(named) %}
+
+{{ methods.definition(methods.start_declaration(own, static)) }} {
+    return Function<{{ bridge.method(interface, operation) }}>::start({{ "" if static else "self, " }}{{ methods.arguments(own) }});
+}
+{% endif %}
+{% endmacro %}
+{# Native code can call a method that the running system does not have. #}
+{% macro guarded(own) %}{% set guard = profile.guard(named, own, notes) %}{% if guard %}if (@available({{ guard }})) { {{ caller() }} } else { polyglue::objc::Failures::unavailable(); }{% else %}{{ caller() }}{% endif %}{% endmacro %}
+{{ begin(header, (["bridge/common/" ~ bundle.cpp_header(interface.c_name), "polyglue/objc.hpp"] + (includes | reject("equalto", bundle.cpp_header(interface.c_name)) | list)) | sort) -}}
+using {{ cpp.scope(namespace) }}bridge::{{ interface.cpp_name }}Methods;
+using polyglue::objc::Function;
+
+{% for field, constant in objects %}
+{{ definition(field, constant) -}}
+{% endfor %}
+{% if objects %}
+
+{% endif %}
+{% if implemented %}
+@interface {{ class }} : NSObject <{{ name }}, PolyGlueObject>
+@end
+
+{% elif not interface.pure_static %}
+@interface {{ class if own_reference else types.interface_name(named.ancestors[0]) }} () <PolyGlueObject>
+@end
+
+{% endif %}
+{% if own_reference %}
+@implementation {{ class }} {
+    polyglue::objc::ObjectReference storedReference;
+}
+
+POLYGLUE_OBJC_OBJECT
+{% else %}
+@implementation {{ class }}
+{% endif %}
+{% for operation in interface.statics %}
+{{ method(operation, named.statics[loop.index0], true) -}}
+{% endfor %}
+{% for operation, own in bridge.operations(interface, named) if own in named.operations or not inherited %}
+{{ method(operation, own, false) -}}
+{% endfor %}
+
+@end
+{% if implemented %}
+
+namespace {{ namespace }} {
+
+class Objc{{ interface.cpp_name }}Host final : public polyglue::objc::Host<{{ interface.cpp_name }}> {
+   public:
+    using Host::Host;
+
+{% for operation, own in bridge.operations(interface, named) %}
+{% set names = bundle.cpp_parameters(operation) | join(", ") %}
+{% if operation.asynchronous %}
+    void {{ operation.cpp_name }}({{ bridge.parameters(operation) }}{% if names %}, {% endif %}polyglue::Completion<{{ cpp.qualified(operation.result) }}> completion) override { {% call guarded(own) %}HostCalls::start<{{ bridge.method(interface, operation) }}>(@selector({{ methods.selector(methods.keywords(own)) }}), std::move(completion){% if names %}, {{ names }}{% endif %});{% endcall %} }
+{% else %}
+    {{ cpp.qualified(operation.result) }} {{ operation.cpp_name }}({{ bridge.parameters(operation) }}) override { {% call guarded(own) %}return HostCalls::call<{{ bridge.method(interface, operation) }}>(@selector({{ methods.selector(methods.keywords(own)) }}){% if names %}, {{ names }}{% endif %});{% endcall %} }
+{% endif %}
+{% endfor %}
+};
+
+}  // namespace {{ namespace }}
+{% endif %}
+{% if not interface.pure_static %}
+
+template <>
+struct polyglue::objc::Bridged<{{ type }}> {
+    using Reference = {{ class }};
+{% if implemented %}
+    using Host = {{ cpp.scope(namespace) }}Objc{{ interface.cpp_name }}Host;
+{% endif %}
+{% if named.implementation %}
+    static constexpr auto implementation = "{{ named.implementation }}";
+{% endif %}
+
+    static id type() { return {{ "@protocol(" ~ name ~ ")" if implemented else "[" ~ name ~ " class]" }}; }
+};
+
+template class polyglue::objc::InterfaceBinding<{{ type }}>;
+{% endif %}
+{{ end() -}}

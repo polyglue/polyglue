@@ -1,0 +1,41 @@
+{% from "cpp/file.jinja" import open, close with context %}
+{% from "cpp/constant.jinja" import constant with context %}
+{% set name = interface.cpp_name %}
+{% macro method(operation, prefix, suffix) %}
+{% set key = interface.c_name ~ "." ~ operation.c_name %}
+{% set parameters = bundle.parameters(operation) %}
+{% if operation.async_prefix %}
+{{ notes.doc(key, "    ") }}    {{ notes.deprecated(key) }}{{ "static " if prefix == "static " }}polyglue::Future<{{ cpp.local(operation.result) }}> {{ operation.cpp_name }}({{ parameters }});
+    {{ prefix }}void {{ operation.cpp_name }}({{ parameters }}{% if parameters %}, {% endif %}polyglue::Completion<{{ cpp.local(operation.result) }}> completion){{ suffix }};
+{% else %}
+{{ notes.doc(key, "    ") }}    {{ notes.deprecated(key) }}{{ prefix }}{{ cpp.local(operation.result) }} {{ operation.cpp_name }}({{ parameters }}){{ suffix }};
+{% endif %}
+{% endmacro %}
+{{ open(scope) }}{{ notes.doc(interface.c_name) }}class {{ notes.deprecated(interface.c_name) }}{{ name }}{% if interface.ancestors %} : public {{ cpp.declared(interface.ancestors[0].cpp_name, bundle.module_of(interface.ancestors[0]), True) }}{% endif %} {
+   public:
+{% if interface.pure_static %}
+    {{ name }}() = delete;
+{% elif interface.ancestors %}
+    ~{{ name }}() override;
+{% else %}
+    virtual ~{{ name }}() = default;
+{% endif %}
+{% if interface.constants %}
+
+{% for item in interface.constants %}
+{{ constant(item, "static ", "    ") }}{% endfor %}
+{% endif %}
+{% for overload in interface.inherited_overloads %}
+{% if loop.first %}
+
+{% endif %}
+    using {{ cpp.declared(interface.ancestors[0].cpp_name, bundle.module_of(interface.ancestors[0]), True) }}::{{ overload }};
+{% endfor %}
+{% for operation in interface.statics %}
+
+{{ method(operation, "static ", "") }}{% endfor %}
+{% for operation in interface.operations %}
+
+{{ method(operation, "virtual ", " = 0") }}{% endfor %}
+};
+{{ close(scope) -}}

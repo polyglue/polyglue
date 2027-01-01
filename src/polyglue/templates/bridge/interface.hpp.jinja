@@ -1,0 +1,44 @@
+{% set name = interface.cpp_name %}
+{% set class = cpp.scope(namespace) ~ name %}
+{% macro pointer(operation) -%}
+{% if bundle.overloaded(interface, operation) and not operation.async_prefix %}static_cast<{{ cpp.qualified(operation.result) }} ({{ class ~ "::" if operation in interface.operations }}*)({% for argument in operation.arguments %}{{ cpp.qualified(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %})>(&{{ class }}::{{ operation.cpp_name }}){% else %}&{{ class }}::{{ operation.cpp_name }}{% endif %}
+{%- endmacro %}
+#pragma once
+
+#include <polyglue/bridge/interface.hpp>
+{% if interface.ancestors %}
+#include <bridge/common/{{ bundle.cpp_header(interface.ancestors[0].c_name) }}>
+{% endif %}
+#include <{{ bundle.cpp_header(interface.c_name) }}>
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+
+namespace {{ namespace }}::bridge {
+
+{% if not interface.pure_static %}
+class {{ name }}Proxy;
+
+{% endif %}
+struct {{ name }}Methods{% if interface.ancestors %} : {{ bundle.methods_of(interface.ancestors[0]) }}{% endif %} {
+{% for operation in interface.statics + interface.operations %}
+{% set static = operation in interface.statics %}
+    using {{ bundle.method_name(interface, operation) }} = polyglue::bridge::{% if operation.async_prefix %}Async{% endif %}{% if static %}Static{% endif %}Method<"{{ interface.identity }}.{{ operation.logical_name }}", {% if operation.async_prefix %}{% if not static %}{{ class }}, {% endif %}{{ bundle.signature(operation, False) }}, {% endif %}{{ pointer(operation) }}{% for index in bundle.kept(operation) %}, {{ index }}{% endfor %}>;
+{% endfor %}
+};
+
+}  // namespace {{ namespace }}::bridge
+{% if not interface.pure_static %}
+
+template <>
+struct polyglue::bridge::Interface<{{ class }}> {
+    using Base = {% if interface.ancestors %}{{ cpp.qualified_name(interface.ancestors[0].cpp_name, bundle.module_of(interface.ancestors[0])) }}{% else %}void{% endif %};
+    using Proxy = {{ cpp.scope(namespace) }}bridge::{{ name }}Proxy;
+    static constexpr std::string_view name = "{{ interface.identity }}";
+    static constexpr Contract contract = "{{ interface.contract.hex() }}";
+};
+{% endif %}
+{% if notes.deprecates %}
+
+#include <polyglue/deprecated-end.hpp>
+{% endif %}

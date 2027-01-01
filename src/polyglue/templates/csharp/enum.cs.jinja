@@ -1,0 +1,10 @@
+{{ notes.doc(definition.type.c_name) }}{{ file.obsolete(notes.deprecated(definition.type.c_name)) }}{% if definition.flags %}
+[{{ file.known("System", "Flags") }}]
+{% endif %}
+public enum {{ profile.type_name(definition.type.cpp_name) }}{% if definition.flags %} : uint{% endif %}
+
+{
+{% for member in definition.members %}
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    {{ profile.escape(member.cpp_name) }} = {{ member.value }},
+{% endfor %}
+}

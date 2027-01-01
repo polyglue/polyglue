@@ -1,0 +1,7 @@
+{% from "objc/scope.jinja" import close, open %}
+{% from "objc/constant.jinja" import constant with context %}
+{{ open(scope) -}}
+{% for field in plan.constants %}
+{{ constant(field, profile.constant_name(field), profile.constant_attribute(field)) -}}
+{% endfor %}
+{{ close() -}}

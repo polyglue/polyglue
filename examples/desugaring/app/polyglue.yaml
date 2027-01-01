@@ -1,0 +1,5 @@
+# The Android app: the Java bindings of booking. Everything else comes from the prebuilt library, also the bridge of these bindings, so this code is generated before the library is built.
+project:
+  name: schedule
+modules:
+  - ../../booking/java.yaml

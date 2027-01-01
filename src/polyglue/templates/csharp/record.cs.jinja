@@ -1,0 +1,22 @@
+{% from "csharp/equality.jinja" import equality with context %}
+{% set c_name = record.type.c_name %}
+{% set name = profile.type_name(record.type.cpp_name) %}
+{% set defaulted = not profile.inline_defaults(record) %}
+{% set structural = profile.structural(record) %}
+{{ notes.doc(c_name) }}{% for field in record.fields %}{{ notes.parameter(c_name ~ "." ~ field.c_name, field.cpp_name) }}{% endfor %}{{ file.obsolete(notes.deprecated(c_name)) }}public sealed record {{ name }}({{ profile.record_parameters(record, file) }}){% if not defaulted and not structural %};
+{% else %}
+
+{
+{% if defaulted %}
+    public {{ name }}({% for field in record.fields if field.default is none %}{{ profile.type(field.type, file) }} {{ profile.parameter(field) }}{{ ", " if not loop.last }}{% endfor %}) : this({{ profile.defaulted(record, file) }})
+    {
+    }
+{% endif %}
+{% if defaulted and structural %}
+
+{% endif %}
+{% if structural %}
+{{ equality(name, profile.members(record), "    ") -}}
+{% endif %}
+}
+{% endif %}

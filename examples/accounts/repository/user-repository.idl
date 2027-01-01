@@ -1,0 +1,34 @@
+import domain.User;
+import domain.UserStatus;
+
+/// Keeps users in memory. C++ implements it, and every other language calls it.
+interface UserRepository +cpp {
+    /// Returns the one repository the whole app shares.
+    static shared(): UserRepository;
+
+    async findById(id: int64): optional<User>;
+    async findAll(): list<User>;
+    async findByStatus(status: UserStatus): list<User>;
+    async save(user: User): User;
+    async saveAll(users: list<User>): list<User>;
+    async count(): int64;
+    async exists(id: int64): bool;
+    /// C and C++ headers reserve the word delete, so both name this operation remove.
+    @c.name("remove")
+    @cpp.name("remove")
+    async delete(id: int64): bool;
+    async deleteAll(): void;
+}
+
+/// Why a login was refused.
+enum LoginError {
+    InvalidCredentials = 1,
+}
+
+/// Signs a user in with fictional credentials. C++ implements it, and every other language calls it.
+interface Auth +cpp {
+    /// Returns a new sign-in service each time.
+    static create(): Auth;
+
+    async login(username: string, password: string): Result<User, LoginError>;
+}

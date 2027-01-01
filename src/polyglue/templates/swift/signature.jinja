@@ -1,0 +1,23 @@
+{# The parameters and the result of a method. The names of the parameters are the ones its body uses. #}
+{% macro signature(operation, parameters) -%}
+{{ operation.cpp_name | swift_id }}({% for argument in operation.arguments %}{{ argument.cpp_name | swift_parameter(parameters[loop.index0]) }}: {{ names.parameter(argument.type, operation) }}{% if not loop.last %}, {% endif %}{% endfor %}){{ " async" if operation.async_prefix }}{{ " throws" if not operation.nothrow }}{% if operation.result.c_name != "void" %} -> {{ names.type(operation.result) }}{% endif %}
+{%- endmacro %}
+{% macro passed(operation, parameters) -%}
+{% for argument in operation.arguments %}{{ argument.cpp_name | swift_argument }}{{ "&" if argument.type.buffer == "mutable" }}{{ parameters[loop.index0] | swift_id }}{% if not loop.last %}, {% endif %}{% endfor %}
+{%- endmacro %}
+{# How a call is marked: a method without throws has no try. #}
+{% macro marked(operation) -%}
+{{ "try " if not operation.nothrow }}{{ "await " if operation.async_prefix }}
+{%- endmacro %}
+{# A public method, whose work the internal proxy does. #}
+{% macro method(interface, operation, static) %}
+{% set parameters = swift_parameters(operation.arguments, ["self"]) %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ operation.c_name, indent="    ") }}    public {{ "static " if static }}func {{ signature(operation, parameters) }} {
+        {{ marked(operation) }}{{ interface.cpp_name }}Proxy{{ "(self)" if not static }}.{{ operation.cpp_name | swift_id }}({{ passed(operation, parameters) }})
+    }
+{% endmacro %}
+{% macro constants(interface) %}
+{% for constant in interface.constants %}
+{{ notes.doc(constant.c_name, "    ") }}{{ notes.deprecated(constant.c_name, "    ") }}    public static let {{ constant.cpp_name | swift_id }}: {{ names.type(constant.type) }} = {{ literal.value(constant) }}
+{% endfor %}
+{% endmacro %}

@@ -1,0 +1,20 @@
+{# Text around the Objective-C++ files of a module. #}
+{% macro begin(public, includes) %}
+{% if public %}
+#import "{{ public }}"
+
+{% endif %}
+{% for include in includes %}
+#include <{{ include }}>
+{% endfor %}
+{% if notes.deprecates or notes.versions %}
+#include <polyglue/objc/available-begin.hpp>
+{% endif %}
+
+{% endmacro %}
+{% macro end() %}
+{% if notes.deprecates or notes.versions %}
+
+#include <polyglue/objc/available-end.hpp>
+{% endif %}
+{% endmacro %}

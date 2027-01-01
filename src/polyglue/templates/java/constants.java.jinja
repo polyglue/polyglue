@@ -1,0 +1,11 @@
+public final class {{ name }} {
+{% for constant in constants %}
+{{ notes.doc(constant.c_name, "    ") }}{{ notes.deprecated(constant.c_name, "    ") }}{% if profile.compares_content(constant.type) %}    public static {{ profile.type(constant.type, file) }} {{ profile.constant_method(constant) }}() {
+        return {{ profile.default(constant, file) }};
+    }
+{% else %}    public static final {{ profile.type(constant.type, file) }} {{ constant.cpp_name }} = {{ profile.default(constant, file) }};
+{% endif %}
+{% endfor %}
+
+    private {{ name }}() {}
+}

@@ -1,0 +1,6 @@
+# The Android library: the schedule and booking, with the Kotlin bindings of both. They compile into one app binary, libschedule.so.
+project:
+  name: schedule
+modules:
+  - ../../schedule/module.yaml
+  - ../../booking/kotlin.yaml

@@ -1,0 +1,6 @@
+module:
+  name: nominal_lists
+sources: [choices.idl]
+targets:
+  c: {}
+  cpp: {}

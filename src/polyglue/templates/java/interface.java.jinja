@@ -1,0 +1,33 @@
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public {{ "final class" if interface.pure_static else "interface" }} {{ interface.cpp_name }}{% if interface.ancestors %} extends {{ profile.interface_type(interface.ancestors[0], file) }}{% endif %} {
+{% for constant in interface.constants %}
+{{ notes.doc(constant.c_name, "    ") }}{{ notes.deprecated(constant.c_name, "    ") }}    {{ "public static final " if interface.pure_static }}{{ profile.type(constant.type, file) }} {{ constant.cpp_name }} = {{ profile.default(constant, file) }};
+{% endfor %}
+{% if interface.constants %}
+
+{% endif %}
+{% if interface.pure_static %}
+    private {{ interface.cpp_name }}() {}
+{% if interface.statics %}
+
+{% endif %}
+{% endif %}
+{% for operation in interface.operations %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ profile.returns(operation, file) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments, file) }});
+{% if not loop.last or interface.statics %}
+
+{% endif %}
+{% endfor %}
+{% for operation in interface.statics %}
+{% set signature = profile.returns(operation, file) ~ " " ~ operation.cpp_name ~ "(" ~ profile.parameters(operation.arguments, file) ~ ")" %}
+{% if interface.pure_static %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public static native {{ signature }};
+{% else %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static {{ signature }} {
+        {{ "return " if operation.asynchronous or operation.result.c_name != "void" }}{{ interface.cpp_name }}Proxy.{{ operation.cpp_name }}({{ profile.arguments(operation) }});
+    }
+{% endif %}
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}
+}

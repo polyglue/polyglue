@@ -1,0 +1,425 @@
+import rails.{Gauge, Rail};
+import roads.Road as Way;
+import units.{Distance, DistanceUnit, Span};
+
+/// Every host implements a partner with values of its own language, and every other host calls it.
+/// The next functions know the values of a case table, reject any other input and return the value that follows it. The echo functions return the input.
+interface Partner {
+    nextBool(value: bool): bool;
+    nextInt8(value: int8): int8;
+    nextInt16(value: int16): int16;
+    nextInt32(value: int32): int32;
+    nextInt64(value: int64): int64;
+    nextUint8(value: uint8): uint8;
+    nextUint16(value: uint16): uint16;
+    nextUint32(value: uint32): uint32;
+    nextUint64(value: uint64): uint64;
+    nextFloat32(value: float32): float32;
+    nextFloat64(value: float64): float64;
+    nextText(value: string): string;
+    nextBytes(value: bytes): bytes;
+
+    echoBool(value: bool): bool;
+    echoInt8(value: int8): int8;
+    echoInt16(value: int16): int16;
+    echoInt32(value: int32): int32;
+    echoInt64(value: int64): int64;
+    echoUint8(value: uint8): uint8;
+    echoUint16(value: uint16): uint16;
+    echoUint32(value: uint32): uint32;
+    echoUint64(value: uint64): uint64;
+    echoFloat32(value: float32): float32;
+    echoFloat64(value: float64): float64;
+    echoText(value: string): string;
+    echoBytes(value: bytes): bytes;
+
+    /// Returns text that is not valid Unicode, so the call must fail.
+    malformedText(): string;
+}
+
+/// Holds the partner of every host in the process and the cases each pair passed.
+interface Roster +cpp {
+    static join(host: string, partner: Partner): void;
+    static find(host: string): Partner;
+    static joinStamps(host: string, partner: StampPartner): void;
+    static findStamps(host: string): StampPartner;
+    static joinModels(host: string, partner: ModelPartner): void;
+    static findModels(host: string): ModelPartner;
+    static joinObjects(host: string, partner: ObjectPartner): void;
+    static findObjects(host: string): ObjectPartner;
+    static joinFlows(host: string, partner: FlowPartner): void;
+    static findFlows(host: string): FlowPartner;
+    static joinBuffers(host: string, partner: BufferPartner): void;
+    static findBuffers(host: string): BufferPartner;
+    static joinSlots(host: string, partner: SlotPartner): void;
+    static findSlots(host: string): SlotPartner;
+    static joinTravels(host: string, partner: TravelPartner): void;
+    static findTravels(host: string): TravelPartner;
+    static passed(caseId: string, usage: string, consumer: string, provider: string): void;
+    /// Runs one action of a host other than Dart, such as verify, with the name of a host and answers whether it is done. The actions run one after another on a thread of their own, so the caller stays free to answer calls.
+    static async run(host: string, action: string, other: string): bool;
+    /// Returns bytes whose memory reports when it is freed.
+    static trackedData(): DataRef;
+    /// Returns how many of those memories were freed.
+    static freedCount(): int32;
+    /// Forgets the partners of a host, so it can detach.
+    static leave(host: string): void;
+    /// Writes one line for every passed case.
+    static save(path: string): void;
+}
+
+/// The level of a badge.
+enum Level {
+    Low = -5,
+    Middle = 0,
+    High = 70000,
+}
+
+/// The doors a badge opens.
+flags Access {
+    Front = 1,
+    Back = 2,
+    Roof = 2147483648,
+}
+
+/// Holds an enum and flags as fields.
+record Badge {
+    level: Level;
+    access: Access;
+}
+
+/// The partner of a host for dates, times, identifiers, enums and flags. It follows the rules of Partner.
+interface StampPartner {
+    nextDate(value: date): date;
+    nextTime(value: time): time;
+    nextTimestamp(value: timestamp): timestamp;
+    nextDuration(value: duration): duration;
+    nextUuid(value: uuid): uuid;
+    nextLevel(value: Level): Level;
+    nextAccess(value: Access): Access;
+    nextBadge(value: Badge): Badge;
+    /// Returns the badges in reverse order.
+    reversedBadges(value: list<Badge>): list<Badge>;
+
+    echoDate(value: date): date;
+    echoTime(value: time): time;
+    echoTimestamp(value: timestamp): timestamp;
+    echoDuration(value: duration): duration;
+    echoUuid(value: uuid): uuid;
+    echoLevel(value: Level): Level;
+    echoAccess(value: Access): Access;
+
+    /// These return a value that the type does not allow, so the call must fail.
+    distantDate(): date;
+    unknownLevel(): Level;
+    unknownAccess(): Access;
+}
+
+/// A value both sides read from the module.
+const Limit: int32 = 1234567;
+
+/// A person who buys.
+record Buyer {
+    name: string;
+    level: Level;
+}
+
+/// A record that holds another record, collections and declared defaults.
+record Order {
+    buyer: Buyer;
+    counts: array<int32>;
+    names: list<string>;
+    rows: list<list<int32>>;
+    tags: set<string>;
+    prices: map<string, int32>;
+    groups: map<string, list<int32>>;
+    payment: Payment;
+    page: BuyerPage;
+    copies: int32 = 7;
+    note: string = "plain";
+    limit: int32 = Limit;
+}
+
+/// How a buyer pays.
+variant Payment {
+    Cash;
+    Card: string;
+}
+
+/// One page of any value.
+record Page<T> {
+    items: list<T>;
+    next: int32;
+}
+
+specialize Page<Buyer> as BuyerPage;
+
+/// The partner of a host for collections, records, variants, optional values and results. The next operations change the value by the rule in their comment, and the echo operations return it.
+interface ModelPartner {
+    /// Reverses the values and adds 9 at the end.
+    nextCounts(value: array<int32>): array<int32>;
+    /// Reverses the names and adds "end".
+    nextNames(value: list<string>): list<string>;
+    /// Reverses the rows and adds the row [9].
+    nextRows(value: list<list<int32>>): list<list<int32>>;
+    /// Adds the tag "new", which the set can already hold.
+    nextTags(value: set<string>): set<string>;
+    /// Raises every price by one.
+    nextPrices(value: map<string, int32>): map<string, int32>;
+    /// Reverses the values of every group and adds 9.
+    nextGroups(value: map<string, list<int32>>): map<string, list<int32>>;
+    /// Exchanges Cash and Card("paid") and keeps any other card.
+    nextPayment(value: Payment): Payment;
+    /// Adds the buyer "last" with the level High and raises next by one.
+    nextPage(value: BuyerPage): BuyerPage;
+    /// Applies the rule of every field that has one, keeps the buyer and builds the other fields from their defaults.
+    nextOrder(value: Order): Order;
+    reversedOrders(value: list<Order>): list<Order>;
+    /// Adds the constant of the module as this host reads it.
+    addLimit(value: int32): int32;
+    /// Exchanges a missing note and "found" and keeps any other note.
+    nextNote(value: optional<string>): optional<string>;
+    /// Reverses the buyers and adds a missing one.
+    nextBuyers(value: list<optional<Buyer>>): list<optional<Buyer>>;
+    /// Exchanges the success "fine" and the error High and keeps any other result.
+    nextOutcome(value: Result<string, Level>): Result<string, Level>;
+    /// Exchanges the success and the error "undone" and keeps any other error.
+    nextDone(value: Result<void, string>): Result<void, string>;
+    /// Applies the rule of a page to a success and keeps an error.
+    nextPages(value: Result<BuyerPage, string>): Result<BuyerPage, string>;
+
+    echoCounts(value: array<int32>): array<int32>;
+    echoNames(value: list<string>): list<string>;
+    echoRows(value: list<list<int32>>): list<list<int32>>;
+    echoTags(value: set<string>): set<string>;
+    echoPrices(value: map<string, int32>): map<string, int32>;
+    echoGroups(value: map<string, list<int32>>): map<string, list<int32>>;
+    echoPayment(value: Payment): Payment;
+    echoPage(value: BuyerPage): BuyerPage;
+    echoOrder(value: Order): Order;
+    echoNote(value: optional<string>): optional<string>;
+    echoBuyers(value: list<optional<Buyer>>): list<optional<Buyer>>;
+    echoOutcome(value: Result<string, Level>): Result<string, Level>;
+    echoDone(value: Result<void, string>): Result<void, string>;
+    echoPages(value: Result<BuyerPage, string>): Result<BuyerPage, string>;
+}
+
+/// A counter with its own state.
+interface Counter {
+    label(): string;
+    /// Adds the amount and returns the new total.
+    add(amount: int32): int32;
+}
+
+/// A counter that also names its owner.
+interface NamedCounter : Counter {
+    owner(): string;
+}
+
+/// A function that answers for one step.
+callback Step(value: int32): int32;
+
+/// The partner of a host for interface references and callbacks.
+interface ObjectPartner {
+    /// Creates a counter that this host implements.
+    createCounter(label: string, start: int32): Counter;
+    createNamed(label: string, owner: string): NamedCounter;
+    /// Returns the counter it receives, which is still the same object.
+    echoCounter(counter: Counter): Counter;
+    /// Returns the counter as its base interface.
+    echoNamed(counter: NamedCounter): Counter;
+    /// Adds the amount to the counter and returns its label and new total, such as "till:7".
+    useCounter(counter: Counter, amount: int32): string;
+    /// Adds the amount to the counter and returns its label, owner and new total, such as "till:Ana:7".
+    useNamed(counter: NamedCounter, amount: int32): string;
+
+    /// Calls the step with 1, 2 and 3 during this call and returns the sum of its answers.
+    callScoped(step: Step): int32;
+    /// Calls the step of the last callScoped again and reports whether that late call failed.
+    refusesLateStep(): bool;
+    /// Keeps the step after this call returns.
+    keep(@ownership("retained") step: Step): void;
+    /// Calls the kept step.
+    callKept(value: int32): int32;
+    /// Lets the kept step go.
+    forget(): void;
+    /// Returns a function of this host that adds the amount to its argument.
+    createStep(amount: int32): Step;
+}
+
+/// The partner of a host for async operations and streams.
+interface FlowPartner {
+    /// These answer with one more than the value, or with the rule of ModelPartner for the same type.
+    async answerCount(value: int32): int32;
+    async answerNames(value: list<string>): list<string>;
+    async answerPage(value: BuyerPage): BuyerPage;
+    async answerNote(value: optional<string>): optional<string>;
+    async answerOutcome(value: Result<string, Level>): Result<string, Level>;
+    /// Answers with a new counter that starts at zero.
+    async answerCounter(label: string): Counter;
+    /// Answers with a function that adds the amount to its argument.
+    async answerStep(amount: int32): Step;
+    async answerNothing(): void;
+    /// Calls the step from another thread than the one that started this operation, and answers with what it returns.
+    async callFromThread(step: Step, value: int32): int32;
+    /// Answers with the value without waiting for anything.
+    async answerAtOnce(value: int32): int32;
+    /// Answers with the value after one call of open, which can also come first.
+    async answerWhenOpen(value: int32): int32;
+    open(): void;
+    /// Fails after it starts.
+    async fail(): int32;
+    /// Runs until stop is called, and then answers with zero. A caller that cancels its call stops waiting, and the work may go on until then.
+    async runEndlessly(): int32;
+    /// Ends the endless operation.
+    stop(): void;
+    /// Reports whether the endless operation runs.
+    isRunning(): bool;
+
+    /// Streams the numbers from zero up to the count.
+    streamNumbers(count: int32): Stream<int32>;
+    /// Streams the numbers from zero until the reader cancels.
+    streamEndlessly(): Stream<int32>;
+    /// Reports whether the endless stream runs.
+    isStreaming(): bool;
+    /// Returns how many numbers the last endless stream handed over.
+    producedCount(): int32;
+    /// Streams zero and one and then fails. The failure drops the numbers that the reader has not taken yet.
+    streamAndFail(): Stream<int32>;
+}
+
+/// Lends, changes and shares bytes with the host that implements it.
+interface BufferPartner {
+    /// Returns the sum of the bytes, and holds on to the view after the call.
+    checksum(data: DataView): uint32;
+    /// Reports whether the view of the last checksum can still be read. It never can.
+    readsOldView(): bool;
+    /// Adds one to every byte in place.
+    advance(data: MutableDataView): void;
+    /// Keeps a reference to the shared bytes, instead of the ones it kept before.
+    keep(data: DataRef): void;
+    /// Keeps a part of the shared bytes, instead of the ones it kept before.
+    keepSlice(data: DataRef, offset: int32, length: int32): void;
+    /// Returns the bytes that it keeps.
+    kept(): DataRef;
+    /// Releases the bytes that it keeps.
+    drop(): void;
+    /// Returns new bytes that count up from the first one, and keeps them too.
+    create(first: int32, size: int32): DataRef;
+    /// Answers with the sum of the bytes after one call of open, which can also come first.
+    async sumWhenOpen(data: DataRef): uint32;
+    open(): void;
+}
+
+/// A service that every host implements for the same slot.
+interface Clerk {
+    /// Returns the host and the number of this clerk, such as "java:1".
+    name(): string;
+}
+
+/// Uses the service slot of Clerk from the host that implements it.
+interface SlotPartner {
+    /// Puts a new clerk of this host in the slot.
+    setClerk(number: int32): void;
+    clearClerk(): void;
+}
+
+/// The representation of the external type Mark.
+record MarkValue {
+    label: string;
+    weight: float64;
+}
+
+/// Reaches the types of three modules, which meet again in units.
+record Journey {
+    way: Way;
+    rail: Rail;
+    total: Distance;
+}
+
+/// Uses the classes that each host already has, and the types of other modules.
+interface TravelPartner {
+    /// Returns the mark with "+" after its label and twice its weight, and keeps it.
+    nextMark(mark: Mark): Mark;
+    /// Returns the mark that nextMark returned last.
+    keptMark(): Mark;
+    /// Answers with the rule of nextMark after the call that started it.
+    async laterMark(mark: Mark): Mark;
+    /// Returns a mark with a negative weight, which no host accepts.
+    wrongMark(): Mark;
+
+    /// Returns twice the distance.
+    twice(length: Distance): Distance;
+    /// Returns the spans with twice their length, and no distance when there is none.
+    twiceAll(spans: list<Span>, extra: optional<Distance>): list<optional<Distance>>;
+
+    /// Returns the road with "+" after its name and twice its length.
+    widen(way: Way): Way;
+    /// Answers with a negative width, which no host accepts.
+    async wrongGauge(gauge: Gauge): Gauge;
+    /// Returns a span that starts where the road starts and has the length of both.
+    combine(way: Way, rail: Rail): Span;
+    /// Returns a journey over both, with the length of both and of the gauge as its total.
+    plan(way: Way, rail: Rail): Journey;
+}
+
+/// The members have the names of types.
+enum TypeKind {
+    duration = 1,
+    list = 2,
+    Result = 3
+}
+
+/// A field has the name of each built-in type that is not a C++ keyword, so every language compiles these names beside its own types.
+record TypeNames {
+    int8: int8;
+    int16: int16;
+    int32: int32;
+    int64: int64;
+    uint8: uint8;
+    uint16: uint16;
+    uint32: uint32;
+    uint64: uint64;
+    float32: float32;
+    float64: float64;
+    string: string;
+    bytes: bytes;
+    date: date;
+    time: time;
+    timestamp: timestamp;
+    duration: duration;
+    uuid: uuid;
+    list: list<string>;
+    array: array<int32>;
+    set: set<int32>;
+    map: map<string, int32>;
+    optional: optional<string>;
+    Result: int32;
+    Stream: int32;
+    WeakRef: int32;
+    DataView: int32;
+    MutableDataView: int32;
+    DataRef: int32;
+    kind: TypeKind = TypeKind.duration;
+}
+
+/// The cases have the names of types.
+variant TypeNamed {
+    date: date;
+    string: string;
+    list: list<TypeNames>;
+}
+
+/// The operations and their parameters have the names of types. No language implements it.
+interface TypeNamer {
+    duration(uuid: uuid, string: string, list: list<string>, map: map<string, int32>): duration;
+    string(bytes: bytes, optional: optional<int32>, set: set<int32>, date: date): string;
+    async list(int32: int32, string: string): list<TypeNames>;
+    bytes(names: TypeNames, int64: int64): TypeNamed;
+}
+
+/// A sign whose defaults come from the constants another module groups.
+record DistanceSign {
+    unit: string = DistanceUnit.Meter;
+    value: int32 = DistanceUnit.Unknown;
+}

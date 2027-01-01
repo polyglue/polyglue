@@ -1,0 +1,483 @@
+name: CXX
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "extras/**"]
+
+permissions:
+  contents: read
+
+# A newer revision of the same ref supersedes older runs, so the latest revision always gets complete evidence.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: CXX
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - run: uv sync --locked
+      - name: Generate and execute the calculator
+        run: |
+          mkdir -p build
+          uv run --locked polyglue support --config examples/native/module.yaml
+          uv run --locked polyglue generate --config examples/native/module.yaml --target c
+          cmake -S examples/native -B build/consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/consumer --parallel 4
+          ctest --test-dir build/consumer --output-on-failure --output-junit junit.xml
+
+      - name: Generate and execute native async operations
+        run: |
+          uv run --locked polyglue support --config examples/native-async/module.yaml
+          uv run --locked polyglue generate --config examples/native-async/module.yaml --target c
+          cmake -S examples/native-async -B build/async-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/async-consumer --parallel 4
+          ctest --test-dir build/async-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Static async operations
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-async-statics/module.yaml
+          uv run --locked polyglue generate --config examples/native-async-statics/module.yaml --target c
+          cmake -S examples/native-async-statics -B build/async-statics-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/async-statics-consumer --parallel 4
+          ctest --test-dir build/async-statics-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Interface references
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-interfaces/module.yaml
+          uv run --locked polyglue generate --config examples/native-interfaces/module.yaml --target c
+          cmake -S examples/native-interfaces -B build/interface-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/interface-consumer --parallel 4
+          ctest --test-dir build/interface-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Direct calls
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/greetings/module.yaml
+          uv run --locked polyglue generate --config examples/greetings/module.yaml --target cpp
+          cmake -S examples/greetings/cpp -B build/greetings-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/greetings-consumer --parallel 4
+          ctest --test-dir build/greetings-consumer --output-on-failure --output-junit junit.xml
+          uv run --locked polyglue support --config examples/polyglue.yaml
+          uv run --locked polyglue generate --config examples/polyglue.yaml --module subscriptions --target c
+          cmake -S examples/subscriptions/cpp -B build/subscriptions-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/subscriptions-consumer --parallel 4
+          ctest --test-dir build/subscriptions-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Modules
+        run: |
+          uv run --locked polyglue support --config examples/native-modules/polyglue.yaml
+          uv run --locked polyglue generate --config examples/native-modules/polyglue.yaml --target c
+          cmake -S examples/native-modules -B build/module-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/module-consumer --parallel 4
+          ctest --test-dir build/module-consumer --output-on-failure --output-junit junit.xml
+      - name: Accounts
+        run: |
+          uv run --locked polyglue generate --config examples/polyglue.yaml --module domain --target cpp
+          uv run --locked polyglue generate --config examples/polyglue.yaml --module repository --target cpp
+          cmake -S examples/accounts/cpp -B build/accounts-consumer -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/accounts-consumer --parallel 4
+          ctest --test-dir build/accounts-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Streams
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-streams/module.yaml
+          uv run --locked polyglue generate --config examples/native-streams/module.yaml --target c
+          cmake -S examples/native-streams -B build/stream-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/stream-consumer --parallel 4
+          ctest --test-dir build/stream-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Async streams
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-async-streams/module.yaml
+          uv run --locked polyglue generate --config examples/native-async-streams/module.yaml --target c
+          cmake -S examples/native-async-streams -B build/async-stream-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/async-stream-consumer --parallel 4
+          ctest --test-dir build/async-stream-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Async references
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-async-references/module.yaml
+          uv run --locked polyglue generate --config examples/native-async-references/module.yaml --target c
+          cmake -S examples/native-async-references -B build/async-reference-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/async-reference-consumer --parallel 4
+          ctest --test-dir build/async-reference-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Stream values
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-stream-values/module.yaml
+          uv run --locked polyglue generate --config examples/native-stream-values/module.yaml --target c
+          cmake -S examples/native-stream-values -B build/stream-value-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/stream-value-consumer --parallel 4
+          ctest --test-dir build/stream-value-consumer --output-on-failure --output-junit junit.xml
+
+      - name: External values
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-external-values/module.yaml
+          uv run --locked polyglue generate --config examples/native-external-values/module.yaml --target c
+          cmake -S examples/native-external-values -B build/external-value-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/external-value-consumer --parallel 4
+          ctest --test-dir build/external-value-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Sets and maps
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-keyed/module.yaml
+          uv run --locked polyglue generate --config examples/native-keyed/module.yaml --target c
+          cmake -S examples/native-keyed -B build/keyed-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/keyed-consumer --parallel 4
+          ctest --test-dir build/keyed-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Nested collections
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-nested/module.yaml
+          uv run --locked polyglue generate --config examples/native-nested/module.yaml --target c
+          cmake -S examples/native-nested -B build/nested-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/nested-consumer --parallel 4
+          ctest --test-dir build/nested-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Data values
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-data-values/module.yaml
+          uv run --locked polyglue generate --config examples/native-data-values/module.yaml --target c
+          cmake -S examples/native-data-values -B build/data-value-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/data-value-consumer --parallel 4
+          ctest --test-dir build/data-value-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Reference values
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-reference-values/module.yaml
+          uv run --locked polyglue generate --config examples/native-reference-values/module.yaml --target c
+          cmake -S examples/native-reference-values -B build/reference-value-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/reference-value-consumer --parallel 4
+          ctest --test-dir build/reference-value-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Overloads
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-overloads/module.yaml
+          uv run --locked polyglue generate --config examples/native-overloads/module.yaml --target c
+          cmake -S examples/native-overloads -B build/overload-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/overload-consumer --parallel 4
+          ctest --test-dir build/overload-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Signature inventory
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config conformance/signatures/module.yaml
+          uv run --locked polyglue generate --config conformance/signatures/module.yaml --target c
+          uv run --locked python tools/signatures.py c conformance/signatures/generated/c --include conformance/signatures/generated/support/c/include
+          uv run --locked python tools/signatures.py cpp conformance/signatures/generated/cpp --include conformance/signatures/generated/c --include conformance/signatures/generated/support/c/include --include conformance/signatures/generated/support/cpp/include
+          cmake -S conformance/signatures -B build/signatures-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/signatures-consumer --parallel 4
+          ctest --test-dir build/signatures-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Names
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-names/module.yaml
+          uv run --locked polyglue generate --config examples/native-names/module.yaml --target c
+          cmake -S examples/native-names -B build/name-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/name-consumer --parallel 4
+          ctest --test-dir build/name-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Generics
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-generics/module.yaml
+          uv run --locked polyglue generate --config examples/native-generics/module.yaml --target c
+          cmake -S examples/native-generics -B build/generic-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/generic-consumer --parallel 4
+          ctest --test-dir build/generic-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Inheritance
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-inheritance/module.yaml
+          uv run --locked polyglue generate --config examples/native-inheritance/module.yaml --target c
+          cmake -S examples/native-inheritance -B build/inheritance-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/inheritance-consumer --parallel 4
+          ctest --test-dir build/inheritance-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Constants
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-constants/module.yaml
+          uv run --locked polyglue generate --config examples/native-constants/module.yaml --target c
+          cmake -S examples/native-constants -B build/constant-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/constant-consumer --parallel 4
+          ctest --test-dir build/constant-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Custom templates
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/templates/module.yaml
+          uv run --locked polyglue generate --config examples/templates/module.yaml --target cpp
+          grep -q "templates/header.jinja" examples/templates/polyglue-manifest.json
+          cmake -S examples/templates -B build/templates-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/templates-consumer --parallel 4
+          ctest --test-dir build/templates-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Time
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-time/module.yaml
+          uv run --locked polyglue generate --config examples/native-time/module.yaml --target c
+          cmake -S examples/native-time -B build/time-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/time-consumer --parallel 4
+          ctest --test-dir build/time-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Variants
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-variants/module.yaml
+          uv run --locked polyglue generate --config examples/native-variants/module.yaml --target c
+          cmake -S examples/native-variants -B build/variant-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/variant-consumer --parallel 4
+          ctest --test-dir build/variant-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Record equality
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-equality/module.yaml
+          uv run --locked polyglue generate --config examples/native-equality/module.yaml --target cpp
+          cmake -S examples/native-equality -B build/equality-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/equality-consumer --parallel 4
+          ctest --test-dir build/equality-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Record lists
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-record-lists/module.yaml
+          uv run --locked polyglue generate --config examples/native-record-lists/module.yaml --target c
+          cmake -S examples/native-record-lists -B build/record-list-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/record-list-consumer --parallel 4
+          ctest --test-dir build/record-list-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Recursive records
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-recursive-records/module.yaml
+          uv run --locked polyglue generate --config examples/native-recursive-records/module.yaml --target c
+          cmake -S examples/native-recursive-records -B build/recursive-record-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/recursive-record-consumer --parallel 4
+          ctest --test-dir build/recursive-record-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Optional and bytes constants
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-value-constants/module.yaml
+          uv run --locked polyglue generate --config examples/native-value-constants/module.yaml --target c
+          cmake -S examples/native-value-constants -B build/value-constant-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/value-constant-consumer --parallel 4
+          ctest --test-dir build/value-constant-consumer --output-on-failure --output-junit junit.xml
+
+      - name: UUID values
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-uuid/module.yaml
+          uv run --locked polyglue generate --config examples/native-uuid/module.yaml --target c
+          cmake -S examples/native-uuid -B build/uuid-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/uuid-consumer --parallel 4
+          ctest --test-dir build/uuid-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Async interface references
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-async-interfaces/module.yaml
+          uv run --locked polyglue generate --config examples/native-async-interfaces/module.yaml --target cpp
+          cmake -S examples/native-async-interfaces -B build/async-interface-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/async-interface-consumer --parallel 4
+          ctest --test-dir build/async-interface-consumer --output-on-failure --output-junit junit.xml
+
+      - name: HTTP client
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/http/module.yaml
+          uv run --locked polyglue generate --config examples/http/module.yaml --target c
+          cmake -S examples/http -B build/http-client -DPython3_EXECUTABLE="$(uv run --locked python -c 'import sys; print(sys.executable)')" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/http-client --parallel 4
+          ctest --test-dir build/http-client --output-on-failure --output-junit junit.xml
+
+      - name: Blocking HTTP worker
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          mkdir -p build
+          uv run --locked polyglue generate --config examples/polyglue.yaml --module blocking --target c
+          cmake -S examples/http/blocking -B build/blocking-check -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/blocking-check --parallel 4
+          uv run --locked python examples/http/run-check.py build/blocking-check/blocking-c-check | grep -F "C blocking worker passed"
+          uv run --locked python examples/http/run-check.py build/blocking-check/blocking-cpp-check | grep -F "C++ blocking worker passed"
+
+      - name: Camera grayscale fixtures
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/polyglue.yaml --module camera --target c
+          cmake -S examples/camera -B build/camera-check -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/camera-check --parallel 4
+          ctest --test-dir build/camera-check --output-on-failure --output-junit junit.xml
+
+      - name: Weak references
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-weak-references/module.yaml
+          uv run --locked polyglue generate --config examples/native-weak-references/module.yaml --target c
+          cmake -S examples/native-weak-references -B build/weak-reference-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/weak-reference-consumer --parallel 4
+          ctest --test-dir build/weak-reference-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Result parameters
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-result-parameters/module.yaml
+          uv run --locked polyglue generate --config examples/native-result-parameters/module.yaml --target c
+          cmake -S examples/native-result-parameters -B build/result-parameter-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/result-parameter-consumer --parallel 4
+          ctest --test-dir build/result-parameter-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Buffers
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-buffers/module.yaml
+          uv run --locked polyglue generate --config examples/native-buffers/module.yaml --target c
+          cmake -S examples/native-buffers -B build/buffer-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/buffer-consumer --parallel 4
+          ctest --test-dir build/buffer-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Callbacks
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-callbacks/module.yaml
+          uv run --locked polyglue generate --config examples/native-callbacks/module.yaml --target c
+          cmake -S examples/native-callbacks -B build/callback-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/callback-consumer --parallel 4
+          ctest --test-dir build/callback-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Values
+        run: |
+          uv run --locked polyglue support --config examples/native-values/module.yaml
+          uv run --locked polyglue generate --config examples/native-values/module.yaml --target c
+          cmake -S examples/native-values -B build/value-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/value-consumer --parallel 4
+          ctest --test-dir build/value-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Allocation failures in the generated bridge
+        run: |
+          uv run --locked polyglue support --config examples/native-faults/module.yaml
+          uv run --locked polyglue generate --config examples/native-faults/module.yaml --target c
+          cmake -S examples/native-faults -B build/fault-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/fault-consumer --parallel 4
+          ctest --test-dir build/fault-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Results
+        run: |
+          uv run --locked polyglue support --config examples/native-result/module.yaml
+          uv run --locked polyglue generate --config examples/native-result/module.yaml --target c
+          cmake -S examples/native-result -B build/result-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/result-consumer --parallel 4
+          ctest --test-dir build/result-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Optionals
+        run: |
+          uv run --locked polyglue support --config examples/native-optional/record-defaults.yaml
+          uv run --locked polyglue generate --config examples/native-optional/record-defaults.yaml --target c
+          cmake -S examples/native-optional -B build/optional-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/optional-consumer --parallel 4
+          ctest --test-dir build/optional-consumer --output-on-failure --output-junit junit.xml
+          c++ -std=c++20 -Wall -Wextra -Werror -I examples/native-optional/generated/c -I examples/native-optional/generated/cpp -I examples/native-optional/generated/support/c/include -I examples/native-optional/generated/support/cpp/include examples/native-optional/record-defaults.cpp build/optional-consumer/libpolyglue-runtime.a -pthread -o build/record-defaults
+          build/record-defaults
+
+      - name: Arrays
+        run: |
+          uv run --locked polyglue support --config examples/native-arrays/module.yaml
+          uv run --locked polyglue generate --config examples/native-arrays/module.yaml --target c
+          cmake -S examples/native-arrays -B build/array-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/array-consumer --parallel 4
+          ctest --test-dir build/array-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Lists
+        run: |
+          uv run --locked polyglue support --config examples/native-lists/module.yaml
+          uv run --locked polyglue generate --config examples/native-lists/module.yaml --target c
+          cmake -S examples/native-lists -B build/list-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/list-consumer --parallel 4
+          ctest --test-dir build/list-consumer --output-on-failure --output-junit junit.xml
+          uv run --locked polyglue support --config examples/native-lists/nominal/module.yaml
+          uv run --locked polyglue generate --config examples/native-lists/nominal/module.yaml --target c
+          cmake -S examples/native-lists/nominal -B build/nominal-list-consumer -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/nominal-list-consumer --parallel 4
+          ctest --test-dir build/nominal-list-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Service registry
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/native-registry/module.yaml
+          uv run --locked polyglue generate --config examples/native-registry/module.yaml --target c
+          cmake -S examples/native-registry -B build/registry-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/registry-consumer --parallel 4
+          ctest --test-dir build/registry-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Media player service
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue support --config examples/player/module.yaml
+          uv run --locked polyglue generate --config examples/player/module.yaml --target c
+          cmake -S examples/player/native -B build/player-consumer -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/player-consumer --parallel 4
+          ctest --test-dir build/player-consumer --output-on-failure --output-junit junit.xml
+
+      - name: CMake functions
+        run: |
+          uv run --locked polyglue support --config examples/native-integration/module.yaml
+          uv run --locked polyglue generate --config examples/native-integration/module.yaml --target cpp
+          cmake -S examples/native-integration -B build/integration-consumer -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/integration-consumer --parallel 4
+          ctest --test-dir build/integration-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Headers on their own
+        run: |
+          uv run --locked python tools/check-headers.py $(ls -d examples/native*/generated examples/native-lists/nominal/generated examples/{greetings,http,player,templates}/generated conformance/signatures/generated | grep -v -e native-modules -e native-external)
+          uv run --locked python tools/check-headers.py examples/{camera,http/blocking,subscriptions}/generated --support examples/generated/support
+          uv run --locked python tools/check-headers.py examples/native-modules/domain/generated examples/native-modules/repository/generated --dependency examples/native-modules/domain/generated --support examples/native-modules/generated/support
+          uv run --locked python tools/check-headers.py examples/native-external-values/generated --include examples/native-external-values/include
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "c++=c++ --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            conformance/**/polyglue-manifest.json
+            examples/**/polyglue-manifest.json
+          if-no-files-found: error

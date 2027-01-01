@@ -1,0 +1,4 @@
+interface AudioPlayer {
+    async play(url: string): void;
+    async pause(): void;
+}

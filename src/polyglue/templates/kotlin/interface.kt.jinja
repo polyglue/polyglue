@@ -1,0 +1,25 @@
+{% macro members(pad) %}
+{% for constant in interface.constants %}
+{{ notes.doc(constant.c_name, pad) }}{{ notes.deprecated(constant.c_name, pad) }}{{ pad }}const val {{ constant.cpp_name | kotlin_name }}: {{ profile.type(constant.type, file) }} = {{ profile.default(constant, file) }}
+{% endfor %}
+{% if interface.statics and interface.constants %}
+
+{% endif %}
+{% for operation in interface.statics %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, pad) }}{{ pad }}external {{ "suspend " if operation.asynchronous }}fun {{ operation.cpp_name | kotlin_name }}({{ profile.parameters(operation, file) }}){{ profile.returns(operation.result, file) }}
+{% endfor %}
+{% endmacro %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}{% if interface.pure_static %}object {{ interface.cpp_name }} {
+{{ members("    ") -}}
+}
+{% else %}interface {{ interface.cpp_name }}{% if interface.ancestors %} : {{ profile.interface_type(interface.ancestors[0], file) }}{% endif %} {
+{% for operation in interface.operations %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ "suspend " if operation.asynchronous }}fun {{ operation.cpp_name | kotlin_name }}({{ profile.parameters(operation, file) }}){{ profile.returns(operation.result, file) }}
+{% endfor %}
+{% if interface.statics or interface.constants %}
+
+    companion object {
+{{ members("        ") }}    }
+{% endif %}
+}
+{% endif %}

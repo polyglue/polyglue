@@ -1,0 +1,9 @@
+module:
+  name: pantry
+sources: [pantry.idl]
+targets:
+  cpp:
+    namespace: app::pantry
+  objc:
+    module: Pantry
+    prefix: Pantry

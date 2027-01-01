@@ -1,0 +1,18 @@
+{% from "kotlin/values.jinja" import parameter, equality, parcel with context %}
+{# The type arguments are gone when the app runs, so only a record that holds a generic one can travel in a parcel. #}
+{% set parcelable = profile.parcelable and not parameters %}
+{{ notes.doc(key) }}{{ notes.deprecated(key) }}data class {{ name }}{% if parameters %}<{{ parameters | join(", ") }}>{% endif %}(
+{% for field in record.fields %}
+{{ parameter(field, key, "    ") -}}
+{% endfor %}
+){% if parcelable %} : {{ file.name("android.os.Parcelable") }}{% endif %}{% if content or parcelable %} {
+{% if content %}
+{{ equality(name ~ ("<" ~ (["*"] * parameters | length) | join(", ") ~ ">" if parameters else ""), record.fields, "    ") -}}
+{% endif %}
+{% if parcelable %}
+{% if content %}
+
+{% endif %}
+{{ parcel(name, "    ") -}}
+{% endif %}
+}{% endif +%}

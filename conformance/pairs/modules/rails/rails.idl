@@ -1,0 +1,11 @@
+import units as measures;
+
+/// Holds a record of units that owns no storage.
+record Gauge {
+    width: measures.Width;
+}
+
+record Rail {
+    gauge: measures.Distance;
+    span: measures.Span;
+}

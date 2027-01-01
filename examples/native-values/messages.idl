@@ -1,0 +1,16 @@
+record Envelope {
+    text: string;
+    active: bool;
+}
+
+record Letter {
+    payload: bytes;
+    envelope: Envelope;
+}
+
+interface Store {
+    echo(input: Letter): Letter;
+    text(input: string): string;
+    binary(input: bytes): bytes;
+    length(input: string): uint64;
+}

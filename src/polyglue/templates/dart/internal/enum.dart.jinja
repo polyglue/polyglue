@@ -1,0 +1,7 @@
+{% set name = definition.type.cpp_name %}
+final class {{ profile.codec_name(name) }} extends EnumCodec<{{ name }}> {
+    const {{ profile.codec_name(name) }}() : super({{ name }}.values);
+
+    @override
+    int rawValue({{ name }} value) => value.rawValue;
+}

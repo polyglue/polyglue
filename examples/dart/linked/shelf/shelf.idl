@@ -1,0 +1,38 @@
+record Book {
+    title: string;
+    pages: int32;
+}
+
+enum Genre {
+    Novel = 1,
+    Poetry = 2,
+}
+
+flags Mark {
+    Signed = 1,
+    Rare = 2,
+}
+
+interface Reader +cpp +dart {
+    read(book: Book): int32;
+}
+
+/// A reading lamp. Only C++ implements it.
+interface Lamp +cpp {
+    lumens(): int32;
+}
+
+/// A crate of books. Another module that inherits it passes the containers and the stream of this module.
+interface Crate +cpp +dart {
+    stock(first: optional<Book>): list<Book>;
+    named(books: map<string, Book>): Result<list<Book>, string>;
+    deliveries(): Stream<Book>;
+}
+
+/// How often a value was seen.
+record Count<T> {
+    value: T;
+    visits: int32;
+}
+
+specialize Count<int32> as Score;

@@ -1,0 +1,12 @@
+module: repository
+sections:
+  "⏳ The Web Says PolyGlue Is Not Loaded":
+    module: shop
+    idl: &cart |
+      interface Cart +cpp {
+          static create(): Cart;
+          async total(): int64;
+      }
+  "🔚 A Dart Program Never Ends":
+    module: shop
+    idl: *cart

@@ -1,0 +1,62 @@
+{% set name = native.cpp_name %}
+{% set methods = name ~ "Methods" %}
+{% set host = interface.implementable_in("python") %}
+#include <bridge/common/{{ bundle.cpp_header(native.c_name) }}>
+#include <polyglue/python.hpp>
+{% for include in includes %}
+#include <{{ include }}>
+{% endfor %}
+{% if interface.implementation %}
+#include <polyglue/bridge/declaration.hpp>
+{% endif %}
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+{% macro method(operation) %}{% set description = "bridge::" ~ methods ~ "::" ~ bundle.method_name(native, operation) %}{% set types = [operation.result] + operation.arguments | map(attribute="type") | list %}{% if typed.typed(types) %}polyglue::python::Typed<{{ description }}, {{ typed.spell(operation.result, false) }}({% for argument in operation.arguments %}{{ typed.spell(argument.type, false) }}{% if not loop.last %}, {% endif %}{% endfor %})>{% else %}{{ description }}{% endif %}{% endmacro %}
+{% macro parameters(operation) %}{% for argument in operation.arguments %}, "{{ argument.cpp_name }}"{% endfor %}{% endmacro %}
+
+namespace {{ namespace }} {
+{% if host %}
+
+class Python{{ name }}Host final : public polyglue::python::Host<{{ name }}{% if profile.loops(interface) %}, true{% endif %}> {
+   public:
+    using Host::Host;
+
+{% for operation in bundle.operations(native) %}
+{% set python_name = bundle.operations(interface)[loop.index0].cpp_name %}
+{% set names = bundle.cpp_parameters(operation) | join(", ") %}
+{% if operation.async_prefix %}
+    void {{ operation.cpp_name }}({{ bundle.parameters(operation) }}{% if names %}, {% endif %}polyglue::Completion<{{ cpp.local(operation.result) }}> completion) override { HostCalls::start<{{ method(operation) }}>("{{ python_name }}", std::move(completion){% if names %}, {{ names }}{% endif %}); }
+{% else %}
+    {{ cpp.local(operation.result) }} {{ operation.cpp_name }}({{ bundle.parameters(operation) }}) override { return HostCalls::call<{{ method(operation) }}>("{{ python_name }}"{% if names %}, {{ names }}{% endif %}); }
+{% endif %}
+{% endfor %}
+};
+{% endif %}
+{% if native.statics %}
+
+static const polyglue::python::Functions<
+{%- for operation in native.statics %}
+
+    polyglue::python::Method<"{{ profile.native_name(operation) }}", {{ method(operation) }}{{ parameters(interface.statics[loop.index0]) }}>{% if not loop.last %},{% endif %}
+{%- endfor -%}
+> static{{ name }}("{{ bundle.plan.module | join(".") }}");
+{% endif %}
+{% if not native.pure_static %}
+
+static const polyglue::python::Interface<{{ name }}, {{ "Python" ~ name ~ "Host" if host else "void" }}
+{%- for operation in native.operations %}
+,
+    polyglue::python::Method<"{{ interface.operations[loop.index0].cpp_name }}", {{ method(operation) }}{{ parameters(interface.operations[loop.index0]) }}>
+{%- endfor -%}
+> python{{ name }}("{{ bundle.plan.module | join(".") }}", "{{ profile.modules[interface.c_name] }}", "{{ interface.cpp_name }}");
+{% endif %}
+{% if interface.implementation %}
+static const polyglue::bridge::Declaration<{{ name }}> declared{{ name }}(polyglue::abi::serviceLanguagePython, "{{ interface.implementation }}");
+{% endif %}
+
+}  // namespace {{ namespace }}
+{% if notes.deprecates %}
+
+#include <polyglue/deprecated-end.hpp>
+{% endif %}

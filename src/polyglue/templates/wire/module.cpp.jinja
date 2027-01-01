@@ -1,0 +1,3 @@
+#include <polyglue/wire.hpp>
+
+extern "C" POLYGLUE_WIRE_API polyglue::abi::Status {{ plan.prefix }}_wire_contract(const std::uint8_t* digest) { return polyglue::wire::ModuleContract::check(digest, "{{ bundle.wire_contract }}"); }

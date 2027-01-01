@@ -1,0 +1,4 @@
+{% for constant in plan.constants %}
+{% set keyword, value = profile.constant_value(constant) %}
+{{ notes.doc(constant.c_name) }}{{ notes.deprecated(constant.c_name) }}{{ keyword }} {{ profile.type(constant.type) }} {{ constant.cpp_name }} = {{ value }};
+{% endfor %}

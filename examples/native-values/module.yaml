@@ -1,0 +1,6 @@
+module:
+  name: messages
+sources: [messages.idl]
+targets:
+  c: {}
+  cpp: {}

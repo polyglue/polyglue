@@ -1,0 +1,19 @@
+{% set operations = profile.operations(interface) %}
+internal static class {{ interface.cpp_name }}Host
+{
+    internal static void Call({{ profile.named(interface, file) }} target, uint method, {{ file.known("PolyGlue.Internal", "Request") }} request)
+    {
+{% if operations | selectattr("arguments") | list %}
+        var reader = request.Arguments;
+
+{% endif %}
+        switch (method)
+        {
+{% for operation in operations %}
+            case {{ loop.index0 }}:
+                {{ profile.answer(operation, "target." ~ profile.escape(operation.cpp_name), file) }};
+                break;
+{% endfor %}
+        }
+    }
+}

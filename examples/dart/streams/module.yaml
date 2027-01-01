@@ -1,0 +1,6 @@
+module:
+  name: kennel
+sources: [kennel.idl]
+targets:
+  cpp: {}
+  dart: {}

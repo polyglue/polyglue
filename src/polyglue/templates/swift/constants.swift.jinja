@@ -1,0 +1,3 @@
+{% for constant in plan.constants %}
+{{ notes.doc(constant.c_name) }}{{ notes.available(constant.type) }}{{ notes.deprecated(constant.c_name) }}public let {{ constant.cpp_name | swift_id }}: {{ names.type(constant.type) }} = {{ literal.value(constant) }}
+{% endfor %}

@@ -1,0 +1,18 @@
+{% set name = interface.cpp_name %}
+{% set invoke = interface.operations[0] %}
+{% set parameters = profile.closure_parameters(invoke) | join(", ") %}
+final class {{ profile.codec_name(name) }} extends CallbackCodec<{{ name }}, {{ profile.type(invoke.result) }}> {
+    const {{ profile.codec_name(name) }}() : super(module, '{{ interface.c_name }}');
+
+    @override
+    List<Codec> get parameters => const [{{ invoke.arguments | map(attribute="type") | map("codec") | join(", ") }}];
+
+    @override
+    Codec<{{ profile.type(invoke.result) }}> get result => {{ "const " if profile.codec(invoke.result).endswith(")") }}{{ profile.codec(invoke.result) }};
+
+    @override
+    {{ name }} wrap(Ticket ticket) => ({{ parameters }}) => {{ "start" if invoke.async_prefix else "call" }}(ticket, [{{ parameters }}]);
+
+    @override
+    dynamic run({{ name }} function, List<dynamic> arguments) => function({% for argument in invoke.arguments %}arguments[{{ loop.index0 }}]{% if not loop.last %}, {% endif %}{% endfor %});
+}

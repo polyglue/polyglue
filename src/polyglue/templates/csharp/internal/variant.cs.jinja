@@ -1,0 +1,31 @@
+{% set name = record.type.cpp_name %}
+{% set type = profile.named(record.type, file) %}
+{% set failure = file.known("PolyGlue", "PolyGlueException") %}
+{% set status = file.known("PolyGlue", "PolyGlueStatus") %}
+internal static class {{ name }}Bridge
+{
+    internal static {{ type }} Read{{ name }}(this {{ file.known("PolyGlue.Internal", "Reader") }} reader) => reader.ReadUInt32() switch
+    {
+{% for case in record.fields %}
+        {{ loop.index0 }} => new {{ type }}.{{ profile.case_name(case) }}({% if profile.carries(case) %}{{ profile.read(case.type, file) }}{% endif %}),
+{% endfor %}
+        _ => throw new {{ failure }}({{ status }}.InvalidDescriptor),
+    };
+
+    internal static void Write(this {{ file.known("PolyGlue.Internal", "Writer") }} writer, {{ type }} value)
+    {
+        switch (value)
+        {
+{% for case in record.fields %}
+            case {{ type }}.{{ profile.case_name(case) }}{{ " item" if profile.carries(case) }}:
+                writer.Write({{ loop.index0 }}U);
+{% if profile.carries(case) %}
+                {{ profile.write(case.type, "item.Value", file) }};
+{% endif %}
+                break;
+{% endfor %}
+            default:
+                throw new {{ file.known("System", "ArgumentNullException") }}(nameof(value));
+        }
+    }
+}

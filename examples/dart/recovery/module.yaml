@@ -1,0 +1,8 @@
+module:
+  name: harbor
+sources: [harbor.idl]
+external_types: [types/tonnage.yaml]
+targets:
+  cpp: {}
+  dart:
+    implementations: lib/implementations.dart

@@ -1,0 +1,719 @@
+import pantry.{Item, Measure, Diet, Scale, Timer, Tally, Larder};
+
+/// How much a member may spend.
+enum Tier {
+    Basic = 0,
+    Gold = 1,
+    Frozen = -1,
+}
+
+/// What a member may do. Bit 31 checks that flags keep their full 32 bits.
+flags Sharing {
+    Read = 1,
+    Write = 2,
+    Audit = 2147483648,
+}
+
+/// A member of the ledger with every value kind Java maps.
+record Member {
+    id: uuid;
+    name: string;
+    avatar: bytes;
+    age: uint8;
+    visits: uint16;
+    points: uint32;
+    limit: uint64;
+    balance: int64;
+    level: int8;
+    rank: int16;
+    rating: float32;
+    score: float64;
+    tier: Tier;
+    sharing: Sharing;
+    joined: date;
+    seen: timestamp;
+    session: duration;
+    nickname: optional<string>;
+    cap: optional<uint64>;
+    active: bool;
+}
+
+/// A receipt points back at the member it was written for.
+record Receipt {
+    member: Member;
+    note: optional<string>;
+    total: int64;
+}
+
+/// Java implements the notifier, and C++ calls it back.
+interface Notifier +cpp +java {
+    deliver(message: string): int32;
+}
+
+/// A desk of notifiers, with lists of interface references inside a record, an optional and a result.
+record Desk {
+    notifiers: list<Notifier>;
+    spare: optional<list<Notifier>>;
+    picked: Result<list<Notifier>, Decline>;
+}
+
+/// A seat ties a notifier to a name, so lists of records that hold interface references cross directly and inside another record.
+record Seat {
+    notifier: Notifier;
+    name: string;
+}
+
+record Row {
+    seats: list<Seat>;
+    spare: optional<list<Seat>>;
+}
+
+/// The ledger is implemented in C++. Java creates it with a static factory and calls it directly.
+interface Ledger +cpp {
+    static create(owner: string): Ledger;
+    static alive(): int32;
+    save(member: Member): Receipt;
+    find(name: string): optional<Member>;
+    count(): uint32;
+    announce(notifier: Notifier, message: string): int32;
+    relay(notifier: Notifier): Notifier;
+    broadcast(notifiers: list<Notifier>, message: string): int32;
+    rotate(notifiers: list<Notifier>): list<Notifier>;
+    branches(owners: list<string>): list<Ledger>;
+    reorder(desk: Desk): Desk;
+    seats(seats: list<Seat>): list<Seat>;
+    row(row: Row): Row;
+    channels(channels: map<string, Notifier>): map<string, Notifier>;
+    sections(rows: list<list<Seat>>): list<list<Seat>>;
+    rotate(post: Post): Post;
+}
+
+/// The bank is implemented in C++. Java creates one with create(), reaches the one shared bank with shared() or through its service slot, and awaits its async operations.
+interface Bank +cpp {
+    static create(): Bank;
+    static shared(): Bank;
+    static opened(): int32;
+    /// Converts an amount later, or fails when the amount is negative.
+    static async convert(cents: int64, currency: string): string;
+    async total(first: int64, second: int64): int64;
+    async fail(): int32;
+    async rank(verdict: Verdict, scores: list<Result<int32, Decline>>): list<Result<int32, Decline>>;
+    async develop(photo: DataRef): DataRef;
+    /// Answers with the last seat, so notifiers cross inside async values.
+    async seat(seats: list<Seat>): optional<Seat>;
+    /// Answers with the snapshot and a copy that shares a slice of its photo, so DataRef values cross inside async values.
+    async album(snapshot: Snapshot): list<Snapshot>;
+    /// Counts the steps of a payment on a worker thread and reports each one, so the progress callback works until the count completes.
+    async count(steps: int32, progress: Progress): int32;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int32): Progress;
+    /// Counts the steps an optional progress callback accepts from a worker thread, or answers -1 without one.
+    async probe(steps: int32, progress: optional<Progress>): int32;
+    /// Keeps the parcel until the call completes and names a text with its label.
+    async stack(parcel: Parcel): string;
+    /// Names a text with the label of the parcel the last stack kept.
+    restack(text: string): string;
+    /// Drops the parcel the bank kept, so C++ releases its label.
+    unstack(): void;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Java retoucher and completes with what it answers.
+    async relayLater(retoucher: Retoucher, lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order from a worker thread.
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Streams the crowd twice from a worker thread, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Returns the stream of members a Java retoucher produces, so its items cross into C++ and back.
+    relayMembers(retoucher: Retoucher, crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Returns the stream of crowds a Java retoucher produces.
+    relayCrowds(retoucher: Retoucher, crowd: Crowd): Stream<Crowd>;
+}
+
+/// Java implements the clock. The first call through its empty service slot creates the class named here, so C++ reaches it there without any setup.
+@java.implementation("polyglue.example.JavaClock")
+interface Clock +java {
+    now(): timestamp;
+    async later(by: duration): timestamp;
+    async ticks(count: int32): Stream<int64>;
+    async develop(photo: DataRef): DataRef;
+    async assign(seat: Seat): list<Notifier>;
+    async mount(snapshots: list<Snapshot>): optional<Snapshot>;
+    async pace(steps: int32, progress: Progress): int32;
+    /// Completes with a Java progress callback that C++ owns.
+    async pacing(step: int32): Progress;
+    /// Counts the steps an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(steps: int32, progress: optional<Progress>): int32;
+    /// Completes with one Java label for each prefix.
+    async lineup(prefixes: list<string>): list<Label>;
+}
+
+/// The vault names a Java class whose constructor fails, so its first call reports the failure with the constructor's message.
+@java.implementation("polyglue.example.ClosedVault")
+private interface Vault +java {
+    open(): int32;
+}
+
+/// How a customer pays, with one case of each payload kind.
+variant Payment {
+    Cash;
+    Card: string;
+    Points: uint32;
+    Slip: bytes;
+    Split: list<int32>;
+}
+
+/// Why a payment was declined.
+enum Decline {
+    Expired = 0,
+    Blocked = 1,
+}
+
+/// A verdict on a charge, with business outcomes as results.
+record Verdict {
+    points: Result<int32, Decline>;
+    note: Result<string, string>;
+    history: list<Result<int32, Decline>>;
+    pending: optional<Result<void, string>>;
+}
+
+/// Java implements the cashier, and C++ calls it to check business results coming back from Java.
+interface Cashier +java {
+    charge(payment: Payment): Result<int64, Decline>;
+    refund(id: int32): Result<void, string>;
+    judge(verdict: Verdict, done: Result<void, string>): Verdict;
+}
+
+/// The checks only have static operations. They run on the C++ side.
+interface Checks +cpp {
+    /// Counts the native objects of each kind the app keeps alive, so a check can prove that a failed call leaves none behind.
+    static alive(): map<string, int64>;
+    static verifyCashier(cashier: Cashier): int32;
+    static verifyClock(): int32;
+    static ticked(): int64;
+    static developed(): string;
+    static paced(): string;
+    static awaited(): string;
+    static verifyAssign(): int32;
+    static mounted(): string;
+    static verifyNotifier(notifier: Notifier): int32;
+    static verifyRoster(roster: Roster): int32;
+    static verifyClerk(clerk: Clerk): int32;
+    static verifyUsher(usher: Usher): int32;
+    static verifyDispatcher(dispatcher: Dispatcher): int32;
+    static delay(clock: Clock, by: duration): duration;
+    static relay(clock: Clock): Clock;
+    /// Awaits a clock that fails in C++ and returns the operation, phase and message C++ received.
+    static failed(clock: Clock): string;
+}
+
+/// Java implements the roster, and C++ hands it a list of C++ ledgers to put in order.
+interface Roster +java {
+    order(ledgers: list<Ledger>): list<Ledger>;
+}
+
+/// A post is open, staffed by a notifier or held by a seat, so variant cases that hold interface references cross.
+variant Post {
+    Open;
+    Staffed: Notifier;
+    Seated: Seat;
+    Crew: list<Notifier>;
+    Spare: optional<Notifier>;
+    Board: map<string, Notifier>;
+    Tiers: list<list<Notifier>>;
+    Pick: Result<Notifier, string>;
+    Blob: DataRef;
+}
+
+/// A board keeps notifiers by their channel, so maps whose values hold interface references cross directly and inside a record.
+record Board {
+    channels: map<string, Notifier>;
+}
+
+/// Java implements the dispatcher, and C++ hands it a board with one C++ recorder.
+interface Dispatcher +java {
+    route(board: Board): Board;
+}
+
+/// Java implements the usher, and C++ hands it a row with one seat for a C++ recorder.
+interface Usher +java {
+    seat(row: Row): Row;
+}
+
+/// Java implements the clerk, and C++ hands it a desk of C++ notifiers to arrange.
+interface Clerk +java {
+    arrange(desk: Desk): Desk;
+}
+
+/// A batch of readings with every array and list kind Java maps.
+record Readings {
+    samples: array<int32>;
+    switches: array<bool>;
+    weights: array<float64>;
+    counters: array<uint32>;
+    totals: list<uint64>;
+    tiers: list<Tier>;
+    labels: list<string>;
+    blobs: list<bytes>;
+    marks: optional<list<int16>>;
+    grid: list<list<int32>>;
+    members: list<Member>;
+}
+
+/// A stock count with every set and map kind Java maps.
+record Inventory {
+    tags: set<string>;
+    stock: map<string, int32>;
+    pictures: map<Tier, bytes>;
+    levels: map<uint16, optional<int64>>;
+    shelves: map<string, list<int32>>;
+}
+
+/// A plan with lists of dates, times, uuid values, sets and maps.
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
+/// A page of any item with the number of items in every page.
+record Page<T> {
+    items: list<T>;
+    total: int32;
+}
+
+specialize Page<Member> as MemberPage;
+
+/// The statistics are implemented in C++. Java passes arrays and lists and receives them back.
+interface Statistics +cpp {
+    static create(): Statistics;
+    echo(readings: Readings): Readings;
+    sum(values: array<int64>): int64;
+    reversed(values: list<string>): list<string>;
+    shares(values: list<Sharing>): array<uint8>;
+    count(inventory: Inventory): Inventory;
+    tally(words: list<string>): map<string, uint32>;
+    unique(values: set<int64>): set<int64>;
+    settle(payment: Payment): Result<Payment, Decline>;
+    cancel(id: int32): Result<void, string>;
+    echoPage(page: Page<string>): Page<string>;
+    countMembers(page: MemberPage): int32;
+    reverse(agenda: Agenda): Agenda;
+    review(verdict: Verdict): Verdict;
+
+    /// Repeats a step twice, or returns no steps for an absent one. This result type appears only inside an optional and a list.
+    repeat(step: optional<Result<int64, Decline>>): list<Result<int64, Decline>>;
+    pick(score: optional<Result<int32, Decline>>): optional<Result<int32, Decline>>;
+    close(done: Result<void, string>): string;
+}
+
+/// The public constants Java reads, with every literal kind it maps.
+const LOWEST: int64 = -9223372036854775808;
+const HIGHEST: uint64 = 18446744073709551615;
+const NEGATIVE_ZERO: float64 = -0.0;
+const SMALLEST: float32 = 1.0e-45;
+const GREETING: string = "Café";
+const FAVORITE: Tier = Tier.Gold;
+const SMALL: int8 = -128;
+const WIDE: uint32 = 4294967295;
+const WORDS: list<string> = ["one", "two"];
+const STEPS: list<uint8> = [0, 255];
+const LIMITS: array<int64> = [-9223372036854775808, 9223372036854775807];
+const SIGNATURE: bytes = [80, 0, 255];
+const RETRIES: optional<int16> = -3;
+const MISSING: optional<string> = null;
+
+/// A shopping basket whose declared defaults Java fills in through a shorter constructor.
+record Basket {
+    owner: string;
+    items: int32 = 1;
+    discount: optional<float32> = -0.0;
+    tier: Tier = Tier.Frozen;
+    tags: list<string> = ["new"];
+    sizes: array<uint16> = [1, 65535];
+    coupon: optional<int64> = null;
+}
+
+/// Reports progress and tells the caller whether to continue.
+callback Progress(done: int32, total: int32): bool;
+
+/// Turns a text into a label.
+callback Label(value: string): string;
+
+/// Counts the steps the progress callback it receives accepts.
+callback Survey(count: int32, progress: Progress): int32;
+
+/// Returns a label that adds a prefix.
+callback Brand(prefix: string): Label;
+
+/// A parcel that holds the label callbacks it names texts with.
+record Parcel {
+    name: string;
+    label: Label;
+    spare: optional<Label>;
+}
+
+/// A tag: plain text, or labels that name each text.
+variant Tag {
+    Plain: string;
+    Named: Label;
+    Spare: optional<Label>;
+    Many: list<Label>;
+}
+
+/// Reaches a notifier that the other language hands over.
+callback Reach(notifier: Notifier): int32;
+
+/// Makes a notifier for a channel.
+callback Make(channel: string): Notifier;
+
+/// The packer is implemented in C++. Java passes lambdas to it with each lifetime.
+interface Packer +cpp {
+    static create(): Packer;
+    pack(count: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int32): bool;
+    forget(): void;
+    check(sorter: Sorter): string;
+    /// Hands a C++ notifier to the reach callback.
+    reach(reach: Reach): int32;
+    /// Asks the make callback for a notifier and delivers a message through it.
+    make(make: Make): int32;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int32): Progress;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    maybe(count: int32, progress: optional<Progress>): int32;
+    /// Hands the survey callback a progress callback that stops at the last step.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a label and names two texts with it.
+    brand(brand: Brand): string;
+    /// Keeps the parcel and names a text with each of its labels.
+    wrap(parcel: Parcel): string;
+    /// Names a text with the label of the kept parcel after the call that passed it.
+    rewrap(text: string): string;
+    /// Returns a parcel whose labels add the prefix.
+    parcel(prefix: string): Parcel;
+    /// Names one text with each label of the list.
+    tally(labels: list<Label>): string;
+    /// Returns one label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a label for a prefix that is not empty and declines otherwise.
+    attempt(prefix: string): Result<Label, Decline>;
+    /// Keeps the tag and names a text with each of its labels, or answers the plain text.
+    tag(tag: Tag): string;
+    /// Names a text with the label of the kept tag after the call that passed it.
+    retag(text: string): string;
+    /// Returns a tag whose label adds the prefix.
+    tagOf(prefix: string): Tag;
+    /// Names one text with each label of the board, in key order.
+    board(labels: map<string, Label>): string;
+    /// Returns one label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+}
+
+/// Java implements the sorter, and C++ passes it scoped lambdas.
+interface Sorter +java {
+    sort(count: int32, progress: Progress): int32;
+    name(label: Label, text: string): string;
+    hire(make: Make): int32;
+    /// Returns a label callback that C++ owns and calls after this operation returned.
+    tagger(prefix: string): Label;
+    /// Names the text with an optional label callback, or keeps it as it is without one.
+    relabel(text: string, label: optional<Label>): string;
+    /// Hands the survey callback a progress callback that accepts odd steps.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a label and names one text with it.
+    brand(brand: Brand): string;
+    /// Returns a parcel whose Java labels add the prefix.
+    parcel(prefix: string): Parcel;
+    /// Keeps the parcel and names a text with its C++ label.
+    wrap(parcel: Parcel): string;
+    /// Names a text with the label of the kept parcel after the call that passed it.
+    rewrap(text: string): string;
+    /// Returns one Java label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a Java label for a prefix that is not empty and declines otherwise.
+    attempt(prefix: string): Result<Label, Decline>;
+    /// Returns a tag whose Java label adds the prefix.
+    tagOf(prefix: string): Tag;
+    /// Names a text with the C++ label of the tag.
+    tag(tag: Tag): string;
+    /// Returns one Java label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+    /// Names one text with each C++ label of the board, in key order.
+    board(labels: map<string, Label>): string;
+}
+
+/// C++ implements every resident. Java calls them and casts a received resident down to the interface it needs.
+interface Resident +cpp {
+    name(): string;
+}
+
+interface Animal : Resident +cpp {
+    legs(): int32;
+}
+
+interface Dog : Animal +cpp {
+    bark(times: int32): string;
+    /// Overloads the name it inherits.
+    name(formal: bool): string;
+}
+
+/// Java implements the visitors, and C++ casts a visitor it receives down to a volunteer.
+interface Visitor +java {
+    nickname(): string;
+}
+
+interface Volunteer : Visitor +java {
+    hours(): int32;
+    /// Overloads the nickname it inherits.
+    nickname(formal: bool): string;
+}
+
+/// A visitor who also pledges a donation, which the refuge hears later.
+interface Donor : Visitor +java {
+    async pledge(): int64;
+}
+
+/// Pays money out. C++ or Java implements it, and the payment settles later.
+interface Payout +cpp +java {
+    async wire(cents: int64): int64;
+}
+
+/// An instant payout, which also prints a receipt later and charges a fee.
+interface InstantPayout : Payout +cpp +java {
+    async receipt(): string;
+    fee(): int32;
+}
+
+/// The refuge is implemented in C++. It hands out residents as their root interface and greets Java visitors.
+interface Refuge +cpp {
+    static create(): Refuge;
+    admit(name: string, barks: bool): Resident;
+    describe(animal: Animal): string;
+    greet(visitor: Visitor): string;
+    /// Answers whether a visitor is a donor, which a Java donor passed as a visitor is.
+    isDonor(visitor: Visitor): bool;
+    /// Answers whether a payout is an instant payout, which a Java instant payout passed as a payout is.
+    isInstant(payout: Payout): bool;
+    /// A C++ instant payout, which Java also calls through the payout it inherits.
+    instantPayout(): InstantPayout;
+}
+
+/// The clinic is implemented in C++, and Java cancels a treatment that waits.
+interface Clinic +cpp {
+    static create(): Clinic;
+    async treat(name: string): string;
+    waiting(): bool;
+    drop(): void;
+    async rounds(count: int32): Stream<string>;
+}
+
+/// Java implements the triage as a service.
+interface Triage +java {
+    assess(name: string): string;
+}
+
+/// One walk of a dog from the kennel.
+record Walk {
+    dog: string;
+    minutes: int32;
+    tags: list<string>;
+    rating: optional<int32>;
+}
+
+/// Java implements the breeder, and C++ reads the publishers it returns as streams.
+interface Breeder +java {
+    litter(count: int32): Stream<Walk>;
+    names(): Stream<string>;
+    failing(): Stream<int32>;
+    endless(): Stream<int64>;
+    visitors(): Stream<Visitor>;
+    photos(): Stream<DataRef>;
+    snapshots(): Stream<Snapshot>;
+}
+
+/// The kennel is implemented in C++, and Java subscribes to its walks and names.
+interface Kennel +cpp {
+    static create(): Kennel;
+    /// The walk producers still running, so a check can prove that a subscriber that cancels early stops its producer.
+    static walking(): int32;
+    walks(count: int32): Stream<Walk>;
+    names(): Stream<string>;
+    closures(): Stream<int32>;
+    follow(breeder: Breeder): string;
+    trip(breeder: Breeder): int32;
+    sample(breeder: Breeder): int64;
+    dogs(count: int32): Stream<Resident>;
+    photos(count: int32): Stream<DataRef>;
+    nicknames(breeder: Breeder): string;
+    photoSizes(breeder: Breeder): int64;
+    /// Streams snapshots whose photos the producer releases after each send, so each item holds its own photo.
+    snapshots(count: int32): Stream<Snapshot>;
+    snapshotLabels(breeder: Breeder): string;
+}
+
+/// A labeled photo that shares its bytes instead of copying them.
+record Snapshot {
+    label: string;
+    photo: DataRef;
+}
+
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
+/// Mounts a snapshot and returns the mounted snapshot.
+callback Mount(snapshot: Snapshot): Snapshot;
+
+/// A sighting names a darkroom without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
+/// A crowd names darkrooms without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+
+/// A Java retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
+interface Retoucher +java {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+    frame(snapshot: Snapshot): Snapshot;
+    gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
+    choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
+    /// Notices a darkroom without keeping it alive and answers with the same weak reference.
+    notice(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Darkroom>;
+    /// Returns a sighting that names the given darkroom first and keeps the old target as its backup.
+    redirect(room: WeakRef<Darkroom>, sighting: Sighting): Sighting;
+    /// Answers with the darkrooms in reverse order.
+    line(rooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Darkroom>>): map<string, WeakRef<Darkroom>>;
+    /// Answers with the first darkroom, or a failure when there is none.
+    first(rooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
+}
+
+/// C++ edits photos in place. Java lends the bytes of a PolyGlueData for each call, so they are never copied.
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    static retouch(retoucher: Retoucher): string;
+    static tint(tint: Tint): string;
+    static frame(retoucher: Retoucher, mount: Mount): string;
+    static collect(retoucher: Retoucher): string;
+    static catalog(retoucher: Retoucher): string;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
+    measure(snapshot: Snapshot): int64;
+    develop(label: string): Snapshot;
+    bundle(snapshot: Snapshot, extra: optional<DataRef>): list<DataRef>;
+    choosePhoto(photo: optional<DataRef>): Result<DataRef, string>;
+    albumOf(photo: DataRef): map<string, DataRef>;
+    /// Keeps a weak reference to a darkroom, which never keeps that darkroom alive.
+    remember(room: WeakRef<Darkroom>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Darkroom>;
+    /// Hands a weak darkroom to a Java retoucher and answers live while the darkroom it answers with lives, or gone.
+    recognize(retoucher: Retoucher, room: WeakRef<Darkroom>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Java retoucher and returns what it answers, so a Java implementation receives and returns weak references inside values.
+    relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
+    /// Hands weak darkrooms to a Java retoucher in a list, a map and a result, and returns the darkrooms C++ still reaches in that order.
+    roster(retoucher: Retoucher, rooms: list<WeakRef<Darkroom>>, named: map<string, WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the darkroom of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a Java retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
+}
+
+/// A portion of a pantry item, so Java passes the records, enums and flags of another module.
+record Portion {
+    item: Item;
+    measure: Measure;
+    diet: Diet;
+    extras: list<Item>;
+    spare: optional<Item>;
+}
+
+/// A scale that also tares, inheriting the pantry scale. Any language can implement it.
+interface TareScale : Scale {
+    tare(): int32;
+}
+
+/// A larder that is also cold, inheriting every operation of the pantry larder.
+interface ColdLarder : Larder {
+    degrees(): int32;
+}
+
+/// An oven timer that also reads its heat, inheriting the pantry timer. Only C++ implements it.
+interface OvenTimer : Timer +cpp {
+    degrees(): int32;
+}
+
+/// The kitchen receives and returns the declarations of the pantry module.
+interface Kitchen +cpp {
+    static create(): Kitchen;
+    cook(portion: Portion): Portion;
+    weigh(scale: Scale, item: Item): int32;
+    scale(): Scale;
+    swap(measures: list<Measure>): list<Measure>;
+    /// Counts one more visit of a score the pantry module owns.
+    visit(score: Tally<int32>): Tally<int32>;
+    /// Counts one more serving of a portion, an instance this module creates from the pantry module's generic record.
+    recount(tally: Tally<Portion>): Tally<Portion>;
+    /// Returns the last portion of a history with its visits, through instances over a list and an optional.
+    latest(history: Tally<list<Portion>>): Tally<optional<Portion>>;
+    /// Returns a scale with one more visit, through an instance over an interface reference.
+    relay(tally: Tally<Scale>): Tally<Scale>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    stamp(tally: Tally<DataRef>): Tally<DataRef>;
+    /// Returns a C++ tare scale.
+    tareScale(): TareScale;
+    /// Returns the tare of a scale that is a tare scale, or -1 for any other scale.
+    tareOf(scale: Scale): int32;
+    /// Returns the same scale.
+    reweigh(scale: Scale): Scale;
+    /// Returns a C++ oven timer as a pantry timer.
+    timer(): Timer;
+    /// Returns the same larder.
+    keep(larder: ColdLarder): ColdLarder;
+}
+
+/// A voucher whose fields declare exact dates, times, durations and bytes as defaults.
+record Voucher {
+    code: string;
+    day: date = "2028-02-29";
+    opens: timestamp = "1969-12-31T23:59:59.999999Z";
+    lasts: duration = "PT1H30M";
+    stamp: bytes = [0, 127, 255];
+    expires: optional<timestamp> = "9999-12-31T23:59:59.999999Z";
+    grace: optional<duration> = "-PT2562047H47M16.854775808S";
+    seal: optional<bytes> = [1, 2];
+}

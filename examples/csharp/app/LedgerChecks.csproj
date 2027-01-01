@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Ledger.Checks</AssemblyName>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The CMake build folder of the app binary. -->
+    <NativeBuild>../../../build/csharp-ledger</NativeBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The generated code of every module and one copy of the C# runtime, from the support folder of the app. -->
+    <Compile Include="../generated/csharp/**/*.cs" />
+    <Compile Include="../rates/generated/csharp/**/*.cs" />
+    <Compile Include="../../camera/generated/csharp/**/*.cs" />
+    <Compile Include="../../subscriptions/generated/csharp/**/*.cs" />
+    <Compile Include="../generated/support/csharp/**/*.cs" />
+    <Compile Include="../../camera/csharp/*.cs" />
+    <Compile Include="../../subscriptions/csharp/*.cs" />
+    <None Include="$(NativeBuild)/**/libledger.so;$(NativeBuild)/**/libledger.dylib;$(NativeBuild)/**/ledger.dll" CopyToOutputDirectory="PreserveNewest" Link="native/%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+
+</Project>

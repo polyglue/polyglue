@@ -1,0 +1,56 @@
+package polyglue.example
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import preferences.Preferences
+import preferences.ProfileAvailability
+import preferences.ProfileSettings
+import preferences.Search
+import preferences.Selection
+import polyglue.support.kotlin.PolyGlueResult
+import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
+import polyglue.support.kotlin.ServiceRegistry
+
+internal object OptionalChecks {
+    fun verify() = runBlocking {
+        withTimeout(15_000) {
+            val defaults = ProfileSettings(accountId = 7uL)
+            val absent = ProfileSettings(biography = null, accountId = 8uL)
+            val empty = ProfileSettings(biography = "", accountId = 9uL)
+            check(defaults.biography == "New user\u0000💡" && defaults.accountId == 7uL)
+            check(defaults.retryCount == Long.MIN_VALUE && !defaults.disabled)
+            check(defaults.scale.toRawBits() == Int.MIN_VALUE && defaults.availability == ProfileAvailability.READY)
+            check(defaults.attachment == null && absent.biography == null && empty.biography == "")
+
+            check(nativeSetCpp() == 0)
+
+            val preferences = ServiceRegistry.get(Preferences::class)
+            check(preferences.select(Search()) == null)
+            check(preferences.select(Search(Selection())) == Selection())
+
+            val bytes = byteArrayOf(0, -1)
+            val expected = Selection(label = "", enabled = false, limit = 0, attachment = bytes)
+            val present = preferences.select(Search(expected))
+            check(present == expected && present?.attachment.contentEquals(byteArrayOf(0, -1)))
+            check(Selection(attachment = byteArrayOf()) != Selection())
+
+            check(preferences.lookup(null) == null)
+            check(preferences.lookup("") == "")
+            check(preferences.lookup("é\u0000💡") == "é\u0000💡")
+            check(preferences.probe(null) == PolyGlueResult.Success(null))
+            check(preferences.probe(-1) == PolyGlueResult.Failure(null))
+            val failure = runCatching { preferences.lookup("fail") }.exceptionOrNull()
+            check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.ProviderFailed)
+
+            ServiceRegistry.set(Preferences::class, KotlinPreferences(), this)
+            check(withContext(Dispatchers.IO) { nativeVerify() } == 0)
+            ServiceRegistry.clear(Preferences::class)
+        }
+    }
+
+    private external fun nativeSetCpp(): Int
+    private external fun nativeVerify(): Int
+}

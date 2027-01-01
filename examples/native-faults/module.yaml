@@ -1,0 +1,18 @@
+# Windows has a system library named vault.dll, which its loader finds first, so the binary takes another name.
+module:
+  name: vault
+  binary: strongbox
+sources: [vault.idl]
+targets:
+  c: {}
+  cpp: {}
+  java:
+    package: sample.vault
+  wasm: {}
+  dart: {}
+  objc: {}
+  swift:
+    module: VaultKit
+  python: {}
+  csharp:
+    namespace: VaultKit

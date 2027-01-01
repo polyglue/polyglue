@@ -1,0 +1,5 @@
+/// The app binary that every module of the app is compiled into: lib{{ binary }}.so on Android and Linux, {{ binary }}.framework/{{ binary }} on iOS and macOS, {{ binary }}.dll on Windows and native/{{ binary }}.wasm on the web.
+const polyglueBinary = '{{ binary }}';
+
+/// The name of the support folder of the app, whose JavaScript the web loads.
+const polyglueSupport = '{{ support }}';

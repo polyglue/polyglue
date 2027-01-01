@@ -1,0 +1,4 @@
+export 'package:polyglue_support/polyglue_support.dart'{% if profile.hidden %} hide {{ profile.hidden | join(", ") }}{% endif %};
+{% for file, shown in exports %}
+export '{{ file }}'{% if shown %} show {{ shown }}{% endif %};
+{% endfor %}

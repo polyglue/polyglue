@@ -1,0 +1,12 @@
+{# A constant that is an object is defined in one place, and a number is a constant of every file. #}
+{% macro constant(field, name, swift) %}
+{{ notes.doc(field.c_name) }}{{ notes.attribute(field.type) }}{% if types.is_object(field.type) or field.type.optional_payload %}
+FOUNDATION_EXPORT {{ types.type(field.type) }}{{ "" if types.type(field.type).endswith("*") else " " }}{{ "_Nullable " if field.type.optional_payload }}const {{ name }}{{ swift }};
+{% else %}
+static const {{ types.type(field.type) }} {{ name }}{{ swift }} = {{ literal.value(field.type, field.default) }};
+{% endif %}
+{% endmacro %}
+
+{% macro definition(field, name) %}
+{{ types.type(field.type) }}{{ "" if types.type(field.type).endswith("*") else " " }}const {{ name }} = {{ literal.value(field.type, field.default) }};
+{% endmacro %}

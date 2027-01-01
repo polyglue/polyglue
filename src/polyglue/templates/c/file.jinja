@@ -1,0 +1,34 @@
+{# The guard, the includes and the C linkage around one declaration. #}
+{% macro open() %}
+#ifndef {{ guard }}
+#define {{ guard }}
+
+{% for include in includes %}
+#include <{{ include }}>
+{% endfor %}
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+{% for reference in references %}
+typedef polyglue_token {{ reference }};
+{% if loop.last %}
+
+{% endif %}
+{% endfor %}
+{% endmacro %}
+{% macro close() %}
+
+#ifdef __cplusplus
+}
+#endif
+{% if completed %}
+
+{% for include in completed %}
+#include <{{ include }}>
+{% endfor %}
+{% endif %}
+
+#endif
+{% endmacro %}

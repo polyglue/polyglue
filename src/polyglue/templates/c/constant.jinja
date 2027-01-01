@@ -1,0 +1,23 @@
+{# A number is a macro, so it works in a constant expression. #}
+{% macro constant(item) %}
+{% set type = item.type.optional_payload or item.type %}
+{% set value = item.c_name ~ ("_VALUE" if item.type.optional_payload else "") %}
+{% set element = none if c.packed_bytes(type) else c.element(type) %}
+{% set present = item.default.payload is not none %}
+{{ notes.doc(item.c_name) }}{% if present and c.packed_bytes(type) %}
+static const uint8_t {{ item.c_name }}_ITEMS[] = {{ "{" }}{% for entry in item.default.payload %}{{ entry.payload }}{% if not loop.last %}, {% endif %}{% endfor %}};
+static const polyglue_bytes_view {{ value }} = {{ "{" }}{{ item.c_name }}_ITEMS, {{ item.default.payload | length }}};
+{% elif present and element and item.default.payload %}
+static const {{ c.type(element) }} {{ item.c_name }}_ITEMS[] = {{ "{" }}{% for entry in item.default.payload %}{{ c_scalar(element, entry, c_members) }}{% if not loop.last %}, {% endif %}{% endfor %}};
+static const polyglue_list {{ value }} = {{ "{" }}{{ item.c_name }}_ITEMS, {{ item.default.payload | length }}};
+{% elif present and element %}
+static const polyglue_list {{ value }} = {NULL, 0};
+{% elif present and (type.value_kind or item.type.optional_payload) %}
+static const {{ c.type(type) }} {{ value }} = {{ c_scalar(type, item.default, c_members) }};
+{% elif present %}
+#define {{ item.c_name }} {{ c_scalar(type, item.default, c_members) }}
+{% endif %}
+{% if item.type.optional_payload %}
+static const {{ c.type(type) }} *const {{ item.c_name }} = {{ "&" ~ value if present else "NULL" }};
+{% endif %}
+{% endmacro %}

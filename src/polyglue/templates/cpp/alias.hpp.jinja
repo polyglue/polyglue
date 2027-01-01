@@ -1,0 +1,3 @@
+{% from "cpp/file.jinja" import open, close with context %}
+{{ open(scope) }}{{ notes.doc(alias.c_name) }}using {{ alias.cpp_name }} {{ notes.deprecated(alias.c_name) }}= {{ cpp.local(alias.type) }};
+{{ close(scope) -}}

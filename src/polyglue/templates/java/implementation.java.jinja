@@ -1,0 +1,7 @@
+final class {{ interface.cpp_name }}Implementation {
+    private {{ interface.cpp_name }}Implementation() {}
+
+    static {{ profile.interface_type(interface, file) }} create() {
+        return new {{ profile.implementation(interface, file) }}();
+    }
+}

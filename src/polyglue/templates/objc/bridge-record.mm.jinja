@@ -1,0 +1,31 @@
+{% from "objc/file.jinja" import begin, end with context %}
+{% from "objc/equality.jinja" import equality %}
+{% from "objc/initializer.jinja" import call, initializer %}
+{% set stored = profile.stored_names(named) %}
+{% set names = objc_parameters(named.fields | map(attribute="cpp_name") | list) %}
+{% set defaults = profile.defaults(named) %}
+{{ begin("", (header, "polyglue/objc.hpp")) -}}
+@implementation {{ types.name(named.type) }}
+
+@synthesize {% for field in named.fields %}{{ field.cpp_name }} = {{ stored[loop.index0] }}{% if not loop.last %}, {% endif %}{% endfor %};
+
+{{ methods.definition(initializer(named.fields, types)) }} {
+    self = [super init];
+
+    if (self != nil) {
+{% for field in named.fields %}
+        {{ stored[loop.index0] }} = {{ "[" ~ names[loop.index0] ~ " copy]" if types.copies(field.type) else names[loop.index0] }};
+{% endfor %}
+    }
+
+    return self;
+}
+{% if defaults %}
+
+{{ methods.definition(initializer(profile.required(named), types)) }} {
+    return [self {{ call(named.fields, profile.default_values(named, literal)) }}];
+}
+{% endif %}
+{{ equality(cpp.qualified(record.type)) }}
+@end
+{{ end() -}}

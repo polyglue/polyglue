@@ -1,0 +1,6 @@
+module:
+  name: festival
+sources: [festival.idl]
+targets:
+  cpp: {}
+  dart: {}

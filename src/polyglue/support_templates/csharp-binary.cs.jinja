@@ -1,0 +1,14 @@
+#nullable enable
+
+using System;
+
+namespace PolyGlue.Internal;
+
+// The app binary that every module of this app compiles into.
+internal static class Binary
+{
+    internal const string Name = "{{ binary }}";
+
+    // The file the platform loader looks for, named in the error of a missing binary.
+    internal static string File => OperatingSystem.IsWindows() ? $"{Name}.dll" : OperatingSystem.IsMacOS() ? $"lib{Name}.dylib" : $"lib{Name}.so";
+}

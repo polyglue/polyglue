@@ -1,0 +1,10 @@
+{% from "c/file.jinja" import open, close with context %}
+{% from "c/function.jinja" import called, written, comment with context %}
+{% set invoke = interface.operations[0] %}
+{{ open() }}typedef polyglue_token {{ interface.c_name }}_ref;
+
+{{ notes.doc(interface.c_name) }}{{ comment(invoke) }}typedef {{ written("(*" ~ interface.c_name ~ ")", invoke, True) }};
+
+polyglue_status {{ interface.c_name }}_implement({{ interface.c_name }} function, void *cookie, polyglue_destroy destroy, const polyglue_token *scope, {{ interface.c_name }}_ref *callback, polyglue_error_details **details);
+{{ called(interface.c_name ~ "_call", invoke, interface.c_name) }};
+{{ close() -}}

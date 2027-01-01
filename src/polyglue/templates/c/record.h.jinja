@@ -1,0 +1,8 @@
+{% from "c/file.jinja" import open, close with context %}
+{{ open() }}{{ notes.doc(record.type.c_name) }}typedef struct {{ record.type.c_name }} {
+{% for field in record.fields %}
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    {{ c.declare(field.type, field.c_name) }};{% if c.comment(field.type) %} /* {{ c.comment(field.type) }} */{% endif %}
+
+{% endfor %}
+} {{ record.type.c_name }};
+{{ close() -}}

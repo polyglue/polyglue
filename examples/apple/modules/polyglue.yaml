@@ -1,0 +1,5 @@
+project:
+  name: accounts
+modules:
+  - domain/module.yaml
+  - repository/module.yaml

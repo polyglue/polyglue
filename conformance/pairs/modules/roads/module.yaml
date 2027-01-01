@@ -1,0 +1,22 @@
+# One of the two modules that use units.
+module:
+  name: roads
+sources: [roads.idl]
+dependencies:
+  units: {path: ../units/module.yaml}
+targets:
+  c: {}
+  cpp:
+    namespace: conformance::roads
+  java:
+    package: conformance.roads
+  kotlin: {}
+  python: {}
+  csharp:
+    namespace: Conformance.Roads
+  dart:
+    web: true
+    package: conformance_roads
+  swift: {}
+  objc: {}
+  wasm: {}

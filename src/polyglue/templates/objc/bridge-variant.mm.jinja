@@ -1,0 +1,34 @@
+{% from "objc/file.jinja" import begin, end with context %}
+{% from "objc/equality.jinja" import equality %}
+{% set name = types.name(named.type) %}
+{{ begin("", (header, "polyglue/objc.hpp")) -}}
+@implementation {{ name }} {
+    {{ name }}Tag storedTag;
+{% for case in named.fields if case.type.c_name != "void" %}
+    {{ types.variable(case.type, "stored" ~ case.cpp_name) }};
+{% endfor %}
+}
+{% for case in named.fields %}
+
++ (instancetype){{ profile.case_name(case) }}{% if case.type.c_name != "void" %}:({{ types.type(case.type) }})value{% endif %} {
+    {{ name }} *variant = [super new];
+    variant->storedTag = {{ name }}Tag{{ case.cpp_name }};
+{% if case.type.c_name != "void" %}
+    variant->stored{{ case.cpp_name }} = {{ "[value copy]" if types.copies(case.type) else "value" }};
+{% endif %}
+    return variant;
+}
+{% endfor %}
+
+- ({{ name }}Tag)tag {
+    return storedTag;
+}
+{% for case in named.fields if case.type.c_name != "void" %}
+
+- ({{ types.type(case.type) }}){{ profile.case_name(case) }} {
+    return stored{{ case.cpp_name }};
+}
+{% endfor %}
+{{ equality(cpp.qualified(record.type)) }}
+@end
+{{ end() -}}

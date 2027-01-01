@@ -1,0 +1,6 @@
+module:
+  name: agents
+sources: [agents.idl]
+targets:
+  c: {}
+  cpp: {}

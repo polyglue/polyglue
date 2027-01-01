@@ -1,0 +1,2 @@
+template <>
+struct polyglue::bridge::External<{{ cpp.host(mapping.type) }}> : Adapter<{{ cpp.host(mapping.type) }}, {{ cpp.qualified(representation) }}, &{{ cpp.host(mapping.adapter.type) }}::{{ mapping.adapter.to_representation }}, &{{ cpp.host(mapping.adapter.type) }}::{{ mapping.adapter.from_representation }}> {};

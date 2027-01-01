@@ -1,0 +1,536 @@
+{
+  "format": 1,
+  "platforms": [
+    {
+      "name": "linux",
+      "runtime": "native",
+      "hosts": [
+        "c",
+        "cpp",
+        "java",
+        "kotlin",
+        "python",
+        "dart",
+        "flutter",
+        "csharp"
+      ]
+    },
+    {
+      "name": "windows",
+      "runtime": "native",
+      "hosts": [
+        "c",
+        "cpp",
+        "java",
+        "kotlin",
+        "python",
+        "dart",
+        "flutter",
+        "csharp"
+      ]
+    },
+    {
+      "name": "macos",
+      "runtime": "native",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift",
+        "java",
+        "kotlin",
+        "python",
+        "dart",
+        "flutter",
+        "csharp"
+      ]
+    },
+    {
+      "name": "android",
+      "runtime": "emulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "java",
+        "kotlin",
+        "dart",
+        "flutter"
+      ]
+    },
+    {
+      "name": "android-xr",
+      "runtime": "emulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "java",
+        "kotlin"
+      ]
+    },
+    {
+      "name": "ios",
+      "runtime": "simulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift",
+        "dart",
+        "flutter"
+      ]
+    },
+    {
+      "name": "tvos",
+      "runtime": "simulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift"
+      ]
+    },
+    {
+      "name": "watchos",
+      "runtime": "simulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift"
+      ]
+    },
+    {
+      "name": "visionos",
+      "runtime": "simulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift"
+      ]
+    },
+    {
+      "name": "mac-catalyst",
+      "runtime": "native",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift"
+      ]
+    },
+    {
+      "name": "web",
+      "runtime": "browser",
+      "hosts": [
+        "c",
+        "cpp",
+        "javascript",
+        "typescript",
+        "dart",
+        "flutter"
+      ]
+    },
+    {
+      "name": "node",
+      "runtime": "node",
+      "hosts": [
+        "c",
+        "cpp",
+        "javascript",
+        "typescript"
+      ]
+    }
+  ],
+  "excluded_pairs": [],
+  "excluded_cases": [
+    {
+      "case": "async.async.cancellation",
+      "platforms": ["linux", "windows", "macos", "android", "ios", "web"],
+      "consumers": ["dart", "flutter"],
+      "reason": "A Dart Future has no cancel, so a Dart caller only stops waiting for it."
+    },
+    {
+      "case": "async.async.cancellation",
+      "platforms": ["macos", "ios", "tvos", "watchos", "visionos", "mac-catalyst"],
+      "consumers": ["objc"],
+      "reason": "Objective-C can also implement this interface, and only a class it cannot implement cancels a call, with the cancellable setting that the Objective-C workflow checks."
+    },
+    {
+      "case": "callbacks.callback.thread-affinity",
+      "platforms": ["web", "node"],
+      "reason": "The WebAssembly module and JavaScript share the one thread of the page or process, so no other thread can call a callback."
+    },
+    {
+      "case": "services.slot.host-detach",
+      "platforms": ["web", "node"],
+      "providers": ["javascript", "typescript"],
+      "reason": "The page or process reaches every language of the WebAssembly module through the attachment of JavaScript, so it stays open while the pairs run, and the WASM workflow checks its close alone."
+    }
+  ],
+  "categories": [
+    {
+      "name": "scalars",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ],
+      "types": {
+        "bool": [
+          "false",
+          "true"
+        ],
+        "int8": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "int16": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "int32": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "int64": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "uint8": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "uint16": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "uint32": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "uint64": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "float32": [
+          "negative-zero",
+          "nan",
+          "infinity",
+          "subnormal",
+          "maximum"
+        ],
+        "float64": [
+          "negative-zero",
+          "nan",
+          "infinity",
+          "subnormal",
+          "maximum"
+        ]
+      }
+    },
+    {
+      "name": "strings",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ],
+      "types": {
+        "string": [
+          "empty",
+          "unicode",
+          "embedded-nul"
+        ],
+        "bytes": [
+          "empty",
+          "embedded-nul",
+          "large"
+        ]
+      }
+    },
+    {
+      "name": "strings",
+      "usages": [
+        "invalid-values"
+      ],
+      "types": {
+        "string": [
+          "invalid-encoding"
+        ]
+      }
+    },
+    {
+      "name": "collections",
+      "usages": [
+        "input-output",
+        "round-trip",
+        "record-and-collection"
+      ],
+      "types": {
+        "list": [
+          "empty",
+          "large",
+          "nested",
+          "duplicates"
+        ],
+        "array": [
+          "empty",
+          "large"
+        ],
+        "set": [
+          "empty",
+          "duplicates"
+        ],
+        "map": [
+          "empty",
+          "keys",
+          "nested"
+        ]
+      }
+    },
+    {
+      "name": "named-types",
+      "usages": [
+        "input-output",
+        "round-trip",
+        "record-and-collection"
+      ],
+      "types": {
+        "record": [
+          "nested",
+          "defaults"
+        ],
+        "enum": [
+          "members"
+        ],
+        "flags": [
+          "combined"
+        ],
+        "variant": [
+          "payload",
+          "payload-free"
+        ],
+        "constant": [
+          "value"
+        ],
+        "generic": [
+          "instantiation"
+        ]
+      }
+    },
+    {
+      "name": "named-types",
+      "usages": [
+        "invalid-values"
+      ],
+      "types": {
+        "enum": [
+          "unknown-value"
+        ],
+        "flags": [
+          "unknown-bits"
+        ]
+      }
+    },
+    {
+      "name": "optional-result",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ],
+      "types": {
+        "optional": [
+          "missing",
+          "present",
+          "nested"
+        ],
+        "result": [
+          "success",
+          "error",
+          "void-success",
+          "nested"
+        ]
+      }
+    },
+    {
+      "name": "time-uuid",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ],
+      "types": {
+        "date": [
+          "calendar",
+          "timezone-independence"
+        ],
+        "time": [
+          "time-of-day",
+          "end-of-day"
+        ],
+        "timestamp": [
+          "utc-instant",
+          "precision"
+        ],
+        "duration": [
+          "precision",
+          "negative"
+        ],
+        "uuid": [
+          "canonical-bytes"
+        ]
+      }
+    },
+    {
+      "name": "time-uuid",
+      "usages": [
+        "invalid-values"
+      ],
+      "types": {
+        "date": [
+          "out-of-range"
+        ]
+      }
+    },
+    {
+      "name": "external-types",
+      "usages": [
+        "custom-type"
+      ],
+      "types": {
+        "external": [
+          "descriptor-resolution",
+          "both-conversions",
+          "invalid-input",
+          "lifetime",
+          "separate-module-import"
+        ]
+      }
+    },
+    {
+      "name": "interfaces",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ],
+      "types": {
+        "interface": [
+          "identity",
+          "multiple-objects",
+          "inheritance",
+          "factory",
+          "both-directions"
+        ]
+      }
+    },
+    {
+      "name": "async",
+      "usages": [
+        "async"
+      ],
+      "types": {
+        "async": [
+          "every-return-category",
+          "inline-completion",
+          "delayed-completion",
+          "error",
+          "cancellation"
+        ]
+      }
+    },
+    {
+      "name": "callbacks",
+      "usages": [
+        "callback-and-stream"
+      ],
+      "types": {
+        "callback": [
+          "scoped",
+          "retained",
+          "thread-affinity",
+          "return-values"
+        ]
+      }
+    },
+    {
+      "name": "streams",
+      "usages": [
+        "callback-and-stream"
+      ],
+      "types": {
+        "stream": [
+          "ordering",
+          "backpressure",
+          "cancellation",
+          "terminal-state",
+          "slow-consumer"
+        ]
+      }
+    },
+    {
+      "name": "modules",
+      "usages": [
+        "input-output"
+      ],
+      "types": {
+        "module": [
+          "imports",
+          "aliases",
+          "independent-paths",
+          "dependency-graph"
+        ]
+      }
+    },
+    {
+      "name": "buffers",
+      "usages": [
+        "borrowed-data"
+      ],
+      "types": {
+        "data-view": [
+          "scoped-view",
+          "rejected-escape"
+        ],
+        "mutable-data-view": [
+          "mutation-exclusivity"
+        ]
+      }
+    },
+    {
+      "name": "buffers",
+      "usages": [
+        "owned-data"
+      ],
+      "types": {
+        "data-ref": [
+          "async-retention",
+          "retained-slice",
+          "copy-count",
+          "owner-release",
+          "teardown"
+        ]
+      }
+    },
+    {
+      "name": "services",
+      "usages": [
+        "input-output"
+      ],
+      "types": {
+        "slot": [
+          "set",
+          "replace",
+          "clear",
+          "missing-service",
+          "host-detach"
+        ]
+      }
+    }
+  ]
+}

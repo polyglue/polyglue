@@ -1,0 +1,6 @@
+module:
+  name: archive
+sources: [archive.idl]
+targets:
+  c: {}
+  cpp: {}

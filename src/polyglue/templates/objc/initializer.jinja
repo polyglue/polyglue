@@ -1,0 +1,8 @@
+{# The initializer of a record. A record whose fields all have a default starts from init. #}
+{% macro initializer(fields, types) -%}
+- (instancetype){% if not fields %}init{% endif %}{% for field in fields %}{% if loop.first %}initWith{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{% else %} {{ field.cpp_name }}{% endif %}:({{ types.parameter(field.type) }}){{ objc_parameters(fields | map(attribute="cpp_name") | list)[loop.index0] }}{% endfor %}
+{%- endmacro %}
+
+{% macro call(fields, values=none) -%}
+{% if not fields %}init{% endif %}{% for field in fields %}{% if loop.first %}initWith{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{% else %} {{ field.cpp_name }}{% endif %}:{{ values[loop.index0] if values else objc_parameters(fields | map(attribute="cpp_name") | list)[loop.index0] }}{% endfor %}
+{%- endmacro %}

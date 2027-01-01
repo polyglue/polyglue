@@ -1,0 +1,13 @@
+{% from "objc/initializer.jinja" import call %}
+{% set name = types.name(named.type) %}
+{% set types_of = bridge.field_types(record) %}
+template <>
+struct polyglue::objc::Bridged<{{ cpp.qualified(record.type) }}> {
+    using Object = {{ name }};
+{% if types_of %}
+    using Types = std::tuple<{{ types_of }}>;
+{% endif %}
+
+    static auto fields({{ name }} *object) { return std::tuple({% for field in named.fields %}[object {{ field.cpp_name }}]{% if not loop.last %}, {% endif %}{% endfor %}); }
+    static {{ name }} *make({% for field in named.fields %}{{ types.variable(field.type, objc_parameters(named.fields | map(attribute="cpp_name") | list)[loop.index0]) }}{% if not loop.last %}, {% endif %}{% endfor %}) { return [[{{ name }} alloc] {{ call(named.fields) }}]; }
+};

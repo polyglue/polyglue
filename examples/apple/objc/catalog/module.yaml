@@ -1,0 +1,8 @@
+module:
+  name: catalog
+sources: [catalog.idl]
+targets:
+  cpp: {}
+  objc:
+    module: Catalog
+    prefix: Catalog

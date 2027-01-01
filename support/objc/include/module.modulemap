@@ -1,0 +1,10 @@
+module PolyGlueObjC {
+    header "polyglue/objc/async-call.h"
+    header "polyglue/objc/data.h"
+    header "polyglue/objc/error.h"
+    header "polyglue/objc/result.h"
+    header "polyglue/objc/service-registry.h"
+    header "polyglue/objc/stream.h"
+    header "polyglue/objc/weak-ref.h"
+    export *
+}

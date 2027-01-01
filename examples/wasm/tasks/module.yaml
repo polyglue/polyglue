@@ -1,0 +1,8 @@
+module:
+  name: tasks
+sources: [tasks.idl]
+targets:
+  cpp:
+    namespace: app::tasks
+  wasm:
+    implementations: ../../tasks-implementations.mjs

@@ -1,0 +1,242 @@
+/// A progress callback reports a step and answers whether the work goes on.
+callback Progress(done: int32, total: int32): bool;
+
+/// A label callback turns a text into another one.
+callback Label(value: string): string;
+
+/// Counts the steps the progress callback it receives accepts.
+callback Survey(count: int32, progress: Progress): int32;
+
+/// Returns a label that adds a prefix.
+callback Brand(prefix: string): Label;
+
+/// A stamp that callbacks receive and return.
+interface Stamp +cpp +js {
+    mark(): string;
+}
+
+/// Inspects a stamp that the other language hands over.
+callback Inspect(stamp: Stamp): string;
+
+/// Carves a stamp with a text.
+callback Carve(text: string): Stamp;
+
+record Parcel {
+    name: string;
+    size: int32;
+}
+
+/// A stamp mark: plain text, or labels that name each text.
+variant Mark {
+    Plain: string;
+    Named: Label;
+    Spare: optional<Label>;
+    Many: list<Label>;
+}
+
+/// An envelope holds the label callbacks it names texts with.
+record Envelope {
+    name: string;
+    label: Label;
+    spare: optional<Label>;
+}
+
+/// Why a label was not given.
+enum Refusal {
+    Closed = 1,
+}
+
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// A courier is implemented in JavaScript, and C++ calls it asynchronously.
+interface Courier +js +cpp {
+    async deliver(parcel: Parcel): string;
+    async check(code: int32): void;
+}
+
+/// A photo lab is implemented in JavaScript, and C++ hands it shared photos to develop asynchronously.
+interface Lab +js {
+    async develop(photo: DataRef): DataRef;
+    /// Welcomes a visit, so customers cross inside async values to JavaScript and back.
+    async welcome(visit: Visit): list<Customer>;
+    async mount(proofs: list<Proof>): optional<Proof>;
+}
+
+/// A customer is implemented in JavaScript and receives C++ callbacks.
+interface Customer +js +cpp {
+    watch(progress: Progress): int32;
+    hold(@ownership("retained") progress: Progress): void;
+}
+
+/// A visit ties a customer to a note, so customers cross inside async values.
+record Visit {
+    customer: Customer;
+    note: string;
+}
+
+/// The post office is implemented in C++. JavaScript creates one with create() or reaches the one shared post office with shared(), and awaits its async operations.
+interface PostOffice +cpp {
+    static create(): PostOffice;
+    static shared(): PostOffice;
+    static opened(): int32;
+    async twice(value: int64): int64;
+    async describe(parcel: Parcel): string;
+    async later(value: int32): int32;
+    async refuse(): void;
+    flush(): int32;
+    send(parcel: Parcel, code: int32): void;
+    collect(): string;
+    failure(): int32;
+    count(steps: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int32): bool;
+    serve(customer: Customer): int32;
+    dispatch(courier: Courier, parcel: Parcel): void;
+    forward(courier: Courier): Courier;
+    async develop(photo: DataRef): DataRef;
+    order(lab: Lab): void;
+    developed(): string;
+    /// Answers with the last visit, so customers cross inside async values from JavaScript and back.
+    async greet(visits: list<Visit>): optional<Visit>;
+    /// Hands a JavaScript lab a visit of the customer, and keeps the pending result until welcomed() reads it.
+    host(lab: Lab, customer: Customer): void;
+    welcomed(): int32;
+    /// Answers with the proof and a copy that shares a slice of its photo, so DataRef values cross inside async values.
+    async album(proof: Proof): list<Proof>;
+    /// Hands a JavaScript lab proofs that hold shared photos, and keeps the pending result until mounted() reads it.
+    mountWith(lab: Lab): void;
+    mounted(): string;
+    /// Keeps the progress function until settle() calls it for each step and completes the tally, so the function works until the tally completes.
+    async tally(steps: int32, progress: Progress): int32;
+    settle(): int32;
+    /// Hands a JavaScript tracer a C++ progress callback, and keeps the pending result until traced() reads it.
+    traceWith(tracer: Tracer): void;
+    traced(): string;
+    /// Hands a C++ stamp to the inspect callback.
+    inspect(inspect: Inspect): string;
+    /// Asks the carve callback for a stamp and reads its mark.
+    carve(carve: Carve): string;
+    /// Has a JavaScript tracer read a stamp that a C++ lambda carves.
+    stampWith(tracer: Tracer): string;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int32): Progress;
+    /// Calls the label a JavaScript tracer returns, after the call and through a copy.
+    taggedWith(tracer: Tracer): string;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    maybe(count: int32, progress: optional<Progress>): int32;
+    /// Passes a JavaScript tracer no label, then one that frames the text.
+    relabeledWith(tracer: Tracer): string;
+    /// Hands the survey callback a progress callback that stops at the last step.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a label and names two texts with it.
+    brand(brand: Brand): string;
+    /// Has a JavaScript tracer call a C++ survey lambda and a C++ brand lambda.
+    surveyedWith(tracer: Tracer): string;
+    /// Keeps the envelope and names a text with each of its labels.
+    seal(envelope: Envelope): string;
+    /// Names a text with the label of the kept envelope after the call that passed it.
+    reseal(text: string): string;
+    /// Returns an envelope whose labels add the prefix.
+    envelope(prefix: string): Envelope;
+    /// Names one text with each label of the list.
+    stack(labels: list<Label>): string;
+    /// Returns one label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a label for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Label, Refusal>;
+    /// Reads JavaScript labels inside an envelope, a list and a result, and hands a JavaScript sealer an envelope it keeps.
+    sealedWith(sealer: Sealer): string;
+    /// Keeps the mark and names a text with each of its labels, or answers the plain text.
+    mark(mark: Mark): string;
+    /// Names a text with the label of the kept mark after the call that passed it.
+    remark(text: string): string;
+    /// Returns a mark whose label adds the prefix.
+    markOf(prefix: string): Mark;
+    /// Names one text with each label of the board, in key order.
+    board(labels: map<string, Label>): string;
+    /// Returns one label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+    /// Reads JavaScript labels inside a mark and a board, and hands a JavaScript sealer C++ labels in both.
+    markedWith(sealer: Sealer): string;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int32): Progress;
+    /// Names the text with the label.
+    async name(label: Label, text: string): string;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    async probe(count: int32, progress: optional<Progress>): int32;
+    /// Keeps the envelope that reseal() reads and names a text with its label.
+    async post(envelope: Envelope): string;
+    /// Starts the async operations of a JavaScript waiter with C++ callbacks, and keeps their pending results until awaited() reads them.
+    awaitWith(waiter: Waiter): void;
+    awaited(): string;
+}
+
+/// A waiter is implemented in JavaScript and exchanges callbacks with C++ through async operations.
+interface Waiter +js {
+    /// Completes with a JavaScript progress function that C++ owns.
+    async pacing(step: int32): Progress;
+    /// Names the text with a C++ label between awaits.
+    async nameLater(label: Label, text: string): string;
+    /// Counts the steps an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(count: int32, progress: optional<Progress>): int32;
+    /// Completes with one JavaScript label for each prefix.
+    async lineup(prefixes: list<string>): list<Label>;
+}
+
+/// A sealer is implemented in JavaScript and exchanges labels inside values with C++.
+interface Sealer +js {
+    /// Returns an envelope whose JavaScript labels add the prefix.
+    envelope(prefix: string): Envelope;
+    /// Returns a mark whose JavaScript label adds the prefix.
+    markOf(prefix: string): Mark;
+    /// Names a text with the C++ label of the mark.
+    mark(mark: Mark): string;
+    /// Returns one JavaScript label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+    /// Names one text with each C++ label of the board, in key order.
+    board(labels: map<string, Label>): string;
+    /// Keeps the envelope and names a text with its C++ label.
+    seal(envelope: Envelope): string;
+    /// Names a text with the label of the kept envelope after the call that passed it.
+    reseal(text: string): string;
+    /// Returns one JavaScript label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a JavaScript label for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Label, Refusal>;
+}
+
+/// A tracer is implemented in JavaScript and calls the C++ progress callback of its async operation between awaits.
+interface Tracer +js {
+    async trace(steps: int32, progress: Progress): int32;
+    stamp(carve: Carve): string;
+    /// Returns a label callback that C++ owns and calls after this operation returned.
+    tagger(prefix: string): Label;
+    /// Names the text with an optional label callback, or keeps it as it is without one.
+    relabel(text: string, label: optional<Label>): string;
+    /// Hands the survey callback a progress callback that accepts odd steps.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a label and names one text with it.
+    brand(brand: Brand): string;
+}
+
+/// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.
+@javascript.implementation("JsClock")
+interface Clock +js {
+    now(): int64;
+}
+
+/// An alarm whose JavaScript constructor fails, so its creation reports the constructor's message.
+@javascript.implementation("JsAlarm")
+private interface Alarm +js {
+    ring(): string;
+}
+
+/// The setup only has static operations. It reads the services JavaScript creates.
+interface Setup +cpp {
+    static readClock(): int64;
+    static alarmFailure(): string;
+}

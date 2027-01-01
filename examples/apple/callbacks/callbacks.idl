@@ -1,0 +1,217 @@
+/// Reports progress and tells the caller whether to continue.
+callback Progress(done: int64, total: int64): bool;
+
+/// Turns a text into a label.
+callback Label(value: string): string;
+
+/// Counts the steps the progress callback it receives accepts.
+callback Survey(size: int64, progress: Progress): int64;
+
+/// Returns a label that adds a prefix.
+callback Brand(prefix: string): Label;
+
+/// A parcel that holds the label callbacks it names texts with.
+record Parcel {
+    name: string;
+    label: Label;
+    spare: optional<Label>;
+}
+
+/// A tag: plain text, or labels that name each text.
+variant Tag {
+    Plain: string;
+    Named: Label;
+    Spare: optional<Label>;
+    Many: list<Label>;
+}
+
+/// Why a label was not given.
+enum Refusal {
+    Closed = 1,
+}
+
+/// A receipt that C++ issues and callbacks pass around.
+interface Receipt +cpp {
+    total(): int64;
+}
+
+/// Holds receipts weakly, so a watch never keeps a receipt alive.
+record Watch {
+    name: string;
+    target: WeakRef<Receipt>;
+    backup: optional<WeakRef<Receipt>>;
+}
+
+/// A crowd names receipts without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Receipt>>;
+    rooms: map<string, WeakRef<Receipt>>;
+    lead: Result<WeakRef<Receipt>, string>;
+}
+
+/// Inspects a receipt that the other language hands over.
+callback Inspect(receipt: Receipt): bool;
+
+/// Issues a receipt for a total.
+callback Issue(total: int64): Receipt;
+
+/// Implemented in C++ and called from Swift with Swift closures.
+interface Downloader +cpp {
+    static create(): Downloader;
+    run(size: int64, progress: Progress): int64;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int64): bool;
+    forget(): void;
+    escape(progress: Progress): void;
+    late(): int32;
+    /// Hands a C++ receipt to the inspect callback.
+    audit(total: int64, inspect: Inspect): bool;
+    /// Asks the issue callback for a receipt and reads its total.
+    settle(total: int64, issue: Issue): int64;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int64): Progress;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    maybe(count: int64, progress: optional<Progress>): int64;
+    /// Hands the survey callback a progress callback that stops at the last step.
+    survey(size: int64, survey: Survey): int64;
+    /// Asks the brand callback for a label and names two texts with it.
+    brand(brand: Brand): string;
+    /// Keeps the parcel and names a text with each of its labels.
+    wrap(parcel: Parcel): string;
+    /// Names a text with the label of the kept parcel after the call that passed it.
+    rewrap(text: string): string;
+    /// Returns a parcel whose labels add the prefix.
+    parcel(prefix: string): Parcel;
+    /// Names one text with each label of the list.
+    tally(labels: list<Label>): string;
+    /// Returns one label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a label for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Label, Refusal>;
+    /// Keeps the tag and names a text with each of its labels, or answers the plain text.
+    tag(tag: Tag): string;
+    /// Names a text with the label of the kept tag after the call that passed it.
+    retag(text: string): string;
+    /// Returns a tag whose label adds the prefix.
+    tagOf(prefix: string): Tag;
+    /// Names one text with each label of the board, in key order.
+    board(labels: map<string, Label>): string;
+    /// Returns one label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+    /// Issues a C++ receipt that only the caller keeps alive.
+    issue(total: int64): Receipt;
+    /// Remembers a receipt without keeping it alive.
+    remember(receipt: WeakRef<Receipt>): void;
+    /// The total of the remembered receipt, or -1 after its last owner has gone.
+    recall(): int64;
+    /// The receipt it remembers, still weak.
+    remembered(): WeakRef<Receipt>;
+    /// Marks the watch name and returns the watch with the same weak references.
+    watch(watch: Watch): Watch;
+    /// Answers with the receipt of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Receipt>>, name: string): Result<WeakRef<Receipt>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+}
+
+/// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
+interface Counter +cpp {
+    static create(): Counter;
+    async count(steps: int64, progress: Progress): int64;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int64): Progress;
+    /// Counts the steps an optional progress callback accepts from a worker thread, or answers -1 without one.
+    async probe(steps: int64, progress: optional<Progress>): int64;
+    /// Keeps the parcel until the call completes and names a text with its label.
+    async stack(parcel: Parcel): string;
+    /// Names a text with the label of the parcel the last stack kept.
+    restack(text: string): string;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(receipt: WeakRef<Receipt>): WeakRef<Receipt>;
+    /// Answers later with the crowd, its members in reverse order and led by the given receipt.
+    async regroupLater(lead: WeakRef<Receipt>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Swift uploader and completes with what it answers.
+    async relayLater(uploader: Uploader, lead: WeakRef<Receipt>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order from a worker thread.
+    members(crowd: Crowd): Stream<WeakRef<Receipt>>;
+    /// Streams the crowd twice from a worker thread, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Returns the stream of members a Swift uploader produces, so its items cross into C++ and back.
+    relayMembers(uploader: Uploader, crowd: Crowd): Stream<WeakRef<Receipt>>;
+    /// Returns the stream of crowds a Swift uploader produces.
+    relayCrowds(uploader: Uploader, crowd: Crowd): Stream<Crowd>;
+}
+
+/// Implemented in Swift and called from C++ with C++ lambdas.
+interface Uploader +swift {
+    /// The total of a receipt held weakly, or -1 after its last owner has gone.
+    weigh(receipt: WeakRef<Receipt>): int64;
+    /// Returns the watch it receives, with the same weak references.
+    rewatch(watch: Watch): Watch;
+    /// Answers with the receipts in reverse order.
+    line(receipts: list<WeakRef<Receipt>>): list<WeakRef<Receipt>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Receipt>>): map<string, WeakRef<Receipt>>;
+    /// Answers with the first receipt, or a failure when there is none.
+    first(receipts: list<WeakRef<Receipt>>): Result<WeakRef<Receipt>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given receipt.
+    async regroupLater(lead: WeakRef<Receipt>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Receipt>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    send(size: int64, progress: Progress): int64;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int64): bool;
+    async push(steps: int64, progress: Progress): int64;
+    /// Completes with a Swift progress closure that C++ owns.
+    async pacing(step: int64): Progress;
+    /// Counts the steps an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(steps: int64, progress: optional<Progress>): int64;
+    /// Completes with one Swift label for each prefix.
+    async lineup(prefixes: list<string>): list<Label>;
+    settle(total: int64, issue: Issue): int64;
+    /// Returns a label callback that C++ owns and calls after this operation returned.
+    tagger(prefix: string): Label;
+    /// Names the text with an optional label callback, or keeps it as it is without one.
+    relabel(text: string, label: optional<Label>): string;
+    /// Keeps the progress callback when there is one, or forgets the kept one.
+    follow(@ownership("retained") progress: optional<Progress>): void;
+    /// Hands the survey callback a progress callback that accepts odd steps.
+    survey(size: int64, survey: Survey): int64;
+    /// Asks the brand callback for a label and names one text with it.
+    brand(brand: Brand): string;
+    /// Returns a parcel whose Swift labels add the prefix.
+    parcel(prefix: string): Parcel;
+    /// Keeps the parcel and names a text with its C++ label.
+    wrap(parcel: Parcel): string;
+    /// Names a text with the label of the kept parcel after the call that passed it.
+    rewrap(text: string): string;
+    /// Returns one Swift label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a Swift label for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Label, Refusal>;
+    /// Returns a tag whose Swift label adds the prefix.
+    tagOf(prefix: string): Tag;
+    /// Names a text with the C++ label of the tag.
+    tag(tag: Tag): string;
+    /// Returns one Swift label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+    /// Names one text with each C++ label of the board, in key order.
+    board(labels: map<string, Label>): string;
+}
+
+/// Drives a Swift uploader from C++.
+private interface Checker +cpp {
+    static verify(uploader: Uploader): string;
+    /// Passes a weak receipt from Swift through C++ to the Swift uploader.
+    static weigh(uploader: Uploader, receipt: WeakRef<Receipt>): int64;
+    /// Passes a watch from Swift through C++ to the Swift uploader and back.
+    static rewatch(uploader: Uploader, watch: Watch): Watch;
+    /// Hands weak receipts to the Swift uploader in a list, a map and a result, and returns the receipts C++ still reaches in that order.
+    static roster(uploader: Uploader, receipts: list<WeakRef<Receipt>>, named: map<string, WeakRef<Receipt>>): list<WeakRef<Receipt>>;
+    /// Hands a crowd to the Swift uploader and returns what it answers.
+    static relayCrowd(uploader: Uploader, crowd: Crowd): Crowd;
+}

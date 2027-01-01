@@ -1,0 +1,9 @@
+module:
+  name: optics
+sources: [availability.idl]
+targets:
+  cpp:
+    namespace: app::availability
+  swift:
+    module: Availability
+  objc: {}

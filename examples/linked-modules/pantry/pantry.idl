@@ -1,0 +1,38 @@
+record Item {
+    name: string;
+    grams: int32;
+}
+
+enum Measure {
+    Gram = 1,
+    Piece = 2,
+}
+
+flags Diet {
+    Vegan = 1,
+    Gluten = 2,
+}
+
+interface Scale {
+    weigh(item: Item): int32;
+}
+
+/// A kitchen timer. Only C++ implements it.
+interface Timer +cpp {
+    seconds(): int32;
+}
+
+/// A larder of items. Another module that inherits it passes the containers and the stream of this module.
+interface Larder {
+    stock(first: optional<Item>): list<Item>;
+    named(items: map<string, Item>): Result<list<Item>, string>;
+    deliveries(): Stream<Item>;
+}
+
+/// How often a value was seen.
+record Tally<T> {
+    value: T;
+    visits: int32;
+}
+
+specialize Tally<int32> as Score;

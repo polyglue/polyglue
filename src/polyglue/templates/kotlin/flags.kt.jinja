@@ -1,0 +1,15 @@
+{% set key = definition.type.c_name %}
+{% set name = definition.type.cpp_name %}
+{{ notes.doc(key) }}{{ notes.deprecated(key) }}data class {{ name }}(val rawValue: UInt) {
+    infix fun or(other: {{ name }}): {{ name }} = {{ name }}(rawValue or other.rawValue)
+
+    infix fun and(other: {{ name }}): {{ name }} = {{ name }}(rawValue and other.rawValue)
+
+    operator fun contains(other: {{ name }}): Boolean = this and other == other
+
+    companion object {
+{% for member in definition.members %}
+{{ notes.doc(key ~ "." ~ member.c_name, "        ") }}        val {{ member.cpp_name | kotlin_name }}: {{ name }} = {{ name }}({{ member.value }}u)
+{% endfor %}
+    }
+}

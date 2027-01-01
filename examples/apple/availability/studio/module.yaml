@@ -1,0 +1,10 @@
+module:
+  name: studio
+sources: [studio.idl]
+dependencies:
+  scenes: {path: ../scenes/module.yaml}
+targets:
+  swift:
+    module: Studio
+  objc: {}
+  cpp: {}

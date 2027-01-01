@@ -1,0 +1,16 @@
+{% from "kotlin/values.jinja" import equality, parcel with context %}
+{% set name = variant.type.cpp_name %}
+{% set key = variant.type.c_name %}
+{{ notes.doc(key) }}{{ notes.deprecated(key) }}sealed interface {{ name }}{% if profile.parcelable %} : {{ file.name("android.os.Parcelable") }}{% endif %} {
+{% for case in variant.fields %}
+{{ notes.doc(key ~ "." ~ case.c_name, "    ") }}{% if case.type.c_name == "void" %}    data object {{ case.cpp_name | kotlin_name }} : {{ name }}
+{% elif profile.compares_content(case.type) %}    data class {{ case.cpp_name | kotlin_name }}(val value: {{ profile.type(case.type, file) }}) : {{ name }} {
+{{ equality(case.cpp_name | kotlin_name, [{"cpp_name": "value"}], "        ") }}    }
+{% else %}    data class {{ case.cpp_name | kotlin_name }}(val value: {{ profile.type(case.type, file) }}) : {{ name }}
+{% endif %}
+{% endfor %}
+{% if profile.parcelable %}
+
+{{ parcel(name, "    ") -}}
+{% endif %}
+}

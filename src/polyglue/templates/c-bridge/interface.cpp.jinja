@@ -1,0 +1,85 @@
+{% from "c/function.jinja" import called with context %}
+{% from "c-bridge/function.jinja" import outputs, inputs with context %}
+{% set name = interface.cpp_name %}
+{% set methods = name ~ "Methods" %}
+{% set table = not interface.pure_static and bundle.implementable(interface) %}
+#include <polyglue/c/function.hpp>
+{% if table %}
+#include <polyglue/c/creation.hpp>
+#include <polyglue/c/table.hpp>
+{% endif %}
+{% if "c" in interface.implementations and interface.statics %}
+#include <polyglue/c/outcall.hpp>
+{% endif %}
+#include <bridge/common/{{ bundle.cpp_header(interface.c_name) }}>
+{% for include in includes %}
+#include <{{ include }}>
+{% endfor %}
+#include <{{ path }}.h>
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+{% if table or "c" in interface.implementations %}
+
+namespace {{ namespace }} {
+{% if table %}
+
+class C{{ name }}Table final : public polyglue::c::Table<{{ name }}, {{ interface.c_name }}_table> {
+   public:
+    using Table::Table;
+
+{% for operation in bundle.operations(interface) %}
+{% set method = "bridge::" ~ methods ~ "::" ~ bundle.method_name(interface, operation) %}
+{% set names = bundle.cpp_parameters(operation) | join(", ") %}
+{% if operation.async_prefix %}
+    void {{ operation.cpp_name }}({{ bundle.parameters(operation) }}{% if names %}, {% endif %}polyglue::Completion<{{ cpp.local(operation.result) }}> completion) override { HostCalls::start<{{ method }}>(HostCalls::functions().{{ operation.c_name }}, std::move(completion){% if names %}, {{ names }}{% endif %}); }
+{% else %}
+    {{ cpp.local(operation.result) }} {{ operation.cpp_name }}({{ bundle.parameters(operation) }}) override { return HostCalls::call<{{ method }}>(HostCalls::functions().{{ operation.c_name }}{% if names %}, {{ names }}{% endif %}); }
+{% endif %}
+{% endfor %}
+};
+{% endif %}
+{% if "c" in interface.implementations %}
+{% for operation in interface.statics %}
+{% set method = "bridge::" ~ methods ~ "::" ~ bundle.method_name(interface, operation) %}
+{% set names = bundle.cpp_parameters(operation) | join(", ") %}
+{% if operation.async_prefix %}
+
+void {{ name }}::{{ operation.cpp_name }}({{ bundle.parameters(operation) }}{% if names %}, {% endif %}polyglue::Completion<{{ cpp.local(operation.result) }}> completion) {
+    polyglue::c::Outcall<{{ method }}::Signature>::start({{ method }}::name, {{ operation.function }}_implementation, std::move(completion), nullptr{% if names %}, {{ names }}{% endif %});
+}
+{% else %}
+
+{{ cpp.local(operation.result) }} {{ name }}::{{ operation.cpp_name }}({{ bundle.parameters(operation) }}) {
+    return polyglue::c::Outcall<{{ method }}::Signature>::call({{ method }}::name, {{ operation.function }}_implementation{% if names %}, {{ names }}{% endif %});
+}
+{% endif %}
+{% endfor %}
+{% endif %}
+
+}  // namespace {{ namespace }}
+{% endif %}
+
+using polyglue::c::Function;
+using {{ methods }} = {{ cpp.scope(namespace) }}bridge::{{ methods }};
+{% if table %}
+
+polyglue_status {{ interface.c_name }}_implement(const {{ interface.c_name }}_table *table, void *cookie, polyglue_destroy destroy, const polyglue_token *scope, {{ interface.c_name }}_ref *self, polyglue_error_details **details) {
+    return polyglue::c::Creation<{{ cpp.scope(namespace) }}{{ name }}, {{ cpp.scope(namespace) }}C{{ name }}Table>::run(table, cookie, destroy, scope, self, details);
+}
+{% endif %}
+{% if interface.ancestors %}
+
+polyglue_service_key {{ interface.c_name }}_key(void) { return polyglue::detail::Object<{{ namespace }}::{{ name }}>::key(); }
+{% endif %}
+{% for operation in interface.statics + interface.operations %}
+{% set own = operation in interface.operations %}
+
+{{ called(operation.function, operation, interface.c_name if own) }} {
+    return Function<{{ methods }}::{{ bundle.method_name(interface, operation) }}>::{{ "start" if operation.async_prefix else "call" }}({{ outputs(operation) }}{{ inputs(operation, own) }});
+}
+{% endfor %}
+{% if notes.deprecates %}
+
+#include <polyglue/deprecated-end.hpp>
+{% endif %}

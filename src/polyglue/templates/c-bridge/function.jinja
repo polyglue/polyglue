@@ -1,0 +1,6 @@
+{% macro outputs(operation) -%}
+{ {%- if operation.async_prefix %}operation, {% elif operation.result.c_name != "void" %}result, {% if bundle.borrows(operation.result) %}owner, {% endif %}{% endif %}details}
+{%- endmacro %}
+{% macro inputs(operation, self) -%}
+{% if self %}, self{% endif %}{% for name in bundle.c_parameters(operation) %}, {{ name }}{% endfor %}
+{%- endmacro %}

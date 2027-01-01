@@ -1,0 +1,6 @@
+module:
+  name: inventory
+sources: [inventory.idl]
+targets:
+  c: {}
+  cpp: {}

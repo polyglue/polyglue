@@ -1,0 +1,13 @@
+module: shop
+idl: |
+  interface Cart +cpp {
+      static shared(): Cart;
+      total(): int64;
+  }
+targets: {cpp: {}}
+excluded:
+  kotlin:
+    Build the Library With Every Module: The block is a Gradle build script of an Android library, which the kotlin workflow builds in examples/android and examples/desugaring.
+    Build a JVM App With Every Module: The block is part of a Gradle build script, which the kotlin workflow runs in examples/jvm.
+  swift:
+    Describe the Package of the SDK: The block is a package manifest, which the swift workflow builds in examples/apple/modules.

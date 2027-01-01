@@ -1,0 +1,39 @@
+record Event {
+    day: date;
+    at: timestamp;
+    length: duration;
+    reminder: optional<timestamp>;
+}
+
+record Week {
+    days: list<date>;
+    stamps: list<timestamp>;
+    gaps: list<duration>;
+}
+
+/// A bell rings at a time of day, after a while or at an instant, so its cases hold C++ durations of two units.
+variant Bell {
+    At: time;
+    After: duration;
+    On: timestamp;
+}
+
+/// A shift holds times of day alone, inside an optional value and inside a list.
+record Shift {
+    start: time = "09:30";
+    pause: optional<time>;
+    bells: list<time>;
+}
+
+interface Calendar {
+    next(day: date): date;
+    shift(at: timestamp, by: duration): timestamp;
+    echo(event: Event): Event;
+    reverse(week: Week): Week;
+    move(at: time): time;
+    move(by: duration): duration;
+    move(at: timestamp): timestamp;
+    swing(bell: Bell): Bell;
+    work(shift: Shift): Shift;
+    later(stamps: list<timestamp>, by: duration): list<timestamp>;
+}

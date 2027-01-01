@@ -1,0 +1,6 @@
+module:
+  name: outcomes
+sources: [outcomes.idl]
+targets:
+  c: {}
+  cpp: {}

@@ -1,0 +1,15 @@
+{% for record, named in records %}
+{% set type = cpp.qualified(record.type) %}
+{% set fields = jni.types(record) %}
+{% if not loop.first %}
+
+{% endif %}
+template <>
+struct polyglue::jni::Class<{{ type }}, {{ jni.tag }}> : {% if shared %}Shared<{{ type }}, Java> {};
+{% else %}Names<"{{ jni.class_name(profile.owner(record.type.generic_module or profile.module).model_package(record.type), named.type.generic or named.type.cpp_name) }}"{% for field in named.fields %}, "{{ field.cpp_name }}"{% endfor %}> {% if fields %}{
+    using Types = std::tuple<{{ fields }}>;
+};
+{% else %}{};
+{% endif %}
+{% endif %}
+{% endfor %}

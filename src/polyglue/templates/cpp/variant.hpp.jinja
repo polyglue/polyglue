@@ -1,0 +1,28 @@
+{% from "cpp/file.jinja" import open, close with context %}
+{% set name = record.type.cpp_name %}
+{{ open(scope) }}{{ notes.doc(record.type.c_name) }}struct {{ notes.deprecated(record.type.c_name) }}{{ name }} {
+{% for case in record.fields %}
+{{ notes.doc(record.type.c_name ~ "." ~ case.c_name, "    ") }}    struct {{ case.cpp_name }} {
+{% if case.type.c_name != "void" %}
+        {{ cpp.local(case.type) }} value;
+{% endif %}
+{% if not record.type.holds_capability %}
+{% if case.type.c_name != "void" %}
+
+{% endif %}
+{% if case.type.c_name != "void" and bundle.measured(record, case.type) %}
+        bool operator==(const {{ case.cpp_name }}& other) const { return polyglue::Equality::same(*this, other, &{{ case.cpp_name }}::value); }
+{% else %}
+        bool operator==(const {{ case.cpp_name }}&) const = default;
+{% endif %}
+{% endif %}
+    };
+
+{% endfor %}
+    std::variant<{% for case in record.fields %}{{ case.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}> value;
+{% if not record.type.holds_capability %}
+
+    bool operator==(const {{ name }}&) const = default;
+{% endif %}
+};
+{{ close(scope) -}}

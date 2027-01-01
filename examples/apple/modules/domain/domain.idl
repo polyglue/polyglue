@@ -1,0 +1,27 @@
+record User {
+    id: uint64;
+    name: string;
+}
+
+enum Role {
+    Admin = 1,
+    Member = 2,
+}
+
+/// Tells the time. Swift or C++ may implement it.
+interface Clock +cpp +swift {
+    now(): int64;
+}
+
+/// Tells the day. Only C++ implements it.
+interface Agenda +cpp {
+    today(): int32;
+}
+
+/// How often a value was seen.
+record Tally<T> {
+    value: T;
+    visits: int32;
+}
+
+specialize Tally<int32> as Score;

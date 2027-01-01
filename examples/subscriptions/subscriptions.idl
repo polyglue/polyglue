@@ -1,0 +1,157 @@
+/// A reader is implemented in each calling language and called back from C++.
+interface Reader +cpp +kotlin +objc +swift {
+    read(topic: string): void;
+}
+
+/// A subscription carries a reader inside a record.
+record Subscription {
+    topic: string;
+    reader: Reader;
+}
+
+/// A neighbor is implemented in each calling language. It borrows a subscription from C++ and gives one back.
+interface Neighbor +cpp +kotlin +objc +swift {
+    borrow(subscription: Subscription): Subscription;
+}
+
+/// The news feed is implemented in C++ and called from every language.
+interface NewsFeed +cpp {
+    static create(): NewsFeed;
+    subscribe(subscription: Subscription, fallback: optional<Reader>): int32;
+    publish(topic: string): int32;
+    latest(): optional<Reader>;
+    lend(neighbor: Neighbor, topic: string): Subscription;
+}
+
+/// Receives each battery level a monitor reports.
+callback BatteryListener(level: int32): void;
+
+/// One subscription to battery levels. Cancelling it twice is harmless.
+interface BatterySubscription +cpp {
+    cancel(): void;
+    active(): bool;
+}
+
+/// A battery monitor with one listener slot and any number of subscriptions, implemented in C++.
+interface BatteryMonitor +cpp {
+    static create(): BatteryMonitor;
+
+    /// Replaces the one listener slot. An absent listener clears it.
+    setListener(@ownership("retained") listener: optional<BatteryListener>): void;
+
+    /// Adds a listener with its own subscription, independent of the slot and of every other subscription.
+    subscribe(@ownership("retained") listener: BatteryListener): BatterySubscription;
+
+    /// Delivers a level to the slot and to every active subscription, and returns how many listeners received it.
+    report(level: int32): int32;
+
+    /// Clears the slot and ends every subscription.
+    close(): void;
+}
+
+/// Receives each level of a feed in order. The feed sends the next level only after this operation completes.
+interface LevelListener +c +cpp +swift +objc +kotlin +java +dart +js +python +csharp {
+    async receive(level: int32): void;
+}
+
+/// One subscription to a feed. Cancelling it twice is harmless, and a level its listener already receives still finishes.
+interface LevelSubscription +cpp {
+    async cancel(): void;
+    active(): bool;
+}
+
+/// Delivers every level to every listener, one level at a time, and loses none.
+interface LevelFeed +cpp {
+    /// Makes a feed in which at most `capacity` levels wait for their turn.
+    static create(capacity: int32): LevelFeed;
+
+    /// Replaces the one listener slot and completes when the slot has changed. An absent listener clears it.
+    async setListener(listener: optional<LevelListener>): void;
+
+    /// Adds a listener that receives every level whose turn comes after it.
+    async subscribe(listener: LevelListener): LevelSubscription;
+
+    /// Completes when every listener has answered, with how many received the level. It fails when a listener failed, after the others were tried, and when too many levels wait.
+    async publish(level: int32): int32;
+
+    /// Clears the slot, ends every subscription and fails the levels that still wait.
+    async close(): void;
+}
+
+/// The units a note may name. The value stays plain text, so an app keeps a unit it does not know yet.
+interface LevelUnit {
+    const Percent: string = "%";
+    const MilliVolt: string = "mV \"raw\"";
+}
+
+/// Levels with a meaning of their own.
+interface LevelMark {
+    const Unknown: int32 = -1;
+    const Percent: int64 = -100;
+    const Lowest: int64 = -9223372036854775808;
+    const Step: float32 = 0.1;
+    const Strict: bool = true;
+}
+
+/// Checks one level and answers later whether it is safe, so the meter waits without holding a thread.
+async callback LevelCheck(level: int32): bool;
+
+/// Writes a note about one level.
+async callback LevelNote(level: int32, unit: string): string;
+
+/// A named rule that holds its checks.
+record LevelRule {
+    name: string;
+    check: LevelCheck;
+    backup: optional<LevelCheck>;
+}
+
+/// An auditor is implemented in each calling language and asks a check that C++ hands over.
+interface LevelAuditor +c +cpp +swift +objc +kotlin +java +dart +js +python +csharp {
+    const FirstLevel: int32 = 1;
+
+    async audit(check: LevelCheck): bool;
+}
+
+/// Receives an auditor and a check, which it may use until it answers, and answers with the check that replaces the one it received.
+async callback LevelExchange(auditor: LevelAuditor, check: LevelCheck): LevelCheck;
+
+/// Asks the functions of every language about levels, one answer at a time.
+interface LevelMeter +cpp {
+    const LastLevel: int32 = 100;
+
+    static create(): LevelMeter;
+
+    /// Checks the levels from one up, each after the answer to the one before it, and completes with the number of safe levels.
+    async measure(levels: int32, check: LevelCheck): int32;
+
+    /// Starts one check and returns at once. The answer may arrive after the call.
+    begin(level: int32, check: LevelCheck): void;
+
+    /// Completes with the answer of the last begin.
+    async outcome(): bool;
+
+    /// Keeps a check past the call that passed it. An absent check drops the kept one.
+    keep(@ownership("retained") check: optional<LevelCheck>): void;
+
+    /// Asks the kept check, and answers false when there is none.
+    async recheck(level: int32): bool;
+
+    /// Asks for one note.
+    async annotate(level: int32, note: LevelNote): string;
+
+    /// Returns a check that finds the levels up to a limit safe, which the caller owns.
+    limit(level: int32): LevelCheck;
+
+    /// Asks the check of a rule about the first level, and its backup when the check finds it unsafe.
+    async apply(rule: LevelRule): bool;
+
+    /// Asks every check about the first level and counts the ones that find it safe.
+    async tally(checks: list<LevelCheck>): int32;
+
+    /// Hands a check for the limit to an auditor and completes with its answer.
+    async inspect(auditor: LevelAuditor, limit: int32): bool;
+
+    /// Hands an auditor and a check for the first level to the callback, and asks the check it answers about the second level.
+    async exchange(exchange: LevelExchange): bool;
+}

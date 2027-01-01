@@ -1,0 +1,6 @@
+add_library(polyglue-objc OBJECT "${polyglueSupportRoot}/objc/async-call.mm" "${polyglueSupportRoot}/objc/attachment.mm" "${polyglueSupportRoot}/objc/binding.mm" "${polyglueSupportRoot}/objc/data.mm" "${polyglueSupportRoot}/objc/failures.mm" "${polyglueSupportRoot}/objc/result.mm" "${polyglueSupportRoot}/objc/service-registry.mm" "${polyglueSupportRoot}/objc/stream-delivery.mm" "${polyglueSupportRoot}/objc/stream-pump.mm" "${polyglueSupportRoot}/objc/stream.mm" "${polyglueSupportRoot}/objc/times.mm" "${polyglueSupportRoot}/objc/values.mm" "${polyglueSupportRoot}/objc/weak-ref.mm")
+add_library(polyglue::objc ALIAS polyglue-objc)
+target_include_directories(polyglue-objc PUBLIC "${polyglueSupportRoot}/objc/include")
+target_compile_options(polyglue-objc PRIVATE -fobjc-arc)
+target_link_libraries(polyglue-objc PUBLIC polyglue::cpp "-framework Foundation")
+set_target_properties(polyglue-objc PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)

@@ -1,0 +1,193 @@
+name: Swift
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "extras/**"]
+
+permissions:
+  contents: read
+
+# A newer revision of the same ref supersedes older runs, so the latest revision always gets complete evidence.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Swift
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - run: uv sync --locked
+      - name: Interop
+        run: |
+          for config in examples/native/apple.yaml examples/nominal/fixture.yaml examples/native-values/fixture.yaml; do
+            uv run --locked polyglue support --config "$config"
+            uv run --locked polyglue generate --config "$config"
+          done
+          sh examples/apple/swift-sample.sh - examples/native/generated examples/apple apple-fixture examples/apple/*.swift
+          sh examples/apple/swift-sample.sh - examples/nominal/generated examples/apple apple-nominal-fixture examples/apple/nominal/*.swift
+          sh examples/apple/swift-sample.sh - examples/native-values/generated examples/apple apple-values-fixture examples/apple/values/*.swift
+          for module in Calculator Household Messages; do "build/apple/$module-check"; done
+
+      - name: Defaults
+        run: |
+          sh examples/apple/swift-sample.sh examples/native-optional/record-defaults.yaml examples/native-optional/generated examples/native-optional optional-module examples/apple/defaults/RecordDefaultsCheck.swift
+          build/apple/Defaults-check
+
+      - name: External types
+        run: |
+          uv run --locked polyglue support --config examples/native-external-types/module.yaml
+          uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target cpp
+          uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target swift
+          swift build --package-path examples/native-external-types --scratch-path build/external-types -c release -Xswiftc -warnings-as-errors
+          build/external-types/release/GeoCheck | grep -F "Swift external types passed"
+
+      - name: Services
+        run: |
+          sh examples/apple/swift-sample.sh examples/audio/apple.yaml examples/audio/generated examples/apple/audio apple-audio-fixture examples/apple/audio/*.swift
+          build/apple/Playback-check
+          sh examples/apple/swift-sample.sh examples/registry/apple.yaml examples/registry/generated examples/registry/native services-native examples/apple/registry/*.swift
+          build/apple/Services-check
+          POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_APPLE_FIXTURE=ON sh examples/apple/swift-sample.sh examples/player/fixture.yaml examples/player/generated examples/player/native player-core examples/player/apple/*.swift
+          build/apple/Player-check
+
+      - name: Async
+        run: sh examples/apple/async/check.sh
+      - name: Samples app
+        run: |
+          uv run --locked polyglue support --config examples/polyglue.yaml
+          uv run --locked polyglue generate --config examples/polyglue.yaml --target cpp
+          uv run --locked polyglue generate --config examples/polyglue.yaml --target swift
+          sh examples/apple/swift-sample.sh - examples/subscriptions/generated examples/subscriptions/cpp subscriptions-core examples/subscriptions/swift/SubscriptionsCheck.swift examples/subscriptions/swift/LevelRecorder.swift examples/subscriptions/swift/SlowListener.swift
+          build/apple/Subscriptions-check | grep -F "Swift nested references passed"
+          sh examples/apple/swift-sample.sh - examples/camera/generated examples/camera camera-core examples/camera/swift/CameraCheck.swift
+          build/apple/Camera-check | grep -F "Swift camera passed"
+          sh examples/apple/swift-sample.sh - examples/http/transport/generated examples/http/transport transport-core examples/http/transport/swift/*.swift
+          uv run --locked python examples/http/run-check.py build/apple/Transport-check | grep -F "Swift HTTP transport passed"
+          sh examples/apple/swift-sample.sh - examples/http/blocking/generated examples/http/blocking blocking-core examples/http/blocking/swift/BlockingCheck.swift
+          uv run --locked python examples/http/run-check.py build/apple/Blocking-check | grep -F "Swift blocking worker passed"
+
+      - name: Accounts
+        run: |
+          work="$PWD/build/apple-accounts"
+          domain=examples/accounts/domain/generated
+          repository=examples/accounts/repository/generated
+          support=examples/generated/support
+          cmake -S examples/accounts/swift -B "$work/native" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel 4 --target accounts-core
+          sh examples/apple/swift-module.sh "$domain" "$support" "$work/modules"
+          sh examples/apple/swift-module.sh "$repository" "$support" "$work/modules" -I "$domain/c"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/modules" -I "$domain/c" -I "$repository/c" -I "$support/c/include" examples/accounts/swift/*.swift "$work/modules/libAccountsRepository.a" "$work/modules/libAccountsDomain.a" "$work/modules/libPolyGlue.a" "$work/native/libaccounts-core.a" "$work/native/libpolyglue-runtime.a" -lc++ -o "$work/accounts-check"
+          "$work/accounts-check" | grep -F "Swift accounts passed"
+
+      - name: Direct calls
+        run: |
+          uv run --locked polyglue support --config examples/greetings/module.yaml
+          uv run --locked polyglue generate --config examples/greetings/module.yaml --target cpp
+          uv run --locked polyglue generate --config examples/greetings/module.yaml --target swift
+          swift build --package-path examples/greetings --scratch-path build/greetings -c release -Xswiftc -warnings-as-errors
+          build/greetings/release/GreetingsCheck | grep -F "Swift direct calls passed"
+          sh examples/apple/swift-sample.sh examples/mailbox/module.yaml examples/mailbox/generated examples/mailbox/swift mailbox-core examples/mailbox/swift/MailboxCheck.swift
+          build/apple/Mailbox-check | grep -F "Swift mailbox passed"
+
+      - name: HTTP client
+        run: |
+          POLYGLUE_CMAKE_ARGUMENTS="-DPython3_EXECUTABLE=$(uv run --locked python -c 'import sys; print(sys.executable)')" sh examples/apple/swift-sample.sh examples/http/module.yaml examples/http/generated examples/http http-core examples/http/swift/HttpCheck.swift
+          uv run --locked python examples/http/run-check.py build/apple/Http-check | grep -F "Swift HTTP client passed"
+
+      - name: Packages with a binary core
+        run: |
+          # One package builds every module of the project, the Swift code of the SDK and its C++ core as a binary target.
+          sh examples/apple/modules/core.sh build/modules-core
+          swift build --package-path examples/apple/modules --scratch-path build/modules-package -Xswiftc -warnings-as-errors
+          build/modules-package/debug/ModulesCheck | grep -F "Swift modules passed"
+          build/modules-package/debug/SdkCheck | grep -F "Swift SDK passed"
+
+      - name: Language features
+        run: |
+          for sample in callbacks:callbacks:Callbacks inheritance:zoo:Zoo generics:catalog:Catalog cancellation:downloads:Downloads streams:telemetry:Telemetry nothrow:labels:Labels collections:collections:Collections keys:keys:Keys; do
+            IFS=: read -r folder core module <<< "$sample"
+            sh examples/apple/swift-sample.sh "examples/apple/$folder/module.yaml" "examples/apple/$folder/generated" "examples/apple/$folder/cpp" "$core-core" examples/apple/$folder/swift/*.swift
+            "build/apple/$module-check" | grep -F "Swift $folder passed"
+          done
+          # An operation without throws stops the process, and its message names the operation and the reason.
+          for failure in "native:labels.TextFormat.upper failed during provider with providerFailed (13): A label needs a text" "closure:labels.TextFormat.convert failed in labels.Transform during provider with providerFailed (13): The closure refused"; do
+            if build/apple/Labels-check "${failure%%:*}" 2> build/apple/nothrow.log; then exit 1; fi
+            grep -Fq "${failure#*:}" build/apple/nothrow.log
+          done
+
+      - name: Variants and time
+        run: |
+          sh examples/apple/swift-sample.sh examples/apple/timeline/module.yaml examples/apple/timeline/generated examples/apple/timeline/cpp timeline-core examples/apple/timeline/swift/*.swift
+          build/apple/Timeline-check | grep -F "Swift timeline passed"
+          TZ=America/Sao_Paulo build/apple/Timeline-check | grep -F "Swift timeline passed"
+
+      - name: Record equality
+        run: |
+          sh examples/apple/swift-sample.sh examples/native-equality/module.yaml examples/native-equality/generated examples/native-equality shapes-module examples/native-equality/swift/EqualityCheck.swift
+          build/apple/Shapes-check | grep -F "Swift record equality passed"
+
+      - name: Fault sweep
+        run: |
+          export POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_SWIFT_SAMPLE=ON
+          vault="examples/native-faults/module.yaml examples/native-faults/generated examples/native-faults vault-faults"
+          sh examples/apple/swift-sample.sh $vault examples/native-faults/apple/*.swift -- -O -I examples/native-faults/apple
+          build/apple/VaultKit-check | grep -F "Generated Swift bridge fault sweep passed"
+          sh examples/apple/swift-sample.sh $vault examples/native-faults/apple/bench/VaultBench.swift -- -O -I examples/native-faults/apple
+          mkdir -p build/evidence
+          build/apple/VaultKit-check "$PWD/build/evidence/bench-swift.json" | grep -F "Generated Swift bridge benchmark recorded"
+
+      - name: Signature inventory
+        run: |
+          mkdir -p build/swift-symbols
+          sh examples/apple/swift-sample.sh conformance/signatures/module.yaml conformance/signatures/generated conformance/signatures atlas-core conformance/signatures/swift/SignaturesCheck.swift
+          build/apple/Atlas-check | grep -F "Swift signatures passed"
+          sh examples/apple/swift-module.sh conformance/signatures/generated conformance/signatures/generated/support build/apple/modules -emit-symbol-graph -emit-symbol-graph-dir build/swift-symbols -symbol-graph-minimum-access-level public
+          uv run --locked python tools/signatures.py swift build/swift-symbols/Atlas.symbols.json
+
+      - name: Custom templates
+        run: |
+          sh examples/apple/swift-sample.sh examples/templates/module.yaml examples/templates/generated examples/templates polyglue-runtime examples/templates/swift/StampsCheck.swift
+          grep -q templates/swift-record.jinja examples/templates/polyglue-manifest.json
+          build/apple/Stamps-check
+
+      - name: Strict concurrency rejects a seeded race
+        run: sh examples/apple/misuse/check.sh build/swift-misuse
+      - name: Oldest systems
+        run: sh examples/apple/oldest-systems.sh swift "$PWD/build/oldest-swift"
+      - name: Apple availability
+        run: |
+          uv run --locked polyglue generate --config examples/apple/availability/polyglue.yaml --module optics --target cpp
+          uv run --locked polyglue generate --config examples/apple/availability/polyglue.yaml --module optics --target swift
+          sh examples/apple/swift-sample.sh - examples/apple/availability/generated examples/apple/availability/cpp availability-core examples/apple/availability/swift/AvailabilityCheck.swift
+          build/apple/Availability-check | grep -F "Swift availability passed"
+
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --kind build-only --tool "cmake=cmake --version" --tool "swift=swift --version" --tool "xcode=xcodebuild -version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            conformance/**/polyglue-manifest.json
+            examples/**/polyglue-manifest.json
+          if-no-files-found: error

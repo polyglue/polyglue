@@ -1,0 +1,8 @@
+module:
+  name: arithmetic
+sources: [idl/**/*.idl, fixture/*.idl]
+targets:
+  c: {}
+  cpp: {}
+  dart: {}
+  wasm: {}

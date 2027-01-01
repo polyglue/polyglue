@@ -1,0 +1,5 @@
+{% for constant in constants %}
+{% set note = notes.notes.get(constant.c_name) %}
+{{ notes.doc(constant.c_name) }}{% if note and note.deprecated %}# Deprecated: {{ note.deprecated }}
+{% endif %}{{ constant.cpp_name }}: {{ names.member("typing", "Final") }}[{{ names.hint(constant.type) }}] = {{ names.default(constant) }}
+{% endfor %}

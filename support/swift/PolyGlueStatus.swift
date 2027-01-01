@@ -1,0 +1,30 @@
+public enum PolyGlueStatus: UInt32, Sendable {
+    case ok = 0
+    case invalidArgument = 1
+    case invalidDescriptor = 2
+    case invalidOrigin = 3
+    case staleHandle = 4
+    case wrongHandleKind = 5
+    case incompatibleContract = 6
+    case incompatibleAbi = 7
+    case closedContext = 8
+    case invalidState = 9
+    case resourceExhausted = 10
+    case drainPending = 11
+    case internalError = 12
+    case providerFailed = 13
+    case cancelled = 14
+    case hostLost = 15
+    case notReady = 16
+    case schedulerRejected = 17
+    case closedAttachment = 18
+    case missingService = 19
+    case unsupportedCapability = 20
+    case unavailablePlatform = 21
+    case wrongExecutor = 22
+    case reentrantWait = 23
+    case conversionFailed = 24
+    case precisionLoss = 25
+    case deadlineExceeded = 26
+    case missingBinary = 27
+}

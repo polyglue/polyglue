@@ -1,0 +1,9 @@
+#import "pages-shelf.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+// An Objective-C shelf that C++ calls with a concrete generic instance.
+@interface ObjcShelf : NSObject <PagesShelf>
+@end
+
+NS_ASSUME_NONNULL_END

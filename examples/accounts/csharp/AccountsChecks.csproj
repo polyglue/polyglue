@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The CMake build folder of the app binary. -->
+    <NativeBuild>../../../build/csharp-accounts</NativeBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The generated code of every module and one copy of the C# runtime, from the support folder of the app. -->
+    <Compile Include="../domain/generated/csharp/**/*.cs" />
+    <Compile Include="../repository/generated/csharp/**/*.cs" />
+    <Compile Include="../../generated/support/csharp/**/*.cs" />
+    <None Include="$(NativeBuild)/**/libsamples.so;$(NativeBuild)/**/libsamples.dylib;$(NativeBuild)/**/samples.dll" CopyToOutputDirectory="PreserveNewest" Link="native/%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+
+</Project>

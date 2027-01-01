@@ -1,0 +1,6 @@
+{% set name = record.type.c_name %}
+{{ notes.doc(name) }}{{ notes.available(record.type) }}{{ notes.deprecated(name) }}public enum {{ type_name }}: {{ conformances }} {
+{% for case in record.fields %}
+{{ notes.doc(name ~ "." ~ case.c_name, "    ") }}    case {{ case.cpp_name | swift_id }}{% if case.type.c_name != "void" %}({{ names.type(case.type) }}){% endif +%}
+{% endfor %}
+}

@@ -1,0 +1,36 @@
+record Meeting {
+    title: string;
+    day: date;
+    start: timestamp;
+    length: duration;
+}
+
+interface Reminder +cpp +kotlin {
+    remind(at: timestamp): int32;
+}
+
+variant Slot {
+    Free;
+    Busy: string;
+    Booked: Meeting;
+    Bell: Reminder;
+}
+
+interface SlotSource +kotlin {
+    slot(): Slot;
+}
+
+interface Planner +cpp {
+    static create(): Planner;
+    echo(slot: Slot): Slot;
+    maybe(slot: optional<Slot>): optional<Slot>;
+    describe(slot: Slot): string;
+    ring(slot: Slot, at: timestamp): int32;
+    ask(source: SlotSource): string;
+    nextDay(day: date): date;
+    snooze(time: time): time;
+    later(at: timestamp, by: duration): timestamp;
+    newest(ids: set<uuid>, latest: uuid): uuid;
+    span(from: timestamp, to: timestamp): duration;
+    meeting(title: string, day: date): Meeting;
+}

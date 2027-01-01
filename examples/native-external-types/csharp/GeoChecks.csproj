@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- On Windows this assembly and the app binary are both geo.dll, so the binary goes to the native folder. -->
+    <AssemblyName>Geo</AssemblyName>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The CMake build folder of the app binary. -->
+    <NativeBuild>../../../build/csharp-external-types</NativeBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The generated code of the module and the C# runtime of the support folder. -->
+    <Compile Include="../generated/csharp/**/*.cs" />
+    <Compile Include="../generated/support/csharp/**/*.cs" />
+    <None Include="$(NativeBuild)/**/libgeo.so;$(NativeBuild)/**/libgeo.dylib;$(NativeBuild)/**/geo.dll" CopyToOutputDirectory="PreserveNewest" Link="native/%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+
+</Project>

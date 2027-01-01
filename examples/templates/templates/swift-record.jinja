@@ -1,0 +1,7 @@
+{# polyglue render-model 3 #}
+{% include "builtin/swift/record.swift.jinja" %}
+
+extension {{ type_name }} {
+    /// The number of fields, which the module's own template writes.
+    public static let fieldCount = {{ record.fields | length }}
+}

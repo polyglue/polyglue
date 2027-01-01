@@ -1,0 +1,10 @@
+module:
+  name: bookclub
+sources: [bookclub.idl]
+dependencies:
+  shelf: {path: ../shelf/module.yaml}
+targets:
+  cpp:
+    namespace: app::bookclub
+  dart:
+    package: app_bookclub

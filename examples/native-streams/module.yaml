@@ -1,0 +1,6 @@
+module:
+  name: telemetry
+sources: [readings.idl]
+targets:
+  c: {}
+  cpp: {}

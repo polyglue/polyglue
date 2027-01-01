@@ -1,0 +1,7 @@
+module:
+  name: playback
+sources: [playback.idl, apple/*.idl]
+targets:
+  swift:
+    module: Playback
+  cpp: {}

@@ -1,0 +1,13 @@
+record Entry {
+    id: uuid;
+    parent: optional<uuid>;
+    tags: set<uuid>;
+    balances: map<uuid, int32>;
+}
+
+interface Ledger {
+    echo(id: uuid): uuid;
+    entry(entry: Entry): Entry;
+    maybe(id: optional<uuid>): optional<uuid>;
+    keys(entries: list<Entry>): set<uuid>;
+}

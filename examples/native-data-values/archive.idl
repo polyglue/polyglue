@@ -1,0 +1,37 @@
+enum Failure {
+    Missing = 1,
+}
+
+record Page {
+    cover: optional<DataRef>;
+    chunks: list<DataRef>;
+}
+
+/// A shelf is empty, holds one cover, holds chunks or keeps a page, so variant cases that hold DataRef values cross.
+variant Shelf {
+    Empty;
+    Cover: DataRef;
+    Chunks: list<DataRef>;
+    Kept: Page;
+}
+
+interface Archive {
+    find(name: string): optional<DataRef>;
+    load(name: string): Result<DataRef, Failure>;
+    all(): list<DataRef>;
+    total(chunks: list<DataRef>): uint64;
+    echo(page: optional<Page>): optional<Page>;
+    shelve(shelf: Shelf): Shelf;
+}
+
+/// A press streams pages, so each stream item holds the DataRef values of its page.
+interface Press {
+    pages(): Stream<Page>;
+}
+
+interface Loader {
+    async fetch(size: int32): DataRef;
+    async measure(data: DataRef, extra: DataRef): uint64;
+    async keep(page: Page): Page;
+    async stack(shelves: list<Shelf>): optional<Shelf>;
+}

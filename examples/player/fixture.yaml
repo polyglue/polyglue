@@ -1,0 +1,10 @@
+module:
+  name: player
+sources: [player.idl, fixture/*.idl]
+targets:
+  swift:
+    module: Player
+  cpp:
+    namespace: player
+  dart: {}
+  wasm: {}

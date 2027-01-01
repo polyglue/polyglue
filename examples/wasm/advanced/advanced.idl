@@ -1,0 +1,253 @@
+interface Resident {
+    name(): string;
+}
+
+interface Animal : Resident {
+    legs(): int32;
+}
+
+interface Dog : Animal {
+    bark(times: int32): string;
+}
+
+record Tag {
+    label: string;
+    weight: int32;
+}
+
+record Page<T> {
+    items: list<T>;
+    total: int64;
+}
+
+specialize Page<Tag> as TagPage;
+
+enum Refusal {
+    Closed = 0,
+    Full = 1,
+}
+
+/// A lantern lights later. C++ or JavaScript implements it.
+interface Lantern +cpp +js {
+    async light(minutes: int32): int32;
+}
+
+/// A storm lantern, which also flashes later and reports its fuel.
+interface StormLantern : Lantern +cpp +js {
+    async flash(): string;
+    fuel(): int32;
+    /// Overloads the lighting it inherits, so JavaScript names it apart.
+    @javascript.name("lightDimmed")
+    async light(minutes: int32, dimmed: bool): int32;
+}
+
+/// A bird house that is also a resident, whose birds sing later.
+interface Aviary : Resident {
+    async sing(): string;
+}
+
+/// A pack of dogs, with lists of interface references inside a record, an optional and a result.
+record Pack {
+    dogs: list<Dog>;
+    spare: optional<list<Dog>>;
+    picked: Result<list<Dog>, Refusal>;
+}
+
+/// JavaScript implements the walker, and C++ hands it a pack of dogs.
+interface Walker +js {
+    gather(pack: Pack): Pack;
+}
+
+/// A collar ties a dog to a tag, so lists of records that hold interface references cross directly and inside another record.
+record Collar {
+    dog: Dog;
+    tag: string;
+}
+
+record Leash {
+    collars: list<Collar>;
+}
+
+/// A spot is empty, holds a dog or holds a collar, so variant cases that hold interface references cross.
+variant Spot {
+    Empty;
+    Held: Dog;
+    Tagged: Collar;
+    Litter: list<Dog>;
+    Stray: optional<Dog>;
+    Board: map<string, Dog>;
+    Tiers: list<list<Dog>>;
+    Pick: Result<Dog, string>;
+    Blob: DataRef;
+}
+
+/// A yard keeps dogs by their run, so maps whose values hold interface references cross directly and inside a record.
+record Yard {
+    runs: map<string, Dog>;
+}
+
+/// JavaScript implements the fencer, and C++ hands it a yard with one C++ dog.
+interface Fencer +js {
+    fence(yard: Yard): Yard;
+}
+
+/// JavaScript implements the groomer, and C++ hands it a leash with one C++ dog.
+interface Groomer +js {
+    tie(leash: Leash): Leash;
+}
+
+interface Feed +js {
+    values(): Stream<int64>;
+    names(): Stream<string>;
+    labels(): Stream<Tag>;
+    pages(): Stream<TagPage>;
+    dogs(): Stream<Dog>;
+    photos(): Stream<DataRef>;
+    proofs(): Stream<Proof>;
+}
+
+interface Timer +cpp {
+    static shared(): Timer;
+    /// Sets an alarm later, or fails when the time is not positive.
+    static async alarm(label: string, minutes: int32): string;
+    /// Answers a positive size at once and waits otherwise, so JavaScript can cancel it.
+    async linger(size: int32): int32;
+    /// Counts the waits inside C++ that no cancellation reached.
+    lingering(): int32;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(darkroom: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a JavaScript retoucher and completes with what it answers.
+    async relayLater(retoucher: Retoucher, lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Streams the crowd twice, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Returns the stream of members a JavaScript retoucher produces, so its items cross into C++ and back.
+    relayMembers(retoucher: Retoucher, crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Returns the stream of crowds a JavaScript retoucher produces.
+    relayCrowds(retoucher: Retoucher, crowd: Crowd): Stream<Crowd>;
+    /// Fails before any tick, so the reader receives the failure with its message.
+    broken(): Stream<int64>;
+}
+
+interface Keeper +cpp {
+    static create(): Keeper;
+    adopt(): Resident;
+    describe(animal: Animal): string;
+    tags(count: int32): TagPage;
+    counts(count: int32): Page<int64>;
+    count(limit: int64): Stream<int64>;
+    relay(feed: Feed): Stream<int64>;
+    relayNames(feed: Feed): Stream<string>;
+    relayLabels(feed: Feed): Stream<Tag>;
+    relayPages(feed: Feed): Stream<TagPage>;
+    relayDogs(feed: Feed): Stream<Dog>;
+    relayPhotos(feed: Feed): Stream<DataRef>;
+    /// Returns the proofs stream of a JavaScript feed, so DataRef values inside stream items cross to C++ and back.
+    relayProofs(feed: Feed): Stream<Proof>;
+    line(dogs: list<Dog>): list<Dog>;
+    regroup(pack: Pack): Pack;
+    herd(walker: Walker): string;
+    collars(collars: list<Collar>): list<Collar>;
+    groom(groomer: Groomer): string;
+    runs(runs: map<string, Dog>): map<string, Dog>;
+    walkYard(fencer: Fencer): string;
+    swap(spot: Spot): Spot;
+    /// Answers whether a lantern is a storm lantern, which a JavaScript storm lantern passed as a lantern is.
+    isStormLantern(lantern: Lantern): bool;
+    /// A C++ storm lantern, which JavaScript also calls through the lantern it inherits.
+    stormLantern(): StormLantern;
+    /// Answers whether a resident is an aviary.
+    isAviary(resident: Resident): bool;
+}
+
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// A sighting names a darkroom without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
+/// A crowd names darkrooms without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+
+/// A JavaScript retoucher. C++ lends it views of a photo and shared photos, alone or inside other values, and it hands back shared photos of its own.
+interface Retoucher +js {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+    frame(proof: Proof): Proof;
+    gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
+    choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
+    /// Notices a darkroom without keeping it alive and answers with the same weak reference.
+    notice(darkroom: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Darkroom>;
+    /// Returns a sighting that names the given darkroom first and keeps the old target as its backup.
+    redirect(darkroom: WeakRef<Darkroom>, sighting: Sighting): Sighting;
+    /// Answers with the darkrooms in reverse order.
+    line(darkrooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Darkroom>>): map<string, WeakRef<Darkroom>>;
+    /// Answers with the first darkroom, or a failure when there is none.
+    first(darkrooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
+}
+
+/// C++ edits photos in place. JavaScript lends the bytes of a PolyGlueData for each call, so they are never copied.
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    static retouch(retoucher: Retoucher): string;
+    static tint(tint: Tint): string;
+    static frame(retoucher: Retoucher): string;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
+    bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
+    pick(photo: optional<DataRef>): Result<DataRef, string>;
+    albumOf(photo: DataRef): map<string, DataRef>;
+    /// Keeps a weak reference to a darkroom, which never keeps that darkroom alive.
+    remember(darkroom: WeakRef<Darkroom>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Darkroom>;
+    /// Hands a weak darkroom to a JavaScript retoucher and answers live while the darkroom it answers with lives, or gone.
+    recognize(retoucher: Retoucher, darkroom: WeakRef<Darkroom>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a JavaScript retoucher and returns what it answers, so a JavaScript implementation receives and returns weak references inside values.
+    relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
+    /// Hands weak darkrooms to a JavaScript retoucher in a list, a map and a result, and returns the darkrooms C++ still reaches in that order.
+    roster(retoucher: Retoucher, darkrooms: list<WeakRef<Darkroom>>, named: map<string, WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the darkroom of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a JavaScript retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
+}

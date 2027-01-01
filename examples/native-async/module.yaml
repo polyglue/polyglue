@@ -1,0 +1,8 @@
+module:
+  name: async_example
+sources: [operations.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: app::async_example
+  dart: {}

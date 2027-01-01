@@ -1,0 +1,20 @@
+{% set annotated = notes.deprecates or file.unsigned_arrays %}
+{% if notes.deprecates %}
+@file:Suppress("DEPRECATION")
+{% endif %}
+{% if file.unsigned_arrays %}
+@file:OptIn(ExperimentalUnsignedTypes::class)
+{% endif %}
+{% if annotated %}
+
+{% endif %}
+package {% for part in file.package.split(".") %}{{ part | kotlin_name }}{{ "." if not loop.last }}{% endfor %}
+
+
+{% for name in file.imports %}
+import {{ name }}
+{% endfor %}
+{% if file.imports %}
+
+{% endif %}
+{{ body | trim("\n") }}

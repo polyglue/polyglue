@@ -1,0 +1,139 @@
+// A point on the map, which C++ code holds as its own app::maps::GeoPoint class.
+record GeoPointValue {
+    latitude: float64;
+    longitude: float64;
+}
+
+// One stop of a trip, which holds the app's GeoPoint in C++.
+record Stop {
+    name: string;
+    point: GeoPoint;
+}
+
+// Where a search ended: at a point, or nowhere.
+variant Found {
+    Place: GeoPoint;
+    Nothing;
+}
+
+// A leg of a trip. Distance is an external type over a plain float64, described in types/distance.yaml.
+record Leg {
+    length: Distance;
+    detour: optional<Distance>;
+}
+
+// Receives each point the location service follows. The checks implement it in their own language.
+interface Tracker {
+    report(point: GeoPoint): GeoPoint;
+}
+
+// Counts the distance walked and returns the total so far.
+interface Odometer {
+    add(walked: Distance): Distance;
+}
+
+// A planned trip, which holds the app's Distance next to the odometer that counts it.
+record Trip {
+    length: Distance;
+    odometer: Odometer;
+}
+
+// Delivers a parcel over a distance and returns the distance it covered.
+interface Courier {
+    async deliver(length: Distance): Distance;
+}
+
+// Plans trips of a length in meters. The Kotlin and Java checks count its odometers to prove that a trip their adapter refuses leaves none behind.
+interface TripPlanner +cpp {
+    static plan(meters: float64): list<Trip>;
+    static async start(meters: float64): Trip;
+    static odometers(): int32;
+    // Sends a courier over a length in meters and returns the operation, phase and message C++ received when it fails.
+    static send(courier: Courier, meters: float64): string;
+    // Reads the heading of the compass service. In a Dart app, the first read creates the class the IDL names.
+    static heading(): string;
+}
+
+// The compass of the device. Dart creates it the first time any layer asks for it.
+@dart.implementation("DartCompass")
+interface Compass {
+    heading(): string;
+}
+
+// Tracks where the user is. GeoPoint is an external type, described in types/geo-point.yaml.
+interface LocationService +cpp {
+    static create(): LocationService;
+    current(): GeoPoint;
+    move(point: GeoPoint, meters: float64): GeoPoint;
+    async last(): GeoPoint;
+    stop(name: string): Stop;
+    visit(stop: Stop): Found;
+    nearest(points: list<GeoPoint>): optional<GeoPoint>;
+    follow(tracker: Tracker, point: GeoPoint): GeoPoint;
+    leg(length: Distance, detour: optional<Distance>): Leg;
+    remaining(leg: Leg, walked: Distance): Distance;
+    walked(): Distance;
+    measure(odometer: Odometer, walked: Distance): Distance;
+}
+
+// The start and the end of something, such as a route.
+record Span<T> {
+    start: T;
+    end: T;
+}
+
+// Receives the point reached and the distance walked, and returns the point to walk on from.
+callback Moved(point: GeoPoint, walked: Distance): GeoPoint;
+
+// Reads routes made of the app's own points and distances, in lists, in a generic record, in a callback and in a stream.
+interface RouteGuide +cpp {
+    static create(): RouteGuide;
+    ends(route: list<GeoPoint>): Span<GeoPoint>;
+    reversed(ends: Span<GeoPoint>): Span<GeoPoint>;
+    legs(total: Distance, last: float64): list<Distance>;
+    total(legs: list<Distance>): Distance;
+    walk(start: GeoPoint, moved: Moved): GeoPoint;
+    trail(start: GeoPoint, steps: int32): Stream<GeoPoint>;
+}
+
+// What another language can do with a marker of the map, which the app holds as its own Marker object. Marker is an external type over this interface, described in types/marker.yaml.
+interface MarkerHandle {
+    title(): string;
+    // Taps the marker and returns how often it was tapped.
+    tap(): int32;
+}
+
+// A marker pinned to a point of the map.
+record Pin {
+    marker: Marker;
+    point: GeoPoint;
+}
+
+// Picks markers for the board. The checks implement it in their own language.
+interface MarkerPicker {
+    pick(markers: list<Marker>): Marker;
+    async create(title: string): Marker;
+}
+
+// Receives a marker of the board and returns the one shown in its place.
+callback Dress(marker: Marker): Marker;
+
+// Holds the markers of the map. A marker of one language stays the same live object when another language taps it.
+interface MarkerBoard +cpp {
+    static create(): MarkerBoard;
+    place(marker: Marker): Marker;
+    // Makes a marker in C++, which counts its own taps.
+    landmark(title: string): Marker;
+    find(title: string): optional<Marker>;
+    tapAll(markers: list<Marker>): int32;
+    pin(marker: Marker, point: GeoPoint): Pin;
+    unpin(pin: Pin): Marker;
+    pickWith(picker: MarkerPicker): Marker;
+    // Shows the last marker the way the callback dresses it.
+    dress(dress: Dress): Marker;
+    // Orders a marker from the picker, which makes it in its own time.
+    async order(picker: MarkerPicker, title: string): Marker;
+    async last(): Marker;
+    tour(): Stream<Marker>;
+    clear(): void;
+}

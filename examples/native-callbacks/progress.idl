@@ -1,0 +1,102 @@
+callback Progress(done: int64, total: int64): bool;
+
+callback Label(value: string): string;
+
+/// Walks a size and reports each step to the progress callback it receives.
+callback Survey(size: int64, progress: Progress): int64;
+
+/// Returns a label that adds a prefix, which the caller owns.
+callback Brand(prefix: string): Label;
+
+/// A download task that holds its progress callbacks.
+record Task {
+    name: string;
+    progress: Progress;
+    later: optional<Progress>;
+}
+
+/// A download plan: a fixed number of steps, or progress callbacks that decide each step.
+variant Plan {
+    Fixed: int64;
+    Paced: Progress;
+    Spare: optional<Progress>;
+    Many: list<Progress>;
+}
+
+/// Why a downloader cannot pace a step.
+enum PaceError {
+    Stalled = 1,
+}
+
+/// A receipt that callbacks receive and return.
+interface Receipt {
+    total(): int64;
+}
+
+/// Inspects a receipt the downloader hands over.
+callback Inspect(receipt: Receipt): bool;
+
+/// Issues a receipt for a total.
+callback Issue(total: int64): Receipt;
+
+interface Downloader {
+    run(size: int64, progress: Progress): int64;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int64): bool;
+    forget(): void;
+    escape(progress: Progress): void;
+    late(): int32;
+    elsewhere(progress: Progress): int32;
+    /// Counts to a size on a worker thread and reports each step, so the progress callback works until the count completes.
+    async count(size: int64, progress: Progress): int64;
+    /// Keeps a progress callback past the async call that passed it.
+    async hold(@ownership("retained") progress: Progress): void;
+    /// Hands a new receipt to the inspect callback.
+    audit(total: int64, inspect: Inspect): bool;
+    /// Asks the issue callback for a receipt and reads its total.
+    settle(total: int64, issue: Issue): int64;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int64): Progress;
+    /// Reports each step to the progress callback when there is one, and keeps it to prove a scoped one ends with the call.
+    maybe(size: int64, progress: optional<Progress>): int64;
+    /// Keeps the progress callback when there is one, or forgets the kept one.
+    follow(@ownership("retained") progress: optional<Progress>): void;
+    /// Hands the survey callback a progress callback that stops at the last step.
+    survey(size: int64, survey: Survey): int64;
+    /// Asks the brand callback for a label and names two texts with it.
+    brand(brand: Brand): string;
+    /// Keeps the task and asks its progress callbacks about the first step.
+    start(task: Task): int64;
+    /// Asks the progress callback of the kept task about a step after the call that passed it.
+    resume(done: int64): bool;
+    /// Returns a task whose callbacks go on while a step fits the total.
+    plan(step: int64): Task;
+    /// Counts the progress callbacks that accept the first step.
+    tally(progress: list<Progress>): int64;
+    /// Returns one progress callback for each step size from one to the count.
+    paces(count: int64): list<Progress>;
+    /// Returns a progress callback for a positive step and none otherwise.
+    spare(step: int64): optional<Progress>;
+    /// Returns a progress callback for a positive step and fails otherwise.
+    attempt(step: int64): Result<Progress, PaceError>;
+    /// Keeps the task until the async call completes and answers what its progress callback says about the first step.
+    async queue(task: Task): int64;
+    /// Completes with one progress callback for each step size from one to the count.
+    async lineup(count: int64): list<Progress>;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    async pacing(step: int64): Progress;
+    /// Reports each step to the progress callback when there is one, from a worker thread.
+    async probe(size: int64, progress: optional<Progress>): int64;
+    /// Keeps the plan until forget and counts the callbacks that accept the first step, or answers the fixed steps.
+    chart(plan: Plan): int64;
+    /// Asks the progress callback of the kept plan about a step after the call that passed it.
+    rechart(done: int64): bool;
+    /// Returns a plan whose progress callback goes on while a step fits the total.
+    route(step: int64): Plan;
+    /// Asks the progress callback of the plan about the first step on another thread, and completes with a plan that paces the step.
+    async chartLater(plan: Plan, step: int64): Plan;
+    /// Keeps the progress callbacks by name until forget and counts the ones that accept the first step.
+    board(progress: map<string, Progress>): int64;
+    /// Returns progress callbacks by step for the steps up to the count.
+    boards(count: int64): map<int64, Progress>;
+}

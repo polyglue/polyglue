@@ -1,0 +1,8 @@
+#import <Foundation/Foundation.h>
+
+{% set name = types.name(definition.type) %}
+{{ notes.doc(definition.type.c_name) }}typedef {{ "NS_OPTIONS(uint32_t" if definition.flags else "NS_CLOSED_ENUM(int32_t" }}, {{ name }}) {
+{% for member in definition.members %}
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    {{ name }}{{ member.cpp_name }} = {{ member.value }}{{ "u" if definition.flags else "" }},
+{% endfor %}
+}{{ profile.swift_attribute(name, definition.type) }}{% if notes.attribute(definition.type) %} {{ notes.attribute(definition.type) | trim }}{% endif %};

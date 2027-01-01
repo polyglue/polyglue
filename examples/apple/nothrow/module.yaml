@@ -1,0 +1,8 @@
+module:
+  name: labels
+sources: [labels.idl]
+targets:
+  cpp:
+    namespace: app::labels
+  swift:
+    module: Labels

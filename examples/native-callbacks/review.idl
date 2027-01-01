@@ -1,0 +1,51 @@
+/// Reviews one step and answers later whether to go on, so the reviewer waits without holding a thread.
+async callback Approve(done: int64, total: int64): bool;
+
+/// Writes a caption for a text.
+async callback Caption(text: string): string;
+
+/// Settles a receipt with the help of a progress callback, and answers with the receipt that replaces it.
+async callback Settle(receipt: Receipt, progress: Progress): Receipt;
+
+/// Learns that a review finished.
+async callback Finished(): void;
+
+/// A review that holds its callbacks.
+record Review {
+    name: string;
+    approve: Approve;
+    finished: optional<Finished>;
+}
+
+interface Reviewer {
+    /// Asks about each step and waits for each answer before the next one, and counts the approved steps.
+    async upload(size: int64, approve: Approve): int64;
+    /// Asks about one step and returns at once. The answer may arrive after the call.
+    begin(done: int64, approve: Approve): void;
+    /// Completes with the answer of the last begin.
+    async outcome(): bool;
+    /// Asks the callback of an ended call again and returns the status of that call.
+    late(): int32;
+    /// Keeps a callback past the call that passed it.
+    keep(@ownership("retained") approve: Approve): void;
+    /// Asks the kept callback about a step.
+    async ask(done: int64): bool;
+    /// Drops everything it keeps.
+    forget(): void;
+    /// Asks for one caption.
+    async caption(caption: Caption, text: string): string;
+    /// Tells the callback when there is one, and answers whether there was one.
+    async notify(finished: optional<Finished>): bool;
+    /// Returns a callback that approves the steps up to a limit, which the caller owns.
+    approver(limit: int64): Approve;
+    /// Completes with one callback for each limit from one to the count.
+    async approvers(count: int64): list<Approve>;
+    /// Asks the callback of a review about its first step and tells it that the review finished.
+    async review(review: Review): bool;
+    /// Counts the callbacks that approve the first step.
+    async poll(approve: list<Approve>): int64;
+    /// Hands a receipt over and reads the total of the one that replaces it.
+    async settle(total: int64, settle: Settle): int64;
+    /// Starts the callback and cancels it, and answers whether the call ended as cancelled.
+    async withdraw(approve: Approve): bool;
+}

@@ -1,0 +1,6 @@
+module:
+  name: zoo
+sources: [zoo.idl]
+targets:
+  c: {}
+  cpp: {}

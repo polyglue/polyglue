@@ -1,0 +1,6 @@
+module:
+  name: directory
+sources: [pages.idl]
+targets:
+  c: {}
+  cpp: {}

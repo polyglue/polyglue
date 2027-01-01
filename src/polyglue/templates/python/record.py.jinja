@@ -1,0 +1,10 @@
+{% if notes.deprecated(key) %}{{ notes.deprecated(key) | replace("deprecated", names.internal("deprecated"), 1) }}{% endif %}
+@{{ names.member("dataclasses", "dataclass") }}(frozen=True, slots=True{% if profile.keyword_only(item) %}, kw_only=True{% endif %})
+class {{ name }}{% if item.parameters is defined %}[{{ item.parameters | join(", ") }}]{% endif %}:
+{% if notes.docstring(key, "    ") %}
+{{ notes.docstring(key, "    ") }}
+{% endif %}
+{% for field in item.fields %}
+{{ notes.doc(key ~ "." ~ field.c_name, "    ") }}    {{ field.cpp_name }}: {{ names.hint(field.type) }}{% if field.default is not none %} = {{ names.default(field) }}{% endif %}
+
+{% endfor %}

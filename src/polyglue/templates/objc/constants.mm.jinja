@@ -1,0 +1,6 @@
+{% from "objc/constant.jinja" import definition with context %}
+#import "{{ header }}"
+
+{% for field, name in constants %}
+{{ definition(field, name) -}}
+{% endfor %}

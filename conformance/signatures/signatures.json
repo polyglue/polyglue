@@ -1,0 +1,329 @@
+{
+  "module": "atlas",
+  "about": "Hand-written from the language guides for atlas.idl, never from generator output.",
+  "c": {
+    "groups": {
+      "functions": [
+        "polyglue_status atlas_survey_add(atlas_survey_ref self, atlas_place place, const polyglue_bytes_view * note, int64_t * result, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_create(polyglue_bytes_view name, atlas_survey_ref * result, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_distance(atlas_survey_ref self, atlas_place from, atlas_place to, polyglue_token * operation, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_locate(atlas_survey_ref self, int32_t row, int32_t column, int32_t * result, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_mark(int32_t state, uint8_t free, polyglue_bytes_view operationValue, polyglue_token * operation, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_name(atlas_survey_ref self, polyglue_bytes_view prefix, polyglue_bytes_view suffix, polyglue_bytes_view * result, polyglue_token * owner, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_places(atlas_survey_ref self, atlas_terrain terrain, int32_t limit, polyglue_list * result, polyglue_token * owner, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_tally(atlas_survey_ref self, int32_t status, int32_t resultValue, int32_t detailsValue, int32_t * result, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_visit(atlas_survey_ref self, atlas_visit_ref visitor, int32_t limit, int32_t * result, polyglue_error_details ** details)",
+        "polyglue_status atlas_visit_call(atlas_visit_ref self, atlas_place place, uint8_t * result, polyglue_error_details ** details)",
+        "polyglue_status atlas_visit_implement(atlas_visit function, void * cookie, polyglue_destroy destroy, const polyglue_token * scope, atlas_visit_ref * callback, polyglue_error_details ** details)"
+      ],
+      "constants": [
+        "ATLAS_TERRAIN_LAND = 0",
+        "ATLAS_TERRAIN_WATER = 1"
+      ],
+      "record atlas_place": [
+        "polyglue_bytes_view name",
+        "int32_t row",
+        "int32_t column",
+        "atlas_terrain terrain"
+      ]
+    },
+    "ordered": [
+      "record atlas_place"
+    ]
+  },
+  "cpp": {
+    "namespace": "atlas",
+    "groups": {
+      "atlas::Survey": [
+        "polyglue::Future<double> distance(Place from, Place to)",
+        "static polyglue::Future<std::int32_t> mark(std::int32_t state, bool free, std::string operation)",
+        "static std::shared_ptr<Survey> create(std::string name)",
+        "static void mark(std::int32_t state, bool free, std::string operation, polyglue::Completion<std::int32_t> completion)",
+        "std::int32_t locate(std::int32_t row, std::int32_t column)",
+        "std::int32_t tally(std::int32_t status, std::int32_t result, std::int32_t details)",
+        "std::int32_t visit(Visit visitor, std::int32_t limit)",
+        "std::int64_t add(Place place, std::optional<std::string> note)",
+        "std::string name(std::string prefix, std::string suffix)",
+        "std::vector<Place> places(Terrain terrain, std::int32_t limit)",
+        "void distance(Place from, Place to, polyglue::Completion<double> completion)"
+      ],
+      "atlas::Place": [
+        "bool operator==(const Place &)",
+        "std::string name",
+        "std::int32_t row",
+        "std::int32_t column",
+        "Terrain terrain"
+      ],
+      "atlas::Terrain": [
+        "Land",
+        "Water"
+      ]
+    },
+    "ordered": [
+      "atlas::Place",
+      "atlas::Terrain"
+    ]
+  },
+  "swift": {
+    "kinds": [
+      "swift.method",
+      "swift.type.method",
+      "swift.property",
+      "swift.init",
+      "swift.enum.case"
+    ],
+    "groups": {
+      "Survey": [
+        "func add(place: Place, note: String?) throws -> Int64",
+        "func distance(from: Place, to: Place) async throws -> Double",
+        "func locate(row: Int32, column: Int32) throws -> Int32",
+        "func name(prefix: String, suffix: String) throws -> String",
+        "func places(terrain: Terrain, limit: Int32) throws -> [Place]",
+        "func tally(status: Int32, result: Int32, details: Int32) throws -> Int32",
+        "func visit(visitor: Visit, limit: Int32) throws -> Int32",
+        "static func create(name: String) throws -> Survey",
+        "static func mark(state: Int32, free: Bool, operation: String) async throws -> Int32"
+      ],
+      "Place": [
+        "init(name: String, row: Int32, column: Int32, terrain: Terrain)",
+        "var column: Int32",
+        "var name: String",
+        "var row: Int32",
+        "var terrain: Terrain"
+      ],
+      "Terrain": [
+        "case land",
+        "case water",
+        "func hash(into hasher: inout Hasher)",
+        "init?(rawValue: Int32)",
+        "var hashValue: Int { get }"
+      ]
+    }
+  },
+  "jvm": {
+    "groups": {
+      "sample.atlas.Survey": [
+        "public int locate(int, int)",
+        "public int tally(int, int, int)",
+        "public int visit(sample.atlas.Visit, int)",
+        "public java.lang.String name(java.lang.String, java.lang.String)",
+        "public java.util.List<sample.atlas.Place> places(sample.atlas.Terrain, int)",
+        "public java.util.concurrent.CompletableFuture<java.lang.Double> distance(sample.atlas.Place, sample.atlas.Place)",
+        "public long add(sample.atlas.Place, java.lang.String)",
+        "public static java.util.concurrent.CompletableFuture<java.lang.Integer> mark(int, boolean, java.lang.String)",
+        "public static sample.atlas.Survey create(java.lang.String)"
+      ],
+      "sample.atlas.Place": [
+        "public int column()",
+        "public int row()",
+        "public java.lang.String name()",
+        "public sample.atlas.Place(java.lang.String, int, int, sample.atlas.Terrain)",
+        "public sample.atlas.Terrain terrain()"
+      ],
+      "sample.atlas.Terrain": [
+        "public final int rawValue",
+        "public static final sample.atlas.Terrain LAND",
+        "public static final sample.atlas.Terrain WATER",
+        "public static sample.atlas.Terrain valueOf(java.lang.String)",
+        "public static sample.atlas.Terrain[] values()"
+      ],
+      "sample.atlas.Visit": [
+        "public boolean invoke(sample.atlas.Place)"
+      ]
+    }
+  },
+  "javascript": {
+    "groups": {
+      "exports": [
+        "Place",
+        "Survey",
+        "Terrain",
+        "Visit"
+      ],
+      "Survey statics": [
+        "create",
+        "mark"
+      ],
+      "Terrain": [
+        "Land = 0",
+        "Water = 1"
+      ],
+      "Place": [
+        "constructor/4"
+      ]
+    },
+    "ordered": []
+  },
+  "objc": {
+    "prefix": "Atlas",
+    "groups": {
+      "AtlasSurvey": [
+        "+ (instancetype _Nonnull)new NS_UNAVAILABLE",
+        "- (instancetype _Nonnull)init NS_UNAVAILABLE",
+        "+ (AtlasSurvey * _Nullable)create:(NSString * _Nonnull)name error:(NSError * _Nullable * _Nullable)error",
+        "+ (void)mark:(int32_t)state free:(BOOL)free operation:(NSString * _Nonnull)operation completion:(void (^ _Nonnull)(int32_t, NSError * _Nullable))completion",
+        "- (BOOL)add:(AtlasPlace * _Nonnull)place note:(NSString * _Nullable)note result:(int64_t * _Nonnull)result error:(NSError * _Nullable * _Nullable)error",
+        "- (BOOL)locate:(int32_t)row column:(int32_t)column result:(int32_t * _Nonnull)result error:(NSError * _Nullable * _Nullable)error",
+        "- (BOOL)tally:(int32_t)status result:(int32_t)resultValue details:(int32_t)details result:(int32_t * _Nonnull)result error:(NSError * _Nullable * _Nullable)error",
+        "- (BOOL)visit:(AtlasVisit _Nonnull)visitor limit:(int32_t)limit result:(int32_t * _Nonnull)result error:(NSError * _Nullable * _Nullable)error",
+        "- (NSArray<AtlasPlace *> * _Nullable)places:(AtlasTerrain)terrain limit:(int32_t)limit error:(NSError * _Nullable * _Nullable)error",
+        "- (NSString * _Nullable)name:(NSString * _Nonnull)prefix suffix:(NSString * _Nonnull)suffix error:(NSError * _Nullable * _Nullable)error",
+        "- (void)distance:(AtlasPlace * _Nonnull)from to:(AtlasPlace * _Nonnull)to completion:(void (^ _Nonnull)(double, NSError * _Nullable))completion",
+        "@interface AtlasSurvey : NSObject"
+      ],
+      "AtlasPlace": [
+        "+ (instancetype _Nonnull)new NS_UNAVAILABLE",
+        "- (instancetype _Nonnull)init NS_UNAVAILABLE",
+        "- (instancetype _Nonnull)initWithName:(NSString * _Nonnull)name row:(int32_t)row column:(int32_t)column terrain:(AtlasTerrain)terrain",
+        "@interface AtlasPlace : NSObject",
+        "@property (nonatomic, readonly) AtlasTerrain terrain",
+        "@property (nonatomic, readonly) int32_t column",
+        "@property (nonatomic, readonly) int32_t row",
+        "@property (nonatomic, readonly, copy) NSString * _Nonnull name"
+      ],
+      "AtlasTerrain": [
+        "AtlasTerrainLand = 0",
+        "AtlasTerrainWater = 1",
+        "enum AtlasTerrain : int32_t"
+      ],
+      "AtlasVisit": [
+        "typedef BOOL (^)(AtlasPlace * _Nonnull, BOOL * _Nonnull, NSError * _Nullable * _Nullable)"
+      ]
+    }
+  },
+  "kotlin": {
+    "package": "sample.atlas.kotlin",
+    "groups": {
+      "Survey": [
+        "fun add(place: Place, note: String?): Long",
+        "fun locate(row: Int, column: Int): Int",
+        "fun name(prefix: String, suffix: String): String",
+        "fun places(terrain: Terrain, limit: Int): List<Place>",
+        "fun tally(status: Int, result: Int, details: Int): Int",
+        "fun visit(visitor: Visit, limit: Int): Int",
+        "interface Survey",
+        "suspend fun distance(from: Place, to: Place): Double"
+      ],
+      "Survey$Companion": [
+        "companion object Survey.Companion",
+        "fun create(name: String): Survey",
+        "suspend fun mark(state: Int, free: Boolean, operation: String): Int"
+      ],
+      "Place": [
+        "constructor(name: String, row: Int, column: Int, terrain: Terrain)",
+        "data class Place",
+        "val column: Int",
+        "val name: String",
+        "val row: Int",
+        "val terrain: Terrain"
+      ],
+      "Terrain": [
+        "enum class Terrain",
+        "enum entry LAND",
+        "enum entry WATER",
+        "val rawValue: Int"
+      ],
+      "VisitKt": [
+        "typealias Visit = Function1<Place, Boolean>"
+      ]
+    }
+  },
+  "dart": {
+    "groups": {
+      "Survey": [
+        "BigInt add(Place place, String? note)",
+        "Future<double> distance(Place from, Place to)",
+        "List<Place> places(Terrain terrain, int limit)",
+        "String name(String prefix, String suffix)",
+        "int locate(int row, int column)",
+        "int tally(int status, int result, int details)",
+        "int visit(Visit visitor, int limit)",
+        "static Future<int> mark(int state, bool free, String operation)",
+        "static Survey create(String name)"
+      ],
+      "Place": [
+        "List<Object?> get props",
+        "Place(String name, int row, int column, Terrain terrain)",
+        "final String name",
+        "final Terrain terrain",
+        "final int column",
+        "final int row"
+      ],
+      "Terrain": [
+        "final int rawValue",
+        "land",
+        "water"
+      ],
+      "Visit": [
+        "typedef Visit = bool Function(Place place)"
+      ],
+      "ServiceRegistry": [
+        "static T get<T extends Object>(Service<T> service)",
+        "static bool contains<T extends Object>(Service<T> service)",
+        "static void clear<T extends Object>(Service<T> service)",
+        "static void set<T extends Object>(Service<T> service, T implementation)"
+      ]
+    }
+  },
+  "python": {
+    "groups": {
+      "Survey": [
+        "async def distance(self, start: Place, to: Place) -> float",
+        "class Survey",
+        "def add(self, place: Place, note: str | None) -> int",
+        "def locate(self, row: int, column: int) -> int",
+        "def name(self, prefix: str, suffix: str) -> str",
+        "def places(self, terrain: Terrain, limit: int) -> collections.abc.Sequence[Place]",
+        "def release(self) -> None",
+        "def tally(self, status: int, result: int, details: int) -> int",
+        "def visit(self, visitor: Visit, limit: int) -> int",
+        "staticmethod async def mark(state: int, free: bool, operation: str) -> int",
+        "staticmethod def create(name: str) -> Survey"
+      ],
+      "Place": [
+        "frozen dataclass Place(name: str, row: int, column: int, terrain: Terrain)"
+      ],
+      "Terrain": [
+        "LAND = 0",
+        "WATER = 1",
+        "enum Terrain"
+      ],
+      "Visit": [
+        "type Visit = collections.abc.Callable[[Place], bool]"
+      ]
+    }
+  },
+  "csharp": {
+    "namespace": "Atlas",
+    "groups": {
+      "Survey": [
+        "IReadOnlyList<Place> Places(Terrain terrain, int limit)",
+        "Task<double> DistanceAsync(Place from, Place to, CancellationToken cancellationToken = default)",
+        "interface Survey : IDisposable",
+        "int Locate(int row, int column)",
+        "int Tally(int status, int result, int details)",
+        "int Visit(Visit visitor, int limit)",
+        "long Add(Place place, string? note)",
+        "static Survey Create(string name)",
+        "static Task<int> MarkAsync(int state, bool free, string operation, CancellationToken cancellationToken = default)",
+        "string Name(string prefix, string suffix)"
+      ],
+      "Place": [
+        "Place(string Name, int Row, int Column, Terrain Terrain)",
+        "Terrain Terrain { get; init; }",
+        "int Column { get; init; }",
+        "int Row { get; init; }",
+        "sealed record Place",
+        "string Name { get; init; }"
+      ],
+      "Terrain": [
+        "Land = 0",
+        "Water = 1",
+        "enum Terrain : int"
+      ],
+      "Visit": [
+        "delegate bool Visit(Place place)"
+      ]
+    }
+  }
+}

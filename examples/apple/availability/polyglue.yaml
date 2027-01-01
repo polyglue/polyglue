@@ -1,0 +1,7 @@
+# The optics module runs in the availability checks. The studio module imports the types scenes restricts to newer systems, and oldest-systems.sh compiles both.
+project:
+  name: availability
+modules:
+  - module.yaml
+  - scenes/module.yaml
+  - studio/module.yaml

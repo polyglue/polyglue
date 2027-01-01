@@ -1,0 +1,5 @@
+{% from "c/file.jinja" import open, close with context %}
+{% from "c/constant.jinja" import constant with context %}
+{{ open() }}{% for item in constants %}
+{{ constant(item) }}{% endfor %}
+{{ close() -}}

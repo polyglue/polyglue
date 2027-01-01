@@ -1,0 +1,2 @@
+template <>
+struct polyglue::python::Class<{{ cpp.qualified(native.type) }}> : Enumeration<"{{ profile.modules[definition.type.c_name] }}", "{{ definition.type.cpp_name }}"> {};

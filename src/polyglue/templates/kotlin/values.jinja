@@ -1,0 +1,25 @@
+{# The parameters and the members of a data class. #}
+{% macro parameter(field, key, pad) %}
+{{ notes.doc(key ~ "." ~ field.c_name, pad) }}{{ pad }}val {{ field.cpp_name | kotlin_name }}: {{ profile.type(field.type, file) }}{% if field.omittable %} = {{ profile.default(field, file) }}{% endif %},
+{% endmacro %}
+{# An array compares by identity in Kotlin, so the support compares its content. #}
+{% macro equality(name, fields, pad) %}
+{% set equal = file.name("polyglue.support.ValueEquality") %}
+{% set other = "that" if "other" in fields | map(attribute="cpp_name") else "other" %}
+{{ pad }}override fun equals({{ other }}: Any?): Boolean = {{ other }} is {{ name }}{% for field in fields %} && {{ equal }}.same({{ field.cpp_name | kotlin_name }}, {{ other }}.{{ field.cpp_name | kotlin_name }}){% endfor %}
+
+{{ pad }}override fun hashCode(): Int = {{ equal }}.hash({% for field in fields %}{{ field.cpp_name | kotlin_name }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% endmacro %}
+{% macro parcel(name, pad) %}
+{% set android = file.name("android.os.Parcel") %}
+{% set bytes = file.name("polyglue.support.ParcelBytes") %}
+{{ pad }}override fun describeContents(): Int = 0
+
+{{ pad }}override fun writeToParcel(dest: {{ android }}, flags: Int) = dest.writeByteArray({{ bytes }}.write(this))
+
+{{ pad }}companion object CREATOR : {{ file.name("android.os.Parcelable") }}.Creator<{{ name }}> {
+{{ pad }}    override fun createFromParcel(source: {{ android }}): {{ name }} = {{ bytes }}.read({{ name }}::class.java, source.createByteArray())
+
+{{ pad }}    override fun newArray(size: Int): Array<{{ name }}?> = arrayOfNulls(size)
+{{ pad }}}
+{% endmacro %}

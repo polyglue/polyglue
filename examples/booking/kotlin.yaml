@@ -1,0 +1,7 @@
+module:
+  name: booking
+sources: [booking.idl]
+targets:
+  kotlin:
+    package: app.booking
+    parcelable: true

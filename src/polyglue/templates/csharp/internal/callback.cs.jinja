@@ -1,0 +1,21 @@
+{% set operation = interface.operations[0] %}
+{% set name = interface.cpp_name %}
+{% set type = profile.named(interface, file) %}
+{% set ticket = file.known("PolyGlue.Internal", "Ticket") %}
+internal static class {{ name }}Bridge
+{
+    private static readonly {{ file.known("PolyGlue.Internal", "Callback") }}<{{ type }}> Type = new("{{ interface.c_name }}_wire_implement", Open, Answer);
+
+    internal static {{ type }} Read{{ name }}(this {{ file.known("PolyGlue.Internal", "Reader") }} reader) => Type.Read(reader);
+    internal static void Write(this {{ file.known("PolyGlue.Internal", "Writer") }} writer, {{ type }} value) => Type.Write(writer, value);
+
+    private static {{ type }} Open({{ ticket }} {{ profile.free("ticket", operation) }}) => {{ profile.lambda_parameters(operation) }} => {{ file.known("PolyGlue.Internal", "Call") }}.{{ "Start" if operation.asynchronous else "Invoke" }}({{ profile.call(operation, interface.c_name ~ "_wire_call", file) }}, {{ profile.free("ticket", operation) }});
+
+    private static void Answer({{ type }} callback, {{ file.known("PolyGlue.Internal", "Request") }} request)
+    {
+{% if operation.arguments %}
+        var reader = request.Arguments;
+{% endif %}
+        {{ profile.answer(operation, "callback", file) }};
+    }
+}

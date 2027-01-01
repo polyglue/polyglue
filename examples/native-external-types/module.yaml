@@ -1,0 +1,21 @@
+module:
+  name: geo
+sources: [geo.idl]
+external_types:
+  - types/geo-point.yaml
+  - types/distance.yaml
+  - types/marker.yaml
+targets:
+  c: {}
+  cpp: {}
+  kotlin: {}
+  java: {}
+  # The Swift target of the app compiles the generated source with its own adapters, so both sit in the swift folder.
+  swift: {output: swift/generated}
+  objc: {}
+  dart:
+    web: true
+    implementations: dart/lib/geo_point_adapter.dart
+  wasm: {}
+  python: {}
+  csharp: {}

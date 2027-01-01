@@ -1,0 +1,26 @@
+#include <polyglue/service.h>
+{% if interfaces | selectattr("main_actor") | list %}
+#include <dispatch/dispatch.h>
+#include <pthread.h>
+{% endif %}
+{% for interface in interfaces %}
+
+polyglue_status {{ interface.c_name }}_create_swift(polyglue_error_details **details);
+{% endfor %}
+{% if interfaces | selectattr("main_actor") | list %}
+
+static void {{ plan.prefix }}_on_main_thread(polyglue_notify run, void *data) {
+    if (pthread_main_np() != 0) {
+        run(data);
+    } else {
+        dispatch_sync_f(dispatch_get_main_queue(), data, run);
+    }
+}
+{% endif %}
+
+/* Names each class while the app loads, so the first call from any language creates it. */
+__attribute__((constructor)) static void {{ plan.prefix }}_declare_swift_implementations(void) {
+{% for interface in interfaces %}
+    polyglue_service_declare_function(polyglue_service("{{ interface.identity }}"), POLYGLUE_SERVICE_LANGUAGE_SWIFT, polyglue_text("{{ interface.implementation }}"), {{ interface.c_name }}_create_swift, {{ plan.prefix ~ "_on_main_thread" if interface.main_actor else "NULL" }}, NULL);
+{% endfor %}
+}

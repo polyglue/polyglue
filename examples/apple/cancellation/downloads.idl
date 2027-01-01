@@ -1,0 +1,8 @@
+/// Implemented in C++. Swift cancels a download by cancelling its task, before, while or after the download ends.
+interface Downloads +cpp {
+    static shared(): Downloads;
+    /// Completes with the size from another thread. An empty download waits until its caller cancels it.
+    async download(size: int32): int32;
+    /// The empty downloads whose caller has not cancelled them.
+    waiting(): int32;
+}

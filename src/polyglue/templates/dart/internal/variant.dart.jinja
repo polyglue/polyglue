@@ -1,0 +1,21 @@
+{% set name = record.type.cpp_name %}
+final class {{ profile.codec_name(name) }} extends VariantCodec<{{ name }}> {
+    const {{ profile.codec_name(name) }}();
+
+    @override
+    List<Codec?> get cases => const [{% for case in record.fields %}{{ "null" if case.type.c_name == "void" else profile.codec(case.type) }}{% if not loop.last %}, {% endif %}{% endfor %}];
+
+    @override
+    int indexOf({{ name }} value) => switch (value) {
+{% for case in record.fields %}
+        {{ profile.case_name(record, case) }}() => {{ loop.index0 }},
+{% endfor %}
+    };
+
+    @override
+    {{ name }} create(int index, dynamic value) => switch (index) {
+{% for case in record.fields %}
+        {{ "_" if loop.last else loop.index0 }} => {% if case.type.c_name == "void" %}const {{ profile.case_name(record, case) }}(){% else %}{{ profile.case_name(record, case) }}(value){% endif %},
+{% endfor %}
+    };
+}

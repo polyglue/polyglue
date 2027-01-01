@@ -1,0 +1,4 @@
+{% from "objc/scope.jinja" import close, open %}
+{{ open(scope) -}}
+{{ notes.doc(interface.c_name) }}typedef {{ methods.block(interface) }}{{ profile.swift_attribute(types.interface_name(interface), interface) }}{% if notes.attribute(interface.c_name) %} {{ notes.attribute(interface.c_name) | trim }}{% endif %};
+{{ close() -}}

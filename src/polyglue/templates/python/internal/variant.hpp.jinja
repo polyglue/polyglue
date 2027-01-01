@@ -1,0 +1,4 @@
+template <>
+struct polyglue::python::Class<{{ cpp.qualified(native.type) }}> : Union<"{{ profile.modules[record.type.c_name] }}", "{{ record.type.cpp_name }}"{% for case in record.fields %}, "{{ profile.case_name(record.type.cpp_name, case.cpp_name) }}"{% endfor %}> {% if types %}{
+    using Types = TypeList<{{ types | join(", ") }}>;
+}{% else %}{}{% endif %};

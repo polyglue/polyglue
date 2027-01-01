@@ -1,0 +1,20 @@
+{% set type = record.type %}
+{{ notes.doc(type.c_name) }}{{ notes.deprecated(type.c_name) }}sealed class {{ type.cpp_name }} extends DataClass {
+    const {{ type.cpp_name }}();
+}
+{% for case in record.fields %}
+{% set name = profile.case_name(record, case) %}
+
+{{ notes.doc(type.c_name ~ "." ~ case.c_name) }}{{ notes.deprecated(type.c_name ~ "." ~ case.c_name) }}final class {{ name }} extends {{ type.cpp_name }} {
+{% if case.type.c_name == "void" %}
+    const {{ name }}();
+{% else %}
+    const {{ name }}(this.value);
+
+    final {{ profile.type(case.type) }} value;
+
+    @override
+    List<Object?> get props => [value];
+{% endif %}
+}
+{% endfor %}

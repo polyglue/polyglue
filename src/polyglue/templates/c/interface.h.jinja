@@ -1,0 +1,42 @@
+{% from "c/file.jinja" import open, close with context %}
+{% from "c/function.jinja" import called, written, comment with context %}
+{% from "c/constant.jinja" import constant with context %}
+{% set table = not interface.pure_static and bundle.implementable(interface) %}
+{% set doc = notes.doc(interface.c_name) %}
+{{ open() }}{% if not interface.pure_static %}
+{{ doc }}typedef polyglue_token {{ interface.c_name }}_ref;
+
+{% if interface.ancestors %}
+polyglue_service_key {{ interface.c_name }}_key(void);
+
+{% endif %}
+{% elif doc %}
+{{ doc }}
+{% endif %}
+{% if interface.constants %}
+{% for item in interface.constants %}
+{{ constant(item) }}{% endfor %}
+{% if not interface.constant_group %}
+
+{% endif %}
+{% endif %}
+{% if table %}
+typedef struct {{ interface.c_name }}_table {
+{% for operation in bundle.operations(interface) %}
+{{ comment(operation, "    ") }}    {{ written("(*" ~ operation.c_name ~ ")", operation, True) }};
+{% endfor %}
+} {{ interface.c_name }}_table;
+
+polyglue_status {{ interface.c_name }}_implement(const {{ interface.c_name }}_table *table, void *cookie, polyglue_destroy destroy, const polyglue_token *scope, {{ interface.c_name }}_ref *self, polyglue_error_details **details);
+
+{% endif %}
+{% for operation in interface.statics %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name) }}{{ comment(operation) }}{{ called(operation.function, operation) }};
+{% if "c" in interface.implementations %}
+{{ written(operation.function ~ "_implementation", operation, False) }};
+{% endif %}
+{% endfor %}
+{% for operation in interface.operations %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name) }}{{ comment(operation) }}{{ called(operation.function, operation, interface.c_name) }};
+{% endfor %}
+{{ close() -}}

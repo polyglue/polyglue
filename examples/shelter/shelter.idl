@@ -1,0 +1,457 @@
+interface Resident {
+    name(): string;
+}
+
+interface Animal : Resident {
+    legs(): int32;
+}
+
+interface Dog : Animal {
+    bark(times: int32): string;
+    /// Overloads the name it inherits.
+    name(formal: bool): string;
+}
+
+record Visit {
+    name: string;
+    minutes: int32;
+}
+
+record Page<T> {
+    items: list<T>;
+    total: int32 = 0;
+}
+
+specialize Page<Visit> as VisitPage;
+
+/// A plan with lists of dates, times, uuid values, sets and maps.
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
+enum Refusal {
+    Closed = 1,
+    Full = 2,
+}
+
+/// A verdict on a visit, with business outcomes as results.
+record Verdict {
+    points: Result<int32, Refusal>;
+    note: Result<string, Visit>;
+    history: list<Result<int32, Refusal>>;
+    pending: optional<Result<void, Visit>>;
+}
+
+/// A pack of dogs, with lists of interface references inside a record, an optional and a result.
+record Pack {
+    dogs: list<Dog>;
+    spare: optional<list<Dog>>;
+    picked: Result<list<Dog>, Refusal>;
+}
+
+/// A collar ties a dog to a tag, so lists of records that hold interface references cross directly and inside another record.
+record Collar {
+    dog: Dog;
+    tag: string;
+}
+
+record Leash {
+    collars: list<Collar>;
+    spare: optional<list<Collar>>;
+}
+
+/// A spot is empty, holds a dog or holds a collar, so variant cases that hold interface references cross.
+variant Spot {
+    Empty;
+    Held: Dog;
+    Tagged: Collar;
+    Pack: list<Dog>;
+    Stray: optional<Dog>;
+    Board: map<string, Dog>;
+    Tiers: list<list<Dog>>;
+    Pick: Result<Dog, string>;
+    Blob: DataRef;
+}
+
+/// A yard keeps dogs by their run, so maps whose values hold interface references cross directly and inside a record.
+record Yard {
+    runs: map<string, Dog>;
+}
+
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// Mounts a proof and returns the mounted proof.
+callback Mount(proof: Proof): Proof;
+
+/// Reports each lap of a walk and answers whether the walk goes on.
+callback Lap(lap: int32): bool;
+
+/// Runs a course of laps and asks the lap callback it receives about each one.
+callback Course(laps: int32, lap: Lap): int32;
+
+/// Returns a lap callback that accepts laps under a limit.
+callback Coach(limit: int32): Lap;
+
+/// A walk that holds the lap callbacks it asks about each lap.
+record Walk {
+    name: string;
+    lap: Lap;
+    spare: optional<Lap>;
+}
+
+/// A stride: a steady number of laps, or lap callbacks that decide each lap.
+variant Stride {
+    Steady: int32;
+    Paced: Lap;
+    Spare: optional<Lap>;
+    Many: list<Lap>;
+}
+
+/// Inspects a dog that the other language hands over.
+callback Inspect(dog: Dog): bool;
+
+/// Fetches a dog by its name.
+callback Fetch(name: string): Dog;
+
+/// A sighting names a resident without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Resident>;
+    backup: optional<WeakRef<Resident>>;
+}
+
+/// A crowd names residents without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Resident>>;
+    rooms: map<string, WeakRef<Resident>>;
+    lead: Result<WeakRef<Resident>, string>;
+}
+
+/// A Kotlin retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
+interface Retoucher +kotlin {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+    frame(proof: Proof): Proof;
+    gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
+    choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
+    /// Notices a resident without keeping it alive and answers with the same weak reference.
+    notice(resident: WeakRef<Resident>): WeakRef<Resident>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Resident>;
+    /// Returns a sighting that names the given resident first and keeps the old target as its backup.
+    redirect(resident: WeakRef<Resident>, sighting: Sighting): Sighting;
+    /// Answers with the residents in reverse order.
+    line(residents: list<WeakRef<Resident>>): list<WeakRef<Resident>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Resident>>): map<string, WeakRef<Resident>>;
+    /// Answers with the first resident, or a failure when there is none.
+    first(residents: list<WeakRef<Resident>>): Result<WeakRef<Resident>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given resident.
+    async regroupLater(lead: WeakRef<Resident>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Resident>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
+}
+
+/// The pictures of a day, with arrays inside a map, a nested list and an optional.
+record Album {
+    pictures: map<string, bytes>;
+    sheets: list<list<bytes>>;
+    cover: optional<bytes>;
+}
+
+/// What a search through the pictures found.
+variant Search {
+    Nothing;
+    Pictures: map<string, bytes>;
+}
+
+/// Kotlin implements the walker, and C++ reads the flows it returns as streams.
+interface Walker +kotlin {
+    visits(count: int32): Stream<Visit>;
+    names(): Stream<string>;
+    failing(): Stream<int32>;
+    endless(): Stream<int64>;
+    residents(): Stream<Resident>;
+    photos(): Stream<DataRef>;
+    judge(verdict: Verdict, done: Result<void, Visit>): Verdict;
+    gather(pack: Pack): Pack;
+    tie(leash: Leash): Leash;
+    fence(yard: Yard): Yard;
+    place(spot: Spot): Spot;
+}
+
+/// Feeds the animals. C++ or Kotlin implements it, and feeding finishes later.
+interface Feeder +cpp +kotlin {
+    async feed(grams: int32): int32;
+}
+
+/// A feeder for the night shift, which also lights a lamp and reports its shift.
+interface NightFeeder : Feeder +cpp +kotlin {
+    async lamp(): string;
+    shift(): int32;
+}
+
+/// A bird house that is also a resident, whose birds sing later.
+interface Aviary : Resident +cpp +kotlin {
+    async sing(): string;
+}
+
+interface Shelter +cpp {
+    static create(): Shelter;
+    static alive(): int32;
+    /// Counts the native objects of each kind the app keeps alive, so a check can prove that a failed call leaves none behind.
+    static objects(): map<string, int64>;
+    static walking(): int32;
+    describe(animal: Animal): string;
+    /// Answers with the same album.
+    file(album: Album): Album;
+    /// Finds every picture of an album, or nothing in an empty one.
+    search(album: Album): Search;
+    /// Reads the formal name of a dog of either language.
+    title(dog: Dog): string;
+    admit(name: string, dog: bool): Resident;
+    isDog(resident: Resident): bool;
+    /// Answers whether a feeder is a night feeder, which a Kotlin night feeder passed as a feeder is.
+    isNightFeeder(feeder: Feeder): bool;
+    /// A C++ night feeder, which Kotlin also calls through the feeder it inherits.
+    nightFeeder(): NightFeeder;
+    /// Answers whether a resident is an aviary.
+    isAviary(resident: Resident): bool;
+    visits(count: int32): VisitPage;
+    tally(names: Page<string>): int32;
+    reverse(agenda: Agenda): Agenda;
+    review(verdict: Verdict): Verdict;
+
+    /// Repeats a step twice, or returns no steps for an absent one. This result type appears only inside an optional and a list.
+    repeat(step: optional<Result<int64, Refusal>>): list<Result<int64, Refusal>>;
+    pick(score: optional<Result<int32, Refusal>>): optional<Result<int32, Refusal>>;
+    settle(done: Result<void, Visit>): string;
+    ask(walker: Walker, verdict: Verdict): Verdict;
+    regroup(pack: Pack): Pack;
+    herd(walker: Walker, pack: Pack): Pack;
+    collars(collars: list<Collar>): list<Collar>;
+    leash(leash: Leash): Leash;
+    walkLeash(walker: Walker): string;
+    runs(runs: map<string, Dog>): map<string, Dog>;
+    walkYard(walker: Walker): string;
+    swap(spot: Spot): Spot;
+    rounds(days: list<list<Visit>>): list<list<Visit>>;
+    teams(teams: list<list<Dog>>): list<list<Dog>>;
+    walkSpot(walker: Walker): string;
+    retouch(retoucher: Retoucher): string;
+    tint(tint: Tint): string;
+    frame(retoucher: Retoucher, mount: Mount): string;
+    collect(retoucher: Retoucher): string;
+    bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
+    choosePhoto(photo: optional<DataRef>): Result<DataRef, string>;
+    catalog(retoucher: Retoucher): string;
+    albumOf(photo: DataRef): map<string, DataRef>;
+    walks(count: int32): Stream<Visit>;
+    refusals(): Stream<int32>;
+    follow(walker: Walker): int32;
+    roll(walker: Walker): string;
+    trip(walker: Walker): int32;
+    stopEarly(walker: Walker): int64;
+    tags(count: int32): Stream<Resident>;
+    photos(count: int32): Stream<DataRef>;
+    names(walker: Walker): string;
+    sizes(walker: Walker): int64;
+    /// Keeps a weak reference to a resident, which never keeps the resident alive.
+    remember(resident: WeakRef<Resident>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Resident>;
+    /// Hands a weak resident to a Kotlin retoucher and names the resident it answers with, or answers gone.
+    recognize(retoucher: Retoucher, resident: WeakRef<Resident>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Kotlin retoucher and returns what it answers, so a Kotlin implementation receives and returns weak references inside values.
+    relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
+    /// Hands weak residents to a Kotlin retoucher in a list, a map and a result, and returns the residents C++ still reaches in that order.
+    roster(retoucher: Retoucher, residents: list<WeakRef<Resident>>, rooms: map<string, WeakRef<Resident>>): list<WeakRef<Resident>>;
+    /// Answers with the resident of a room, or a failure when the room is empty or its resident is gone.
+    occupant(rooms: map<string, WeakRef<Resident>>, room: string): Result<WeakRef<Resident>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a Kotlin retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order from a worker thread.
+    members(crowd: Crowd): Stream<WeakRef<Resident>>;
+    /// Streams the crowd twice from a worker thread, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Reads the members and crowds a Kotlin retoucher streams, and answers with every member in the order it arrived.
+    relayMembers(retoucher: Retoucher, crowd: Crowd): list<WeakRef<Resident>>;
+}
+
+/// The clinic is implemented in C++. Kotlin creates one with create(), reaches the one shared clinic with shared(), and awaits its async operations.
+interface Clinic +cpp {
+    static create(): Clinic;
+    static shared(): Clinic;
+    static opened(): int32;
+    /// Books a vaccination later, or fails when the time is not positive.
+    static async vaccinate(name: string, minutes: int32): string;
+    async treat(name: string): string;
+    waiting(): bool;
+    drop(): void;
+    async rounds(count: int32): Stream<string>;
+    async rank(verdict: Verdict, scores: list<Result<int32, Refusal>>): list<Result<int32, Refusal>>;
+    async develop(photo: DataRef): DataRef;
+    /// Answers with the last collar, so dogs cross inside async values.
+    async leash(collars: list<Collar>): optional<Collar>;
+    /// Answers with the proof and a copy that shares a slice of its photo, so DataRef values cross inside async values.
+    async album(proof: Proof): list<Proof>;
+    /// Streams proofs whose photos the producer releases after each send, so each item holds its own photo.
+    async prints(count: int32): Stream<Proof>;
+    /// Walks on a worker thread and reports each lap, so the lap callback works until the walk completes.
+    async walk(laps: int32, lap: Lap): int32;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(resident: WeakRef<Resident>): WeakRef<Resident>;
+    /// Answers later with the crowd, its members in reverse order and led by the given resident.
+    async regroupLater(lead: WeakRef<Resident>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Kotlin retoucher and completes with what it answers.
+    async relayLater(retoucher: Retoucher, lead: WeakRef<Resident>, crowd: Crowd): Crowd;
+    /// Hands a C++ dog to the inspect callback.
+    examine(name: string, inspect: Inspect): bool;
+    /// Asks the fetch callback for a dog and names it formally.
+    fetchWith(fetch: Fetch): string;
+    /// Returns a lap callback that goes on until the limit, which the caller owns and may call later.
+    pacer(limit: int32): Lap;
+    /// Counts the laps an optional lap callback accepts, or answers -1 without one.
+    maybe(laps: int32, lap: optional<Lap>): int32;
+    /// Hands the course callback a lap callback that skips the second lap.
+    course(laps: int32, course: Course): int32;
+    /// Asks the coach callback for a lap callback and asks it about the first two laps.
+    coach(coach: Coach): string;
+    /// Keeps the walk and counts the laps its callbacks accept on the first lap.
+    walk(walk: Walk): int32;
+    /// Asks the lap callback of the kept walk about a lap after the call that passed it.
+    rewalk(lap: int32): bool;
+    /// Returns a walk whose lap callback accepts laps under the limit.
+    route(limit: int32): Walk;
+    /// Counts the lap callbacks that accept the first lap.
+    tally(laps: list<Lap>): int32;
+    /// Returns one lap callback for each limit from one to the count.
+    limits(count: int32): list<Lap>;
+    /// Returns a lap callback for a positive limit and none otherwise.
+    spare(limit: int32): optional<Lap>;
+    /// Returns a lap callback for a positive limit and refuses otherwise.
+    attempt(limit: int32): Result<Lap, Refusal>;
+    /// Completes with a lap callback that goes on until the limit, which the caller owns.
+    async pacing(limit: int32): Lap;
+    /// Counts the laps an optional lap callback accepts from a worker thread, or answers -1 without one.
+    async listen(laps: int32, lap: optional<Lap>): int32;
+    /// Keeps the walk until the walk completes and answers what its lap callback says about the first lap.
+    async queue(walk: Walk): bool;
+    /// Keeps the stride and counts the lap callbacks that accept the first lap, or answers the steady laps.
+    stride(stride: Stride): int32;
+    /// Asks the lap callback of the kept stride about a lap after the call that passed it.
+    restride(lap: int32): bool;
+    /// Returns a stride whose lap callback accepts laps under the limit.
+    strideOf(limit: int32): Stride;
+    /// Counts the lap callbacks of the board that accept the first lap.
+    board(laps: map<string, Lap>): int32;
+    /// Returns one lap callback by limit for each limit from one to the count.
+    boards(count: int32): map<int32, Lap>;
+}
+
+/// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
+@kotlin.implementation("polyglue.example.KotlinGroomer")
+interface Groomer +kotlin {
+    async groom(name: string): string;
+    async brushes(count: int32): Stream<string>;
+    async rinse(photo: DataRef): DataRef;
+    async tag(collar: Collar): list<Dog>;
+    async mount(proofs: list<Proof>): optional<Proof>;
+    async proofs(count: int32): Stream<Proof>;
+    async stroll(laps: int32, lap: Lap): int32;
+    pick(fetch: Fetch): string;
+    /// Returns a lap callback that C++ owns and calls after this operation returned.
+    pacer(limit: int32): Lap;
+    /// Counts the laps an optional lap callback accepts, or answers -1 without one.
+    listen(laps: int32, lap: optional<Lap>): int32;
+    /// Hands the course callback a lap callback that accepts odd laps.
+    course(laps: int32, course: Course): int32;
+    /// Asks the coach callback for a lap callback and asks it about laps one and three.
+    coach(coach: Coach): string;
+    /// Returns a walk whose Kotlin lap function accepts laps under the limit.
+    route(limit: int32): Walk;
+    /// Keeps the walk and asks its C++ lap callback about the first lap.
+    follow(walk: Walk): bool;
+    /// Asks the lap callback of the kept walk about a lap after the call that passed it.
+    refollow(lap: int32): bool;
+    /// Returns one Kotlin lap function for each limit from one to the count.
+    limits(count: int32): list<Lap>;
+    /// Returns a Kotlin lap function for a positive limit and refuses otherwise.
+    attempt(limit: int32): Result<Lap, Refusal>;
+    /// Completes with a Kotlin lap function that C++ owns.
+    async pacing(limit: int32): Lap;
+    /// Counts the laps an optional C++ lap callback accepts, or answers -1 without one.
+    async listenLater(laps: int32, lap: optional<Lap>): int32;
+    /// Completes with one Kotlin lap function for each limit from one to the count.
+    async lineup(count: int32): list<Lap>;
+    /// Returns a stride whose Kotlin lap function accepts laps under the limit.
+    strideOf(limit: int32): Stride;
+    /// Asks the C++ lap callback of the stride about the first lap.
+    stride(stride: Stride): bool;
+    /// Returns one Kotlin lap function by limit for each limit from one to the count.
+    boards(count: int32): map<int32, Lap>;
+    /// Counts the C++ lap callbacks of the board that accept the first lap.
+    board(laps: map<string, Lap>): int32;
+}
+
+/// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
+@kotlin.implementation("polyglue.example.KotlinKennel")
+private interface Kennel +kotlin {
+    open(): string;
+}
+
+interface Setup +cpp {
+    static verifyGroomer(): int32;
+    static groomWith(groomer: Groomer, name: string): string;
+    static relay(groomer: Groomer): Groomer;
+    /// Awaits a groomer that fails in C++ and returns the operation, phase and message C++ received.
+    static failed(groomer: Groomer): string;
+    static brushed(): string;
+    static rinsed(): string;
+    static tagged(): string;
+    static mounted(): string;
+    static proofed(): string;
+    static strolled(): string;
+    static picked(): string;
+    static paced(): string;
+    static listened(): string;
+    static coursed(): string;
+    static walked(): string;
+    static awaited(): string;
+    static strode(): string;
+}
+
+/// A voucher whose fields declare exact dates, times, durations and bytes as defaults.
+record Voucher {
+    code: string;
+    day: date = "2028-02-29";
+    opens: timestamp = "1969-12-31T23:59:59.999999Z";
+    lasts: duration = "PT1H30M";
+    stamp: bytes = [0, 127, 255];
+    expires: optional<timestamp> = "9999-12-31T23:59:59.999999Z";
+    grace: optional<duration> = "-PT2562047H47M16.854775808S";
+    seal: optional<bytes> = [1, 2];
+}

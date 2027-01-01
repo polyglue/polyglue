@@ -1,0 +1,8 @@
+module:
+  name: shelf
+sources: [shelf.idl]
+targets:
+  cpp:
+    namespace: app::shelf
+  dart:
+    package: app_shelf

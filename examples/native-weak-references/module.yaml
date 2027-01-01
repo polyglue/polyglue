@@ -1,0 +1,7 @@
+module:
+  name: doorbell
+sources: [doorbell.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: app::doorbell

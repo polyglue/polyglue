@@ -1,0 +1,13 @@
+{% set name = record.type.c_name %}
+{% set parameters = swift_parameters(record.fields, ["self"]) %}
+{{ notes.doc(name) }}{{ notes.available(record.type) }}{{ notes.deprecated(name) }}public struct {{ type_name }}: {{ conformances }} {
+{% for field in record.fields %}
+{{ notes.doc(name ~ "." ~ field.c_name, "    ") }}    public var {{ field.cpp_name | swift_id }}: {{ names.type(field.type) }}
+{% endfor %}
+
+    public init({% for field in record.fields %}{{ field.cpp_name | swift_parameter(parameters[loop.index0]) }}: {{ "@escaping " if field.type.callback }}{{ names.type(field.type) }}{% if field.default is not none %} = {{ literal.value(field) }}{% elif field.type.optional_payload %} = nil{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}) {
+{% for field in record.fields %}
+        self.{{ field.cpp_name | swift_id }} = {{ parameters[loop.index0] | swift_id }}
+{% endfor %}
+    }
+}

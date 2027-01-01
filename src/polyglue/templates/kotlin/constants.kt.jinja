@@ -1,0 +1,3 @@
+{% for constant in constants %}
+{{ notes.doc(constant.c_name) }}{{ notes.deprecated(constant.c_name) }}{% if profile.compile_time(constant) %}const {% endif %}val {{ constant.cpp_name | kotlin_name }}: {{ profile.type(constant.type, file) }}{% if profile.compares_content(constant.type) %} get(){% endif %} = {{ profile.default(constant, file) }}
+{% endfor %}

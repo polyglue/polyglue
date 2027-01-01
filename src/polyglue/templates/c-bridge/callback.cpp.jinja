@@ -1,0 +1,27 @@
+{% from "c/function.jinja" import called with context %}
+{% from "c-bridge/function.jinja" import outputs, inputs with context %}
+{% set invoke = interface.operations[0] %}
+{% set name = interface.cpp_name %}
+#include <polyglue/c/callback.hpp>
+{% for include in includes %}
+#include <{{ include }}>
+{% endfor %}
+#include <{{ path }}.h>
+#include <{{ bundle.cpp_header(interface.c_name) }}>
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+
+using {{ name }} = polyglue::c::Callback<"{{ interface.identity }}", {{ cpp.scope(namespace) }}{{ name }}{% for index in bundle.kept(invoke) %}, {{ index }}{% endfor %}>;
+
+polyglue_status {{ interface.c_name }}_implement({{ interface.c_name }} function, void *cookie, polyglue_destroy destroy, const polyglue_token *scope, {{ interface.c_name }}_ref *callback, polyglue_error_details **details) {
+    return {{ name }}::implement(function, cookie, destroy, scope, callback, details);
+}
+
+{{ called(interface.c_name ~ "_call", invoke, interface.c_name) }} {
+    return {{ name }}::{{ "start" if invoke.async_prefix else "call" }}({{ outputs(invoke) }}{{ inputs(invoke, True) }});
+}
+{% if notes.deprecates %}
+
+#include <polyglue/deprecated-end.hpp>
+{% endif %}

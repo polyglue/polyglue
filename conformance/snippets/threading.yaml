@@ -1,0 +1,20 @@
+module: repository
+idl: |
+  interface UserRepository +cpp {
+      static shared(): UserRepository;
+      async count(): int64;
+  }
+targets:
+  cpp: {namespace: app}
+code:
+  c:
+    source: |
+      #include <pthread.h>
+      #include <polyglue/error-details.h>
+      #include <polyglue/service.h>
+    variables: {repository: repository_user_repository_ref}
+  cpp:
+    source: |
+      auto repository = app::UserRepository::shared();
+  objc:
+    variables: {repository: RepositoryUserRepository *}

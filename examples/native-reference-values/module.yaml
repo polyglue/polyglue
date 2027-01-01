@@ -1,0 +1,6 @@
+module:
+  name: registry
+sources: [registry.idl]
+targets:
+  c: {}
+  cpp: {}

@@ -1,0 +1,21 @@
+import Calculator
+import Darwin
+import PolyGlue
+
+
+final class SwiftCalculator: Calculator, Sendable {
+    func sum(input: Operands) throws -> Answer {
+        precondition(pthread_main_np() == 0)
+
+        guard input.leftValue >= 0 else {
+            throw PolyGlueRuntimeError(.providerFailed)
+        }
+
+        let nonnegative = input.rightValue >= 0
+        return Answer(value: Int64(input.leftValue) + Int64(input.rightValue), nonnegativeRight: nonnegative, ratio: nonnegative ? -0.0 : .infinity, precision: nonnegative ? .leastNonzeroMagnitude : .nan)
+    }
+
+    func reset() {
+        precondition(pthread_main_np() == 0)
+    }
+}

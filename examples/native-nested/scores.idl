@@ -1,0 +1,18 @@
+record Player {
+    name: string;
+}
+
+record Board {
+    scores: list<optional<int32>>;
+    rounds: list<list<int32>>;
+    names: list<optional<string>>;
+    teams: list<list<Player>>;
+    marks: list<array<bool>>;
+}
+
+interface League {
+    echo(board: Board): Board;
+    grid(size: int32): list<list<int32>>;
+    best(scores: list<optional<int32>>): optional<int32>;
+    labels(valid: bool): list<optional<string>>;
+}

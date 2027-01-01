@@ -1,0 +1,22 @@
+record Point {
+    x: int32;
+    y: int32;
+}
+
+record Tag {
+    label: string;
+    weight: int32;
+}
+
+record Shape {
+    name: string;
+    points: list<Point>;
+    tags: list<Tag>;
+}
+
+interface Canvas {
+    total(points: list<Point>): int64;
+    relabel(tags: list<Tag>): list<Tag>;
+    shapes(count: int32): list<Shape>;
+    echo(shape: Shape): Shape;
+}

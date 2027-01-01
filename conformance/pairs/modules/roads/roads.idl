@@ -1,0 +1,6 @@
+import units.Span;
+
+record Road {
+    name: string;
+    span: Span;
+}

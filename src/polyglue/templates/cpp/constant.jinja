@@ -1,0 +1,6 @@
+{% macro constant(item, storage, indent="") %}
+{% set type = item.type.optional_payload or item.type %}
+{% set text = type.value_kind == "POLYGLUE_VALUE_UTF8" and not item.type.optional_payload %}
+{% set dynamic = (type.value_kind and not text) or type.array_element or type.list_element %}
+{{ notes.doc(item.c_name, indent) }}{{ indent }}{{ notes.deprecated(item.c_name) }}{{ storage }}{{ "const" if dynamic else "constexpr" }} {{ "std::string_view" if text else cpp.local(item.type) }} {{ item.cpp_name }}{% if text and item.default.payload and 0 in item.default.payload %}{ {{ c_string(item.default.payload) }}, {{ item.default.payload | length }} }{% else %} = {{ literal.write(item.type, item.default) }}{% endif %};
+{% endmacro %}

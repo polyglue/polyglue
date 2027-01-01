@@ -1,0 +1,7 @@
+module:
+  name: async_example
+sources: [operations.idl, apple/*.idl]
+targets:
+  swift: {}
+  cpp:
+    namespace: app::async_example

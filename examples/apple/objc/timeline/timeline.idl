@@ -1,0 +1,288 @@
+record Point {
+    x: float64;
+    y: float64;
+}
+
+enum Mood {
+    Calm = 0,
+    Busy = 1,
+}
+
+variant Entry {
+    Blank;
+    Count: int32;
+    Ratio: float64;
+    Note: string;
+    Spot: Point;
+    Feeling: Mood;
+    Maybe: optional<int32>;
+}
+
+variant Flag {
+    Off;
+    Level: int32;
+    Weight: float32;
+}
+
+record Event {
+    day: date;
+    at: timestamp;
+    took: duration;
+    entry: Entry;
+    later: optional<date>;
+}
+
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
+/// A shift holds dates, times and durations alone and at any depth of its collections.
+record Shift {
+    start: time = "09:30:00.000001";
+    worked: duration;
+    pauses: list<optional<duration>>;
+    handovers: list<optional<time>>;
+    limits: map<string, duration>;
+    closed: map<string, list<date>>;
+    quota: array<uint16> = [1, 65535];
+}
+
+/// A mark is one of the four moments, so its cases share Foundation classes.
+variant Mark {
+    Day: date;
+    Clock: time;
+    Instant: timestamp;
+    Lasting: duration;
+}
+
+/// Answers how long to wait after a time of day.
+callback Alarm(at: time, after: duration): duration;
+
+record Verdict {
+    points: Result<int32, Mood>;
+    note: Result<string, Point>;
+    history: list<Result<int32, Mood>>;
+    pending: optional<Result<void, Point>>;
+}
+
+/// A host that C++ makes, which Objective-C receives inside variant cases.
+interface Host +cpp {
+    name(): string;
+}
+
+/// A pass ties a host to a seat.
+record Pass {
+    host: Host;
+    seat: int32;
+}
+
+/// A sheet keeps measurements at any depth of its collections. One field has the name another field would store its value in.
+record Sheet {
+    owner: string;
+    storedOwner: string;
+    cells: list<list<float64>>;
+    ratios: map<string, optional<float32>>;
+    peak: optional<float64>;
+    grid: list<array<int32>>;
+}
+
+/// A reading holds measurements inside its cases.
+variant Reading {
+    Samples: list<float64>;
+    Missing: string;
+}
+
+/// A watch names a host without keeping it alive, directly and as an optional backup.
+record Watch {
+    name: string;
+    target: WeakRef<Host>;
+    backup: optional<WeakRef<Host>>;
+}
+
+/// A crowd names hosts without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Host>>;
+    rooms: map<string, WeakRef<Host>>;
+    lead: Result<WeakRef<Host>, string>;
+}
+
+/// An admission is open, invites a host or holds a pass, so variant cases that hold interface references cross.
+variant Admission {
+    Open;
+    Invited: Host;
+    Seated: Pass;
+    Group: list<Host>;
+    Plus: optional<Host>;
+    Board: map<string, Host>;
+    Tiers: list<list<Host>>;
+    Pick: Result<Host, string>;
+    Blob: DataRef;
+}
+
+interface Timeline +cpp {
+    static create(): Timeline;
+    /// Schedules an entry later, or fails when the time is not positive.
+    static async schedule(title: string, minutes: int32): string;
+    invite(name: string): Host;
+    admit(admission: Admission): Admission;
+    echo(entry: Entry): Entry;
+    /// Returns the sheet as it came.
+    echoSheet(sheet: Sheet): Sheet;
+    /// Returns the reading as it came.
+    echoReading(reading: Reading): Reading;
+    flip(flag: Flag): Flag;
+    maybe(entry: optional<Entry>): optional<Entry>;
+    nextDay(day: date): date;
+    shift(at: timestamp, by: duration): timestamp;
+    span(from: timestamp, to: timestamp): duration;
+    /// Returns the shift as it came.
+    echoShift(shift: Shift): Shift;
+    /// Returns the mark as it came.
+    echoMark(mark: Mark): Mark;
+    /// Moves a time of day past midnight when it has to.
+    snooze(at: time, by: duration): time;
+    /// Answers with the pause, or with the time it would reach when it ends after midnight.
+    pause(at: time, by: duration): Result<duration, time>;
+    /// Doubles a duration, or returns none for an absent one.
+    twice(lasting: optional<duration>): optional<duration>;
+    /// Asks an alarm at a time of day and returns its answer.
+    ring(alarm: Alarm, at: time, after: duration): duration;
+    /// Asks a guest for a time and a duration, and returns the time that follows them.
+    follow(guest: Guest, at: time): time;
+    /// Answers later with the duration left after a time of day.
+    async remaining(at: time, limit: duration): duration;
+    /// Streams the first multiples of a duration.
+    laps(lap: duration, count: int32): Stream<duration>;
+    newest(ids: set<uuid>, latest: uuid): uuid;
+    describe(event: Event): Event;
+    visit(guest: Guest, event: Event): Entry;
+    reverse(agenda: Agenda): Agenda;
+    consult(guest: Guest, agenda: Agenda): Agenda;
+    review(verdict: Verdict): Verdict;
+
+    /// Repeats a step twice, or returns no steps for an absent one. This result type appears only inside an optional and a list.
+    repeat(step: optional<Result<int64, Mood>>): list<Result<int64, Mood>>;
+    pick(score: optional<Result<int32, Mood>>): optional<Result<int32, Mood>>;
+    settle(done: Result<void, Point>): string;
+    ask(guest: Guest, verdict: Verdict): Verdict;
+    retouch(retoucher: Retoucher): string;
+    tint(tint: Tint): string;
+    developWith(retoucher: Retoucher): string;
+    mountWith(retoucher: Retoucher): string;
+    frame(retoucher: Retoucher, mount: Mount): string;
+    collect(retoucher: Retoucher): string;
+    bundlePhotos(proof: Proof, extra: optional<DataRef>): list<DataRef>;
+    choosePhoto(photo: optional<DataRef>): Result<DataRef, string>;
+    catalog(retoucher: Retoucher): string;
+    albumOf(photo: DataRef): map<string, DataRef>;
+    async develop(photo: DataRef): DataRef;
+    async album(proof: Proof): list<Proof>;
+    /// Answers with the last pass, so hosts cross inside async values.
+    async seat(passes: list<Pass>): optional<Pass>;
+    greetWith(retoucher: Retoucher): string;
+    /// Returns the proofs stream of an Objective-C retoucher, so DataRef values inside stream items cross to C++ and back.
+    relayProofs(retoucher: Retoucher): Stream<Proof>;
+    /// Keeps a weak reference to a host, which never keeps the host alive.
+    remember(host: WeakRef<Host>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Host>;
+    /// Returns a watch with its name marked, so weak references cross inside records and optionals.
+    rewatch(watch: Watch): Watch;
+    /// Hands a watch to an Objective-C retoucher and returns what it answers, so an Objective-C implementation receives and returns weak references.
+    relayWatch(retoucher: Retoucher, watch: Watch): Watch;
+    /// Hands weak hosts to an Objective-C retoucher in a list, a map and a result, and returns the hosts C++ still reaches in that order.
+    roster(retoucher: Retoucher, hosts: list<WeakRef<Host>>, named: map<string, WeakRef<Host>>): list<WeakRef<Host>>;
+    /// Answers with the host of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Host>>, name: string): Result<WeakRef<Host>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to an Objective-C retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(host: WeakRef<Host>): WeakRef<Host>;
+    /// Answers later with the crowd, its members in reverse order and led by the given host.
+    async regroupLater(lead: WeakRef<Host>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of an Objective-C retoucher and completes with what it answers.
+    async relayLater(retoucher: Retoucher, lead: WeakRef<Host>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order from a worker thread.
+    members(crowd: Crowd): Stream<WeakRef<Host>>;
+    /// Streams the crowd twice from a worker thread, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Returns the stream of members an Objective-C retoucher produces, so its items cross into C++ and back.
+    relayMembers(retoucher: Retoucher, crowd: Crowd): Stream<WeakRef<Host>>;
+    /// Returns the stream of crowds an Objective-C retoucher produces.
+    relayCrowds(retoucher: Retoucher, crowd: Crowd): Stream<Crowd>;
+}
+
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// Mounts a proof and returns the mounted proof.
+callback Mount(proof: Proof): Proof;
+
+/// An Objective-C retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
+interface Retoucher +objc {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+    async develop(photo: DataRef): DataRef;
+    async mount(proofs: list<Proof>): optional<Proof>;
+    frame(proof: Proof): Proof;
+    gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
+    choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
+    async greet(hosts: list<Host>): optional<Host>;
+    /// Answers later with the crowd, its members in reverse order and led by the given host.
+    async regroupLater(lead: WeakRef<Host>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Host>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    proofs(): Stream<Proof>;
+    /// Answers with the backup of a watch, or its target when it has none.
+    pickWatched(watch: Watch): WeakRef<Host>;
+    /// Returns a watch that names the given host first and keeps the old target as its backup.
+    redirect(host: WeakRef<Host>, watch: Watch): Watch;
+    /// Answers with the hosts in reverse order.
+    line(hosts: list<WeakRef<Host>>): list<WeakRef<Host>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Host>>): map<string, WeakRef<Host>>;
+    /// Answers with the first host, or a failure when there is none.
+    first(hosts: list<WeakRef<Host>>): Result<WeakRef<Host>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
+}
+
+interface Guest +cpp +objc {
+    visit(event: Event, entry: Entry, day: date): Entry;
+    plan(agenda: Agenda): Agenda;
+    judge(verdict: Verdict, done: Result<void, Point>): Verdict;
+    /// Answers with the next time of day.
+    nextTime(at: time): time;
+    /// Answers how long a visit at a time of day takes.
+    stay(at: time): duration;
+}
+
+/// A voucher whose fields declare exact dates, times, durations and bytes as defaults.
+record Voucher {
+    code: string;
+    day: date = "2028-02-29";
+    opens: timestamp = "1969-12-31T23:59:59.999999Z";
+    lasts: duration = "PT1H30M";
+    stamp: bytes = [0, 127, 255];
+    expires: optional<timestamp> = "9999-12-31T23:59:59.999999Z";
+    grace: optional<duration> = "-PT2562047H47M16.854775808S";
+    seal: optional<bytes> = [1, 2];
+}

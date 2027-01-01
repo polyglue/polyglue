@@ -1,0 +1,116 @@
+function check(result, description) {
+    if (!result) {
+        throw new Error(description);
+    }
+}
+
+function rejects(action, predicate) {
+    try {
+        action();
+    } catch (error) {
+        check(predicate(error), `Unexpected error: ${error}`);
+        return;
+    }
+
+    throw new Error("Expected a rejected value");
+}
+
+export async function verifyInterop(api) {
+    const services = api.ServiceRegistry;
+    api.PreferencesFixture.setService();
+    const native = services.get(api.Preferences);
+
+    try {
+        const source = new Uint8Array([0, 255]);
+        const input = new api.Selection("", { enabled: false, attachment: source });
+        source.fill(7);
+        const selection = native.select(input);
+        check(selection.enabled === false && selection.label === "" && selection.attachment[1] === 255, "Fields preserve false, empty and copied values");
+        selection.attachment.fill(9);
+        check(selection.attachment[1] === 255, "Binary getter returns an independent copy");
+        const defaults = native.select(new api.Selection(""));
+        check(defaults.attachment === null, "Omitted nullable field without a default becomes null");
+        check(defaults.enabled === false && defaults.biography === "New user\0💡", "Omitted nullable fields use their declared defaults");
+        check(defaults.accountId === 18446744073709551615n && Object.is(defaults.scale, -0) && defaults.availability === api.Availability.Ready, "Default values preserve exact numbers and nominal types");
+        check(defaults.switches instanceof Uint8Array && defaults.switches[0] === 1 && defaults.switches[1] === 0, "Boolean defaults use checked bytes");
+        check(defaults.samples === null && defaults.maxima instanceof BigUint64Array && defaults.maxima[0] === 18446744073709551615n, "Array defaults preserve absence and uint64 precision");
+        const samples = new Float32Array([-0, Infinity, NaN]);
+        const recording = new api.Selection("", { samples });
+        samples.fill(2);
+        const received = native.select(recording);
+        received.samples.fill(3);
+        check(Object.is(received.samples[0], -0) && received.samples[1] === Infinity && Number.isNaN(received.samples[2]), "Array fields snapshot input and access");
+        check(native.select(new api.Selection("", { samples: new Float32Array() })).samples.length === 0, "An empty array stays present");
+        const wide = native.wide(new BigUint64Array([18446744073709551615n, 9007199254740993n]));
+        check(wide instanceof BigUint64Array && wide[0] === 18446744073709551615n && wide[1] === 9007199254740993n, "Direct array calls preserve exact uint64 values");
+        const sequence = native.sequence([wide[0], wide[1], wide[0]]);
+        check(Array.isArray(sequence) && sequence.length === 3 && sequence[0] === wide[0] && sequence[1] === wide[1] && sequence[2] === wide[0], "Lists preserve exact uint64 values, order and duplicates");
+        check(native.sequence([]).length === 0 && defaults.digits[1] === wide[1] && defaults.decisions.join(",") === "true,false,true", "List defaults and present empty lists use ordinary arrays");
+        const rates = [-0, Infinity, NaN, 0.1];
+        const withRates = new api.Selection("", { rates });
+        rates.fill(1);
+        const returnedRates = native.select(withRates);
+        check(Object.is(returnedRates.rates[0], -0) && returnedRates.rates[1] === Infinity && Number.isNaN(returnedRates.rates[2]) && returnedRates.rates[3] === Math.fround(0.1), "List fields snapshot their input with float32 semantics");
+        check(defaults.rates === null && native.select(new api.Selection("", { rates: [] })).rates.length === 0, "Optional lists distinguish absence and empty");
+        const text = "\ufeffe\u0301\0💡";
+        const texts = native.texts([text, "", text]);
+        check(texts.length === 3 && texts[0] === text && texts[1] === "" && texts[2] === text && native.texts([]).length === 0, "Text lists preserve exact Unicode, duplicates and empties");
+        check(defaults.names.join("|") === "New user\0💡||New user\0💡" && defaults.blobs === null, "Text list defaults preserve order and optional bytes lists are absent");
+        const leaf = new Uint8Array([0, 255]);
+        const blobs = [leaf, new Uint8Array(), leaf];
+        const supplied = new api.Selection("", { blobs });
+        leaf.fill(7);
+        blobs.pop();
+        const copied = native.select(supplied);
+        copied.blobs[0].fill(9);
+        check(copied.blobs.length === 3 && copied.blobs[0][1] === 255 && copied.blobs[1].length === 0 && copied.blobs[2][1] === 255, "Records snapshot the list and every mutable byte element");
+        const binary = native.binary(copied.blobs);
+        binary[0].fill(8);
+        check(binary[2][1] === 255 && copied.blobs[0][1] === 255 && native.binary([]).length === 0, "Byte list results have independent elements");
+        const overrides = native.select(new api.Selection("", { enabled: null, biography: "", accountId: 0n }));
+        check(overrides.enabled === null && overrides.biography === "" && overrides.accountId === 0n, "Explicit absence, empty text and zero override defaults");
+        check(native.select(new api.Selection("", { attachment: new Uint8Array() })).attachment.length === 0, "Present empty bytes remain present");
+        check(native.select(null) === null && native.lookup(null) === null && native.lookup("") === "", "Absent and empty return values stay distinct");
+        check(native.limit(null) === null && native.limit(0) === 0, "Optional scalar needs no byte values allocation");
+        check(native.lookup("é\0💡") === "é\0💡", "Present UTF-8 survives");
+        rejects(() => native.lookup("fail"), (error) => error.status === "providerFailed");
+        const isTypeError = (error) => error instanceof TypeError;
+        const isRangeError = (error) => error instanceof RangeError;
+        rejects(() => native.lookup(), isTypeError);
+        rejects(() => native.limit(undefined), isTypeError);
+        check(new api.Selection("", { enabled: undefined }).enabled === false && new api.Selection("", undefined).accountId === 18446744073709551615n, "An undefined option takes its default");
+        rejects(() => new api.Selection("", { accountId: null }), isTypeError);
+        rejects(() => new api.Selection("", null), isTypeError);
+        rejects(() => new api.Selection(), isTypeError);
+        rejects(() => new api.Selection("", { switches: new Uint8Array([2]) }), isRangeError);
+        rejects(() => new api.Selection("", { samples: new Float64Array(1) }), isTypeError);
+        rejects(() => native.wide([1n]), isTypeError);
+        rejects(() => native.sequence(wide), isTypeError);
+        rejects(() => native.sequence([1]), isTypeError);
+        rejects(() => native.sequence([-1n]), isRangeError);
+        rejects(() => native.sequence(new Array(1)), isTypeError);
+        rejects(() => native.sequence(new Array(8_388_609).fill(0n)), (error) => error.status === "resourceExhausted");
+        rejects(() => new api.Selection("", { decisions: [1] }), isTypeError);
+        rejects(() => new api.Selection("", { rates: [Number.MAX_VALUE] }), isRangeError);
+        rejects(() => native.texts(["\ud800"]), isTypeError);
+        rejects(() => native.texts(new Array(1_048_577).fill("")), (error) => error.status === "resourceExhausted");
+        rejects(() => native.texts(["x".repeat(64 * 1024 * 1024 + 1)]), (error) => error.status === "resourceExhausted");
+        rejects(() => native.binary([[0]]), isTypeError);
+        const detached = new BigUint64Array(1);
+        structuredClone(detached, { transfer: [detached.buffer] });
+        rejects(() => native.wide(detached), isTypeError);
+
+        services.set(api.Preferences, {
+            select: (input) => input,
+            lookup: (query) => query,
+            limit: (value) => value,
+            wide: (input) => input,
+            sequence: (input) => input[0] === 42n ? new BigUint64Array([42n]) : input,
+            texts: (input) => input,
+            binary: (input) => input,
+        });
+        api.PreferencesFixture.verify();
+    } finally {
+        services.clear(api.Preferences);
+    }
+}

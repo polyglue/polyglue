@@ -1,0 +1,16 @@
+record Operands {
+    leftValue: int32;
+    rightValue: int32;
+}
+
+record Answer {
+    value: int64;
+    nonnegativeRight: bool;
+    ratio: float32;
+    precision: float64;
+}
+
+interface Calculator {
+    sum(input: Operands): Answer;
+    reset(): void;
+}

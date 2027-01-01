@@ -1,0 +1,4 @@
+{% from "cpp/file.jinja" import open, close with context %}
+{% set invoke = interface.operations[0] %}
+{{ open(scope) }}{{ notes.doc(interface.c_name) }}using {{ interface.cpp_name }} {{ notes.deprecated(interface.c_name) }}= {{ "polyglue::AsyncCallback" if invoke.async_prefix else "std::function" }}<{{ bundle.signature(invoke) }}>;
+{{ close(scope) -}}

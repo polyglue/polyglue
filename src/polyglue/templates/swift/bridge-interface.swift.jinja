@@ -1,0 +1,105 @@
+{% from "swift/call.jinja" import called with context %}
+{% from "swift/signature.jinja" import signature with context %}
+{% from "swift/answer.jinja" import answered with context %}
+{% set name = interface.cpp_name %}
+{% set support = names.support("Bridge") %}
+{% set implemented = interface.implementable_in("swift") %}
+{% set value = names.interface(interface) %}
+{% macro method(owner, operation, static) %}
+{% set parameters = swift_parameters(operation.arguments, reserved) %}
+{{ notes.available(interface.c_name, owner.c_name ~ "." ~ operation.c_name, indent="    ") }}    {{ "static " if static }}func {{ signature(operation, parameters) }} {
+        {{ called(operation, "" if static else "storedOwner.token", parameters) }}
+    }
+{% endmacro %}
+{% if interface.pure_static %}
+{{ notes.available(interface.c_name) }}private enum {{ name }}Proxy {
+{% elif implemented %}
+{{ notes.available(interface.c_name) }}private final class {{ name }}Proxy: {{ names.support("NativeObject") }}, {{ names.declared_interface(interface) }}, @unchecked {{ names.standard("Sendable") }} {
+{% else %}
+{{ notes.available(interface.c_name) }}private struct {{ name }}Proxy {
+    private let storedOwner: {{ support }}.Owner
+
+    init(_ object: {{ name }}) {
+        storedOwner = object.storedOwner
+    }
+
+{% endif %}
+{% for owner, operation in methods %}
+{% if not loop.first %}
+
+{% endif %}
+{{ method(owner, operation, operation in interface.statics) }}{% endfor %}
+}
+{% if not interface.pure_static %}
+
+{{ notes.available(interface.c_name) }}package enum {{ name }}Bridge: {{ support }}.Interface {
+    package typealias Value = {{ value }}
+
+    package static var key: polyglue_service_key {
+        {{ interface.c_name ~ "_key()" if interface.ancestors else support ~ '.service("' ~ interface.identity ~ '")' }}
+    }
+{% if interface.ancestors %}
+
+    package static var base: (any {{ support }}.Interface.Type)? {
+        {{ names.bridge(names.reference(interface.ancestors[0])) }}.self
+    }
+{% endif %}
+{% if descendants %}
+
+{% set access, rest = "package ", "" %}
+{% include "swift/derived.jinja" %}
+{% endif %}
+
+    package static func wrap(_ owner: {{ support }}.Owner) -> {{ value }} {
+        {{ name }}{{ "Proxy" if implemented }}(owner)
+    }
+{% if implemented %}
+
+    package static func implement(_ object: {{ support }}.Box<{{ value }}>) throws -> polyglue_token {
+        var table = {{ interface.c_name }}_table(
+{% for owner, operation in table %}
+            {{ operation.c_name | swift_argument }}{{ answered(operation, "object", 12, notes.guard(interface.c_name, owner.c_name ~ "." ~ operation.c_name)) }}{{ "," if not loop.last }}
+{% endfor %}
+        )
+
+        return try host(object) { {{ interface.c_name }}_implement(&table, $0, $1, $2, $3, $4) }
+    }
+{% endif %}
+}
+{% if implemented and interface.ancestors %}
+
+{{ notes.available(interface.c_name) }}extension {{ name }} {
+    public var derivedBridge: Any.Type {
+        {{ name }}Bridge.self
+    }
+}
+{% endif %}
+
+{{ notes.available(interface.c_name) }}extension {{ names.support("ServiceRegistry") }} {
+{% set metatype = "(" ~ value ~ ").Type" if implemented else value ~ ".Type" %}
+{% if implemented %}
+    public static func set(_ type: {{ metatype }}, _ implementation: {{ value }}) throws {
+        try set({{ name }}Bridge.self, implementation)
+    }
+
+{% endif %}
+    public static func get(_ type: {{ metatype }}) throws -> {{ value }} {
+        try get({{ name }}Bridge.self)
+    }
+
+    public static func clear(_ type: {{ metatype }}) throws {
+        try clear({{ name }}Bridge.self)
+    }
+
+    public static func contains(_ type: {{ metatype }}) throws -> {{ names.standard("Bool") }} {
+        try contains({{ name }}Bridge.self)
+    }
+{% if interface.ancestors %}
+
+    /// The object as {{ name }}, or nil when it is another {{ interface.ancestors[-1].cpp_name }}.
+    public static func cast(_ object: {{ names.interface(interface.ancestors[-1]) }}, to type: {{ metatype }}) throws -> {{ "(" ~ value ~ ")" if implemented else value }}? {
+        try cast(object, to: {{ name }}Bridge.self)
+    }
+{% endif %}
+}
+{% endif %}

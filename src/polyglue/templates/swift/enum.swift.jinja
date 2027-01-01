@@ -1,0 +1,6 @@
+{% set name = definition.type.c_name %}
+{{ notes.doc(name) }}{{ notes.available(name) }}{{ notes.deprecated(name) }}public enum {{ definition.type.cpp_name }}: {{ names.standard("Int32") }}, {{ conformances }} {
+{% for member in definition.members %}
+{{ notes.doc(name ~ "." ~ member.c_name, "    ") }}    case {{ member.cpp_name | swift_id }} = {{ member.value }}
+{% endfor %}
+}

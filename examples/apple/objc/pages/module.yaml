@@ -1,0 +1,8 @@
+module:
+  name: pages
+sources: [pages.idl]
+targets:
+  cpp: {}
+  objc:
+    module: Pages
+    prefix: Pages

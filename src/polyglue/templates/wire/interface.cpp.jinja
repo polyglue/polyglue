@@ -1,0 +1,59 @@
+{% set name = interface.cpp_name %}
+{% set methods = name ~ "Methods" %}
+#include <polyglue/wire.hpp>
+#include <bridge/common/{{ bundle.cpp_header(interface.c_name) }}>
+{% for include in includes %}
+#include <{{ include }}>
+{% endfor %}
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+{% if host %}
+
+namespace {{ namespace }} {
+
+class Wire{{ name }}Host final : public polyglue::wire::Host<{{ name }}> {
+   public:
+    using Host::Host;
+
+{% for operation in bundle.operations(interface) %}
+{% set method = "bridge::" ~ methods ~ "::" ~ bundle.method_name(interface, operation) %}
+{% set names = bundle.cpp_parameters(operation) | join(", ") %}
+{% if operation.async_prefix %}
+    void {{ operation.cpp_name }}({{ bundle.parameters(operation) }}{% if names %}, {% endif %}polyglue::Completion<{{ cpp.local(operation.result) }}> completion) override { HostCalls::start<{{ method }}>({{ loop.index0 }}, std::move(completion){% if names %}, {{ names }}{% endif %}); }
+{% else %}
+    {{ cpp.local(operation.result) }} {{ operation.cpp_name }}({{ bundle.parameters(operation) }}) override { return HostCalls::call<{{ method }}>({{ loop.index0 }}{% if names %}, {{ names }}{% endif %}); }
+{% endif %}
+{% endfor %}
+};
+
+}  // namespace {{ namespace }}
+{% endif %}
+
+using polyglue::wire::Function;
+using {{ methods }} = {{ namespace }}::bridge::{{ methods }};
+{% for language, implementation in interface.wire_implementations %}
+{% if loop.first %}
+
+{% endif %}
+static const polyglue::bridge::Declaration<{{ namespace }}::{{ name }}> {{ language }}{{ name }}(polyglue::abi::serviceLanguage{{ language | capitalize }}, "{{ implementation }}");
+{% endfor %}
+
+extern "C" {
+
+{% if host %}
+POLYGLUE_WIRE_API polyglue::abi::Status {{ interface.c_name }}_wire_implement(polyglue::abi::WireObject* object) { return polyglue::wire::Creation<{{ namespace }}::{{ name }}, {{ namespace }}::Wire{{ name }}Host>::run(object); }
+{% endif %}
+{% if not interface.pure_static %}
+POLYGLUE_WIRE_API void {{ interface.c_name }}_wire_key(polyglue::abi::ServiceKey* key) { *key = polyglue::detail::Object<{{ namespace }}::{{ name }}>::key(); }
+POLYGLUE_WIRE_API polyglue::abi::Status {{ interface.c_name }}_wire_identity(const polyglue::abi::Token* owner, std::uint64_t* identity) { return polyglue::wire::Identity::find<{{ namespace }}::{{ name }}>(owner, identity); }
+{% endif %}
+{% for operation in interface.statics + interface.operations %}
+POLYGLUE_WIRE_API polyglue::abi::Status {{ operation.function }}_wire(polyglue::abi::WireCall* call) { return Function<{{ methods }}::{{ bundle.method_name(interface, operation) }}>::{{ "start" if operation.async_prefix else "call" }}(call); }
+{% endfor %}
+
+}
+{% if notes.deprecates %}
+
+#include <polyglue/deprecated-end.hpp>
+{% endif %}

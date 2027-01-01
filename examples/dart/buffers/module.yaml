@@ -1,0 +1,6 @@
+module:
+  name: darkroom
+sources: [darkroom.idl]
+targets:
+  cpp: {}
+  dart: {}

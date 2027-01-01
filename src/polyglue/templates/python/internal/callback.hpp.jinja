@@ -1,0 +1,6 @@
+{% set invoke = native.operations[0] %}
+namespace {{ namespace }}::python {
+
+struct {{ native.cpp_name }} : polyglue::python::Callback<"{{ native.identity }}", {{ cpp.scope(namespace) }}{{ native.cpp_name }}, {{ typed.spell(invoke.result, false) }}({% for argument in invoke.arguments %}{{ typed.spell(argument.type, false) }}{% if not loop.last %}, {% endif %}{% endfor %}){% for index in bundle.kept(invoke) %}, {{ index }}{% endfor %}> {};
+
+}  // namespace {{ namespace }}::python

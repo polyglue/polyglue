@@ -1,0 +1,5 @@
+{% macro fields(owner, items) %}
+{% for field in items %}
+{{ notes.doc(owner ~ "." ~ field.c_name, "    ") }}    {{ notes.deprecated(owner ~ "." ~ field.c_name) }}{{ cpp.local(field.type) }} {{ field.cpp_name }}{% if field.default %} = {{ literal.write(field.type, field.default) }}{% elif cpp.unset(field.type) %}{}{% endif %};
+{% endfor %}
+{% endmacro %}

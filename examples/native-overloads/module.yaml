@@ -1,0 +1,6 @@
+module:
+  name: overloads
+sources: [directory.idl]
+targets:
+  c: {}
+  cpp: {}

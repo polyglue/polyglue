@@ -1,0 +1,31 @@
+from collections.abc import Mapping
+
+from polyglue.cpp_spelling import CppSpelling
+from polyglue.native_plan import NativePlan
+from polyglue.native_type import NativeType
+
+
+# Writes the C++ types that the Objective-C support converts. Where two types of Objective-C have one C++ type, it names the generated type that tells them apart: a list of bytes, a callback or an external type with an adapter.
+class ObjcSpelling(CppSpelling):
+    def __init__(self, plan: NativePlan, namespace: str, namespaces: Mapping[tuple[str, ...], str], adapted: frozenset[tuple[str, ...]]) -> None:
+        super().__init__(plan, namespace, namespaces)
+        self.adapted = adapted
+
+    def spell(self, native_type: NativeType, local: bool) -> str:
+        if native_type.external in self.adapted:
+            return self.marker(native_type.external[:-1], native_type.external[-1])
+
+        # The class of an instance describes its fields, so the C++ template keeps its own arguments.
+        if native_type.generic:
+            return CppSpelling(self.plan, self.namespace, self.namespaces).spell(native_type, local)
+
+        element = native_type.record_element or native_type.list_element or native_type.array_element
+
+        if element is not None and element.identity == ("uint8",) and element.external not in self.plan.cpp_adapters:
+            return "polyglue::objc::List<std::uint8_t>"
+
+        return self.marker(native_type.identity[:-1], native_type.cpp_name) if native_type.callback else super().spell(native_type, local)
+
+    # The generated type of a declaration, in a namespace inside the one of its module.
+    def marker(self, module: tuple[str, ...], name: str) -> str:
+        return f"{self.scope(self.namespaces[module])}objc::{name}"

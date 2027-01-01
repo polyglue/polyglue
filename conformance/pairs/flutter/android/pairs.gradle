@@ -1,0 +1,24 @@
+// Adds Java, Kotlin and the app binary of the pairs to the Flutter app.
+def pairs = System.getenv("PAIRS_SOURCES")
+// Each module keeps its generated code beside its YAML, and the project has one support folder.
+def generated = ["modules/units/generated", "modules/roads/generated", "modules/rails/generated", "generated"].collect { "$pairs/$it" }
+def support = "$pairs/generated/support"
+
+android {
+    ndkVersion = "30.0.16248370"
+
+    // The Java bindings use java.time, which Android has since API 26.
+    defaultConfig {
+        minSdk = 26
+    }
+
+    sourceSets.named("main") {
+        java.directories.addAll((generated.collect { "$it/java" } + ["$support/jvm", "$support/java", "$pairs/java"])*.toString())
+        kotlin.directories.addAll((generated.collect { "$it/kotlin" } + ["$support/kotlin", "$pairs/kotlin", "$pairs/android"])*.toString())
+        jniLibs.directories.add(System.getenv("PAIRS_LIBRARIES"))
+    }
+}
+
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+}

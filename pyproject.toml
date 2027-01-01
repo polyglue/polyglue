@@ -1,0 +1,69 @@
+[build-system]
+requires = ["uv_build==0.13.10"]
+build-backend = "uv_build"
+
+[project]
+name = "polyglue"
+version = "0.0.10"
+description = "Typed interface compiler for native and managed runtimes"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Paulo Coutinho" }]
+dependencies = [
+    "filelock>=4.3.2,<5",
+    "jinja2>=3.1.6,<4",
+    "lark>=1.3.1,<2",
+    "PyYAML>=6.0.4,<7",
+]
+
+[project.urls]
+Repository = "https://github.com/polyglue/polyglue"
+Issues = "https://github.com/polyglue/polyglue/issues"
+
+[project.scripts]
+polyglue = "polyglue.cli:main"
+
+[dependency-groups]
+dev = [
+    "coverage==7.17.5",
+    "hypothesis==6.170.27",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+]
+package = ["twine==7.0.0"]
+docs = ["ty==1.5.0"]
+types = ["mypy==2.5.0"]
+
+[tool.uv.build-backend]
+data = { headers = "support" }
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "support/**/*" }]
+
+[tool.ruff]
+line-length = 320
+target-version = "py312"
+
+[tool.ruff.format]
+skip-magic-trailing-comma = true
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov --cov-report=term-missing --cov-report=xml --cov-report=json"
+
+[tool.coverage.run]
+branch = true
+source = ["src/polyglue"]
+# Jinja compiles each template under its own file name, so a rendered template would otherwise count as source code.
+omit = ["*.jinja"]
+
+[tool.coverage.report]
+fail_under = 100
+exclude_lines = []
+partial_branches = []

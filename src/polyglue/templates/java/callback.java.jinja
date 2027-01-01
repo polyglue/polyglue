@@ -1,0 +1,5 @@
+{% set invoke = interface.operations[0] %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}@FunctionalInterface
+public interface {{ interface.cpp_name }} {
+    {{ profile.returns(invoke, file) }} invoke({{ profile.parameters(invoke.arguments, file) }});
+}

@@ -1,0 +1,33 @@
+{% set base = item.ancestors[0] if item.ancestors else none %}
+{% if notes.deprecated(key) %}{{ notes.deprecated(key) | replace("deprecated", names.internal("deprecated"), 1) }}{% endif %}
+class {{ name }}{% if base %}({{ names.declared(base.c_name, base.cpp_name) }}){% elif not item.pure_static %}({{ names.internal("NativeObject") }}){% endif %}:
+{% set parts = item.constants | length + item.statics | length + item.operations | length %}
+{% set doc = notes.docstring(key, "    ") %}
+{% if doc %}
+{{ doc }}
+{%- if parts %}
+
+{% endif %}
+{% endif %}
+{% for constant in item.constants %}
+{% set note = notes.notes.get(constant.c_name) %}
+{{ notes.doc(constant.c_name, "    ") }}{% if note and note.deprecated %}    # Deprecated: {{ note.deprecated }}
+{% endif %}    {{ constant.cpp_name }}: {{ names.member("typing", "Final") }}[{{ names.hint(constant.type) }}] = {{ names.default(constant) }}
+{% endfor %}
+{% for operation in item.statics %}
+{% if item.constants or not loop.first %}
+
+{% endif %}
+    @{{ names.builtin("staticmethod") }}
+    {{ names.signature(operation, false) }}:
+{{ notes.docstring(key ~ "." ~ operation.c_name, "        ") }}        {{ "return " if operation.result.c_name != "void" }}{{ "await " if operation.async_prefix }}{{ names.internal("native") }}.{{ profile.native_name(operation) }}({{ operation.arguments | map(attribute="cpp_name") | join(", ") }})
+{% endfor %}
+{% for operation in item.operations %}
+{% if item.constants or item.statics or not loop.first %}
+
+{% endif %}
+    @{{ names.member("abc", "abstractmethod") }}
+    {{ names.signature(operation, true) }}:{% set doc = notes.docstring(key ~ "." ~ operation.c_name, "        ") %}{{ "\n" ~ doc if doc else " ...\n" }}{% endfor %}
+{% if not parts and not doc %}
+    pass
+{% endif %}

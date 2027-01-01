@@ -1,0 +1,7 @@
+module:
+  name: keyed
+sources: [keyed.idl]
+targets:
+  cpp:
+    namespace: app::keyed
+  dart: {}

@@ -1,0 +1,8 @@
+/// A C++ downloader that keeps a held download pending until Objective-C cancels it. Objective-C creates one with create() or reaches the one shared downloader with shared().
+interface Downloader +cpp {
+    static create(): Downloader;
+    static shared(): Downloader;
+    static opened(): int32;
+    async download(size: int32): int32;
+    async hold(): int32;
+}

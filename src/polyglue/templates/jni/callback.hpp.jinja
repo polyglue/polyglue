@@ -1,0 +1,10 @@
+{% set invoke = interface.operations[0] %}
+{% set signature = jni.signature(invoke) %}
+namespace {{ namespace }}::{{ jni.language }} {
+
+struct {{ interface.cpp_name }} : polyglue::jni::Callback<{{ jni.tag }}, "{{ interface.identity }}", {{ cpp.scope(namespace) }}{{ interface.cpp_name }}, "{{ profile.callback_class(named) }}", "{{ jni.class_name(profile.package, named.cpp_name ~ "Proxy") }}"{% for index in bundle.kept(invoke) %}, {{ index }}{% endfor %}> {{ "{" }}{% if signature %}
+
+    using Signature = {{ signature }};
+{% endif %}};
+
+}  // namespace {{ namespace }}::{{ jni.language }}

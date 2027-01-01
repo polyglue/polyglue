@@ -1,0 +1,4 @@
+private object {{ interface.cpp_name }}Implementation {
+    @JvmStatic
+    fun create(): {{ profile.interface_type(interface, file) }} = {{ profile.implementation(interface, file) }}()
+}

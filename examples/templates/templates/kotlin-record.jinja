@@ -1,0 +1,7 @@
+{# polyglue render-model 5 #}
+{% include "builtin/kotlin/record.kt.jinja" %}
+
+/** This object comes from the module's custom template, not from the built-in catalog. */
+object {{ record.type.cpp_name }}Template {
+    val fieldCount: Int = {{ record.fields | length }}
+}

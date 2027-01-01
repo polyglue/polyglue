@@ -1,0 +1,5 @@
+{# The native function of one method, which is one call into the support. #}
+{% macro function(class, operation, named, siblings, method, prefix="", static=false, callback=false) %}
+{% set parameters = jni.parameters(named) %}
+{{ prefix }}JNIEXPORT {{ jni.callback_result(named) if callback else jni.result_type(named) }} JNICALL {{ jni.symbol(class, named, siblings) }}(JNIEnv* env, jobject{% if not static %} self{% endif %}{% for type, name in parameters %}, {{ type }} {{ name }}{% endfor %}) { return {{ method }}::{{ "start" if operation.asynchronous else "call" }}(env{% if not static %}, self{% endif %}{% for _, name in parameters %}, {{ name }}{% endfor %}); }
+{% endmacro %}

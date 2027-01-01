@@ -1,0 +1,6 @@
+module:
+  name: garden
+sources: [garden.idl]
+targets:
+  c: {}
+  cpp: {}

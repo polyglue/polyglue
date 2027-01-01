@@ -1,0 +1,35 @@
+record User {
+    id: uint64;
+    name: string;
+}
+
+enum Status {
+    Active = 1,
+    Blocked = 2,
+}
+
+record Page<T> {
+    items: list<T>;
+    page: int32 = 1;
+    total: int64;
+}
+
+record Pair<A, B> {
+    first: A;
+    second: B;
+}
+
+record Report {
+    statuses: Page<Status>;
+    latest: optional<Page<User>>;
+    nested: Page<Page<int32>>;
+}
+
+specialize Page<User> as UserPage;
+
+interface Directory {
+    users(page: int32): UserPage;
+    labels(): Page<string>;
+    pair(left: Pair<User, Status>): Pair<Status, User>;
+    report(input: Report): Report;
+}

@@ -1,0 +1,22 @@
+{% if notes.deprecated(key) %}{{ notes.deprecated(key) | replace("deprecated", names.internal("deprecated"), 1) }}{% endif %}
+class {{ name }}:
+{% if notes.docstring(key, "    ") %}
+{{ notes.docstring(key, "    ") }}
+{% endif %}
+    __slots__ = ()
+{% for case in item.fields %}
+
+
+{% set doc = notes.docstring(key ~ "." ~ case.c_name, "    ") %}
+@{{ names.member("dataclasses", "dataclass") }}(frozen=True, slots=True)
+class {{ profile.case_name(name, case.cpp_name) }}({{ name }}):
+{{ doc }}
+{%- if case.type.c_name != "void" %}
+{% if doc %}
+
+{% endif %}
+    value: {{ names.hint(case.type) }}
+{% elif not doc %}
+    pass
+{% endif %}
+{% endfor %}

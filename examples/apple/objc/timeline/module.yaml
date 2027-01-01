@@ -1,0 +1,8 @@
+module:
+  name: timeline
+sources: [timeline.idl]
+targets:
+  cpp: {}
+  objc:
+    module: Timeline
+    prefix: Timeline

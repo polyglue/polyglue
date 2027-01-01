@@ -1,0 +1,3 @@
+{% set name = cpp.scope(namespace) ~ generic.cpp_name ~ "<" ~ generic.parameters | join(", ") ~ ">" %}
+template <{% for parameter in generic.parameters %}typename {{ parameter }}{% if not loop.last %}, {% endif %}{% endfor %}>
+struct polyglue::bridge::Record<{{ name }}> : Members<{% for field in generic.fields %}&{{ name }}::{{ field.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}> {};

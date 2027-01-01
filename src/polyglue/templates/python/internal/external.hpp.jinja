@@ -1,0 +1,6 @@
+{% set adapter = mapping.adapter %}
+namespace {{ namespace }}::python {
+
+struct {{ identity[-1] }} : polyglue::python::External<{{ native }}, {{ representation }}, "{{ (adapter.references or mapping.references)[0] }}", "{{ adapter.type }}", "{{ adapter.to_representation }}", "{{ adapter.from_representation }}"> {};
+
+}  // namespace {{ namespace }}::python

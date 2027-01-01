@@ -1,0 +1,5 @@
+{# polyglue render-model 4 #}
+{% include "builtin/objc/record.h.jinja" %}
+
+/// The number of fields, which the module's own template writes.
+static const NSInteger {{ types.name(record.type) }}FieldCount = {{ record.fields | length }};

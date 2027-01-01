@@ -1,0 +1,31 @@
+{# The C function of one method, which calls the Swift object behind the cookie. #}
+{% macro answered(operation, target, indentation, condition="") -%}
+{% set space = " " * indentation %}
+{% set parameters = swift_parameters(operation.arguments, reserved) %}
+{% set result = operation.result.c_name != "void" %}
+{% set invoked = target if interface.callback else target ~ "." ~ (operation.cpp_name | swift_id) %}
+{ cookie, {% for parameter in parameters %}{{ parameter | swift_id }}, {% endfor %}{% if operation.async_prefix %}completion, {% elif result %}reply, {% endif %}details in
+{% if condition %}
+{{ space }}    guard #available({{ condition }}) else {
+{{ space }}        return POLYGLUE_UNAVAILABLE_PLATFORM
+{{ space }}    }
+
+{{ space }}    return {{ interface.cpp_name }}Bridge
+{%- else %}
+{{ space }}    {{ interface.cpp_name }}Bridge
+{%- endif %}
+{% if operation.async_prefix %}
+.begin(cookie, completion, details, {{ names.bridge(operation.result) }}.self) { {{ target }} in
+{% for argument in operation.arguments if not names.number(argument.type) %}
+{% set parameter = parameters[operation.arguments.index(argument)] | swift_id %}
+{{ space }}        let {{ parameter }} = {{ names.reads([argument.type]) }}{{ names.read(argument.type, parameter) }}
+{% endfor %}
+{{ space }}        return { try await {{ invoked }}({% for argument in operation.arguments %}{{ "" if interface.callback else argument.cpp_name | swift_argument }}{{ parameters[loop.index0] | swift_id }}{% if not loop.last %}, {% endif %}{% endfor %}) }
+{{ space }}    }
+{%- else %}
+{% set mutable = operation.arguments | selectattr("type.buffer", "eq", "mutable") | list %}
+.answer(cookie, {% if result %}reply, details, {{ names.bridge(operation.result) }}.self{% else %}details{% endif %}) { {{ target }} in {% for argument in mutable %}{% set parameter = parameters[operation.arguments.index(argument)] | swift_id %}try {{ names.support("Bridge") }}.MutableBytes.edit({{ parameter }}) { {{ parameter }} in {% endfor %}try {{ invoked }}({% for argument in operation.arguments %}{% set parameter = parameters[loop.index0] | swift_id %}{{ "" if interface.callback else argument.cpp_name | swift_argument }}{{ "&" ~ parameter if argument.type.buffer == "mutable" else names.read(argument.type, parameter) }}{% if not loop.last %}, {% endif %}{% endfor %}){{ " }" * (mutable | length + 1) }}
+{%- endif %}
+
+{{ space }}}
+{%- endmacro %}

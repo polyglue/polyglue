@@ -1,0 +1,5 @@
+{# The equality of a record that holds a collection, whose content the support compares. #}
+{% macro equality(name, fields, pad) %}
+{{ pad }}public bool Equals({{ name }}? other) => other is not null && {{ profile.equality(fields, file) }};
+{{ pad }}public override int GetHashCode() => {{ profile.combined(fields, file) }};
+{% endmacro %}

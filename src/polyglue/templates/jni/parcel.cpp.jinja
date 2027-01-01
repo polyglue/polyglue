@@ -1,0 +1,4 @@
+{% from "jni/file.jinja" import source with context %}
+{% call source(["polyglue/jni/parcel.hpp"] + (includes | list)) %}
+static const polyglue::jni::TypedParcel<{{ cpp.qualified(record.type) }}, {{ jni.tag }}> parcel;
+{% endcall %}

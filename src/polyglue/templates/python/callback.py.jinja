@@ -1,0 +1,3 @@
+{% set note = notes.notes.get(key) %}
+{{ notes.doc(key) }}{% if note and note.deprecated %}# Deprecated: {{ note.deprecated }}
+{% endif %}type {{ name }} = {{ names.callable(item.operations[0]) }}

@@ -1,0 +1,16 @@
+record Badge {
+    label: string;
+    owner: Greeter;
+}
+
+interface Greeter {
+    greet(name: string): string;
+}
+
+interface Registry {
+    create(prefix: string): Greeter;
+    relay(greeter: Greeter): Greeter;
+    describe(greeter: Greeter, name: string): string;
+    wrap(greeter: Greeter, label: string): Badge;
+    open(badge: Badge, name: string): string;
+}

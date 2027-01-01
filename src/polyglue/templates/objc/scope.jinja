@@ -1,0 +1,23 @@
+{# The imports and the forward declarations of a public header. #}
+{% macro open(scope) %}
+#import <Foundation/Foundation.h>
+{% for name in scope.imports %}
+#import {{ name }}
+{% endfor %}
+
+{% if scope.classes or scope.protocols %}
+{% for name in scope.classes %}
+@class {{ name }};
+{% endfor %}
+{% for name in scope.protocols %}
+@protocol {{ name }};
+{% endfor %}
+
+{% endif %}
+NS_ASSUME_NONNULL_BEGIN
+
+{% endmacro %}
+{% macro close() %}
+
+NS_ASSUME_NONNULL_END
+{% endmacro %}

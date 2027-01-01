@@ -1,0 +1,30 @@
+{% from "objc/scope.jinja" import close, open %}
+{% from "objc/constant.jinja" import constant with context %}
+{% set name = types.interface_name(interface) %}
+{% macro method(operation, static) %}
+{% set key = interface.c_name ~ "." ~ operation.c_name %}
+{{ notes.doc(key) }}{{ methods.declaration(operation, static) }}{% if notes.attribute(key) %} {{ notes.attribute(key) | trim }}{% endif %}{{ methods.imported(interface, operation, static) }};
+{% if operation.asynchronous and profile.starts(interface) %}
+{{ notes.doc(key) }}{{ methods.start_declaration(operation, static) }}{% if notes.attribute(key) %} {{ notes.attribute(key) | trim }}{% endif %}{{ methods.start_imported(operation) }};
+{% endif %}
+{% endmacro %}
+{{ open(scope) -}}
+{{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}{{ profile.swift_name(name, interface) }}{{ declaration }}
+{% if not (interface.pure_static or interface.implementable_in("objc") or profile.inherits_methods(interface)) %}
++ (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+{% endif %}
+{% for operation in interface.statics %}
+{{ method(operation, true) -}}
+{% endfor %}
+{% for operation in interface.operations %}
+{{ method(operation, false) -}}
+{% endfor %}
+@end
+{% if interface.constants %}
+
+{% for field in interface.constants %}
+{{ constant(field, profile.member_name(interface, field), profile.member_attribute(interface, field)) -}}
+{% endfor %}
+{% endif %}
+{{ close() -}}

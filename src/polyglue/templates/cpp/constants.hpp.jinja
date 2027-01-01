@@ -1,0 +1,5 @@
+{% from "cpp/file.jinja" import open, close with context %}
+{% from "cpp/constant.jinja" import constant with context %}
+{{ open(scope) }}{% for item in plan.constants %}
+{{ constant(item, "inline ") }}{% endfor %}
+{{ close(scope) -}}

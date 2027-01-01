@@ -1,0 +1,2 @@
+{% set invoke = interface.operations[0] %}
+{{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public typealias {{ interface.cpp_name }} = @Sendable ({% for argument in invoke.arguments %}{{ names.parameter(argument.type, invoke) }}{% if not loop.last %}, {% endif %}{% endfor %}) {{ "async " if invoke.async_prefix }}throws -> {{ names.type(invoke.result) }}

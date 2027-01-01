@@ -1,0 +1,56 @@
+{% set name = interface.cpp_name %}
+{% set codec = profile.codec_name(name) %}
+{% set proxy = profile.proxy_name(name) %}
+{% set implementable = interface.implementable_in("dart") %}
+{% set base = interface.ancestors[0].cpp_name if interface.ancestors else "" %}
+{% set derived = profile.derived(interface) %}
+{% for operation in interface.statics + interface.operations %}
+const _{{ operation.cpp_name }} = Method(module, '{{ operation.function }}', [{{ operation.arguments | map(attribute="type") | map("codec") | join(", ") }}], {{ profile.codec(operation.result) }});
+{% endfor %}
+{% if not interface.pure_static %}
+{% if interface.statics or interface.operations %}
+
+{% endif %}
+const Service<{{ name }}> {{ profile.service_name(interface) }} = {{ codec }}();
+
+final class {{ codec }} extends InterfaceCodec<{{ name }}> {
+    const {{ codec }}() : super(module, '{{ interface.c_name }}');
+{% if implementable %}
+
+    @override
+    List<HostMethod<{{ name }}>> get methods => [
+{% if base %}
+        ...const {{ profile.codec_name(base) }}().methods,
+{% endif %}
+{% for operation in interface.operations %}
+        (_{{ operation.cpp_name }}, (object, arguments) => object.{{ operation.cpp_name }}({% for argument in operation.arguments %}arguments[{{ loop.index0 }}]{% if not loop.last %}, {% endif %}{% endfor %})),
+{% endfor %}
+    ];
+{% endif %}
+{% if derived %}
+
+    @override
+    List<InterfaceCodec<{{ name }}>> get derived => const [{% for other in derived %}{{ profile.codec_name(other.cpp_name) }}(){% if not loop.last %}, {% endif %}{% endfor %}];
+{% endif %}
+
+    @override
+    {{ name }} proxy(Ticket ticket) => {{ proxy }}(ticket);
+}
+{% endif %}
+
+{{ "abstract final class" if interface.pure_static else "class" }} {{ proxy }}{% if not interface.pure_static %} extends {{ profile.proxy_name(base) if base else "Proxy" }} {{ "with" if implementable and profile.inherits_foreign(interface) else "implements" }} {{ name }}{% endif %} {
+{% if not interface.pure_static %}
+    {{ proxy }}(super.ticket);
+{% endif %}
+{% for operation in interface.statics + interface.operations %}
+{% set static = operation in interface.statics %}
+{% set names = operation.arguments | map(attribute="cpp_name") | join(", ") %}
+{% if not loop.first or not interface.pure_static %}
+
+{% endif %}
+{% if not static %}
+    @override
+{% endif %}
+    {{ "static " if static }}{{ profile.signature(operation) }} => _{{ operation.cpp_name }}{{ ".start" if operation.async_prefix }}({{ "null" if static else "this" }}, [{{ names }}]);
+{% endfor %}
+}

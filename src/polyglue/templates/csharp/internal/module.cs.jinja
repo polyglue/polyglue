@@ -1,0 +1,27 @@
+{% set interfaces = profile.plan.interfaces | rejectattr("pure_static") | rejectattr("callback") | list %}
+{% set interface_type = file.known("PolyGlue.Internal", "Interface") if interfaces else "" %}
+#pragma warning disable CA2255
+internal static class {{ profile.name }}Module
+{
+    // Runs before any code of the app, so every module is known on the first call from any language.
+    [{{ file.known("System.Runtime.CompilerServices", "ModuleInitializer") }}]
+    internal static void Register()
+    {
+        {{ file.known("PolyGlue.Internal", "Contracts") }}.Add("{{ profile.plan.prefix }}_wire_contract", "{{ bundle.wire_contract }}");
+{% for interface in interfaces %}
+        {{ interface_type }}<{{ profile.named(interface, file) }}>.Type = new("{{ interface.c_name }}", ticket => new {{ profile.helper(file, interface, "Proxy") }}(ticket){% if profile.provided(interface) %}, {{ profile.helper(file, interface, "Host") }}.Call{% endif %});
+{% endfor %}
+{% for interface in interfaces %}
+{% for ancestor in interface.ancestors %}
+        {{ interface_type }}<{{ profile.named(ancestor, file) }}>.Extend<{{ profile.named(interface, file) }}>({{ interface.ancestors | length }});
+{% endfor %}
+{% endfor %}
+{% for interface in interfaces if interface.implementation %}
+        {{ file.known("PolyGlue.Internal", "Creators") }}.Add("{{ interface.identity }}", () => {{ file.known("PolyGlue", "ServiceRegistry") }}.Set<{{ profile.named(interface, file) }}>(new {{ profile.full(interface.implementation) }}()));
+{% endfor %}
+    }
+}
+{% for identity, representation in externals %}
+
+{% include "csharp/internal/external.cs.jinja" %}
+{% endfor %}

@@ -1,0 +1,23 @@
+callback Transform(text: string): string;
+
+/// Formats texts in C++. None of these calls is expected to fail, so Swift declares them without throws.
+@swift.nothrow
+interface TextFormat +cpp {
+    static upper(text: string): string;
+    static join(words: list<string>, separator: string): string;
+    static convert(words: list<string>, change: Transform): list<string>;
+    static clear(target: MutableDataView): void;
+    static reset(): void;
+    static async load(name: string): string;
+}
+
+/// A price that C++ owns. Only the annotated operations lose throws.
+interface Price +cpp {
+    @swift.nothrow
+    static create(cents: int64): Price;
+
+    @swift.nothrow
+    label(): string;
+
+    split(parts: int32): int64;
+}

@@ -1,0 +1,10 @@
+# The atelier app: six modules that compile into one app binary, the atelier extension module.
+project:
+  name: atelier
+modules:
+  - module.yaml
+  - framing/module.yaml
+  - ../camera/module.yaml
+  - ../http/blocking/module.yaml
+  - ../http/transport/module.yaml
+  - ../subscriptions/module.yaml

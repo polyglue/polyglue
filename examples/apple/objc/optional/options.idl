@@ -1,0 +1,66 @@
+private const Greeting: string = "New user\u0000💡";
+
+enum Availability {
+    Unknown = -2147483648,
+    Active = 3,
+}
+
+record Options {
+    label: optional<string> = Greeting;
+    payload: optional<bytes>;
+    enabled: optional<bool> = false;
+    limit: optional<int32>;
+    ratio: optional<float32> = -0.0;
+    availability: optional<Availability> = Availability.Unknown;
+}
+
+record Settings {
+    maximum: uint64 = 18446744073709551615;
+    account_id: uint64;
+    availability: Availability = Availability.Active;
+    payload: optional<bytes> = null;
+    switches: array<bool> = [true, false];
+    maxima: array<uint64> = [18446744073709551615];
+    samples: optional<array<float32>> = null;
+}
+
+record Batch {
+    names: list<string> = [Greeting, "", Greeting];
+    blobs: optional<list<bytes>>;
+}
+
+record NumericLists {
+    switches: list<bool> = [true, false, true];
+    int8_values: list<int8> = [-128, 127];
+    uint8_values: list<uint8> = [0, 255];
+    int16_values: list<int16> = [-32768, 32767];
+    uint16_values: list<uint16> = [0, 65535];
+    int32_values: list<int32> = [-2147483648, 2147483647];
+    uint32_values: list<uint32> = [0, 4294967295];
+    int64_values: list<int64> = [-9223372036854775808, 9223372036854775807];
+    uint64_values: list<uint64> = [18446744073709551615, 9007199254740993];
+    samples: optional<list<float32>> = null;
+    measurements: list<float64> = [-0.0, 1.5];
+}
+
+interface OptionsStore {
+    select(input: optional<Options>): optional<Options>;
+    wide(value: optional<uint64>): optional<uint64>;
+    ratio(value: optional<float32>): optional<float32>;
+    text(value: optional<string>): optional<string>;
+    missing(): optional<Options>;
+    exact(input: array<uint64>): array<uint64>;
+    samples(input: optional<array<float32>>): optional<array<float32>>;
+    settings(input: Settings): Settings;
+    texts(input: list<string>): list<string>;
+    batch(input: Batch): Batch;
+    boxes(input: list<uint64>): list<uint64>;
+    bits(input: list<bool>): list<bool>;
+    numbers(input: NumericLists): NumericLists;
+}
+
+/// Test fixture for the Swift importer check. C++ implements it, and Swift calls it through Objective-C.
+interface OptionsFixture +cpp {
+    /// Sets the C++ options store as the options store service. The check tests the service slot, so C++ sets it there explicitly.
+    static setService(): void;
+}

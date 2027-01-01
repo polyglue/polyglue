@@ -1,0 +1,8 @@
+module:
+  name: studio
+sources: [studio.idl]
+targets:
+  cpp:
+    namespace: app::studio
+  dart:
+    implementations: lib/studio_implementations.dart

@@ -1,0 +1,11 @@
+{% from "c/file.jinja" import open, close with context %}
+{{ open() }}{{ notes.doc(record.type.c_name) }}typedef struct {{ record.type.c_name }} {
+    uint32_t tag;
+    const void *value;
+} {{ record.type.c_name }};
+
+{% for case in record.fields %}
+{{ notes.doc(record.type.c_name ~ "." ~ case.c_name) }}#define {{ (record.type.c_name ~ "_" ~ case.c_name) | upper }} {{ loop.index0 }}u{% if case.type.c_name != "void" %} /* {{ c.words(case.type) }} */{% endif %}
+
+{% endfor %}
+{{ close() -}}

@@ -1,0 +1,6 @@
+public static class {{ profile.constants }}
+{
+{% for constant in profile.plan.constants %}
+{{ notes.doc(constant.c_name, "    ") }}{{ file.obsolete(notes.deprecated(constant.c_name, "    ")) }}    public {{ profile.constant(constant, file) }}
+{% endfor %}
+}

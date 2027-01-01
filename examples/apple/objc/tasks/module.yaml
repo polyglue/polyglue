@@ -1,0 +1,8 @@
+module:
+  name: tasks
+sources: [tasks.idl]
+targets:
+  cpp: {}
+  objc:
+    module: Tasks
+    prefix: Tasks

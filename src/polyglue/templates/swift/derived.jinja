@@ -1,0 +1,25 @@
+{% set support = names.support("Bridge") %}
+    {{ access }}static var derived: [any {{ support }}.Interface.Type] {
+{% set guards = [] %}
+{% for descendant in descendants if notes.guard(interface.c_name, descendant.c_name) %}
+{{ guards.append(descendant) or "" }}
+{%- endfor %}
+{% if guards %}
+        var derived: [any {{ support }}.Interface.Type] = []
+{% for descendant in descendants %}
+{% set condition = notes.guard(interface.c_name, descendant.c_name) %}
+
+{% if condition %}
+        if #available({{ condition }}) {
+            derived.append({{ descendant.cpp_name }}Bridge.self)
+        }
+{% else %}
+        derived.append({{ descendant.cpp_name }}Bridge.self)
+{% endif %}
+{% endfor %}
+
+        return derived{{ rest }}
+{% else %}
+        [{% for descendant in descendants %}{{ descendant.cpp_name }}Bridge.self{% if not loop.last %}, {% endif %}{% endfor %}]{{ rest }}
+{% endif %}
+    }

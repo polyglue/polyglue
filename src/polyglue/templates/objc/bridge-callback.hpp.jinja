@@ -1,0 +1,10 @@
+{% set invoke = interface.operations[0] %}
+{% set signature = bridge.signature(invoke) %}
+namespace {{ namespace }}::objc {
+
+struct {{ interface.cpp_name }} : polyglue::objc::Callback<"{{ interface.identity }}", {{ cpp.scope(namespace) }}{{ interface.cpp_name }}, {{ types.interface_name(named) }}{% for index in bundle.kept(invoke) %}, {{ index }}{% endfor %}> {{ "{" }}{% if signature %}
+
+    using Signature = {{ signature }};
+{% endif %}};
+
+}  // namespace {{ namespace }}::objc

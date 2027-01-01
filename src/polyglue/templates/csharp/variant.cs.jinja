@@ -1,0 +1,19 @@
+{% from "csharp/equality.jinja" import equality with context %}
+{% set c_name = record.type.c_name %}
+{% set name = profile.type_name(record.type.cpp_name) %}
+{{ notes.doc(c_name) }}{{ file.obsolete(notes.deprecated(c_name)) }}public abstract record {{ name }}
+{
+    private {{ name }}()
+    {
+    }
+
+{% for case in record.fields %}
+{% set case_name = profile.case_name(case) %}
+{{ notes.doc(c_name ~ "." ~ case.c_name, "    ") }}    public sealed record {{ case_name }}{% if profile.carries(case) %}({{ profile.type(case.type, file) }} Value){% endif %} : {{ name }}{% if case in profile.structural(record) %}
+
+    {
+{{ equality(case_name, [("Value", case.type)], "        ") }}    }
+{% else %};
+{% endif %}
+{% endfor %}
+}

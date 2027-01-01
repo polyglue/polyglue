@@ -1,0 +1,2 @@
+{% set operation = interface.operations[0] %}
+{{ notes.doc(interface.c_name) }}{{ file.obsolete(notes.deprecated(interface.c_name)) }}public delegate {{ profile.result_type(operation, file) }} {{ profile.type_name(interface.cpp_name) }}({{ profile.parameters(operation, file) }});

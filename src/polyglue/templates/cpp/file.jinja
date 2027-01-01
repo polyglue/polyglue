@@ -1,0 +1,46 @@
+{# The includes, the forward declarations and the namespace around one declaration. #}
+{% macro open(scope) %}
+#pragma once
+
+{% for include in scope.includes %}
+#include <{{ include }}>
+{% endfor %}
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+{% if scope.includes or notes.deprecates %}
+
+{% endif %}
+{% for name, declarations in scope.forwards if name != namespace %}
+namespace {{ name }} {
+
+{% for declaration in declarations %}
+{{ declaration }};
+{% endfor %}
+
+}  // namespace {{ name }}
+
+{% endfor %}
+namespace {{ namespace }} {
+
+{% for name, declarations in scope.forwards if name == namespace %}
+{% for declaration in declarations %}
+{{ declaration }};
+{% endfor %}
+
+{% endfor %}
+{% endmacro %}
+{% macro close(scope) %}
+
+}  // namespace {{ namespace }}
+{% if scope.completed %}
+
+{% for include in scope.completed %}
+#include <{{ include }}>
+{% endfor %}
+{% endif %}
+{% if notes.deprecates %}
+
+#include <polyglue/deprecated-end.hpp>
+{% endif %}
+{% endmacro %}

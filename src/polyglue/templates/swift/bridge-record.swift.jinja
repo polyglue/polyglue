@@ -1,0 +1,25 @@
+{% set types = record.fields | map(attribute="type") | list %}
+{{ notes.available(record.type) }}package enum {{ type_name }}Bridge: {{ names.support("Bridge") }}.Codec {
+    package static func read(_ value: {{ record.type.c_name }}) throws -> {{ type_name }} {
+        {{ names.reads(types) }}{{ type_name }}({% for field in record.fields %}{{ field.cpp_name | swift_argument }}{{ names.read(field.type, "value." ~ (field.c_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
+    }
+
+    package static func write(_ value: {{ type_name }}, _ memory: {{ names.support("Bridge") }}.Memory) throws -> {{ record.type.c_name }} {
+        {{ names.writes(types) }}{{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name | swift_argument }}{{ names.write(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
+    }
+}
+{% if measured %}
+
+{{ notes.available(record.type) }}extension {{ type_name }} {
+    public static func == (left: {{ type_name }}, right: {{ type_name }}) -> {{ names.standard("Bool") }} {
+{{ "        " }}{% for field in record.fields %}{{ names.exact(field.type, "left." ~ (field.cpp_name | swift_id)) }} == {{ names.exact(field.type, "right." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %} && {% endif %}{% endfor %}
+
+    }
+
+    public func hash(into hasher: inout {{ names.standard("Hasher") }}) {
+{% for field in record.fields %}
+        hasher.combine({{ names.exact(field.type, "self." ~ (field.cpp_name | swift_id)) }})
+{% endfor %}
+    }
+}
+{% endif %}

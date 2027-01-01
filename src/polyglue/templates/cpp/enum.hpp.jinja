@@ -1,0 +1,7 @@
+{% from "cpp/file.jinja" import open, close with context %}
+{{ open(scope) }}{{ notes.doc(definition.type.c_name) }}enum class {{ notes.deprecated(definition.type.c_name) }}{{ definition.type.cpp_name }} : std::int32_t {
+{% for member in definition.members %}
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    {{ member.cpp_name }} = {{ member.value if member.value != -2147483648 else "INT32_MIN" }},
+{% endfor %}
+};
+{{ close(scope) -}}

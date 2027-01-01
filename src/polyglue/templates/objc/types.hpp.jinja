@@ -1,0 +1,20 @@
+{% from "objc/file.jinja" import begin, end with context %}
+{# The header that describes the values of one module to the support. #}
+#pragma once
+
+{% for header in headers %}
+#import "{{ header }}"
+{% endfor %}
+
+{{ begin("", includes) -}}
+{% for scope, names in forwards %}
+namespace {{ scope }} {
+
+{% for name in names %}
+struct {{ name }};
+{% endfor %}
+
+}  // namespace {{ scope }}
+
+{% endfor %}
+{{ parts | join("\n") }}{{ end() -}}

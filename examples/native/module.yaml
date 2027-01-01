@@ -1,0 +1,8 @@
+module:
+  name: calculator
+targets:
+  c: {}
+  cpp: {}
+  objc:
+    module: AppCalculator
+    prefix: Calc

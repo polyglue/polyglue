@@ -1,0 +1,77 @@
+# The distance that every host already has as its own class. The number is in meters.
+schema_version: 1
+name: Distance
+version: "1.0.0"
+representation: float64
+semantics: value
+ownership: value
+targets:
+  c:
+    expose_representation: true
+  cpp:
+    type: conformance::hosts::Distance
+    includes: [hosts/distance.hpp]
+    adapter:
+      type: conformance::hosts::DistanceAdapter
+      includes: [hosts/distance-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  java:
+    type: conformance.hosts.Distance
+    imports: [conformance.hosts.Distance, conformance.hosts.DistanceAdapter]
+    adapter:
+      type: conformance.hosts.DistanceAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  kotlin:
+    type: conformance.hosts.Distance
+    imports: [conformance.hosts.Distance, conformance.hosts.kotlin.KotlinDistanceAdapter]
+    adapter:
+      type: conformance.hosts.kotlin.KotlinDistanceAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  python:
+    type: PythonDistance
+    imports: [python_distance]
+    adapter:
+      type: PythonDistanceAdapter
+      imports: [python_distance_adapter]
+      to_representation: to_representation
+      from_representation: from_representation
+  csharp:
+    type: Conformance.Hosts.Distance
+    adapter:
+      type: Conformance.Hosts.DistanceAdapter
+      to_representation: ToRepresentation
+      from_representation: FromRepresentation
+  dart:
+    type: Distance
+    imports: [package:pairs_host/distance.dart]
+    adapter:
+      type: DistanceAdapter
+      imports: [package:pairs_host/distance_adapter.dart]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  swift:
+    type: Hosts.Distance
+    imports: [Hosts]
+    adapter:
+      type: DistanceAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  objc:
+    type: HostDistance
+    includes: [host-distance.h]
+    adapter:
+      type: HostDistanceAdapter
+      includes: [host-distance-adapter.h]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  wasm:
+    type: Distance
+    imports: [../../../../web/hosts/distance.mjs]
+    adapter:
+      type: DistanceAdapter
+      imports: [../../../../web/hosts/distance-adapter.mjs]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

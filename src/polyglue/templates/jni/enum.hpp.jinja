@@ -1,0 +1,4 @@
+{% set package = profile.model_package(definition.type) %}
+{% set type = cpp.qualified(definition.type) %}
+template <>
+struct polyglue::jni::Class<{{ type }}, {{ jni.tag }}> : {% if shared %}Shared<{{ type }}, Java>{% else %}Names<"{{ jni.class_name(package, named.type.cpp_name) }}"{% if not definition.flags %}{% for member in named.members %}, "{{ member.cpp_name }}"{% endfor %}{% endif %}>{% endif %} {};

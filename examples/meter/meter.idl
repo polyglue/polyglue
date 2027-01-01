@@ -1,0 +1,19 @@
+callback Progress(done: int64, total: int64): bool;
+
+interface Watcher {
+    observe(size: int64, progress: Progress): int64;
+    hold(@ownership("retained") progress: Progress): void;
+    poke(done: int64): bool;
+    drop(): void;
+    stale(): int32;
+}
+
+interface Meter +cpp {
+    static create(): Meter;
+    run(size: int64, progress: Progress): int64;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int64): bool;
+    forget(): void;
+    drive(watcher: Watcher): int64;
+    released(): bool;
+}

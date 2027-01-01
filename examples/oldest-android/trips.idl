@@ -1,0 +1,24 @@
+/// A leg of a trip. Distance is a type of the app, which its adapter converts.
+record Leg {
+    name: string;
+    length: Distance;
+}
+
+/// A trip that C++ owns.
+interface Trip +cpp {
+    static create(): Trip;
+    add(leg: Leg, listener: TripListener): Distance;
+    async total(): Distance;
+    greeting(): string;
+}
+
+/// Welcomes the traveler in the app. The first call from C++ creates the class.
+@kotlin.implementation("polyglue.example.KotlinGuide")
+interface Guide +kotlin {
+    welcome(): string;
+}
+
+/// Receives each new leg in the app.
+interface TripListener +cpp +kotlin {
+    onLeg(leg: Leg): void;
+}

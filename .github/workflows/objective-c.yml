@@ -1,0 +1,207 @@
+name: Objective-C
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "extras/**"]
+
+permissions:
+  contents: read
+
+# A newer revision of the same ref supersedes older runs, so the latest revision always gets complete evidence.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Objective-C
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - run: uv sync --locked
+      - name: Interop
+        run: |
+          objc=examples/apple/objc
+          sample() { sh examples/apple/objc-sample.sh "$@"; }
+          sample examples/native/apple.yaml examples/native/generated $objc $objc/ImportedCalculator.swift $objc/ImportedCalculatorCheck.swift
+          POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_NOMINAL_SAMPLE=ON sample examples/nominal/fixture.yaml examples/nominal/generated $objc $objc/nominal/ImportedNominalCheck.swift -- -I examples/apple/nominal
+          POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_VALUES_SAMPLE=ON sample examples/native-values/fixture.yaml examples/native-values/generated $objc $objc/values/ImportedValuesCheck.swift -- -I examples/apple/values
+          for module in AppCalculator Household Messages; do
+            "build/apple/$module-objc/objc-check"
+            "build/apple/$module-imported"
+          done
+
+      - name: Language features
+        run: |
+          objc=examples/apple/objc
+          # Each sample has the name of its CMake option, and the Swift program imports its Objective-C API.
+          for sample in optional catalog timeline tasks zoo ledger pages downloads; do
+            option=$(printf '%s' "$sample" | tr '[:lower:]' '[:upper:]')
+            imported=$(ls $objc/$sample/Imported*.swift 2> /dev/null || true)
+            POLYGLUE_CMAKE_ARGUMENTS="-DPOLYGLUE_${option}_SAMPLE=ON" sh examples/apple/objc-sample.sh "$objc/$sample/module.yaml" "$objc/$sample/generated" $objc $imported -- -I "$objc/$sample"
+            module=$(sed -n 's/^module \(.*\) {$/\1/p' "$objc/$sample/generated/objc/module.modulemap")
+            "build/apple/$module-objc/objc-check"
+            if [ -n "$imported" ]; then "build/apple/$module-imported"; fi
+          done
+          TZ=America/Sao_Paulo build/apple/Timeline-objc/objc-check
+          TZ=Pacific/Kiritimati build/apple/Timeline-objc/objc-check
+          TZ=Asia/Kolkata build/apple/Timeline-imported
+
+      - name: iOS
+        run: |
+          objc=examples/apple/objc
+          export POLYGLUE_SIMULATOR=1
+          POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_OPTIONAL_SAMPLE=ON sh examples/apple/objc-sample.sh - $objc/optional/generated $objc $objc/optional/ImportedOptionalCheck.swift -- -I $objc/optional
+          POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_TASKS_SAMPLE=ON sh examples/apple/objc-sample.sh - $objc/tasks/generated $objc $objc/tasks/ImportedTasksCheck.swift
+          device=$(xcrun simctl list devices available -j | jq -er 'first(.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.isAvailable and (.name | startswith("iPad"))) | .udid)')
+          xcrun simctl boot "$device"
+          trap 'xcrun simctl shutdown "$device"' EXIT
+          xcrun simctl bootstatus "$device" -b
+          for check in Options-ios-objc/objc-check Options-ios-imported Tasks-ios-objc/objc-check Tasks-ios-imported; do
+            xcrun simctl spawn "$device" "$PWD/build/apple/$check"
+          done
+
+      - name: Linked modules
+        run: |
+          modules=examples/apple/objc/modules
+          uv run --locked polyglue support --config "$modules/polyglue.yaml"
+          uv run --locked polyglue generate --config "$modules/polyglue.yaml"
+          cmake -S "$modules" -B build/objc-modules -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/objc-modules --parallel 4
+          build/objc-modules/objc-check
+          support="$modules/generated/support"
+          swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path build/apple/cache -I "$modules/kitchen/generated/objc" -I "$modules/pantry/generated/objc" -I "$support/objc/include" -I "$support/c/include" "$modules/ImportedModulesCheck.swift" build/objc-modules/libobjc-core.a build/objc-modules/libpolyglue-runtime.a -framework Foundation -lc++ -Xlinker -ObjC -o build/objc-modules/imported
+          build/objc-modules/imported
+
+      - name: External types
+        run: |
+          uv run --locked polyglue support --config examples/native-external-types/module.yaml
+          uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target cpp
+          uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target objc
+          cmake -S examples/native-external-types/objc -B build/objc-external-types -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/objc-external-types --parallel 4
+          build/objc-external-types/geo-objc | grep -F "Objective-C external types passed"
+
+      - name: Media player service
+        run: |
+          # The C program of the sample drives the same service, so it needs the C headers.
+          uv run --locked polyglue support --config examples/player/module.yaml
+          for target in c cpp objc; do uv run --locked polyglue generate --config examples/player/module.yaml --target "$target"; done
+          cmake -S examples/player/apple/objc -B build/objc-player -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/objc-player --parallel 4
+          build/objc-player/player-objc
+
+      - name: Direct calls
+        run: |
+          uv run --locked polyglue support --config examples/greetings/module.yaml
+          uv run --locked polyglue generate --config examples/greetings/module.yaml --target cpp
+          uv run --locked polyglue generate --config examples/greetings/module.yaml --target objc
+          cmake -S examples/greetings/objc -B build/objc-greetings -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/objc-greetings --parallel 4
+          build/objc-greetings/greetings-objc-check
+
+      - name: Samples app
+        run: |
+          uv run --locked polyglue support --config examples/polyglue.yaml
+          uv run --locked polyglue generate --config examples/polyglue.yaml --target cpp
+          uv run --locked polyglue generate --config examples/polyglue.yaml --target objc
+          objc=examples/apple/objc
+          POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_CAMERA_SAMPLE=ON sh examples/apple/objc-sample.sh - examples/camera/generated $objc
+          build/apple/CameraObjc-objc/objc-check
+          POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_BLOCKING_SAMPLE=ON sh examples/apple/objc-sample.sh - examples/http/blocking/generated $objc
+          uv run --locked python examples/http/run-check.py build/apple/BlockingObjc-objc/objc-check | grep -F "Objective-C blocking worker passed"
+          POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_TRANSPORT_SAMPLE=ON sh examples/apple/objc-sample.sh - examples/http/transport/generated $objc
+          uv run --locked python examples/http/run-check.py build/apple/TransportObjc-objc/objc-check | grep -F "Objective-C HTTP transport passed"
+          for sample in accounts subscriptions; do
+            cmake -S "examples/$sample/objc" -B "build/objc-$sample" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build/objc-$sample" --parallel 4
+          done
+          build/objc-accounts/accounts-check
+          build/objc-subscriptions/subscriptions-objc-check
+
+      - name: Fault sweep
+        run: |
+          POLYGLUE_CMAKE_ARGUMENTS=-DPOLYGLUE_FAULTS_SAMPLE=ON sh examples/apple/objc-sample.sh examples/native-faults/module.yaml examples/native-faults/generated examples/apple/objc
+          build/apple/Vault-objc/objc-check | grep -F "Generated Objective-C bridge fault sweep passed"
+          mkdir -p build/evidence
+          build/apple/Vault-objc/objc-bench "$PWD/build/evidence/bench-objective-c.json" | grep -F "Generated Objective-C bridge benchmark recorded"
+
+      - name: Custom templates
+        run: |
+          uv run --locked polyglue support --config examples/templates/module.yaml
+          uv run --locked polyglue generate --config examples/templates/module.yaml --target cpp
+          uv run --locked polyglue generate --config examples/templates/module.yaml --target objc
+          grep -q templates/objc-record.jinja examples/templates/polyglue-manifest.json
+          cmake -S examples/templates/objc -B build/objc-templates -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/objc-templates --parallel 4
+          build/objc-templates/stamps-check
+
+      - name: Oldest systems
+        run: sh examples/apple/oldest-systems.sh objc "$PWD/build/oldest-objc"
+      - name: Apple availability
+        run: |
+          uv run --locked polyglue generate --config examples/apple/availability/polyglue.yaml --module optics --target cpp
+          uv run --locked polyglue generate --config examples/apple/availability/polyglue.yaml --module optics --target objc
+          cmake -S examples/apple/availability/objc -B build/objc-availability -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/objc-availability --parallel 4
+          build/objc-availability/availability-objc-check
+
+      - name: Swift importer names
+        run: |
+          names=examples/apple/objc/swift-names
+          mkdir -p build/objc-swift-names
+          for check in named:Named plain:Plain; do
+            variant=${check%:*}
+            uv run --locked polyglue support --config "$names/$variant.yaml"
+            uv run --locked polyglue generate --config "$names/$variant.yaml" --output "build/objc-swift-names/$variant"
+            swiftc -typecheck -swift-version 6 -warnings-as-errors -module-cache-path build/apple/cache -I "build/objc-swift-names/$variant/objc" -I "$names/generated/support/objc/include" "$names/${check#*:}Check.swift"
+          done
+
+      - name: Signature inventory
+        run: |
+          generated=conformance/signatures/generated
+          uv run --locked polyglue support --config conformance/signatures/module.yaml
+          uv run --locked polyglue generate --config conformance/signatures/module.yaml --target cpp
+          uv run --locked polyglue generate --config conformance/signatures/module.yaml --target objc
+          uv run --locked python tools/signatures.py objc "$generated/objc" --include "$generated/support/objc/include"
+
+      - name: Generated headers compile on their own
+        run: |
+          uv run --locked python tools/check-headers.py examples/{native,native-faults,native-values,nominal,player,greetings,templates}/generated examples/apple/objc/{catalog,downloads,ledger,optional,pages,tasks,timeline,zoo}/generated conformance/signatures/generated
+          uv run --locked python tools/check-headers.py examples/{camera,http/blocking,http/transport,subscriptions,accounts/domain}/generated --support examples/generated/support
+          uv run --locked python tools/check-headers.py examples/accounts/repository/generated --dependency examples/accounts/domain/generated --support examples/generated/support
+          uv run --locked python tools/check-headers.py examples/apple/objc/modules/pantry/generated --support examples/apple/objc/modules/generated/support
+          uv run --locked python tools/check-headers.py examples/apple/objc/modules/kitchen/generated --dependency examples/apple/objc/modules/pantry/generated --support examples/apple/objc/modules/generated/support
+          uv run --locked python tools/check-headers.py examples/apple/availability/generated
+          uv run --locked python tools/check-headers.py build/objc-swift-names/named --support examples/apple/objc/swift-names/generated/support
+          uv run --locked python tools/check-headers.py examples/native-external-types/generated --include examples/native-external-types/objc --include examples/native-external-types/include
+
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --kind simulator --kind build-only --tool "cmake=cmake --version" --tool "clang=clang --version" --tool "xcode=xcodebuild -version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            conformance/**/polyglue-manifest.json
+            examples/**/polyglue-manifest.json
+          if-no-files-found: error

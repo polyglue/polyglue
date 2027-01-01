@@ -1,0 +1,9 @@
+module:
+  name: preferences
+sources: [preferences.idl, record-defaults.idl]
+targets:
+  c: {}
+  cpp: {}
+  swift:
+    module: Defaults
+  dart: {}

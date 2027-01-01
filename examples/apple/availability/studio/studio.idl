@@ -1,0 +1,13 @@
+import scenes.{Frame, Painter, LayeredPainter};
+
+record Poster {
+    frame: Frame;
+    copies: int32;
+}
+
+interface Press +cpp {
+    static create(): Press;
+    print(poster: Poster): int32;
+    preview(frame: Frame): optional<Frame>;
+    hire(painter: Painter): LayeredPainter;
+}

@@ -1,0 +1,89 @@
+#ifndef CONFORMANCE_PAIRS_CPP_OBJECT_PARTNER_HPP
+#define CONFORMANCE_PAIRS_CPP_OBJECT_PARTNER_HPP
+
+#include <memory>
+#include <pairs/Counter.hpp>
+#include <pairs/NamedCounter.hpp>
+#include <pairs/ObjectPartner.hpp>
+#include <pairs/Step.hpp>
+#include <string>
+#include <utility>
+
+#include "cpp-counter.hpp"
+#include "cpp-named-counter.hpp"
+
+namespace conformance::pairs {
+
+// The partner that C++ implements for interface references and callbacks.
+class CppObjectPartner final : public ObjectPartner {
+   public:
+    std::shared_ptr<Counter> createCounter(std::string label, int32_t start) override {
+        return std::make_shared<CppCounter>(std::move(label), start);
+    }
+
+    std::shared_ptr<NamedCounter> createNamed(std::string label, std::string owner) override {
+        return std::make_shared<CppNamedCounter>(std::move(label), std::move(owner));
+    }
+
+    std::shared_ptr<Counter> echoCounter(std::shared_ptr<Counter> counter) override {
+        return counter;
+    }
+
+    std::shared_ptr<Counter> echoNamed(std::shared_ptr<NamedCounter> counter) override {
+        return counter;
+    }
+
+    std::string useCounter(std::shared_ptr<Counter> counter, int32_t amount) override {
+        const std::string label = counter->label();
+        return label + ":" + std::to_string(counter->add(amount));
+    }
+
+    std::string useNamed(std::shared_ptr<NamedCounter> counter, int32_t amount) override {
+        const std::string label = counter->label() + ":" + counter->owner();
+        return label + ":" + std::to_string(counter->add(amount));
+    }
+
+    int32_t callScoped(Step step) override {
+        const int32_t sum = step(1) + step(2) + step(3);
+        storedLateStep = std::move(step);
+        return sum;
+    }
+
+    bool refusesLateStep() override {
+        return refuses(std::exchange(storedLateStep, nullptr));
+    }
+
+    void keep(Step step) override {
+        storedStep = std::move(step);
+    }
+
+    int32_t callKept(int32_t value) override {
+        return storedStep(value);
+    }
+
+    void forget() override {
+        storedStep = nullptr;
+    }
+
+    Step createStep(int32_t amount) override {
+        return [amount](int32_t value) { return value + amount; };
+    }
+
+   private:
+    static bool refuses(const Step& step) {
+        try {
+            step(1);
+        } catch (const polyglue::RuntimeError&) {
+            return true;
+        }
+
+        return false;
+    }
+
+    Step storedStep;
+    Step storedLateStep;
+};
+
+}  // namespace conformance::pairs
+
+#endif

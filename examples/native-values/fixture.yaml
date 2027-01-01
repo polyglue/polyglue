@@ -1,0 +1,10 @@
+module:
+  name: messages
+sources: [messages.idl, fixture/*.idl]
+targets:
+  swift:
+    module: Messages
+  cpp: {}
+  objc: {}
+  dart: {}
+  wasm: {}

@@ -1,0 +1,2 @@
+template <{% for parameter in native.parameters %}typename {{ parameter }}{% if not loop.last %}, {% endif %}{% endfor %}>
+struct polyglue::python::Class<{{ cpp.scope(namespace) }}{{ native.cpp_name }}<{{ native.parameters | join(", ") }}>> : Dataclass<"{{ profile.modules[profile.generic_key(generic.cpp_name)] }}", "{{ generic.cpp_name }}"{% for field in generic.fields %}, "{{ field.cpp_name }}"{% endfor %}> {};

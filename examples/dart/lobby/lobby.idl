@@ -1,0 +1,20 @@
+/// Dart implements the porter, and C++ calls it while Dart itself is inside a native call.
+interface Porter +dart {
+    note(entry: string): void;
+}
+
+/// Guards the entrance. C++ and Dart can both take the post.
+interface Doorman {
+    greet(visitor: string): string;
+}
+
+/// The lobby is implemented in C++ and notes its own end when Dart releases its last reference.
+interface Lobby +cpp {
+    static create(porter: Porter): Lobby;
+    /// The first note the porter could not take, or an empty text.
+    static trouble(): string;
+    /// Puts a C++ doorman in the service slot, who notes his end when he leaves it.
+    post(): void;
+    /// Streams the visitors and notes each one that Dart takes.
+    visitors(): Stream<string>;
+}

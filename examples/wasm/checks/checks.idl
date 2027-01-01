@@ -1,0 +1,127 @@
+enum Availability { Off = 0, On = 1, Auto = -7 }
+flags Sharing { Read = 1, Write = 2, Remote = 2147483648 }
+enum Denial { Locked = 1, Expired = 2 }
+
+record Failure {
+    code: int32;
+    detail: string;
+}
+
+const SMALLEST: int64 = -9223372036854775808;
+const LARGEST: uint64 = 18446744073709551615;
+const RATIO: float32 = 0.1;
+const NEGATIVE_ZERO: float64 = -0.0;
+const GREETING: string = "olá";
+const ENABLED: bool = true;
+const DEFAULT_AVAILABILITY: Availability = Availability.Auto;
+const WRITE_SHARING: Sharing = Sharing.Write;
+const NAMES: list<string> = ["a", "b"];
+const SAMPLES: array<int32> = [1, -2, 3];
+const AVAILABILITIES: list<Availability> = [Availability.On, Availability.Off];
+const SIGNATURE: bytes = [80, 0, 255];
+const RETRIES: optional<int32> = 3;
+const SILENCE: optional<string> = null;
+const FLOOR: optional<int64> = -9223372036854775808;
+const HEADER: optional<bytes> = [0, 255];
+
+interface Account +cpp +js {
+    static create(): Account;
+    static verify(other: Account): int32;
+    availabilities(input: list<Availability>): list<Availability>;
+    sharing(input: list<Sharing>): list<Sharing>;
+    login(user: string): Result<int32, Denial>;
+    reset(user: string): Result<void, Failure>;
+}
+
+variant Shape {
+    Circle: float64;
+    Label: string;
+    Badge: Failure;
+    Point;
+}
+
+record Event {
+    title: string;
+    day: date;
+    at: timestamp;
+    length: duration;
+    shape: Shape;
+    previous: optional<Shape>;
+}
+
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
+variant Holder {
+    Owner: Planner;
+    Empty;
+}
+
+/// An attachment of an event, whose photo and pages are mutable JavaScript values.
+variant Attachment {
+    Photo: bytes;
+    Pages: list<int32>;
+    Missing;
+}
+
+record Folder {
+    attachment: Attachment;
+    scan: Result<bytes, string>;
+}
+
+interface Planner +cpp +js {
+    static create(): Planner;
+    /// Returns the same folder.
+    static file(folder: Folder): Folder;
+    static verify(other: Planner): int32;
+    next(event: Event): Event;
+    shift(day: date, at: timestamp, length: duration): timestamp;
+    grow(shape: Shape): Shape;
+    keep(holder: Holder): Holder;
+    reverse(agenda: Agenda): Agenda;
+}
+
+record Book {
+    title: string;
+    tags: set<string>;
+    ratings: map<string, int32>;
+    note: optional<string>;
+}
+
+record Shelf {
+    label: string;
+    books: list<Book>;
+    slots: list<optional<int32>>;
+    grid: list<list<int32>>;
+}
+
+interface Bookshelf +cpp +js {
+    static create(): Bookshelf;
+    static verify(other: Bookshelf): int32;
+    arrange(shelf: Shelf): Shelf;
+    merge(left: set<int64>, right: set<int64>): set<int64>;
+    newest(ids: set<uuid>, latest: uuid): uuid;
+    index(books: list<Book>): map<string, Book>;
+    count(availabilities: set<Availability>): map<Availability, int32>;
+    @javascript.name("findByCode") find(code: int32): string;
+    @javascript.name("findByTitle") find(title: string): int32;
+}
+
+record Verdict {
+    points: Result<int32, Denial>;
+    note: Result<string, Failure>;
+}
+
+interface Referee +cpp +js {
+    static create(): Referee;
+    static verify(other: Referee): int32;
+    review(verdict: Verdict): Verdict;
+    pick(score: optional<Result<int32, Denial>>): optional<Result<int32, Denial>>;
+    tally(scores: list<Result<int32, Denial>>, done: Result<void, Failure>): list<Result<int32, Denial>>;
+}

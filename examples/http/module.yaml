@@ -1,0 +1,9 @@
+module:
+  name: http
+sources: [http.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: sample::http
+  swift:
+    module: Http

@@ -1,0 +1,14 @@
+// The app compiles this file, because it creates the classes of the app that the IDL names.
+
+import PolyGlue
+import polyglue
+import {{ module }}
+{% for interface in interfaces %}
+
+@c({{ interface.c_name }}_create_swift)
+public func {{ (interface.c_name ~ "_create_swift") | camel }}(_ details: UnsafeMutablePointer<OpaquePointer?>?) -> polyglue_status {
+    ServiceRegistry.create("{{ interface.identity }}", "{{ interface.implementation }}", details) {
+        try ServiceRegistry.set((any {{ interface.cpp_name }}).self, {% if interface.main_actor %}MainActor.assumeIsolated { {{ interface.implementation }}() }{% else %}{{ interface.implementation }}(){% endif %})
+    }
+}
+{% endfor %}

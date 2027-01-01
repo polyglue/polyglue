@@ -1,0 +1,21 @@
+{# One call to a C function. The memory of the call keeps what the arguments borrow. #}
+{% macro body(operation, target, parameters, scoped) -%}
+{% set result = operation.result.c_name != "void" %}
+{% set types = operation.arguments | map(attribute="type") | list %}
+{ memory, {% if operation.async_prefix %}operation, {% elif result %}result, {% if bundle.borrows(operation.result) %}owner, {% endif %}{% endif %}details in {{ names.writes(types | rejectattr("buffer", "eq", "mutable")) }}{{ operation.function if not interface.callback else interface.c_name ~ "_call" }}({% if target %}{{ target }}, {% endif %}{% for argument in operation.arguments %}{% set name = parameters[loop.index0] | swift_id %}{% if argument.type.buffer == "mutable" %}{{ name }}{% elif argument in scoped %}{{ names.support("Bridge") }}.Scoped<{{ names.bridge(argument.type) }}>.write({{ name }}, memory){% else %}{{ names.write(argument.type, name) }}{% endif %}, {% endfor %}{% if operation.async_prefix %}operation, {% elif result %}result, {% if bundle.borrows(operation.result) %}owner, {% endif %}{% endif %}details) }
+{%- endmacro %}
+{# The call with what must stay open around it: the bytes the call changes and the closures that end with it. #}
+{% macro called(operation, target, parameters) -%}
+{% set support = names.support("Bridge") %}
+{% set scoped = names.scoped_arguments(operation) %}
+{% set wrapped = [] %}
+{% for argument in operation.arguments %}
+{% set name = parameters[loop.index0] | swift_id %}
+{% if argument.type.buffer == "mutable" %}
+{{ wrapped.append(support ~ ".MutableBytes.lend(&" ~ name ~ ") { " ~ name ~ " in ") or "" }}
+{%- elif argument in scoped %}
+{{ wrapped.append("withoutActuallyEscaping(" ~ name ~ ") { " ~ name ~ " in ") or "" }}
+{%- endif %}
+{% endfor %}
+{% if operation.nothrow %}{{ support }}.unfailing("{{ interface.identity }}.{{ operation.logical_name }}") { {% endif %}{% for part in wrapped %}try {{ part }}{% endfor %}try {{ "await " if operation.async_prefix }}{{ support }}.{{ "start" if operation.async_prefix else "call" }}{% if operation.async_prefix or operation.result.c_name != "void" %}({{ names.bridge(operation.result) }}.self){% endif %} {{ body(operation, target, parameters, scoped) }}{{ " }" * (wrapped | length + operation.nothrow) }}
+{%- endmacro %}

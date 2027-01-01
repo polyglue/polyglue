@@ -1,0 +1,31 @@
+{% from "java/values.jinja" import equality, parcel with context %}
+{# The type arguments are gone when the app runs, so only a record that holds a generic one can travel in a parcel. #}
+{% set parcelable = profile.parcelable and not parameters %}
+{% set required = record.fields | selectattr("default", "none") | list %}
+{% set defaulted = required | length < record.fields | length %}
+{% set documented %}{% for field in record.fields %}{{ notes.doc(key ~ "." ~ field.c_name) }}{% endfor %}{% endset %}
+{{ notes.doc(key) }}{{ notes.deprecated(key) }}public record {{ name }}{% if parameters %}<{{ parameters | join(", ") }}>{% endif %}({% if documented | trim %}
+
+{% for field in record.fields %}
+{{ notes.doc(key ~ "." ~ field.c_name, "    ") }}    {{ profile.parameters((field,), file) }}{{ "," if not loop.last }}
+{% endfor %}
+{% else %}{{ profile.parameters(record.fields, file) }}{% endif %}){% if parcelable %} implements {{ file.name("android.os.Parcelable") }}{% endif %} {{ "{" }}{% if content or defaulted or parcelable %}
+
+{% if defaulted %}
+    public {{ name }}({{ profile.parameters(required, file) }}) {
+        this({{ profile.defaulted(record, file) }});
+    }
+{% endif %}
+{% if content %}
+{% if defaulted %}
+
+{% endif %}
+{{ equality(name ~ ("<" ~ (["?"] * parameters | length) | join(", ") ~ ">" if parameters else ""), record.fields | map(attribute="cpp_name") | list, "    ") -}}
+{% endif %}
+{% if parcelable %}
+{% if content or defaulted %}
+
+{% endif %}
+{{ parcel(name, "    ") -}}
+{% endif %}
+{% endif %}}

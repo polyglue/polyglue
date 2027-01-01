@@ -1,0 +1,6 @@
+module:
+  name: preferences
+sources: [preferences.idl, apple/*.idl]
+targets:
+  swift: {}
+  cpp: {}

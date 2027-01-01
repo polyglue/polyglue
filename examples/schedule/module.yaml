@@ -1,0 +1,8 @@
+module:
+  name: schedule
+sources: [schedule.idl]
+targets:
+  cpp:
+    namespace: app::schedule
+  kotlin:
+    package: polyglue.example.schedule

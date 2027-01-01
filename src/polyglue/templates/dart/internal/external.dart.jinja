@@ -1,0 +1,5 @@
+{% set codec = profile.codec_name(name) %}
+{% set type = profile.host_type(mapping) %}
+final class {{ codec }} extends ExternalCodec<{{ type }}, {{ profile.type(representation) }}> {
+    const {{ codec }}() : super({{ "const " if profile.codec(representation).endswith(")") }}{{ profile.codec(representation) }}, {{ mapping.adapter.type }}.{{ mapping.adapter.to_representation }}, {{ mapping.adapter.type }}.{{ mapping.adapter.from_representation }});
+}

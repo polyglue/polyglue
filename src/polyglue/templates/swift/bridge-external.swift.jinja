@@ -1,0 +1,12 @@
+{{ notes.available(representation) }}package enum {{ name }}Bridge: {{ names.support("Bridge") }}.External {
+    package typealias Value = {{ mapping.type }}
+    package typealias Representation = {{ names.bridge(representation) }}
+
+    package static func represent(_ value: {{ mapping.type }}) throws -> {{ names.type(representation) }} {
+        try {{ mapping.adapter.type }}.{{ mapping.adapter.to_representation }}(value)
+    }
+
+    package static func restore(_ representation: {{ names.type(representation) }}) throws -> {{ mapping.type }} {
+        try {{ mapping.adapter.type }}.{{ mapping.adapter.from_representation }}(representation)
+    }
+}

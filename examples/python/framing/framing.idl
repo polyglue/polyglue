@@ -1,0 +1,36 @@
+// A second module of the app. It compiles into the same app binary as atelier, and atelier imports its declarations.
+interface Frame +cpp {
+    static area(width: int32, height: int32): int64;
+}
+
+/// The color of a mat.
+enum Tone {
+    Ivory = 0,
+    Black = 1,
+}
+
+/// The mat around a picture.
+record Mat {
+    width: int32;
+    tone: Tone;
+}
+
+/// Hangs a framed picture. C++ or Python implements it.
+interface Hanger +cpp +python {
+    hang(title: string, mat: Mat): string;
+}
+
+/// A crate of mats. Another module that inherits it passes the containers and the stream of this module.
+interface Crate +cpp +python {
+    stock(first: optional<Mat>): list<Mat>;
+    named(mats: map<string, Mat>): Result<list<Mat>, string>;
+    deliveries(): Stream<Mat>;
+}
+
+/// How often a value was seen.
+record Tally<T> {
+    value: T;
+    visits: int32;
+}
+
+specialize Tally<int32> as Score;

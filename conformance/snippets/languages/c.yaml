@@ -1,0 +1,40 @@
+module: demo
+idl: |
+  interface Agent { name(): string; }
+  interface Housemate { name(): string; }
+  record HttpResponse { status: int32; body: string; }
+modules:
+  calculator:
+    blocks: [Describe a Calculator That Adds Two Numbers]
+code:
+  c:
+    source: |
+      #include <polyglue/error-details.h>
+      #include <polyglue/service.h>
+    variables:
+      store: polyglue_token
+      crew: polyglue_token
+      scout: polyglue_token
+      garden: polyglue_token
+      downloader: polyglue_token
+      survey: polyglue_token
+      photo: polyglue_token
+      doorbell: polyglue_token
+      weakAnna: polyglue_token
+      weakBen: polyglue_token
+      listener: polyglue_token
+      animal: polyglue_token
+sections:
+  "📌 Constants":
+    module: quotas
+    modules:
+      settings:
+        blocks: ["Describe a Signature, Retries and a Missing Value"]
+  "✏️ Names":
+    module: names
+  "🚨 Error Details":
+    code:
+      c: {variables: {invalid: calculator_operands, details: "polyglue_error_details**"}}
+  # The page of this section is another record than the generic one above.
+  "🌊 Streams":
+    module: demo

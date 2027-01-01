@@ -1,0 +1,6 @@
+module:
+  name: refuge
+sources: [refuge.idl]
+targets:
+  cpp: {}
+  dart: {}

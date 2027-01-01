@@ -1,0 +1,6 @@
+module:
+  name: feed
+sources: [feed.idl]
+targets:
+  c: {}
+  cpp: {}

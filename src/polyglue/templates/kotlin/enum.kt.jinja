@@ -1,0 +1,6 @@
+{% set key = definition.type.c_name %}
+{{ notes.doc(key) }}{{ notes.deprecated(key) }}enum class {{ definition.type.cpp_name }}(val rawValue: Int) {
+{% for member in definition.members %}
+{{ notes.doc(key ~ "." ~ member.c_name, "    ") }}    {{ member.cpp_name | kotlin_name }}({{ member.value }}),
+{% endfor %}
+}

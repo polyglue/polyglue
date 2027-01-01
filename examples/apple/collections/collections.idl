@@ -1,0 +1,77 @@
+enum Availability {
+    Pending = -7,
+    Active = 5,
+}
+
+flags Sharing {
+    Read = 1,
+    Write = 2,
+    Remote = 2147483648,
+}
+
+const MaxItems: uint32 = 128;
+const Smallest: int64 = -9223372036854775808;
+const Largest: uint64 = 18446744073709551615;
+const Tiny: int8 = -128;
+const Enabled: bool = true;
+const Ratio: float64 = 0.1;
+const NegativeZero: float32 = -0.0;
+const Greeting: string = "Olá \"PolyGlue\" ??=";
+const Empty: string = "";
+const DefaultAvailability: Availability = Availability.Active;
+const WriteSharing: Sharing = Sharing.Write;
+const Primes: list<int32> = [2, 3, 5, 7];
+const Weights: array<float64> = [0.5, -0.0, 1e308];
+const Labels: list<string> = ["a", "", "ç"];
+const Availabilities: list<Availability> = [Availability.Pending, Availability.Active];
+const Nothing: list<int32> = [];
+const Alias: uint32 = MaxItems;
+const Signature: bytes = [80, 0, 255];
+const Retries: optional<int32> = 3;
+const Silence: optional<string> = null;
+const Floor: optional<int64> = -9223372036854775808;
+const Header: optional<bytes> = [0, 255];
+
+record Point {
+    x: int32;
+    y: int32;
+}
+
+record Tag {
+    label: string;
+    weight: int32;
+}
+
+record Shape {
+    name: string;
+    points: list<Point>;
+    tags: list<Tag>;
+    availabilities: list<Availability>;
+    grants: optional<list<Sharing>>;
+}
+
+/// A viewer is implemented in C++ and Swift. C++ calls every viewer of a list.
+interface Viewer +cpp +swift {
+    heard(shape: Shape): int32;
+}
+
+/// The canvas is implemented in C++ and created through its static factory.
+interface Canvas +cpp {
+    static create(): Canvas;
+    total(points: list<Point>): int64;
+    relabel(tags: list<Tag>): list<Tag>;
+    shapes(count: int32): list<Shape>;
+    echo(shape: Shape): Shape;
+    availabilities(input: list<Availability>): list<Availability>;
+    grants(input: list<Sharing>): list<Sharing>;
+    invalidAvailabilities(): list<Availability>;
+    grid(rounds: list<list<int32>>, names: list<optional<string>>): list<list<Point>>;
+    notify(viewers: list<Viewer>, shape: Shape): int32;
+    viewers(count: int32): list<Viewer>;
+}
+
+/// The archive is implemented in C++, and Swift reaches the one shared archive with shared().
+interface Archive +cpp {
+    static shared(): Archive;
+    async later(count: int32): list<Shape>;
+}

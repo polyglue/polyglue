@@ -1,0 +1,8 @@
+# The modules of the pairs, which compile into one app binary.
+project:
+  name: pairs
+modules:
+  - modules/units/module.yaml
+  - modules/roads/module.yaml
+  - modules/rails/module.yaml
+  - module.yaml

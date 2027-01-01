@@ -1,0 +1,9 @@
+module:
+  name: shapes
+sources: [shapes.idl]
+targets:
+  cpp:
+    namespace: shapes
+  swift:
+    module: Shapes
+  wasm: {}

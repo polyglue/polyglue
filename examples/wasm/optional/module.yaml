@@ -1,0 +1,6 @@
+module:
+  name: web_preferences
+sources: [preferences.idl, preferences-fixture.idl]
+targets:
+  cpp: {}
+  wasm: {}

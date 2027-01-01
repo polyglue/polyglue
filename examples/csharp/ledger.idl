@@ -1,0 +1,653 @@
+import rates.{Rate, Quote, RateSource, Feed, Tally, Board};
+
+/// Whether an entry adds money or takes it away.
+enum Kind {
+    Income = 0,
+    Expense = 1,
+}
+
+flags Marks {
+    Starred = 1,
+    Locked = 2,
+}
+
+record Amount {
+    cents: int64;
+    currency: string;
+}
+
+record Entry {
+    title: string;
+    amount: Amount;
+    kind: Kind;
+    marks: Marks;
+    note: optional<string>;
+    receipt: optional<bytes>;
+    rate: float64;
+    small: int8;
+}
+
+/// A scheduled payment, which holds a uuid, a calendar day, an instant and a duration.
+record Payment {
+    id: uuid;
+    day: date;
+    posted: timestamp;
+    grace: duration;
+    reminder: optional<timestamp>;
+    payees: set<uuid>;
+}
+
+/// A plan with lists of dates, times, uuid values, sets and maps.
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
+/// How a payment is made: by card number, by a bank transfer of an amount, or in cash.
+variant Method {
+    Card: string;
+    Wire: Amount;
+    Cash;
+}
+
+/// One page of a longer listing, generic over what it lists.
+record Page<T> {
+    items: list<T>;
+    total: int32;
+}
+
+specialize Page<Amount> as AmountPage;
+
+/// Why a transfer was refused, returned as a value instead of an error.
+enum Refusal {
+    @csharp.name("Frozen")
+    Closed = 0,
+    Overdrawn = 1,
+}
+
+/// A transfer whose outcome and history are business results.
+record Transfer {
+    outcome: Result<string, Refusal>;
+    history: list<Result<int32, string>>;
+    pending: optional<Result<void, Refusal>>;
+}
+
+/// A month's budget, which holds every kind of collection.
+record Budget {
+    daily: array<int32>;
+    paid: array<bool>;
+    rates: array<float32>;
+    kinds: list<Kind>;
+    payees: list<string>;
+    receipts: list<bytes>;
+    amounts: list<Amount>;
+    adjustments: optional<list<int16>>;
+    tags: set<string>;
+    limits: map<string, int32>;
+    groups: list<list<string>>;
+}
+
+/// A payment feed implemented in C++. Its worker threads stream payments out as C# asks for them.
+interface Ticker +cpp {
+    static create(): Ticker;
+    /// The feed workers still running, so a check proves that a loop that stops early stops its producer.
+    static running(): int32;
+    payments(count: int32): Stream<Amount>;
+    payees(): Stream<string>;
+    halted(): Stream<int32>;
+    accounts(): Stream<Account>;
+    scans(): Stream<DataRef>;
+    /// Streams attachments whose images the producer releases after each send, so each item holds its own image.
+    prints(): Stream<Attachment>;
+    async replay(count: int32): Stream<int32>;
+    /// Answers with the last booth, so tellers cross inside async values from C# and back.
+    async seat(booths: list<Booth>): optional<Booth>;
+    /// Answers with the attachment and a copy that shares a slice of its image, so DataRef values cross inside async values.
+    async album(attachment: Attachment): list<Attachment>;
+    /// Rents an image later for a number of days.
+    async rentLater(image: DataRef, days: int32): Rental;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(scanner: WeakRef<Scanner>): WeakRef<Scanner>;
+    /// Answers later with the crowd, its members in reverse order and led by the given scanner.
+    async regroupLater(lead: WeakRef<Scanner>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a C# spotter and completes with what it answers.
+    async relayLater(spotter: Spotter, lead: WeakRef<Scanner>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order from a worker thread.
+    members(crowd: Crowd): Stream<WeakRef<Scanner>>;
+    /// Streams the crowd twice from a worker thread, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Returns the stream of members a C# spotter produces, so its items cross into C++ and back.
+    relayMembers(spotter: Spotter, crowd: Crowd): Stream<WeakRef<Scanner>>;
+    /// Returns the stream of crowds a C# spotter produces.
+    relayCrowds(spotter: Spotter, crowd: Crowd): Stream<Crowd>;
+    /// Settles a payment on a worker thread and reports each step, so the progress callback works until the settlement completes.
+    async settle(steps: int32, progress: Progress): int32;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int32): Progress;
+    /// Counts the steps an optional progress callback accepts from a worker thread, or answers -1 without one.
+    async probe(steps: int32, progress: optional<Progress>): int32;
+    /// Keeps the envelope until the call completes and titles a letter with its caption.
+    async stack(envelope: Envelope): string;
+    /// Titles a letter with the caption of the envelope the last stack kept.
+    restack(letter: string): string;
+}
+
+/// A scanned receipt with its shared image.
+record Attachment {
+    title: string;
+    image: DataRef;
+}
+
+/// How long an image is rented, in the period type the app already uses, and the image.
+record Rental {
+    period: RentalPeriod;
+    image: DataRef;
+}
+
+/// A note with one optional text, whose shorter C# constructor takes nothing.
+record Memo {
+    text: optional<string> = null;
+}
+
+/// A ticket whose C# names repeat a parameter name and the name of a type.
+record Ticket {
+    @csharp.name("id")
+    key: string;
+    kind: optional<Kind> = Kind.Expense;
+}
+
+/// The price of a ticket, whose first case repeats in C# the name of the record it carries.
+variant Price {
+    @csharp.name("Amount")
+    Fixed: Amount;
+    Free;
+}
+
+/// A sighting names a scanner without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Scanner>;
+    backup: optional<WeakRef<Scanner>>;
+}
+
+/// A crowd names scanners without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Scanner>>;
+    rooms: map<string, WeakRef<Scanner>>;
+    lead: Result<WeakRef<Scanner>, string>;
+}
+
+/// A C# spotter that receives and returns weak scanners, directly and inside sightings.
+interface Spotter +csharp {
+    /// Notices a scanner without keeping it alive and answers with the same weak reference.
+    notice(scanner: WeakRef<Scanner>): WeakRef<Scanner>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Scanner>;
+    /// Returns a sighting that names the given scanner first and keeps the old target as its backup.
+    redirect(scanner: WeakRef<Scanner>, sighting: Sighting): Sighting;
+    /// Answers with the scanners in reverse order.
+    line(scanners: list<WeakRef<Scanner>>): list<WeakRef<Scanner>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Scanner>>): map<string, WeakRef<Scanner>>;
+    /// Answers with the first scanner, or a failure when there is none.
+    first(scanners: list<WeakRef<Scanner>>): Result<WeakRef<Scanner>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given scanner.
+    async regroupLater(lead: WeakRef<Scanner>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Scanner>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
+}
+
+/// Tints a receipt image in place, given a shared stamp, and returns a shared print.
+callback Tint(receipt: MutableDataView, stamp: DataRef): DataRef;
+
+/// Scans receipt images in C++. It reads and writes the shared bytes C# lends in place and keeps a shared receipt.
+interface Scanner +cpp {
+    static create(): Scanner;
+    static tint(tint: Tint): string;
+    checksum(receipt: DataView): uint32;
+    invert(receipt: MutableDataView): void;
+    keep(receipt: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
+    bundle(attachment: Attachment, extra: optional<DataRef>): list<DataRef>;
+    pick(images: list<DataRef>, index: int32): Result<DataRef, Refusal>;
+    albumOf(receipt: DataRef): map<string, DataRef>;
+    /// Rents an image for a number of days.
+    rent(image: DataRef, days: int32): Rental;
+    /// Keeps a weak reference to a scanner, which never keeps that scanner alive.
+    remember(scanner: WeakRef<Scanner>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Scanner>;
+    /// Hands a weak scanner to a C# spotter and answers live while the scanner it answers with lives, or gone.
+    recognize(spotter: Spotter, scanner: WeakRef<Scanner>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a C# spotter and returns what it answers, so a C# implementation receives and returns weak references inside values.
+    relaySighting(spotter: Spotter, sighting: Sighting): Sighting;
+    /// Hands weak scanners to a C# spotter in a list, a map and a result, and returns the scanners C++ still reaches in that order.
+    roster(spotter: Spotter, scanners: list<WeakRef<Scanner>>, named: map<string, WeakRef<Scanner>>): list<WeakRef<Scanner>>;
+    /// Answers with the scanner of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Scanner>>, name: string): Result<WeakRef<Scanner>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a C# spotter and returns what it answers.
+    relayCrowd(spotter: Spotter, crowd: Crowd): Crowd;
+}
+
+/// Reports how far a task got. Returning false stops it.
+callback Progress(done: int32, total: int32): bool;
+
+/// A stamp that callbacks receive and return.
+interface Stamp +cpp +csharp {
+    mark(): string;
+}
+
+/// Inspects a stamp that the other language hands over.
+callback Inspect(stamp: Stamp): string;
+
+/// Carves a stamp with a text.
+callback Carve(text: string): Stamp;
+
+/// Writes a caption for a title.
+callback Caption(title: string): string;
+
+/// Counts the steps the progress callback it receives accepts.
+callback Survey(count: int32, progress: Progress): int32;
+
+/// Returns a caption that adds a prefix.
+callback Brand(prefix: string): Caption;
+
+/// A seal: plain text, or captions that caption each title.
+variant Seal {
+    Plain: string;
+    Captioned: Caption;
+    Spare: optional<Caption>;
+    Many: list<Caption>;
+}
+
+/// An envelope that holds the caption callbacks it titles letters with.
+record Envelope {
+    name: string;
+    caption: Caption;
+    spare: optional<Caption>;
+}
+
+/// Runs tasks in C++ and calls the C# functions it receives within their lifetimes.
+interface Scheduler +cpp {
+    static create(): Scheduler;
+    /// Hands a C++ stamp to the inspect callback.
+    inspect(inspect: Inspect): string;
+    /// Asks the carve callback for a stamp and reads its mark.
+    carve(carve: Carve): string;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int32): Progress;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    maybe(count: int32, progress: optional<Progress>): int32;
+    /// Hands the survey callback a progress callback that stops at the last step.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a caption and captions two titles with it.
+    brand(brand: Brand): string;
+    /// Keeps the envelope and captions a title with each of its captions.
+    seal(envelope: Envelope): string;
+    /// Captions a title with the caption of the kept envelope after the call that passed it.
+    reseal(title: string): string;
+    /// Returns an envelope whose captions add the prefix.
+    envelope(prefix: string): Envelope;
+    /// Captions one title with each caption of the list.
+    stack(captions: list<Caption>): string;
+    /// Returns one caption for each prefix.
+    captions(prefixes: list<string>): list<Caption>;
+    /// Returns a caption for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Caption, Refusal>;
+    /// Keeps the seal and captions a title with each of its captions, or answers the plain text.
+    stamp(seal: Seal): string;
+    /// Captions a title with the caption of the kept seal after the call that passed it.
+    restamp(title: string): string;
+    /// Returns a seal whose caption adds the prefix.
+    sealOf(prefix: string): Seal;
+    /// Captions one title with each caption of the board, in key order.
+    board(captions: map<string, Caption>): string;
+    /// Returns one caption by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Caption>;
+    run(steps: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int32): bool;
+    escape(progress: Progress): void;
+    late(): int32;
+}
+
+/// A C# auditor that C++ asks to recount a budget, so collections cross into C# and back.
+interface Auditor +cpp +csharp {
+    recount(budget: Budget): Budget;
+    approve(cents: int64): Result<string, Refusal>;
+    inspect(branch: Branch): Branch;
+    team(accounts: list<Account>): list<Account>;
+    frame(title: string, caption: Caption): string;
+    follow(@ownership("retained") progress: Progress): void;
+    peek(progress: Progress): void;
+    weigh(receipt: DataView): uint32;
+    mark(receipt: MutableDataView): void;
+    archive(receipt: DataRef): void;
+    archived(): DataRef;
+    attach(attachment: Attachment, extra: optional<DataRef>): list<DataRef>;
+    choose(images: list<DataRef>): Result<Attachment, Refusal>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
+    tally(count: int32): Stream<Amount>;
+}
+
+/// A C# accountant that C++ calls back for every matching entry.
+interface Accountant +cpp +csharp {
+    onEntry(entry: Entry): void;
+}
+
+/// A clock that C# implements and sets in its service slot, so C++ reads the time through it.
+interface Clock +cpp +csharp {
+    now(): int64;
+}
+
+/// A teller that C# implements. The IDL names its class, so the generated code creates it the first time any language uses its service.
+@csharp.implementation("LedgerChecks.CSharpTeller")
+interface Teller +csharp {
+    greet(name: string): string;
+}
+
+/// A vault whose C# constructor fails, so its creation reports the constructor's message.
+@csharp.implementation("LedgerChecks.ClosedVault")
+private interface Vault +csharp {
+    open(): string;
+}
+
+/// An exchange that C# implements asynchronously, as an HTTP client would. The IDL names its class, so the first call through its service slot creates it.
+@csharp.implementation("LedgerChecks.CSharpExchange")
+interface Exchange +csharp {
+    async quote(currency: string): Amount;
+    async refresh(): void;
+    async wait(currency: string): Amount;
+    async convert(cents: int64): int64;
+    async scan(image: DataRef): DataRef;
+    async ticks(count: int32): Stream<int32>;
+    /// Staffs a booth, so tellers cross inside async values to C# and back.
+    async staff(booth: Booth): list<Teller>;
+    async mount(attachments: list<Attachment>): optional<Attachment>;
+    async clippings(count: int32): Stream<Attachment>;
+    async track(legs: int32, progress: Progress): int32;
+    /// Completes with a C# progress callback that C++ owns.
+    async pacing(step: int32): Progress;
+    /// Counts the legs an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(legs: int32, progress: optional<Progress>): int32;
+    /// Completes with one C# caption for each prefix.
+    async lineup(prefixes: list<string>): list<Caption>;
+    stampWith(carve: Carve): string;
+    /// Returns a caption callback that C++ owns and calls after this operation returned.
+    titler(prefix: string): Caption;
+    /// Captions the title with an optional caption callback, or keeps it as it is without one.
+    recaption(title: string, caption: optional<Caption>): string;
+    /// Hands the survey callback a progress callback that accepts odd steps.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a caption and captions one title with it.
+    brand(brand: Brand): string;
+    /// Returns an envelope whose C# captions add the prefix.
+    envelope(prefix: string): Envelope;
+    /// Keeps the envelope and captions a title with its C++ caption.
+    seal(envelope: Envelope): string;
+    /// Captions a title with the caption of the kept envelope after the call that passed it.
+    reseal(title: string): string;
+    /// Returns one C# caption for each prefix.
+    captions(prefixes: list<string>): list<Caption>;
+    /// Returns a C# caption for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Caption, Refusal>;
+    /// Returns a seal whose C# caption adds the prefix.
+    sealOf(prefix: string): Seal;
+    /// Captions a title with the C++ caption of the seal.
+    stamp(seal: Seal): string;
+    /// Returns one C# caption by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Caption>;
+    /// Captions one title with each C++ caption of the board, in key order.
+    board(captions: map<string, Caption>): string;
+}
+
+/// An account of the ledger. Every savings account and loan is also an account.
+interface Account +cpp +csharp {
+    name(): string;
+}
+
+/// An account that earns interest, implemented in C++ or in C#.
+interface Savings : Account +cpp +csharp {
+    earn(cents: int64): int64;
+    /// Overloads the name it inherits.
+    name(formal: bool): string;
+}
+
+/// A loan that only C++ opens, so C# calls it.
+interface Loan : Account +cpp {
+    owed(): int64;
+}
+
+/// A rate source that also quotes a spread, inheriting the rates module's source. C++ or C# implements it.
+interface SpotSource : RateSource +cpp +csharp {
+    spread(): int32;
+}
+
+/// A board that also names its city, inheriting every operation of the rates board.
+interface CityBoard : Board +cpp +csharp {
+    city(): string;
+}
+
+/// A live feed that also counts its ticks, inheriting the rates module's feed. Only C++ implements it.
+interface LiveFeed : Feed +cpp {
+    ticks(): int32;
+}
+
+/// A trust is an account that also pays out later, implemented in C#.
+interface Trust : Account +csharp {
+    async payout(): int64;
+}
+
+/// A wallet pays later. C++ or C# implements it.
+interface Wallet +cpp +csharp {
+    async pay(cents: int64): int64;
+}
+
+/// A smart wallet, which also prints a receipt later and holds cards.
+interface SmartWallet : Wallet +cpp +csharp {
+    async receipt(): string;
+    cards(): int32;
+}
+
+/// A cash drawer that only C++ makes. A till is a drawer that also opens.
+interface Drawer +cpp {
+    static create(): Drawer;
+    count(): int32;
+}
+
+/// A till, which C# calls through a class that extends the drawer class.
+interface Till : Drawer +cpp {
+    static install(): Till;
+    open(): string;
+}
+
+/// A receipt whose declared defaults C# can leave out.
+record Receipt {
+    payee: string;
+    cents: int64 = 100;
+    tags: list<string> = ["paid"];
+    currency: string = "BRL";
+    kind: Kind = Kind.Expense;
+    rate: float32 = 0.25;
+    note: optional<string> = null;
+}
+
+/// A branch of the bank, which holds references in a field, an optional and a result.
+record Branch {
+    title: string;
+    vault: Savings;
+    loan: optional<Account>;
+    drawer: Result<Drawer, Refusal>;
+}
+
+/// Who holds an account: a person with a direct account, or nobody.
+variant Holder {
+    Person: Account;
+    Nobody;
+}
+
+/// A booth seats a teller at a window.
+record Booth {
+    teller: Teller;
+    window: int32;
+}
+
+/// A counter is closed, staffed by a teller or run from a booth, so variant cases that hold interface references cross.
+variant Counter {
+    Closed;
+    Staffed: Teller;
+    Run: Booth;
+    Shift: list<Teller>;
+    Relief: optional<Teller>;
+    Board: map<string, Teller>;
+    Tiers: list<list<Teller>>;
+    Pick: Result<Teller, string>;
+    Blob: DataRef;
+}
+
+/// A ledger implemented in C++. C# creates it with its static factory and calls it directly.
+interface Ledger +cpp {
+    static create(owner: string): Ledger;
+    static greeting(name: string): string;
+    static vaultFailure(): string;
+    static plan(budget: Budget): Budget;
+    static postpone(payment: Payment): Payment;
+    static reverse(agenda: Agenda): Agenda;
+    static approve(cents: int64): Result<string, Refusal>;
+    static settle(outcome: Result<void, string>): string;
+    static review(transfer: Transfer): Transfer;
+    static switchMethod(method: Method): Method;
+    static rotate(counter: Counter): Counter;
+    static methods(methods: list<Method>): list<Method>;
+    static statement(count: int32): AmountPage;
+    static convertWith(exchange: Exchange, cents: int64): int64;
+    static forward(exchange: Exchange): Exchange;
+    static staffWith(exchange: Exchange, teller: Teller): string;
+    static mountWith(exchange: Exchange): string;
+    static clipWith(exchange: Exchange): string;
+    static trackWith(exchange: Exchange): string;
+    static awaitedWith(exchange: Exchange): string;
+    static stampedWith(exchange: Exchange): string;
+    static titledWith(exchange: Exchange): string;
+    static recaptionedWith(exchange: Exchange): string;
+    static surveyedWith(exchange: Exchange): string;
+    static sealedWith(exchange: Exchange): string;
+    static stampedSealsWith(exchange: Exchange): string;
+    static countNames(page: Page<string>): int32;
+    @csharp.name("Balance")
+    static total(@csharp.name("entries") amounts: list<Amount>): int64;
+    static loan(): Account;
+    static savings(): Savings;
+    static describe(account: Account): string;
+    static title(savings: Savings): string;
+    static describeService(): string;
+    /// A C++ smart wallet, which C# also calls through the wallet it inherits.
+    static smartWallet(): SmartWallet;
+    /// The same smart wallet as a wallet, which C# receives as a smart wallet.
+    static wallet(): Wallet;
+    /// Answers whether a wallet is a smart wallet, which a C# smart wallet passed as a wallet is.
+    static isSmartWallet(wallet: Wallet): bool;
+    /// The cards of the smart wallet in the wallet slot, or -1 for any other wallet.
+    static walletCards(): int32;
+    /// Answers whether an account is a trust, which a C# trust passed as an account is.
+    static isTrust(account: Account): bool;
+    static till(): Drawer;
+    /// Opens a till while it lives, or answers gone.
+    static openTill(till: WeakRef<Till>): string;
+    /// Returns the ticket with the cents of its price in the key.
+    static ticket(ticket: Ticket, price: Price): Ticket;
+    /// Returns the memo.
+    static memo(memo: Memo): Memo;
+    static branch(): Branch;
+    static audit(branch: Branch): string;
+    static reach(holder: Holder): Holder;
+    static inspectBranch(): string;
+    static stamp(receipt: Receipt): string;
+    static accounts(): list<Account>;
+    static roster(accounts: list<Account>, named: map<string, Account>): string;
+    static rosterTeam(): string;
+    static framed(title: string): string;
+    static auditReceipt(): string;
+    static auditAttachments(): string;
+    static tallied(count: int32): string;
+    static tallyFirst(): string;
+    static spot(pair: string): Rate;
+    static convert(cents: int64, rate: Rate): int64;
+    static quotes(rates: list<Rate>): list<Quote>;
+    /// Counts one more visit of a score the rates module owns.
+    static visit(score: Tally<int32>): Tally<int32>;
+    /// Counts one more visit of an amount, an instance the ledger creates from the rates module's generic record.
+    static recount(tally: Tally<Amount>): Tally<Amount>;
+    /// Returns the last amount of a history with its visits, through instances over a list and an optional.
+    static latest(history: Tally<list<Amount>>): Tally<optional<Amount>>;
+    /// Returns a rate source with one more visit, through an instance over an interface reference.
+    static relay(tally: Tally<RateSource>): Tally<RateSource>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    static stamp(tally: Tally<DataRef>): Tally<DataRef>;
+    static ask(source: RateSource, pair: string): int32;
+    /// Returns a C++ spot source.
+    static spotSource(): SpotSource;
+    /// Returns the spread of a source that is a spot source, or -1 for any other source.
+    static spreadOf(source: RateSource): int32;
+    /// Returns the same source.
+    static resend(source: RateSource): RateSource;
+    /// Returns a C++ live feed as a rates feed.
+    static feed(): Feed;
+    /// Returns the same board.
+    static keep(board: CityBoard): CityBoard;
+    owner(): string;
+    add(entry: Entry): int32;
+    total(): Amount;
+    find(title: string): optional<Entry>;
+    watch(accountant: Accountant, title: string): int32;
+    checkClock(): int64;
+}
+
+/// A bank implemented in C++ that answers asynchronously. C# creates one with Create(), or reaches the one shared bank with Shared() or through its service slot.
+interface Bank +cpp {
+    static create(): Bank;
+    static shared(): Bank;
+    static opened(): int32;
+    /// Audits an amount later, or fails when the amount is negative.
+    static async audit(cents: int64): string;
+    async settle(delay: int32): Amount;
+    async deposit(slip: DataRef): DataRef;
+    async close(): void;
+    async hold(): string;
+    heldCancelled(): bool;
+}
+
+const MaxEntries: int32 = 100;
+const Greeting: string = "Olá";
+const Lowest: int64 = -9223372036854775808;
+const Half: float32 = 0.5;
+const Currencies: list<string> = ["BRL", "EUR"];
+const Seed: bytes = [80, 71, 255];
+const Weights: array<uint8> = [1, 255];
+const DefaultKind: Kind = Kind.Expense;
+const NoLimit: optional<int16> = null;
+
+/// A voucher whose fields declare exact dates, times, durations and bytes as defaults.
+record Voucher {
+    code: string;
+    day: date = "2028-02-29";
+    opens: timestamp = "1969-12-31T23:59:59.999999Z";
+    lasts: duration = "PT1H30M";
+    stamp: bytes = [0, 127, 255];
+    expires: optional<timestamp> = "9999-12-31T23:59:59.999999Z";
+    grace: optional<duration> = "-PT2562047H47M16.854775808S";
+    seal: optional<bytes> = [1, 2];
+}

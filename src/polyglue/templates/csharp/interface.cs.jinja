@@ -1,0 +1,25 @@
+{% set c_name = interface.c_name %}
+{% set base = interface.ancestors[0] if interface.ancestors else none %}
+{% set bases = [profile.named(base, file)] if base else [] %}
+{% if not interface.pure_static and not profile.provided(interface) and (base is none or profile.provided(base)) %}
+{% set bases = bases + [file.known("System", "IDisposable")] %}
+{% endif %}
+{{ notes.doc(c_name) }}{{ file.obsolete(notes.deprecated(c_name)) }}public {{ "static class" if interface.pure_static else "interface" }} {{ profile.type_name(interface.cpp_name) }}{% if bases %} : {{ bases | join(", ") }}{% endif %}
+
+{
+{% for constant in interface.constants %}
+{{ notes.doc(constant.c_name, "    ") }}    {{ "public " if interface.pure_static }}{{ profile.hides(interface, constant) }}{{ profile.constant(constant, file) }}
+{% endfor %}
+{% if interface.constants and (interface.statics or interface.operations) %}
+
+{% endif %}
+{% for operation in interface.statics %}
+{{ notes.doc(c_name ~ "." ~ operation.c_name, "    ") }}    {{ "public " if interface.pure_static }}{{ profile.hides(interface, operation) }}static {{ profile.result_type(operation, file) }} {{ profile.escape(operation.cpp_name) }}({{ profile.parameters(operation, file) }}) => {{ profile.helper(file, interface, "Proxy") }}.{{ profile.escape(operation.cpp_name) }}({{ profile.arguments(operation) }});
+{% endfor %}
+{% if interface.statics and interface.operations %}
+
+{% endif %}
+{% for operation in interface.operations %}
+{{ notes.doc(c_name ~ "." ~ operation.c_name, "    ") }}    {{ profile.result_type(operation, file) }} {{ profile.escape(operation.cpp_name) }}({{ profile.parameters(operation, file) }});
+{% endfor %}
+}

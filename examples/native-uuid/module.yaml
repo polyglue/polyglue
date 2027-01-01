@@ -1,0 +1,6 @@
+module:
+  name: ledger
+sources: [ledger.idl]
+targets:
+  c: {}
+  cpp: {}

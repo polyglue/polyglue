@@ -1,0 +1,19 @@
+# The signature fixture: one small module whose public API every target is compared with the hand-written inventory in signatures.json.
+module:
+  name: atlas
+sources: [atlas.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: atlas
+  swift:
+    module: Atlas
+  java:
+    package: sample.atlas
+  kotlin:
+    model_source: kotlin
+  objc: {}
+  dart: {}
+  python: {}
+  csharp: {}
+  wasm: {}

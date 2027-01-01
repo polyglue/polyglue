@@ -1,0 +1,5 @@
+private class {{ interface.cpp_name }}Proxy(address: Long) : {{ file.name("polyglue.support.NativeObject") }}(address), {{ profile.interface_type(interface, file) }} {
+{% for operation in bundle.operations(interface) %}
+    external override {{ "suspend " if operation.asynchronous }}fun {{ operation.cpp_name | kotlin_name }}({{ profile.parameters(operation, file) }}){{ profile.returns(operation.result, file) }}
+{% endfor %}
+}

@@ -1,0 +1,6 @@
+module:
+  name: league
+sources: [scores.idl]
+targets:
+  c: {}
+  cpp: {}

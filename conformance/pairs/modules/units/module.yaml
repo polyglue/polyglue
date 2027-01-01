@@ -1,0 +1,22 @@
+# The module at the bottom of the graph, which owns an external type.
+module:
+  name: units
+sources: [units.idl]
+external_types: [types/distance.yaml]
+targets:
+  c: {}
+  cpp:
+    namespace: conformance::units
+  java:
+    package: conformance.units
+  kotlin: {}
+  python: {}
+  csharp:
+    namespace: Conformance.Units
+  dart:
+    web: true
+    package: conformance_units
+    implementations: ../../dart/lib/distance_adapter.dart
+  swift: {}
+  objc: {}
+  wasm: {}

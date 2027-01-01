@@ -1,0 +1,22 @@
+{% set name = interface.cpp_name %}
+#include <polyglue/wire.hpp>
+{% for include in includes %}
+#include <{{ include }}>
+{% endfor %}
+#include <{{ bundle.cpp_header(interface.c_name) }}>
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+
+using {{ name }} = polyglue::wire::Callback<"{{ interface.identity }}", {{ namespace }}::{{ name }}{% for index in bundle.kept(interface.operations[0]) %}, {{ index }}{% endfor %}>;
+
+extern "C" {
+
+POLYGLUE_WIRE_API polyglue::abi::Status {{ interface.c_name }}_wire_implement(polyglue::abi::WireObject* object) { return {{ name }}::implement(object); }
+POLYGLUE_WIRE_API polyglue::abi::Status {{ interface.c_name }}_wire_call(polyglue::abi::WireCall* call) { return {{ name }}::{{ "start" if interface.operations[0].async_prefix else "call" }}(call); }
+
+}
+{% if notes.deprecates %}
+
+#include <polyglue/deprecated-end.hpp>
+{% endif %}

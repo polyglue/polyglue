@@ -1,0 +1,34 @@
+{% set name = interface.cpp_name %}
+{% set foreign = profile.inherits_foreign(interface) %}
+{% set implementable = interface.implementable_in("dart") %}
+{% set base = interface.ancestors[0].cpp_name if interface.ancestors else "" %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract {{ "final" if interface.pure_static else "mixin" if foreign and implementable else "interface" }} class {{ name }}{% if base %} implements {{ base }}{{ ", ForeignInterface" if foreign and implementable }}{% endif %} {
+{% for constant in interface.constants %}
+{% set keyword, value = profile.constant_value(constant) %}
+{{ notes.doc(constant.c_name, "    ") }}{{ notes.deprecated(constant.c_name, "    ") }}    static {{ keyword }} {{ profile.type(constant.type) }} {{ constant.cpp_name }} = {{ value }};
+{% endfor %}
+{% if foreign %}
+{% if interface.constants %}
+
+{% endif %}
+    /// The same object as {{ profile.public_name(name) }}, or null when it is not one.
+    static {{ name }}? cast({{ interface.ancestors[-1].cpp_name }} value) => const {{ profile.codec_name(name) }}().cast(value);
+{% endif %}
+{% for operation in interface.statics %}
+{% if not loop.first or interface.constants or foreign %}
+
+{% endif %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static {{ profile.signature(operation) }} => {{ profile.proxy_name(name) }}.{{ operation.cpp_name }}({{ operation.arguments | map(attribute="cpp_name") | join(", ") }});
+{% endfor %}
+{% for operation in interface.operations %}
+{% if not loop.first or interface.constants or foreign or interface.statics %}
+
+{% endif %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ profile.signature(operation) }};
+{% endfor %}
+{% if foreign and implementable %}
+
+    @override
+    InterfaceCodec<{{ name }}> get interfaceCodec => const {{ profile.codec_name(name) }}();
+{% endif %}
+}

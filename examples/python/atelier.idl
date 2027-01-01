@@ -1,0 +1,687 @@
+import framing.{Mat, Tone, Hanger, Tally, Crate};
+
+enum Mood {
+    Calm = 0,
+    Busy = 1,
+}
+
+flags Sharing {
+    Read = 1,
+    Write = 2,
+}
+
+record Point {
+    x: int32;
+    y: int32;
+}
+
+/// A profile that carries every value kind the Python bindings support.
+record Profile {
+    name: string;
+    age: uint8;
+    nickname: optional<string>;
+    mood: Mood;
+    sharing: Sharing;
+    avatar: bytes;
+    origin: Point;
+    score: float64;
+    ratio: float32;
+    smallest: int64;
+    largest: uint64;
+    active: bool;
+}
+
+variant Shape {
+    Circle: float64;
+    Label: string;
+    Empty;
+}
+
+interface Guest +cpp +python {
+    heard(profile: Profile): int32;
+}
+
+interface Store {
+    put(key: string, amount: int64): void;
+    find(key: string): optional<int64>;
+}
+
+/// A label printer implemented in Python. The generated code creates it the first time any language uses its service.
+@python.implementation("atelier_app.PythonPrinter")
+interface Printer +python {
+    label(text: string): string;
+    recount(inventory: Inventory): Inventory;
+    vet(seats: int32): Result<string, SeatError>;
+    frame(title: string, caption: Caption): string;
+    follow(@ownership("retained") progress: Progress): void;
+    shelve(shelf: Shelf): Shelf;
+    craft(forge: Forge): string;
+    /// Returns a caption callback that C++ owns and calls after this operation returned.
+    titler(prefix: string): Caption;
+    /// Captions the title with an optional caption callback, or keeps it as it is without one.
+    recaption(title: string, caption: optional<Caption>): string;
+    /// Hands the survey callback a progress callback that accepts odd steps.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a caption and captions one title with it.
+    brand(brand: Brand): string;
+    /// Returns a mount whose Python captions add the prefix.
+    mount(prefix: string): Mount;
+    /// Keeps the mount and captions a title with its C++ caption.
+    hang(mount: Mount): string;
+    /// Captions a title with the caption of the kept mount after the call that passed it.
+    rehang(title: string): string;
+    /// Returns one Python caption for each prefix.
+    captions(prefixes: list<string>): list<Caption>;
+    /// Returns a Python caption for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Caption, SeatError>;
+    /// Returns a plaque whose Python caption adds the prefix.
+    plaqueOf(prefix: string): Plaque;
+    /// Captions a title with the C++ caption of the plaque.
+    plaque(plaque: Plaque): string;
+    /// Returns one Python caption by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Caption>;
+    /// Captions one title with each C++ caption of the board, in key order.
+    board(captions: map<string, Caption>): string;
+}
+
+/// A courier implemented in Python, whose deliveries C++ and Python await while its coroutines run on the event loop it was set on.
+interface Courier +python {
+    async deliver(parcel: string): string;
+    async weigh(parcel: string): int32;
+    async lend(name: string): Tool;
+    async develop(photo: DataRef): DataRef;
+    /// Stocks a shelf, so tools cross inside async values to Python and back.
+    async stock(shelf: Shelf): list<Tool>;
+    async mount(proofs: list<Proof>): optional<Proof>;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Reports each leg of a delivery to a progress callback that works until the delivery completes.
+    async track(legs: int32, progress: Progress): int32;
+    /// Completes with a Python progress callback that C++ owns.
+    async pacing(step: int32): Progress;
+    /// Counts the legs an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(legs: int32, progress: optional<Progress>): int32;
+    /// Completes with one Python caption for each prefix.
+    async lineup(prefixes: list<string>): list<Caption>;
+}
+
+/// Spins pieces for a count, which a Python async generator yields as a stream.
+callback Spinner(count: int32): Stream<int32>;
+
+/// A potter implemented in Python, whose async generators C++ reads as streams while they run on the event loop the potter was set on.
+private interface Potter +python {
+    pieces(count: int32): Stream<Point>;
+    names(): Stream<string>;
+    broken(): Stream<int32>;
+    endless(): Stream<int64>;
+    tools(): Stream<Tool>;
+    frames(): Stream<DataRef>;
+    proofs(): Stream<Proof>;
+    async batches(count: int32): Stream<int32>;
+}
+
+/// A kiln implemented in C++. Its worker threads fire pieces and stream them out as Python asks for them.
+interface Kiln +cpp {
+    static create(): Kiln;
+    /// The firing workers still running, so a check proves that a stream closed early stops its producer.
+    static burning(): int32;
+    /// Bakes a piece of clay later, or fails when the time is not positive.
+    static async bake(clay: string, minutes: int32): string;
+    fire(count: int32): Stream<Point>;
+    names(): Stream<string>;
+    cracked(): Stream<int32>;
+    async glaze(count: int32): Stream<int32>;
+    rulers(count: int32): Stream<Tool>;
+    frames(count: int32): Stream<DataRef>;
+    /// Streams proofs whose photos the producer releases after each send, so each item holds its own photo.
+    prints(count: int32): Stream<Proof>;
+}
+
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// A sighting names a darkroom without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
+/// A crowd names darkrooms without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+
+/// A retoucher implemented in Python. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
+interface Retoucher +python {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+    frame(proof: Proof): Proof;
+    gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
+    choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
+    /// Notices a darkroom without keeping it alive and answers with the same weak reference.
+    notice(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Darkroom>;
+    /// Returns a sighting that names the given darkroom first and keeps the old target as its backup.
+    redirect(room: WeakRef<Darkroom>, sighting: Sighting): Sighting;
+    /// Answers with the darkrooms in reverse order.
+    line(rooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Darkroom>>): map<string, WeakRef<Darkroom>>;
+    /// Answers with the first darkroom, or a failure when there is none.
+    first(rooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
+}
+
+/// A darkroom implemented in C++. It reads and writes the shared bytes Python lends in place and keeps a shared photo.
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    static retouch(retoucher: Retoucher): string;
+    static tint(tint: Tint): string;
+    static frame(retoucher: Retoucher): string;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
+    bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
+    pick(photo: optional<DataRef>): Result<DataRef, string>;
+    albumOf(photo: DataRef): map<string, DataRef>;
+    /// Keeps a weak reference to a darkroom, which never keeps that darkroom alive.
+    remember(room: WeakRef<Darkroom>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Darkroom>;
+    /// Hands a weak darkroom to a Python retoucher and answers live while the darkroom it answers with lives, or gone.
+    recognize(retoucher: Retoucher, room: WeakRef<Darkroom>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Python retoucher and returns what it answers, so a Python implementation receives and returns weak references inside values.
+    relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
+    /// Hands weak darkrooms to a Python retoucher in a list, a map and a result, and returns the darkrooms C++ still reaches in that order.
+    roster(retoucher: Retoucher, rooms: list<WeakRef<Darkroom>>, named: map<string, WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the darkroom of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a Python retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
+}
+
+/// The shared photo of a film. Python code holds a film as its own Film class, described in types/film.yaml.
+record FilmValue {
+    photo: DataRef;
+}
+
+/// A reel of film and the tool that cuts it.
+record Reel {
+    label: string;
+    film: Film;
+    tool: Tool;
+}
+
+/// Develops films, implemented in Python, so C++ reads the app's own films inside the reels a Python generator yields.
+interface FilmLab +python {
+    reels(): Stream<Reel>;
+}
+
+/// A projector implemented in C++, which reads the films Python hands over.
+interface Projector +cpp {
+    static create(): Projector;
+    /// Adds the bytes of a film.
+    measure(film: Film): uint32;
+    /// Adds the bytes of each film in order.
+    splice(films: list<Film>): uint32;
+    /// Returns the same reel.
+    rewind(reel: Reel): Reel;
+    /// Returns the same reel later.
+    async rewindLater(reel: Reel): Reel;
+    /// Adds the bytes of the film of each reel the lab streams.
+    screen(lab: FilmLab): uint32;
+    /// Returns a photo whose storage calls the alarm from another thread when its last owner releases it, and waits for it.
+    rented(@ownership("retained") alarm: Progress): DataRef;
+    /// Runs until its caller cancels, and then calls the alarm from another thread and waits for it.
+    async guard(@ownership("retained") alarm: Progress): void;
+}
+
+/// A postman created the first time a call reaches its empty service slot. Its coroutines run on the event loop of the thread that made that call.
+@python.implementation("atelier_postman.PythonPostman")
+interface Postman +python {
+    async post(letter: string): string;
+}
+
+/// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
+@python.implementation("atelier_app.MissingEngraver")
+interface Engraver +python {
+    engrave(text: string): string;
+}
+
+/// The most canvases one order may ask for.
+const MAX_CANVASES: int32 = 12;
+const WELCOME: string = "Olá, atelier";
+const SCALE: float64 = 1.5;
+const NO_DISCOUNT: optional<int16> = null;
+const LARGEST: uint64 = 18446744073709551615;
+const STAMP: bytes = [80, 71, 255];
+const DEFAULT_MOOD: Mood = Mood.Busy;
+const OPEN_ON_SUNDAY: bool = false;
+const SIZES: list<int32> = [30, 40, 60];
+const FRAMES: list<string> = ["oak"];
+const NO_SIZES: array<uint8> = [];
+
+/// An order whose fields after the first have defaults.
+record Order {
+    canvas: string;
+    count: int32 = 1;
+    mood: Mood = Mood.Calm;
+    note: string = "none";
+}
+
+/// A booking of the studio, which carries every date and time kind and a uuid.
+record Booking {
+    id: uuid;
+    day: date;
+    start: timestamp;
+    length: duration;
+    reminder: optional<timestamp>;
+}
+
+/// A plan of the studio, which carries lists of dates, times, uuid values, sets and maps.
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
+/// A stocktake of the studio, which carries every collection kind.
+record Inventory {
+    samples: array<int32>;
+    switches: array<bool>;
+    weights: array<float32>;
+    moods: list<Mood>;
+    labels: list<string>;
+    blobs: list<bytes>;
+    points: list<Point>;
+    marks: optional<list<int16>>;
+    tags: set<string>;
+    stock: map<string, int32>;
+    shelves: list<list<string>>;
+}
+
+/// Why the studio cannot take a reservation, returned as a value instead of an error.
+enum SeatError {
+    Closed = 0,
+    Full = 1,
+}
+
+/// A reservation whose outcome and history are business results.
+record Reservation {
+    outcome: Result<string, SeatError>;
+    history: list<Result<int32, string>>;
+    pending: optional<Result<void, SeatError>>;
+}
+
+/// One page of a longer listing.
+record Page<T> {
+    items: list<T>;
+    total: int32;
+}
+
+specialize Page<Point> as PointPage;
+
+/// A tool of the studio. Every brush and ruler is also a tool.
+interface Tool +cpp +python {
+    name(): string;
+}
+
+/// A tool that paints, implemented in C++ or in Python.
+interface Brush : Tool +cpp +python {
+    paint(stroke: string): string;
+    /// Overloads the name it inherits, so Python names it apart.
+    @python.name("formal_name")
+    name(formal: bool): string;
+}
+
+/// A palette is a tool that also mixes paint later, implemented in Python.
+interface Palette : Tool +python {
+    async mix(): string;
+}
+
+/// A kettle boils later. C++ or Python implements it.
+interface Kettle +cpp +python {
+    async boil(cups: int32): int32;
+}
+
+/// A tea kettle, which also whistles later and has spouts.
+interface TeaKettle : Kettle +cpp +python {
+    async whistle(): string;
+    spouts(): int32;
+}
+
+/// A shelf holds tool references, so references cross inside records and optionals.
+record Shelf {
+    label: string;
+    tool: Tool;
+    spare: optional<Brush>;
+}
+
+/// Orders tools, implemented in Python, so lists of references cross into Python and back.
+interface Toolbox +python {
+    sort(tools: list<Tool>): list<Tool>;
+}
+
+/// A cabinet of tools, with lists of references inside a record, an optional and a result.
+record Cabinet {
+    tools: list<Tool>;
+    spare: optional<list<Tool>>;
+    picked: Result<list<Tool>, SeatError>;
+}
+
+/// Fills a cabinet, implemented in Python, so lists of references inside a record cross into Python and back.
+interface Cupboard +python {
+    fill(cabinet: Cabinet): Cabinet;
+}
+
+/// An aisle of shelves, so lists of records that hold references cross directly and inside another record.
+record Aisle {
+    shelves: list<Shelf>;
+    spare: optional<list<Shelf>>;
+}
+
+/// Arranges an aisle, implemented in Python, so lists of records with references cross into Python and back.
+interface Steward +python {
+    arrange(aisle: Aisle): Aisle;
+}
+
+/// A pegboard hangs tools by their peg, so maps whose values hold interface references cross directly and inside a record.
+record Pegboard {
+    pegs: map<string, Tool>;
+}
+
+/// Rigs a pegboard, implemented in Python, so maps with references cross into Python and back.
+interface Rigger +python {
+    hang(board: Pegboard): Pegboard;
+}
+
+/// A hand either holds a tool or is empty.
+variant Grip {
+    Held: Tool;
+    Empty;
+    Shelved: Shelf;
+    Rack: list<Tool>;
+    Spare: optional<Tool>;
+    Board: map<string, Tool>;
+    Tiers: list<list<Tool>>;
+    Pick: Result<Tool, string>;
+    Blob: DataRef;
+}
+
+/// Turns a grip into another case, implemented in Python, so variant cases with references cross into Python and back.
+interface Gripper +python {
+    flip(grip: Grip): Grip;
+}
+
+/// A tool that only C++ makes, so Python calls it.
+interface Ruler : Tool +cpp {
+    length(): int32;
+}
+
+/// Reports how far a render is, and returns false to stop it.
+callback Progress(done: int32, total: int32): bool;
+
+/// Turns a title into a caption.
+callback Caption(title: string): string;
+
+/// Counts the steps the progress callback it receives accepts.
+callback Survey(count: int32, progress: Progress): int32;
+
+/// Returns a caption that adds a prefix.
+callback Brand(prefix: string): Caption;
+
+/// A plaque: plain text, or captions that caption each title.
+variant Plaque {
+    Plain: string;
+    Captioned: Caption;
+    Spare: optional<Caption>;
+    Many: list<Caption>;
+}
+
+/// A mount that holds the caption callbacks it frames titles with.
+record Mount {
+    name: string;
+    caption: Caption;
+    spare: optional<Caption>;
+}
+
+/// Borrows a tool that the other language hands over.
+callback Borrow(tool: Tool): string;
+
+/// Forges a tool by its name.
+callback Forge(name: string): Tool;
+
+/// Renders in C++ and calls the Python functions it receives within their lifetimes.
+interface Easel +cpp {
+    static create(): Easel;
+    render(size: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int32): bool;
+    escape(progress: Progress): void;
+    late(): int32;
+    /// Hands a C++ ruler to the borrow callback.
+    lend(borrow: Borrow): string;
+    /// Asks the forge callback for a tool and names it.
+    forge(forge: Forge): string;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int32): Progress;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    maybe(count: int32, progress: optional<Progress>): int32;
+    /// Hands the survey callback a progress callback that stops at the last step.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a caption and captions two titles with it.
+    brand(brand: Brand): string;
+    /// Keeps the mount and captions a title with each of its captions.
+    hang(mount: Mount): string;
+    /// Captions a title with the caption of the kept mount after the call that passed it.
+    rehang(title: string): string;
+    /// Returns a mount whose captions add the prefix.
+    mount(prefix: string): Mount;
+    /// Captions one title with each caption of the list.
+    tally(captions: list<Caption>): string;
+    /// Returns one caption for each prefix.
+    captions(prefixes: list<string>): list<Caption>;
+    /// Returns a caption for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Caption, SeatError>;
+    /// Keeps the plaque and captions a title with each of its captions, or answers the plain text.
+    plaque(plaque: Plaque): string;
+    /// Captions a title with the caption of the kept plaque after the call that passed it.
+    replaque(title: string): string;
+    /// Returns a plaque whose caption adds the prefix.
+    plaqueOf(prefix: string): Plaque;
+    /// Captions one title with each caption of the board, in key order.
+    board(captions: map<string, Caption>): string;
+    /// Returns one caption by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Caption>;
+}
+
+/// A gallery whose C++ implementation answers some requests at once and holds others until a later call completes them.
+interface Gallery +cpp {
+    static create(): Gallery;
+    async price(title: string): int64;
+    async hold(): string;
+    resume(answer: string): bool;
+    cancelled(): bool;
+    async lend(title: string): Tool;
+    async refuse(code: int32): int32;
+    async develop(photo: DataRef): DataRef;
+    /// Answers with the last shelf, so tools cross inside async values from Python and back.
+    async rack(shelves: list<Shelf>): optional<Shelf>;
+    /// Answers with the proof and a copy that shares a slice of its photo, so DataRef values cross inside async values.
+    async album(proof: Proof): list<Proof>;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Python courier and completes with what it answers.
+    async relayLater(courier: Courier, lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order from a worker thread.
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Streams the crowd twice from a worker thread, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Returns the stream of members a Courier courier produces, so its items cross into C++ and back.
+    relayMembers(courier: Courier, crowd: Crowd): Stream<WeakRef<Darkroom>>;
+    /// Returns the stream of crowds a Courier courier produces.
+    relayCrowds(courier: Courier, crowd: Crowd): Stream<Crowd>;
+    /// Sketches on a worker thread and reports each stroke, so the progress callback works until the sketch completes.
+    async sketch(strokes: int32, progress: Progress): int32;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int32): Progress;
+    /// Counts the strokes an optional progress callback accepts from a worker thread, or answers -1 without one.
+    async probe(strokes: int32, progress: optional<Progress>): int32;
+    /// Keeps the mount until the call completes and frames a title with its caption.
+    async stack(mount: Mount): string;
+    /// Frames a title with the caption of the mount the last stack kept.
+    restack(title: string): string;
+    /// Asks the spinner for a stream on a worker thread and sums the pieces it yields.
+    async spin(count: int32, spinner: Spinner): int64;
+}
+
+/// A rail of hooks that also hangs a frame, inheriting the framing module's hanger.
+interface Rail : Hanger +cpp +python {
+    capacity(): int32;
+}
+
+/// A crate that also has a label, inheriting every operation of the framing crate.
+interface LabeledCrate : Crate +cpp +python {
+    label(): string;
+}
+
+interface Studio +cpp {
+    static create(prefix: string): Studio;
+    static store(): Store;
+    static printed(text: string): string;
+    static engraving(): string;
+    static total(key: string): int64;
+    static alive(): int32;
+    static summarize(order: Order): string;
+    static postpone(booking: Booking): Booking;
+    static reverse(agenda: Agenda): Agenda;
+    static restock(inventory: Inventory): Inventory;
+    static reserve(seats: int32): Result<string, SeatError>;
+    static settle(outcome: Result<void, string>): string;
+    static plot(count: int32): PointPage;
+    static ruler(): Tool;
+    static brush(): Brush;
+    static use(tool: Tool): string;
+    static title(brush: Brush): string;
+    static stock(shelf: Shelf): Shelf;
+    static pick(tool: optional<Tool>): optional<Tool>;
+    static rack(tools: list<Tool>): list<Tool>;
+    static tidy(box: Toolbox): string;
+    static shelve(cabinet: Cabinet): Cabinet;
+    static stack(cupboard: Cupboard): string;
+    static shelves(shelves: list<Shelf>): list<Shelf>;
+    static aisle(aisle: Aisle): Aisle;
+    static tend(steward: Steward): string;
+    static pegs(pegs: map<string, Tool>): map<string, Tool>;
+    static mount(rigger: Rigger): string;
+    static grip(held: bool): Grip;
+    static regrip(grip: Grip): Grip;
+    static flipWith(gripper: Gripper): string;
+    static draw(open: bool): Result<Tool, SeatError>;
+    static arrange(): string;
+    static send(parcel: string): string;
+    static developed(): string;
+    static mounted(): string;
+    static crafted(): string;
+    static titled(): string;
+    static recaptioned(): string;
+    static surveyed(): string;
+    static captioned(): string;
+    static plaqued(): string;
+    static tracked(): string;
+    static awaited(): string;
+    static throwPots(): string;
+    static dropPot(): int32;
+    static sample(): int64;
+    static toolNames(): string;
+    static frameSizes(): int64;
+    static proofed(): string;
+    static batched(): int64;
+    static mail(letter: string): string;
+    static forward(postman: Postman): Postman;
+    static mailWith(postman: Postman, letter: string): string;
+    static widen(mat: Mat): Mat;
+    /// Counts one more visit of a score the framing module owns.
+    static visit(score: Tally<int32>): Tally<int32>;
+    /// Counts one more visit of a point, an instance atelier creates from the framing module's generic record.
+    static recount(tally: Tally<Point>): Tally<Point>;
+    /// Returns the last point of a history with its visits, through instances over a list and an optional.
+    static latest(history: Tally<list<Point>>): Tally<optional<Point>>;
+    /// Returns a hanger with one more visit, through an instance over an interface reference.
+    static relay(tally: Tally<Hanger>): Tally<Hanger>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    static stamp(tally: Tally<DataRef>): Tally<DataRef>;
+    /// Returns a C++ rail.
+    static rail(): Rail;
+    /// Returns the capacity of a hanger that is a rail, or -1 for any other hanger.
+    static capacityOf(hanger: Hanger): int32;
+    /// Returns the same hanger.
+    static rehang(hanger: Hanger): Hanger;
+    /// Returns the same crate.
+    static keep(crate: LabeledCrate): LabeledCrate;
+    static mats(tones: list<Tone>): list<Mat>;
+    static hang(hanger: Hanger, title: string): string;
+    static weigh(parcel: string): string;
+    static useService(): string;
+    /// A C++ tea kettle, which Python also calls through the kettle it inherits.
+    static teaKettle(): TeaKettle;
+    /// The same tea kettle as a kettle, which Python receives as a tea kettle.
+    static kettle(): Kettle;
+    /// Answers whether a kettle is a tea kettle, which a Python tea kettle passed as a kettle is.
+    static isTeaKettle(kettle: Kettle): bool;
+    /// The spouts of the tea kettle in the kettle slot, or -1 for any other kettle.
+    static kettleSpouts(): int32;
+    /// Answers whether a tool is a palette, which a Python palette passed as a tool is.
+    static isPalette(tool: Tool): bool;
+    static framed(title: string): string;
+    static measure(page: Page<Point>): int32;
+    static review(reservation: Reservation): Reservation;
+    greet(name: string): string;
+    echo(profile: Profile): Profile;
+    describe(shape: Shape): string;
+    mirror(shape: Shape): Shape;
+    announce(guest: Guest, profile: Profile): int32;
+    remember(guest: Guest): Guest;
+    fail(code: int32): int32;
+}
+
+/// A voucher whose fields declare exact dates, times, durations and bytes as defaults.
+record Voucher {
+    code: string;
+    day: date = "2028-02-29";
+    opens: timestamp = "1969-12-31T23:59:59.999999Z";
+    lasts: duration = "PT1H30M";
+    stamp: bytes = [0, 127, 255];
+    expires: optional<timestamp> = "9999-12-31T23:59:59.999999Z";
+    grace: optional<duration> = "-PT2562047H47M16.854775808S";
+    seal: optional<bytes> = [1, 2];
+}

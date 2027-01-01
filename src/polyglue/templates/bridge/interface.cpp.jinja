@@ -1,0 +1,48 @@
+{% set name = interface.cpp_name %}
+#include <{{ header }}>
+{% if not interface.pure_static %}
+#include <polyglue/bridge/implementation.hpp>
+{% endif %}
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+
+namespace {{ namespace }} {
+{% if not interface.pure_static %}
+
+namespace bridge {
+
+class {{ name }}Proxy final : public polyglue::bridge::Proxy<{{ name }}> {
+   public:
+    using Proxy::Proxy;
+
+{% for operation in bundle.operations(interface) %}
+{% set method = name ~ "Methods::" ~ bundle.method_name(interface, operation) %}
+{% set passed = bundle.passed(operation) %}
+{% if operation.async_prefix %}
+    void {{ operation.cpp_name }}({{ bundle.parameters(operation) }}{% if passed %}, {% endif %}polyglue::Completion<{{ cpp.local(operation.result) }}> completion) override { ProviderProxy::start<{{ method }}>(std::move(completion){% if passed %}, {{ passed }}{% endif %}); }
+{% else %}
+    {{ cpp.local(operation.result) }} {{ operation.cpp_name }}({{ bundle.parameters(operation) }}) override { return ProviderProxy::call<{{ method }}>({{ passed }}); }
+{% endif %}
+{% endfor %}
+};
+
+}  // namespace bridge
+{% if interface.ancestors %}
+
+{{ name }}::~{{ name }}() = default;
+{% endif %}
+{% endif %}
+{% for operation in interface.statics + interface.operations if operation.async_prefix %}
+{% set passed = bundle.passed(operation) %}
+
+polyglue::Future<{{ cpp.local(operation.result) }}> {{ name }}::{{ operation.cpp_name }}({{ bundle.parameters(operation) }}) {
+    return bridge::{{ name }}Methods::{{ bundle.method_name(interface, operation) }}::call({% if operation in interface.operations %}*this{% if passed %}, {% endif %}{% endif %}{{ passed }});
+}
+{% endfor %}
+
+}  // namespace {{ namespace }}
+{% if not interface.pure_static %}
+
+template class polyglue::detail::Object<{{ cpp.scope(namespace) }}{{ name }}>;
+{% endif %}

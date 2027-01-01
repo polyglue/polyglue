@@ -1,0 +1,7 @@
+module:
+  name: household
+sources:
+  - household.idl
+targets:
+  kotlin:
+    package: polyglue.example.household

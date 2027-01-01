@@ -1,0 +1,4 @@
+module VaultFaults {
+    header "vault-faults.h"
+    export *
+}

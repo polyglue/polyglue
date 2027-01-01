@@ -1,0 +1,7 @@
+module:
+  name: booking
+sources: [booking.idl]
+targets:
+  java:
+    package: app.booking.java
+    parcelable: true

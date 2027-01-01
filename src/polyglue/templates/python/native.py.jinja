@@ -1,0 +1,17 @@
+{% if notes.deprecates %}
+from polyglue_support.deprecation import deprecated
+{% endif %}
+{% if linked %}
+from polyglue_support.native_module import NativeModule
+from polyglue_support.object import PolyGlueObject as NativeObject
+{% endif %}
+
+{% if notes.deprecates %}
+__all__ = ["deprecated"{% if linked %}, "NativeObject", "native"{% endif %}]
+{% elif linked %}
+__all__ = ["NativeObject", "native"]
+{% endif %}
+{% if linked %}
+
+native = NativeModule("{{ profile.plan.module | join(".") }}", "{{ contract }}")
+{% endif %}

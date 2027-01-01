@@ -1,0 +1,16 @@
+schema_version: 1
+name: Distance
+version: "1.0.0"
+representation: float64
+semantics: value
+ownership: value
+targets:
+  cpp:
+    expose_representation: true
+  kotlin:
+    type: polyglue.example.Distance
+    imports: [polyglue.example.Distance, polyglue.example.DistanceAdapter]
+    adapter:
+      type: polyglue.example.DistanceAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

@@ -1,0 +1,52 @@
+import domain.{User, Role, Clock, Timer, Tally, Ledger, Notice};
+
+record Account {
+    owner: User;
+    role: Role;
+}
+
+/// A clock that also reports its drift, inheriting the domain clock. C++ or JavaScript implements it.
+interface AuditClock : Clock +cpp +js {
+    drift(): int64;
+}
+
+/// A countdown that also reports what remains, inheriting the domain timer. Only C++ implements it.
+interface CountdownTimer : Timer +cpp {
+    remaining(): int32;
+}
+
+/// A ledger that can be sealed, inheriting the domain ledger.
+interface AuditLedger : Ledger +cpp +js {
+    isSealed(): bool;
+}
+
+/// The accounts are implemented in C++ and use the types of the domain module.
+interface Accounts +cpp {
+    static create(): Accounts;
+    find(id: uint64): User;
+    save(account: Account): Role;
+    stamp(clock: Clock): int64;
+    clock(): Clock;
+    /// Counts one more visit of a score the domain module owns.
+    visit(score: Tally<int32>): Tally<int32>;
+    /// Counts one more visit of an account, an instance this module creates from the domain module's generic record.
+    recount(tally: Tally<Account>): Tally<Account>;
+    /// Returns the last account of a history with its visits, through instances over a list and an optional.
+    latest(history: Tally<list<Account>>): Tally<optional<Account>>;
+    /// Returns a clock with one more visit, through an instance over an interface reference.
+    relay(tally: Tally<Clock>): Tally<Clock>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    seal(tally: Tally<DataRef>): Tally<DataRef>;
+    /// Returns a C++ audit clock.
+    auditClock(): AuditClock;
+    /// Returns the drift of a clock that is an audit clock, or -1 for any other clock.
+    driftOf(clock: Clock): int64;
+    /// Returns the same clock.
+    resend(clock: Clock): Clock;
+    /// Returns a C++ countdown as a domain timer.
+    timer(): Timer;
+    /// Returns the same ledger.
+    keep(ledger: AuditLedger): AuditLedger;
+    /// Answers the time of the clock with the notice added, or -1 when the clock is gone.
+    inspect(notice: optional<Notice>, clock: WeakRef<Clock>): int64;
+}

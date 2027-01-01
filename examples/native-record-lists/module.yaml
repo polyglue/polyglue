@@ -1,0 +1,6 @@
+module:
+  name: drawing
+sources: [shapes.idl]
+targets:
+  c: {}
+  cpp: {}

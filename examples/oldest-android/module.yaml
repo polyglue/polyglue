@@ -1,0 +1,9 @@
+module:
+  name: trips
+  binary: oldest_android
+sources: [trips.idl]
+external_types: [types/distance.yaml]
+targets:
+  cpp: {}
+  kotlin:
+    package: polyglue.example.trips

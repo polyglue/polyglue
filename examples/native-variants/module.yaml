@@ -1,0 +1,6 @@
+module:
+  name: replies
+sources: [responses.idl]
+targets:
+  c: {}
+  cpp: {}

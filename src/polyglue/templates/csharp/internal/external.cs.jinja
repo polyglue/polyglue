@@ -1,0 +1,8 @@
+{% set name = profile.adapted_name(identity) %}
+{% set type = profile.full(profile.adapters[identity].type) %}
+{% set conversion = file.known("PolyGlue.Internal", "Conversion") %}
+internal static class {{ name }}Bridge
+{
+    internal static {{ type }} Read{{ name }}(this {{ file.known("PolyGlue.Internal", "Reader") }} reader) => {{ conversion }}.Convert({{ profile.adapter(identity, to_representation=false) }}, {{ profile.read(representation, file) }});
+    internal static void Write{{ name }}(this {{ file.known("PolyGlue.Internal", "Writer") }} writer, {{ type }} value) => {{ profile.write(representation, conversion ~ ".Convert(" ~ profile.adapter(identity, to_representation=true) ~ ", value)", file) }};
+}

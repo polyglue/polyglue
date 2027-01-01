@@ -1,0 +1,11 @@
+{# A record or a variant compares by its content. #}
+{% macro equality(type) %}
+
+- (BOOL)isEqual:(id)object {
+    return polyglue::objc::Equality<{{ type }}>::equal(self, object);
+}
+
+- (NSUInteger)hash {
+    return polyglue::objc::Equality<{{ type }}>::hash(self);
+}
+{% endmacro %}

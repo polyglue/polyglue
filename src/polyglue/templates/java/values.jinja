@@ -1,0 +1,40 @@
+{# The members of a record. An array compares by identity in Java, so the support compares its content. #}
+{% macro equality(name, fields, pad) %}
+{% set equal = file.name("polyglue.support.ValueEquality") %}
+{% set that = "other" if "that" in fields else "that" %}
+{{ pad }}@Override
+{{ pad }}public boolean equals(Object object) {
+{{ pad }}    return object instanceof {{ name }} {{ that }}{% for field in fields %} && {{ equal }}.same({{ field }}, {{ that }}.{{ field }}){% endfor %};
+{{ pad }}}
+
+{{ pad }}@Override
+{{ pad }}public int hashCode() {
+{{ pad }}    return {{ equal }}.hash({{ fields | join(", ") }});
+{{ pad }}}
+{% endmacro %}
+{% macro parcel(name, pad, modifier="public ") %}
+{% set android = file.name("android.os.Parcel") %}
+{% set bytes = file.name("polyglue.support.ParcelBytes") %}
+{% set creator = file.name("android.os.Parcelable") ~ ".Creator<" ~ name ~ ">" %}
+{{ pad }}{{ "public static final " if modifier == "public " }}{{ creator }} CREATOR = new {{ creator }}() {
+{{ pad }}    @Override
+{{ pad }}    public {{ name }} createFromParcel({{ android }} source) {
+{{ pad }}        return {{ bytes }}.read({{ name }}.class, source.createByteArray());
+{{ pad }}    }
+
+{{ pad }}    @Override
+{{ pad }}    public {{ name }}[] newArray(int size) {
+{{ pad }}        return new {{ name }}[size];
+{{ pad }}    }
+{{ pad }}};
+
+{{ pad }}@Override
+{{ pad }}{{ modifier }}int describeContents() {
+{{ pad }}    return 0;
+{{ pad }}}
+
+{{ pad }}@Override
+{{ pad }}{{ modifier }}void writeToParcel({{ android }} dest, int flags) {
+{{ pad }}    dest.writeByteArray({{ bytes }}.write(this));
+{{ pad }}}
+{% endmacro %}

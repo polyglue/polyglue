@@ -1,0 +1,63 @@
+/// Everyone who lives at the zoo has a name.
+interface Resident {
+    name(): string;
+}
+
+/// An animal is a resident with legs.
+interface Animal : Resident {
+    legs(): int32;
+}
+
+/// Objective-C and C++ implement dogs, and each side reaches a dog through its Animal and Resident views.
+interface Dog : Animal {
+    bark(times: int32): string;
+    /// Overloads the name it inherits, so Objective-C names it apart.
+    @objc.name("formalName")
+    name(formal: bool): string;
+}
+
+/// A shape is implemented in C++, so Objective-C only calls it.
+interface Shape +cpp {
+    area(): float64;
+}
+
+/// A square subclasses the call-only shape in Objective-C.
+interface Square : Shape +cpp {
+    static create(side: float64): Square;
+    side(): float64;
+}
+
+/// Feeds the animals. C++ or Objective-C implements it, and feeding finishes later.
+interface Feeder +cpp +objc {
+    async feed(grams: int32): int32;
+}
+
+/// A feeder for the night shift, which also lights a lamp and reports its shift.
+interface NightFeeder : Feeder +cpp +objc {
+    async lamp(): string;
+    shift(): int32;
+}
+
+/// A bird house that is also a resident, whose birds sing later.
+interface Aviary : Resident {
+    async sing(): string;
+}
+
+/// The keeper is C++, and it receives and returns animals and shapes through their base views.
+interface Keeper +cpp {
+    static create(): Keeper;
+    describe(animal: Animal): string;
+    /// Reads the formal name of a dog of either language.
+    title(dog: Dog): string;
+    adopt(animal: Animal): Resident;
+    dog(name: string): Animal;
+    cat(name: string): Animal;
+    measure(shape: Shape): float64;
+    widest(): Shape;
+    /// Answers whether a feeder is a night feeder, which an Objective-C night feeder passed as a feeder is.
+    isNightFeeder(feeder: Feeder): bool;
+    /// A C++ night feeder, which Objective-C also calls through the feeder it inherits.
+    nightFeeder(): NightFeeder;
+    /// Answers whether a resident is an aviary.
+    isAviary(resident: Resident): bool;
+}

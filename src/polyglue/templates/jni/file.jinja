@@ -1,0 +1,15 @@
+{# Text around the sources of the module. #}
+{% macro source(includes) %}
+#include <polyglue/jni.hpp>
+{% for include in includes %}
+#include <{{ include }}>
+{% endfor %}
+{% if notes.deprecates %}
+#include <polyglue/deprecated-begin.hpp>
+{% endif %}
+
+{{ caller() }}{% if notes.deprecates %}
+
+#include <polyglue/deprecated-end.hpp>
+{% endif %}
+{% endmacro %}

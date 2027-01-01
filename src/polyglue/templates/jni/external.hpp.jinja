@@ -1,0 +1,7 @@
+{% set name = identity[-1] %}
+{% set host = cpp.host(bundle.plan.cpp_adapters[identity].type) if identity in bundle.plan.cpp_adapters else cpp.qualified(representation) %}
+namespace {{ namespace }}::{{ jni.language }} {
+
+struct {{ name }} : polyglue::jni::Adapted<{{ host }}, {{ jni.spelling.qualified(representation) }}, "{{ jni.class_name(profile.internal, name ~ "Conversion") }}"> {};
+
+}  // namespace {{ namespace }}::{{ jni.language }}

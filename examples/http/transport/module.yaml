@@ -1,0 +1,23 @@
+module:
+  name: transport
+sources: [transport.idl]
+targets:
+  cpp:
+    namespace: sample::transport
+  swift:
+    module: Transport
+  objc:
+    module: TransportObjc
+    prefix: Tpt
+  kotlin:
+    # Java and Kotlin run in separate apps here, so each owns its models in its own package.
+    model_source: kotlin
+  java:
+    package: sample.transport
+  dart:
+    package: transport
+  python:
+    package: transport
+  csharp:
+    namespace: Transport
+  wasm: {}

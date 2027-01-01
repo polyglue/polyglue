@@ -1,0 +1,6 @@
+module:
+  name: names
+sources: [accounts.idl]
+targets:
+  c: {}
+  cpp: {}

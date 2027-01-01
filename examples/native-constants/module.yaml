@@ -1,0 +1,7 @@
+module:
+  name: quotas
+sources: [limits.idl]
+targets:
+  c: {}
+  cpp: {}
+  dart: {}
